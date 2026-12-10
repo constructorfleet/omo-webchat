@@ -89,6 +89,16 @@ export async function sharedCredentialStaysBehindProxy(fixture) {
 export async function githubToolAuthenticationUsesPrivateUserCredential(fixture) {
   const user = person(fixture, "B");
   const other = person(fixture, "A");
+  const gtVersion = await fixture.suite.compose([
+    "exec", "-T", "--user", user.account, "webchat", "gt", "--version",
+  ]);
+  expect(gtVersion.exitCode).toBe(0);
+  expect(`${gtVersion.stdout}\n${gtVersion.stderr}`).toContain("2.1.0");
+  const retiredTea = await fixture.suite.compose([
+    "exec", "-T", "--user", user.account, "webchat", "tea", "--version",
+  ]);
+  expect(retiredTea.exitCode).not.toBe(0);
+
   const response = await user.client.json("/api/me/tool-auth/github", {
     method: "PUT",
     headers: { "content-type": "application/json" },
