@@ -186,14 +186,26 @@ Every engine runs as its user's OS account with `HOME` set to that user's home o
 
 ### Extending tool authentication
 
-Tool authentication is intentionally adapter-based rather than a generic environment-variable or command-execution feature. A tool's API routes and UI share the `/api/me/tool-auth/<tool>` shape, but each adapter chooses the credential mechanism that matches the upstream service:
+Tool authentication is adapter-based, not a generic environment-variable or command-execution feature. The generic API exposes catalog/state, method submission, identity removal and interactive-flow lifecycle beneath `/api/me/tool-auth`, but each adapter owns its typed fields, validation, private state and upstream mechanism.
 
-- Personal static credentials, such as the GitHub token flow, live in the user's private home and are materialized through the supervisor's confined file operations. Gitea SSH authentication instead uses a typed supervisor operation that can execute only `gt` login, status and logout with a managed key beneath that home.
-- Browser OAuth and workforce SSO flows, including remote `gt auth login --oauth`, should be brokered by the server and store only the resulting per-user CLI state in that home. They must not add a generic privileged `exec-as` endpoint.
-- Cloud roles and short-lived credentials should use the cloud CLI's native external credential hook, such as a credential process, backed by a loopback broker that checks the user on every exchange. Long-lived keys remain server-side while the user's helper receives a revocable placeholder and short-lived result.
-- Workload identity mechanisms, including instance roles and Roles Anywhere-style deployments, belong to deployment configuration and a typed adapter. They must not be flattened into global `AWS_*`, `GOOGLE_*`, or similar environment passthrough shared by every engine.
+| Tool | Managed methods | Prerequisites and stored state |
+| --- | --- | --- |
+| GitHub CLI (`gh`) | Fine-grained or classic personal access token | Included in every image. One token is stored mode `0600` beneath the user's `~/.config/omo-webchat/tool-auth`; API responses never return it. |
+| Gitea CLI (`gt`) | SSH request signing | Included in every image. Requires Gitea 28 or newer, and the selected managed SSH public key must already be registered on that Gitea account. A closed supervisor operation permits only `gt` login/status/logout with that user's key. |
+| GitLab CLI (`glab`) | Personal access token; OAuth device authorization | Included in every image. Token mode accepts one HTTPS GitLab host. Device mode requires a public OAuth application client ID and a GitLab instance with the device authorization grant; the browser URL/code are shown in the UI and the resulting token is stored privately. |
+| AWS CLI v2 | API credentials; IAM Identity Center device SSO; IAM Roles Anywhere | Requires `EXTRA_TOOLS=aws`. API mode supports an optional session token. Identity Center uses AWS OIDC device authorization plus the fixed `omo-tool-auth-helper aws-sso` credential process, which refreshes the per-user access token and returns role credentials without persisting them in responses or the engine environment. Roles Anywhere requires matching PEM certificate/private-key material and trust-anchor, Roles Anywhere profile and IAM role ARNs; the image installs checksum-pinned `aws_signing_helper` 1.8.6. |
+| Google Cloud CLI (`gcloud`) | Service-account JSON; Workforce Identity Federation browser login; remote Google-user OAuth | Requires `EXTRA_TOOLS=gcloud`. Service-account mode validates and canonicalizes a standard Google key, then binds it to both gcloud and Application Default Credentials (ADC). Workforce and user OAuth use `gcloud auth login --no-launch-browser` under the target OS account, store native state in that user's `~/.config/gcloud`, and show the browser URL plus one verification-code field in the UI. |
 
-This keeps the current engine environment allowlist closed and preserves per-user attribution. Adding `gcloud` or `aws` to an image with `EXTRA_TOOLS` installs only the binaries; it does not select an authentication mode.
+AWS exposes one managed profile at a time. Reconfiguring the tool replaces stale static, SSO or Roles Anywhere material. Google Cloud exposes one active managed identity at a time. Disconnecting a native workforce/user identity runs the fixed `gcloud auth revoke <account>` operation before removing webchat's markers.
+
+The Google Cloud browser flows authenticate the **gcloud CLI only**. They do not populate ADC. Use service-account mode when an agent's client libraries need ADC, or configure a separately reviewed workforce credential file and subject-token source outside this UI. Service-account keys are long-lived secrets; Google recommends federation where possible.
+
+The only privileged command boundaries are closed, typed operations:
+
+- Gitea accepts a fixed login/status/logout action, validated host and managed key name.
+- Gcloud accepts fixed login/resume/cancel/revoke actions. No executable, argv, environment, path or URL crosses the supervisor socket. The login process runs under the user's UID/GID/groups with bounded output, one printable authorization-code line, a timeout and process-group cleanup.
+
+AWS credential helpers and CLI wrappers run as the user and read only that user's mode-`0600` files. When no managed marker exists, wrappers preserve normal caller/native CLI behavior. Adding a binary to `EXTRA_TOOLS`, or documenting an extension point, does not make a tool authenticated: a new tool needs a concrete adapter, secret-safe state, UI descriptors, tests and packaging/runtime availability checks.
 
 ## Containers inside the image
 
