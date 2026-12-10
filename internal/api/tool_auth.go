@@ -17,6 +17,9 @@ type ToolAuthController interface {
 	SetAWSRolesAnywhereAuth(context.Context, string, accounts.AWSRolesAnywhereInput) error
 	SetAWSSSOAuth(context.Context, string, awssso.State) error
 	DeleteAWSAuth(context.Context, string) error
+	GCloudAuthStatus(context.Context, string) (accounts.GCloudAuth, error)
+	SetGCloudServiceAccountAuth(context.Context, string, accounts.GCloudServiceAccountInput) error
+	DeleteGCloudAuth(context.Context, string) error
 	ToolAuthStatus(context.Context, string, accounts.ToolAuthID) (accounts.ToolAuth, error)
 	SetToolAuth(context.Context, string, accounts.ToolAuthID, string) error
 	DeleteToolAuth(context.Context, string, accounts.ToolAuthID) error

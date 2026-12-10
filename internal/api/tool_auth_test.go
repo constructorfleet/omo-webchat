@@ -16,6 +16,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
 	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
 	awstoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/aws"
+	gcloudtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gcloud"
 	giteatoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gitea"
 	githubtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/github"
 	glabtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/glab"
@@ -66,6 +67,25 @@ func (s *toolAuthControllerStub) SetAWSSSOAuth(
 }
 
 func (s *toolAuthControllerStub) DeleteAWSAuth(context.Context, string) error {
+	return s.err
+}
+
+func (s *toolAuthControllerStub) GCloudAuthStatus(
+	context.Context,
+	string,
+) (accounts.GCloudAuth, error) {
+	return accounts.GCloudAuth{}, s.err
+}
+
+func (s *toolAuthControllerStub) SetGCloudServiceAccountAuth(
+	context.Context,
+	string,
+	accounts.GCloudServiceAccountInput,
+) error {
+	return s.err
+}
+
+func (s *toolAuthControllerStub) DeleteGCloudAuth(context.Context, string) error {
 	return s.err
 }
 
@@ -152,7 +172,8 @@ func newToolAuthRouteServer(t *testing.T, cfg *config.Config, stub ToolAuthContr
 	fixture := newAuthzFixture(t)
 	registry, err := toolauth.NewRegistry(
 		awstoolauth.New(t.Context(), stub, true), githubtoolauth.New(stub),
-		giteatoolauth.New(stub), glabtoolauth.New(t.Context(), stub),
+		gcloudtoolauth.New(stub, true), giteatoolauth.New(stub),
+		glabtoolauth.New(t.Context(), stub),
 	)
 	if err != nil {
 		t.Fatal(err)
