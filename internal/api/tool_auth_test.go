@@ -85,6 +85,26 @@ func (s *toolAuthControllerStub) SetGCloudServiceAccountAuth(
 	return s.err
 }
 
+func (s *toolAuthControllerStub) BeginGCloudLogin(
+	context.Context,
+	string,
+	accounts.GCloudLoginInput,
+) (accounts.GCloudLoginSession, error) {
+	return accounts.GCloudLoginSession{}, s.err
+}
+
+func (s *toolAuthControllerStub) ResumeGCloudLogin(
+	context.Context,
+	string,
+	accounts.GCloudLoginResumeInput,
+) (accounts.GCloudAuth, error) {
+	return accounts.GCloudAuth{}, s.err
+}
+
+func (s *toolAuthControllerStub) CancelGCloudLogin(context.Context, string, string) error {
+	return s.err
+}
+
 func (s *toolAuthControllerStub) DeleteGCloudAuth(context.Context, string) error {
 	return s.err
 }

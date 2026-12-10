@@ -16,6 +16,7 @@ const (
 )
 
 type Client interface {
+	GCloudAuthAs(context.Context, privproto.GCloudAuthArgs) (privproto.GCloudAuthResult, error)
 	Ping(context.Context) error
 	EnsureGroup(context.Context, privproto.EnsureGroupArgs) error
 	DeleteGroup(context.Context, privproto.DeleteGroupArgs) error

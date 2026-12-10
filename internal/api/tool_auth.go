@@ -19,6 +19,9 @@ type ToolAuthController interface {
 	DeleteAWSAuth(context.Context, string) error
 	GCloudAuthStatus(context.Context, string) (accounts.GCloudAuth, error)
 	SetGCloudServiceAccountAuth(context.Context, string, accounts.GCloudServiceAccountInput) error
+	BeginGCloudLogin(context.Context, string, accounts.GCloudLoginInput) (accounts.GCloudLoginSession, error)
+	ResumeGCloudLogin(context.Context, string, accounts.GCloudLoginResumeInput) (accounts.GCloudAuth, error)
+	CancelGCloudLogin(context.Context, string, string) error
 	DeleteGCloudAuth(context.Context, string) error
 	ToolAuthStatus(context.Context, string, accounts.ToolAuthID) (accounts.ToolAuth, error)
 	SetToolAuth(context.Context, string, accounts.ToolAuthID, string) error
