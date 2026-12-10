@@ -53,6 +53,10 @@ type Server struct {
 	resources          ResourceController
 	resourceRestarter  ResourceRestarter
 	sshKeys            SSHKeyController
+	omoConfigs         OmoConfigController
+	// omoHome holds the single engine's ~/.omo outside multi-user mode.
+	omoHome            string
+	omoConfigMu        sync.Mutex
 	tools              ToolController
 	toolHTTP           *http.Client
 	projectLifecycle   projectLifecycle
@@ -167,6 +171,14 @@ func WithSSHKeys(keys SSHKeyController) Option {
 	}
 }
 
+// WithOmoConfig sets multi-user config editing and the server user's home.
+func WithOmoConfig(configs OmoConfigController, home string) Option {
+	return func(server *Server) {
+		server.omoConfigs = configs
+		server.omoHome = home
+	}
+}
+
 func WithTools(tools ToolController) Option {
 	return func(server *Server) {
 		server.tools = tools
@@ -206,7 +218,7 @@ func (s *Server) Handler() http.Handler {
 
 // routes is the declared REST surface; each feature owns its routes_*.go slice.
 func (s *Server) routes() []route {
-	return slices.Concat(s.authRoutes(), s.workspaceRoutes(), s.memberRoutes(), s.inviteRoutes(), s.teamRoutes(), s.adminRoutes(), s.chatRoutes(), s.fsRoutes(), s.resourceRoutes(), s.providerRoutes(), s.sshKeyRoutes(), s.toolRoutes(), s.clientRoutes(), s.systemRoutes())
+	return slices.Concat(s.authRoutes(), s.workspaceRoutes(), s.memberRoutes(), s.inviteRoutes(), s.teamRoutes(), s.adminRoutes(), s.chatRoutes(), s.fsRoutes(), s.resourceRoutes(), s.providerRoutes(), s.sshKeyRoutes(), s.omoConfigRoutes(), s.toolRoutes(), s.clientRoutes(), s.systemRoutes())
 }
 
 // serve registers public routes directly and every other route behind the

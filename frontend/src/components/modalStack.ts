@@ -118,6 +118,8 @@ export function createModalStack(): ModalStack {
   const onKeyDown = (ev: KeyboardEvent): void => {
     const current = top();
     if (!current) return;
+    // Code editors use Escape for their widgets and Tab to indent.
+    if (ev.target instanceof Element && ev.target.closest("[data-th-own-keys]")) return;
     if (ev.key === "Escape") {
       ev.stopPropagation();
       current.getOnClose()();

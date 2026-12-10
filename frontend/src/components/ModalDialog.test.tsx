@@ -249,6 +249,31 @@ describe("ModalDialog stack", () => {
     expect(document.body.style.overflow).toBe("scroll");
   });
 
+  it("leaves Escape and Tab to regions that own their keys", () => {
+    const onClose = vi.fn();
+    act(() => root.render(
+      <ModalDialog open onClose={onClose} labelledBy="editor-title">
+        <h2 id="editor-title">Editor</h2>
+        <div data-th-own-keys="">
+          <textarea data-editor />
+        </div>
+      </ModalDialog>,
+    ));
+    const editor = document.querySelector<HTMLTextAreaElement>("[data-editor]");
+    if (editor === null) throw new Error("Missing editor");
+    act(() => editor.focus());
+    for (const key of ["Escape", "Tab"]) {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      act(() => editor.dispatchEvent(event));
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(editor);
+
+    act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("gives the Close control a tooltip matching its accessible name", () => {
     act(() => root.render(<StrictMode><DialogPair lowerOpen upperOpen /></StrictMode>));
 

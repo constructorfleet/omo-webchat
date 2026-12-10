@@ -61,8 +61,8 @@ describe("SessionTree project roles", () => {
   });
 
   it.each([
-    { role: "owner" as const, projectActions: 4, chatDeletes: 2 },
-    { role: "editor" as const, projectActions: 1, chatDeletes: 1 },
+    { role: "owner" as const, projectActions: 5, chatDeletes: 2 },
+    { role: "editor" as const, projectActions: 2, chatDeletes: 1 },
     { role: "follower" as const, projectActions: 0, chatDeletes: 0 },
   ])("shows the $role badge and only permitted actions", ({ role, projectActions, chatDeletes }) => {
     const ws = workspace(role);
