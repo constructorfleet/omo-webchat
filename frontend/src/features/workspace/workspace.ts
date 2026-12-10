@@ -51,6 +51,17 @@ export interface Workspace {
   readonly role?: WorkspaceRole;
   readonly accessRemoved?: boolean;
   readonly followersCanReadFiles?: boolean;
+  /** Multi-user only; absent means ready. */
+  readonly status?: ProjectStatus;
+  readonly provisioningError?: string;
+}
+
+export type ProjectStatus = "provisioning" | "ready" | "failed";
+
+/** Maps unknown or absent server status to ready. */
+export function projectStatus(workspace: Pick<Workspace, "status">): ProjectStatus {
+  const status: unknown = workspace.status;
+  return status === "provisioning" || status === "failed" ? status : "ready";
 }
 
 export interface WorkspaceParticipant {
@@ -257,6 +268,11 @@ export async function renameWorkspace(id: string, name: string): Promise<Workspa
     method: "PATCH",
     body: { name },
   });
+}
+
+/** Restarts project provisioning; owner only. */
+export async function retryProjectProvisioning(id: string): Promise<Workspace> {
+  return apiJson<Workspace>(`/api/workspaces/${encodeURIComponent(id)}/provision`, { method: "POST" });
 }
 
 export interface ChatTakeoverResult {

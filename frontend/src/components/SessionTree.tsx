@@ -1,17 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import {
+  IconAlert,
   IconArrowUp,
+  IconChatPlus,
   IconEdit,
+  IconFileTree,
   IconFolder,
   IconFolderOpen,
   IconMore,
-  IconPlus,
+  IconRefresh,
   IconSettings,
   IconShare,
   IconTerminal,
   IconTrash,
 } from "./icons";
+import { projectStatus } from "../features/workspace/workspace";
 import type { Terminal, Workspace, WorkspaceParticipant, WorkspaceSession } from "../features/workspace/workspace";
 import { canDeleteChat, PROJECT_PERMISSIONS } from "../features/workspace/projectPermissions";
 import type { WorkspaceSessionPaging } from "../features/workspace/useWorkspaces";
@@ -45,6 +50,10 @@ export interface SessionTreeProps {
   readonly onRenameWorkspace: (ws: Workspace, name: string) => Promise<void>;
   readonly onRenameTerminal: (ws: Workspace, tm: Terminal, name: string) => Promise<void>;
   readonly onProjectAccessChange?: () => void;
+  /** Restarts failed project setup; owner only. */
+  readonly onRetryProvisioning?: (ws: Workspace) => Promise<void>;
+  /** Hides the Files action when absent. */
+  readonly onOpenProjectFiles?: (ws: Workspace) => void;
   readonly authUser?: AuthUser | null;
   readonly notify: (msg: string, kind?: ToastKind) => void;
 }
@@ -130,6 +139,8 @@ export function SessionTree({
   onRenameWorkspace,
   onRenameTerminal,
   onProjectAccessChange,
+  onRetryProvisioning,
+  onOpenProjectFiles,
   authUser,
   notify,
 }: SessionTreeProps) {
@@ -142,9 +153,9 @@ export function SessionTree({
   const shareWorkspace = workspaces.find((workspace) => workspace.id === shareWorkspaceId) ?? null;
   const [omoConfigWorkspaceId, setOmoConfigWorkspaceId] = useState<string | null>(null);
   const omoConfigWorkspace = workspaces.find((workspace) => workspace.id === omoConfigWorkspaceId) ?? null;
-  // Workspace-row overflow menu (coarse pointers, G40): three row actions
-  // collapse behind one trigger so the disclosure, the workspace identity,
-  // and every 44px hit area fit the 264px shell. The popup is a disclosure
+  // Workspace-row overflow: coarse pointers (G40) put every row action behind
+  // one trigger so 44px hit areas fit the 264px shell; fine pointers keep New
+  // session, Files and Share inline and the rest behind it. The popup is a disclosure
   // (labelled group of buttons), not a menu: aria-expanded + aria-controls,
   // no aria-haspopup, natural Tab order, and Escape returns focus to the
   // workspace's own trigger instead of dropping it on the body when the
@@ -273,48 +284,56 @@ export function SessionTree({
           permissions.manageProject && rename && rename.kind === "workspace" && rename.wsId === ws.id ? rename : null;
         const nameTail = ws.name.match(/\s\S{1,4}$/u)?.[0] ?? Array.from(ws.name).slice(-5).join("");
         const nameHead = ws.name.slice(0, ws.name.length - nameTail.length);
-        const overflowActions = (
+        const status = projectStatus(ws);
+        const statusId = status === "ready" ? undefined : `th-project-status-${ws.id}`;
+        const failureText = ws.provisioningError?.trim()
+          ? t("sidebar.ws.provisioningFailed", { error: ws.provisioningError.trim() })
+          : t("sidebar.ws.provisioningFailedBlocked");
+        const newSessionBlocked = status === "provisioning"
+          ? t("sidebar.ws.provisioningBlocked")
+          : status === "failed" ? t("sidebar.ws.provisioningFailedBlocked") : null;
+        const canOpenFiles = onOpenProjectFiles !== undefined && !ws.accessRemoved
+          && (permissions.readFiles || ws.followersCanReadFiles === true);
+        const canRetrySetup = status === "failed" && permissions.manageProject && onRetryProvisioning !== undefined;
+        const hasMenuActions = permissions.manageProject || permissions.writeFiles;
+        const hasRowActions = permissions.createChat || canOpenFiles || hasMenuActions;
+        const closeOverflow = (): void => {
+          overflowTriggerRef.current?.focus();
+          setOverflowFor(null);
+        };
+        const startNewSession = (): void => {
+          if (newSessionBlocked === null) onAddTerminal(ws);
+        };
+        // Primary actions sit inline on fine pointers and lead the touch popup.
+        const primaryOverflowActions = (
           <>
-            {permissions.manageProject ? (
-              <button
-                type="button"
-                className="th-tree-overflow-item"
-                onClick={() => {
-                  renameTriggerRef.current = overflowTriggerRef.current;
-                  setOverflowFor(null);
-                  setRename({ kind: "workspace", wsId: ws.id, tmId: "" });
-                }}
-              >
-                <IconEdit size={13} />
-                {t("sidebar.ws.rename")}
-              </button>
-            ) : null}
             {permissions.createChat ? (
               <button
                 type="button"
                 className="th-tree-overflow-item"
+                aria-disabled={newSessionBlocked !== null || undefined}
+                title={newSessionBlocked ?? undefined}
                 onClick={() => {
-                  overflowTriggerRef.current?.focus();
-                  setOverflowFor(null);
-                  onAddTerminal(ws);
+                  if (newSessionBlocked !== null) return;
+                  closeOverflow();
+                  startNewSession();
                 }}
               >
-                <IconPlus size={13} />
+                <IconChatPlus size={13} />
                 {t("sidebar.ws.addTerminal")}
               </button>
             ) : null}
-            {permissions.manageProject ? (
+            {canOpenFiles ? (
               <button
                 type="button"
-                className="th-tree-overflow-item th-tree-overflow-item--danger"
+                className="th-tree-overflow-item"
                 onClick={() => {
-                  overflowTriggerRef.current?.focus();
-                  setOverflowFor(null);
-                  onDeleteWorkspace(ws);
+                  closeOverflow();
+                  onOpenProjectFiles?.(ws);
                 }}
               >
-                <IconTrash size={13} />
-                {t("sidebar.ws.delete")}
+                <IconFileTree size={13} />
+                {t("sidebar.ws.files")}
               </button>
             ) : null}
             {permissions.manageProject ? (
@@ -328,6 +347,37 @@ export function SessionTree({
               >
                 <IconShare size={13} />
                 {t("sidebar.ws.share")}
+              </button>
+            ) : null}
+          </>
+        );
+        const overflowActions = (
+          <>
+            {canRetrySetup ? (
+              <button
+                type="button"
+                className="th-tree-overflow-item"
+                onClick={() => {
+                  closeOverflow();
+                  void onRetryProvisioning?.(ws);
+                }}
+              >
+                <IconRefresh size={13} />
+                {t("sidebar.ws.retrySetup")}
+              </button>
+            ) : null}
+            {permissions.manageProject ? (
+              <button
+                type="button"
+                className="th-tree-overflow-item"
+                onClick={() => {
+                  renameTriggerRef.current = overflowTriggerRef.current;
+                  setOverflowFor(null);
+                  setRename({ kind: "workspace", wsId: ws.id, tmId: "" });
+                }}
+              >
+                <IconEdit size={13} />
+                {t("sidebar.ws.rename")}
               </button>
             ) : null}
             {permissions.writeFiles ? (
@@ -345,8 +395,68 @@ export function SessionTree({
                 {t("omoConfig.projectMenu")}
               </button>
             ) : null}
+            {permissions.manageProject ? (
+              <button
+                type="button"
+                className="th-tree-overflow-item th-tree-overflow-item--danger"
+                onClick={() => {
+                  closeOverflow();
+                  onDeleteWorkspace(ws);
+                }}
+              >
+                <IconTrash size={13} />
+                {t("sidebar.ws.delete")}
+              </button>
+            ) : null}
           </>
         );
+        const overflowTrigger = (
+          <button
+            type="button"
+            className="th-btn-icon"
+            title={t("sidebar.ws.moreActions")}
+            aria-label={t("sidebar.ws.moreActions")}
+            aria-expanded={overflowFor === ws.id}
+            aria-controls={`th-tree-overflow-${ws.id}`}
+            onClick={(event) => {
+              overflowTriggerRef.current = event.currentTarget;
+              setOverflowFor((open) => (open === ws.id ? null : ws.id));
+            }}
+          >
+            <IconMore size={14} />
+          </button>
+        );
+        const overflowPopup = (actions: ReactNode) => (overflowFor !== ws.id ? null : compactActions && touchActions ? (
+          <ModalDialog
+            open
+            id={`th-tree-overflow-${ws.id}`}
+            onClose={() => setOverflowFor(null)}
+            labelledBy={`th-tree-overflow-title-${ws.id}`}
+            closeLabel={t("common.close")}
+            initialFocusSelector=".th-tree-overflow-item"
+            variant="sheet"
+          >
+            <h2 id={`th-tree-overflow-title-${ws.id}`} className="th-tree-overflow-title">
+              {t("sidebar.ws.moreActions")}
+            </h2>
+            <div
+              role="group"
+              aria-label={t("sidebar.ws.moreActions")}
+              className="th-tree-overflow th-tree-overflow-sheet"
+            >
+              {actions}
+            </div>
+          </ModalDialog>
+        ) : (
+          <span
+            id={`th-tree-overflow-${ws.id}`}
+            role="group"
+            aria-label={t("sidebar.ws.moreActions")}
+            className="th-tree-overflow"
+          >
+            {actions}
+          </span>
+        ));
         return (
           <div key={ws.id} className="th-tree-workspace">
             <div className="th-tree-node">
@@ -370,7 +480,7 @@ export function SessionTree({
                   style={{ textAlign: "start" }}
                   title={ws.path}
                   aria-label={ws.name}
-                  aria-describedby={`th-project-role-${ws.id}`}
+                  aria-describedby={statusId === undefined ? `th-project-role-${ws.id}` : `th-project-role-${ws.id} ${statusId}`}
                   aria-expanded={isOpen}
                   onClick={() => onToggle(ws.id)}
                 >
@@ -386,57 +496,58 @@ export function SessionTree({
                   </span>
                 </button>
               )}
-              {(permissions.manageProject || permissions.createChat) && (touchActions ? (
+              {status === "provisioning" ? (
+                <span
+                  id={statusId}
+                  className="th-project-status th-project-status--provisioning"
+                  role="img"
+                  aria-label={t("sidebar.ws.provisioning")}
+                  title={t("sidebar.ws.provisioning")}
+                >
+                  <span className="th-project-status-spinner" aria-hidden="true" />
+                </span>
+              ) : status === "failed" ? (
+                <span
+                  id={statusId}
+                  className="th-project-status th-project-status--failed"
+                  role="img"
+                  aria-label={failureText}
+                  title={failureText}
+                >
+                  <IconAlert size={13} />
+                </span>
+              ) : null}
+              {hasRowActions && (touchActions ? (
                 <span className="th-tree-actions th-tree-actions--overflow">
-                  <button
-                    type="button"
-                    className="th-btn-icon"
-                    title={t("sidebar.ws.moreActions")}
-                    aria-expanded={overflowFor === ws.id}
-                    aria-controls={`th-tree-overflow-${ws.id}`}
-                    onClick={(event) => {
-                      overflowTriggerRef.current = event.currentTarget;
-                      setOverflowFor((open) => (open === ws.id ? null : ws.id));
-                    }}
-                  >
-                    <IconMore size={14} />
-                  </button>
-                  {overflowFor === ws.id ? (
-                    compactActions ? (
-                      <ModalDialog
-                        open
-                        id={`th-tree-overflow-${ws.id}`}
-                        onClose={() => setOverflowFor(null)}
-                        labelledBy={`th-tree-overflow-title-${ws.id}`}
-                        closeLabel={t("common.close")}
-                        initialFocusSelector=".th-tree-overflow-item"
-                        variant="sheet"
-                      >
-                        <h2 id={`th-tree-overflow-title-${ws.id}`} className="th-tree-overflow-title">
-                          {t("sidebar.ws.moreActions")}
-                        </h2>
-                        <div
-                          role="group"
-                          aria-label={t("sidebar.ws.moreActions")}
-                          className="th-tree-overflow th-tree-overflow-sheet"
-                        >
-                          {overflowActions}
-                        </div>
-                      </ModalDialog>
-                    ) : (
-                      <span
-                        id={`th-tree-overflow-${ws.id}`}
-                        role="group"
-                        aria-label={t("sidebar.ws.moreActions")}
-                        className="th-tree-overflow"
-                      >
-                        {overflowActions}
-                      </span>
-                    )
-                  ) : null}
+                  {overflowTrigger}
+                  {overflowPopup(<>{primaryOverflowActions}{overflowActions}</>)}
                 </span>
               ) : (
-                <span className="th-tree-actions">
+                <span className="th-tree-actions th-tree-actions--overflow">
+                  {permissions.createChat ? (
+                    <button
+                      type="button"
+                      className="th-btn-icon"
+                      title={newSessionBlocked ?? t("sidebar.ws.addTerminal")}
+                      aria-label={t("sidebar.ws.addTerminal")}
+                      aria-disabled={newSessionBlocked !== null || undefined}
+                      {...(statusId !== undefined ? { "aria-describedby": statusId } : {})}
+                      onClick={startNewSession}
+                    >
+                      <IconChatPlus size={13} />
+                    </button>
+                  ) : null}
+                  {canOpenFiles ? (
+                    <button
+                      type="button"
+                      className="th-btn-icon"
+                      title={t("sidebar.ws.files")}
+                      aria-label={t("sidebar.ws.files")}
+                      onClick={() => onOpenProjectFiles?.(ws)}
+                    >
+                      <IconFileTree size={13} />
+                    </button>
+                  ) : null}
                   {permissions.manageProject ? (
                     <button
                       type="button"
@@ -448,51 +559,8 @@ export function SessionTree({
                       <IconShare size={13} />
                     </button>
                   ) : null}
-                  {permissions.writeFiles ? (
-                    <button
-                      type="button"
-                      className="th-btn-icon"
-                      title={t("omoConfig.projectMenu")}
-                      aria-label={t("omoConfig.projectMenu")}
-                      aria-haspopup="dialog"
-                      onClick={() => setOmoConfigWorkspaceId(ws.id)}
-                    >
-                      <IconSettings size={13} />
-                    </button>
-                  ) : null}
-                  {permissions.manageProject ? (
-                    <button
-                      type="button"
-                      className="th-btn-icon"
-                      title={t("sidebar.ws.rename")}
-                      onClick={() => {
-                        renameTriggerRef.current = null;
-                        setRename({ kind: "workspace", wsId: ws.id, tmId: "" });
-                      }}
-                    >
-                      <IconEdit size={12} />
-                    </button>
-                  ) : null}
-                  {permissions.createChat ? (
-                    <button
-                      type="button"
-                      className="th-btn-icon"
-                      title={t("sidebar.ws.addTerminal")}
-                      onClick={() => onAddTerminal(ws)}
-                    >
-                      <IconPlus size={13} />
-                    </button>
-                  ) : null}
-                  {permissions.manageProject ? (
-                    <button
-                      type="button"
-                      className="th-btn-icon th-btn-icon--danger"
-                      title={t("sidebar.ws.delete")}
-                      onClick={() => onDeleteWorkspace(ws)}
-                    >
-                      <IconTrash size={12} />
-                    </button>
-                  ) : null}
+                  {hasMenuActions ? overflowTrigger : null}
+                  {hasMenuActions ? overflowPopup(overflowActions) : null}
                 </span>
               ))}
               <span className="th-tree-count-slot">

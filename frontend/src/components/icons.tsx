@@ -270,3 +270,33 @@ export function IconPower(props: IconProps) {
     </svg>
   );
 }
+
+export function IconChatPlus(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M12 7v6M9 10h6" />
+    </svg>
+  );
+}
+
+export function IconFileTree(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M3 3h5l1.5 2H13v3H3z" />
+      <path d="M6 8v11h5M6 13h5" />
+      <rect x="11" y="11" width="10" height="4" rx="1" />
+      <rect x="11" y="17" width="10" height="4" rx="1" />
+    </svg>
+  );
+}
+
+export function IconRefresh(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M21 12a9 9 0 0 1-15.36 6.36L3 16" />
+      <path d="M3 12a9 9 0 0 1 15.36-6.36L21 8" />
+      <path d="M21 3v5h-5M3 21v-5h5" />
+    </svg>
+  );
+}

@@ -5,13 +5,14 @@ import { useAppConfig } from "./app-config";
 import { useMediaQuery } from "./lib/useMediaQuery";
 import { checkAuth, logout } from "./features/auth/auth";
 import type { AuthUser } from "./features/auth/auth";
-import { setUnauthorizedHandler } from "./lib/api";
+import { apiErrorCode, setUnauthorizedHandler } from "./lib/api";
 import { LoginPage } from "./features/auth/LoginPage";
 import { InviteRoute } from "./features/invites/InviteRoute";
 import { MOBILE_QUERY, Sidebar } from "./components/Sidebar";
 import type { LiveRecencyShare } from "./components/Sidebar";
 import type { ToastKind } from "./components/SessionTree";
 import { WorkspaceWizard } from "./features/workspace/WorkspaceWizard";
+import { ProjectFilesDialog } from "./features/projectFiles/ProjectFilesDialog";
 import { ChatPane } from "./features/split/ChatPane";
 import { connectChat } from "./lib/chatWs";
 import { SplitView } from "./features/split/SplitView";
@@ -105,7 +106,7 @@ export function App() {
     workspaces, setWorkspaces, expanded, setExpanded, sessions,
     sessionLists, sessionPages, load, addCreatedSession, loadMoreSessions,
     ensureSessionsLoaded, setRecencyTargets, markSessionUsed, toggleExpanded, handleDeleteWorkspace,
-    handleDeleteTerminal, handleTakeoverChat, handleRenameWorkspace, handleRenameTerminal,
+    handleDeleteTerminal, handleTakeoverChat, handleRenameWorkspace, handleRetryProvisioning, handleRenameTerminal,
     handleChatName, requestDiscovery,
   } = useWorkspaces({ notify, t, layout, confirm, discoveryEnabled: authed === true });
 
@@ -377,14 +378,22 @@ export function App() {
       notify(t("toast.terminalAdded"), "success");
     } catch (error) {
       if (error instanceof Error) {
-        notify(t("toast.error"), "error");
+        const provisioning = apiErrorCode(error) === "project_provisioning";
+        notify(t(provisioning ? "toast.projectProvisioning" : "toast.error"), "error");
+        if (provisioning) requestDiscovery();
         return;
       }
       throw error;
     } finally {
       createChatInFlightRef.current = false;
     }
-  }, [addCreatedSession, layout, markSessionUsed, notify, setExpanded, setWorkspaces, t]);
+  }, [addCreatedSession, layout, markSessionUsed, notify, requestDiscovery, setExpanded, setWorkspaces, t]);
+
+  const [projectFilesId, setProjectFilesId] = useState<string | null>(null);
+  const openProjectFiles = useCallback((workspace: Workspace): void => setProjectFilesId(workspace.id), []);
+  const projectFilesWorkspace = projectFilesId === null
+    ? undefined
+    : workspaces.find((workspace) => workspace.id === projectFilesId);
 
   const requestNewChat = useCallback((target: NewChatTarget): void => {
     if (createChatInFlightRef.current) return;
@@ -460,6 +469,8 @@ export function App() {
             onTakeoverChat={handleTakeoverChat}
             onRenameWorkspace={handleRenameWorkspace}
             onRenameTerminal={handleRenameTerminal}
+            onRetryProvisioning={handleRetryProvisioning}
+            onOpenProjectFiles={openProjectFiles}
             onProjectAccessChange={() => void load()}
             authUser={authUser}
             onLogout={() => void handleLogout()}
@@ -531,6 +542,14 @@ export function App() {
             onRetryProviders={retryProviders}
             onClose={() => setNewChatTarget(null)}
           />
+          {projectFilesWorkspace ? (
+            <ProjectFilesDialog
+              workspace={projectFilesWorkspace}
+              readOnly={!PROJECT_PERMISSIONS[projectFilesWorkspace.role ?? "owner"].writeFiles}
+              onClose={() => setProjectFilesId(null)}
+              notify={notify}
+            />
+          ) : null}
           <WorkspaceWizard
             open={wizardOpen}
             canClone={authUser?.mode === "multi-user"}

@@ -74,6 +74,7 @@ func TestPermissionMatrix(t *testing.T) {
 		"GET /api/workspaces/{wsId}/fs/list":                         editors,
 		"GET /api/workspaces/{wsId}/fs/download":                     editors,
 		"GET /api/workspaces/{wsId}/fs/read":                         editors,
+		"GET /api/workspaces/{wsId}/fs/raw":                          editors,
 		"GET /api/workspaces/{wsId}/fs/search":                       editors,
 		"POST /api/workspaces/{wsId}/fs/write":                       editors,
 		"POST /api/workspaces/{wsId}/fs/mkdir":                       editors,

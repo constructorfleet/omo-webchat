@@ -43,6 +43,7 @@ describe("SessionTree compact workspace actions", () => {
         onDeleteTerminal={() => undefined}
         onRenameWorkspace={async () => undefined}
         onRenameTerminal={async () => undefined}
+        onOpenProjectFiles={() => undefined}
         notify={() => undefined}
       />,
     ));
@@ -72,12 +73,20 @@ describe("SessionTree compact workspace actions", () => {
     expect(dialog?.textContent).toContain("sidebar.ws.addTerminal");
     expect(dialog?.textContent).toContain("sidebar.ws.delete");
     expect(dialog?.textContent).toContain("omoConfig.projectMenu");
-    expect(dialog?.querySelectorAll("button.th-tree-overflow-item")).toHaveLength(5);
+    expect(dialog?.textContent).toContain("sidebar.ws.files");
+    expect([...(dialog?.querySelectorAll("button.th-tree-overflow-item") ?? [])].map((button) => button.textContent)).toEqual([
+      "sidebar.ws.addTerminal",
+      "sidebar.ws.files",
+      "sidebar.ws.share",
+      "sidebar.ws.rename",
+      "omoConfig.projectMenu",
+      "sidebar.ws.delete",
+    ]);
     expect(document.activeElement?.closest('[role="dialog"]')).toBe(dialog);
 
     const close = dialog?.querySelector<HTMLButtonElement>(".th-modal-close");
     const lastAction = [...(dialog?.querySelectorAll<HTMLButtonElement>(".th-tree-overflow-item") ?? [])]
-      .find((button) => button.textContent === "omoConfig.projectMenu");
+      .at(-1);
     lastAction?.focus();
     act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true })));
     expect(document.activeElement).toBe(close);

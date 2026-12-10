@@ -45,7 +45,11 @@ export const authMock = {
   getAuthMethods: emptyState.getAuthMethods,
   logout: emptyState.logout,
 };
-export const apiMock = { apiJson: emptyState.apiJson, setUnauthorizedHandler: emptyState.setUnauthorizedHandler };
+export const apiMock = {
+  apiJson: emptyState.apiJson,
+  apiErrorCode: (_error: unknown): string | null => null,
+  setUnauthorizedHandler: emptyState.setUnauthorizedHandler,
+};
 export const chatWsMock = { connectChat: vi.fn() };
 export const paneTreeMock = {
   findLeaf: vi.fn(() => emptyState.focusedSessionId === null
@@ -91,11 +95,12 @@ export const splitViewMock = {
 
 export const sidebarMock = {
   MOBILE_QUERY: "(max-width: 768px)",
-  Sidebar: ({ collapsed, workspaces, sessionLists, onAddTerminal, authUser, onLogout }: {
+  Sidebar: ({ collapsed, workspaces, sessionLists, onAddTerminal, onOpenProjectFiles, authUser, onLogout }: {
     collapsed: boolean;
     workspaces: readonly Workspace[];
     sessionLists: ReadonlyMap<string, readonly WorkspaceSession[]>;
     onAddTerminal: (workspace: Workspace) => void;
+    onOpenProjectFiles?: (workspace: Workspace) => void;
     authUser?: { readonly userId: string; readonly displayName: string } | null;
     onLogout: () => void;
   }) => (
@@ -110,6 +115,9 @@ export const sidebarMock = {
         <div key={workspace.id}>
           <button type="button" onClick={() => onAddTerminal(workspace)}>
             Add chat {workspace.id}
+          </button>
+          <button type="button" onClick={() => onOpenProjectFiles?.(workspace)}>
+            Files {workspace.id}
           </button>
           {(sessionLists.get(workspace.id) ?? []).map((session) => (
             <span key={`${session.source}:${session.id}`} data-testid={`sidebar-session-${session.id}`}>
@@ -212,6 +220,7 @@ export const useWorkspacesMock = {
       handleDeleteWorkspace: noopAsync,
       handleDeleteTerminal: noopAsync,
       handleRenameWorkspace: noopAsync,
+      handleRetryProvisioning: noopAsync,
       handleRenameTerminal: noopAsync,
       handleChatName: () => undefined,
       requestDiscovery: () => undefined,
