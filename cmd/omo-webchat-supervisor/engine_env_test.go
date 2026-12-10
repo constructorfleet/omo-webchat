@@ -75,3 +75,24 @@ func environmentValue(env []string, key string) (string, bool) {
 	}
 	return "", false
 }
+
+func Test_buildEngineEnv_sets_the_runtime_dir_and_podman_socket(t *testing.T) {
+	base := engineEnvSpec{Username: "omo-u-abcdefghij", Home: "/homes/omo-u-abcdefghij", Lookup: func(string) (string, bool) { return "", false }}
+	if _, ok := environmentValue(buildEngineEnv(base), "XDG_RUNTIME_DIR"); ok {
+		t.Fatal("XDG_RUNTIME_DIR set without a runtime dir")
+	}
+	withPodman := base
+	withPodman.RuntimeDir, withPodman.Podman = "/run/user/20001", true
+	env := buildEngineEnv(withPodman)
+	if got, _ := environmentValue(env, "XDG_RUNTIME_DIR"); got != "/run/user/20001" {
+		t.Fatalf("XDG_RUNTIME_DIR = %q", got)
+	}
+	if got, _ := environmentValue(env, "DOCKER_HOST"); got != "unix:///run/user/20001/podman/podman.sock" {
+		t.Fatalf("DOCKER_HOST = %q", got)
+	}
+	withoutPodman := withPodman
+	withoutPodman.Podman = false
+	if _, ok := environmentValue(buildEngineEnv(withoutPodman), "DOCKER_HOST"); ok {
+		t.Fatal("DOCKER_HOST set without podman")
+	}
+}

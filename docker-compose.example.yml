@@ -37,6 +37,12 @@ services:
       - /dev/shm:rw,noexec,nosuid,nodev,mode=0755
     security_opt:
       - no-new-privileges:true
+    # EXTRA_TOOLS=podman (rootless containers per user) needs instead:
+    # cap_add:
+    #   - SYS_ADMIN
+    # security_opt:
+    #   - systempaths=unconfined
+    # and no no-new-privileges. Read docs/multi-user.md first.
     healthcheck:
       test:
         - CMD

@@ -98,6 +98,9 @@ func (s *Server) ensureUser(ctx context.Context, a privproto.EnsureUserArgs) (an
 	if err := s.ensureHome(a.Username, a.UID, a.GID); err != nil {
 		return nil, err
 	}
+	if err := s.ensureSubIDs(ctx, a.Username, a.UID); err != nil {
+		return nil, err
+	}
 	return map[string]bool{"created": created}, nil
 }
 

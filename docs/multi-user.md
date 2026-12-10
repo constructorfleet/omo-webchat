@@ -18,7 +18,7 @@ sso-dev signs people in and keeps their identities apart, but every user shares 
 
 ## Deploy with the image
 
-When release-please cuts a release, `.github/workflows/release-please.yaml` publishes a multi-platform image (linux/amd64 and linux/arm64) to GitHub's container registry as `ghcr.io/<owner>/<repo>:latest` and `:<version>`. To build it yourself instead, run `docker compose -f docker-compose.example.yml build`. That builds `Dockerfile` and tags the result `omo-webchat:dev`. The build argument `OMO_VERSION` picks the omo release installed in the image. `EXTRA_TOOLS` adds large optional CLIs: a space-separated list where `gcloud` installs the Google Cloud CLI and `aws` installs AWS CLI v2, for example `docker compose -f docker-compose.example.yml build --build-arg EXTRA_TOOLS="gcloud aws"`. It is empty by default, and the published image leaves both out. See [Tools, SSH keys and Git access](#tools-ssh-keys-and-git-access) for what every image ships.
+When release-please cuts a release, `.github/workflows/release-please.yaml` publishes a multi-platform image (linux/amd64 and linux/arm64) to GitHub's container registry as `ghcr.io/<owner>/<repo>:latest` and `:<version>`. To build it yourself instead, run `docker compose -f docker-compose.example.yml build`. That builds `Dockerfile` and tags the result `omo-webchat:dev`. The build argument `OMO_VERSION` picks the omo release installed in the image. `EXTRA_TOOLS` adds large optional tools: a space-separated list where `gcloud` installs the Google Cloud CLI, `aws` installs AWS CLI v2, `podman` adds rootless containers (see [Containers inside the image](#containers-inside-the-image)) and `display` adds a virtual X display with video capture (see [Virtual display and video capture](#virtual-display-and-video-capture)), for example `docker compose -f docker-compose.example.yml build --build-arg EXTRA_TOOLS="gcloud aws"`. It is empty by default, and the published image leaves both out. See [Tools, SSH keys and Git access](#tools-ssh-keys-and-git-access) for what every image ships.
 
 `docker-compose.example.yml` is the starting point. Copy it, then set at least these environment variables:
 
@@ -183,6 +183,40 @@ Every engine runs as its user's OS account with `HOME` set to that user's home o
 - **Skills and packages from Git.** A personal install accepts `https://`, `ssh://` and `git@host:path` URLs; an SSH URL clones as the user with their own keys, non-interactively. Team and global installs clone as the server, which has no user keys, so they stay HTTPS-only.
 - **Projects from Git.** The new-project wizard's **Clone from Git** option takes the same URL forms and clones the full history into the new project folder as the person who creates it, with their own keys and `~/.ssh/config`. The folder must be new or empty. The project stays in provisioning until the clone finishes (15 minutes at most), then the project's group ACL is applied to the cloned files. If the clone fails, the project shows git's error, and **Retry** clones again while the folder is still empty. Hooks and submodules are not run, and only HTTPS and SSH are allowed, as for skills.
 
+## Containers inside the image
+
+Build with `EXTRA_TOOLS=podman` to let agents run containers, for example for test suites that use Docker, `docker compose` or Testcontainers. Each user gets their own rootless Podman. Their images and containers live in their home (`~/.local/share/containers`) and run under that user's own range of subordinate IDs, so one user can't see or touch another user's containers.
+
+- **Commands.** `podman` and `docker` (a shim that runs Podman) work directly. `docker-compose` and Testcontainers need the Docker API socket: run `podman-socket` once in a chat and it starts the user's API service. Every engine already has `DOCKER_HOST` pointing at that socket. The service runs until the engine stops.
+- **Networking.** Containers share the outer container's network. Podman discards `-p` port mappings: a server in a container listens on its own port, reachable on `127.0.0.1` from the user's engine. Two users' containers can't bind the same port at once, and a container can reach anything the engine can, including the server's loopback ports.
+- **No resource limits.** Without systemd there is no cgroup delegation, so `--memory` and `--cpus` have no effect. Images count against the `/home/omo` volume.
+- **Subordinate IDs.** The supervisor gives each account the fixed range `uid × 65536` to `uid × 65536 + 65535` in `/etc/subuid` and `/etc/subgid`, so storage stays valid when the container is re-created. This needs `--uid-range` to stay below 65535 (the default 20000-59999 does). Docker's `userns-remap` mode doesn't leave room for these IDs and is unsupported.
+
+Rootless Podman needs to create user namespaces, which Docker's defaults forbid. Run the container with these extra settings (the commented block in `docker-compose.example.yml` has them):
+
+```yaml
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - systempaths=unconfined
+    # and remove no-new-privileges: newuidmap is setuid
+```
+
+`/etc/containers/containers.conf` in the image makes Podman work under Docker's default seccomp profile: host networking (the `pasta` sandbox is blocked), no session keyring (`keyctl` is blocked), no default sysctls (`/proc/sys` is read-only) and `chroot` instead of `pivot_root`.
+
+**What this costs.** These settings weaken the outer container. With `SYS_ADMIN` and `/proc` unmasked, the container's root user is close to root on the host. In this image the only root process is the supervisor. Engines still run as unprivileged users, but every user can now create user namespaces, which exposes much more of the kernel to them. Only enable this when you trust your users about as much as you trust a shell account on the host, or run the container in a VM.
+
+## Virtual display and video capture
+
+Build with `EXTRA_TOOLS=display` for a virtual X display, `ffmpeg`, fonts and the libraries headed browsers need. Run any command on a private display with `with-display`:
+
+```sh
+with-display -- npx playwright test --headed
+with-display --size 1280x720 --record ~/videos/run.mp4 -- npx playwright test --headed
+```
+
+Each run starts its own Xvfb on a free display number, protected by a random auth cookie kept in the user's `~/.tmp`, and removes it afterwards. `--record` captures the whole screen with `ffmpeg` (H.264, 15 fps by default, `--fps` changes it). Display builds make `/tmp` the usual sticky, world-writable directory (other builds keep it closed to users), because an unprivileged Xvfb writes its lock file and keymap there. Users can create files in `/tmp` but can't remove or rename each other's. Chromium needs `--disable-dev-shm-usage` because `/dev/shm` isn't writable either; Playwright and Puppeteer add it by default. The display tools need no extra container privileges.
+
 ## Threat model
 
 Read this before you invite people you don't fully trust.
@@ -207,7 +241,7 @@ The server sets no per-user or per-project disk limits. One person can fill thei
 
 ## Container privileges
 
-The container needs Docker's default capabilities. The supervisor runs as root to create users and groups, set ACLs and start each engine under its user's UID. Don't set `cap_drop: [ALL]`, which breaks account management. `no-new-privileges:true` is fine, and the example sets it.
+The container needs Docker's default capabilities. `EXTRA_TOOLS=podman` needs more; see [Containers inside the image](#containers-inside-the-image). The supervisor runs as root to create users and groups, set ACLs and start each engine under its user's UID. Don't set `cap_drop: [ALL]`, which breaks account management. `no-new-privileges:true` is fine, and the example sets it.
 
 The server process itself drops to the `webchat` user. It talks to the supervisor over a Unix socket owned by root and the server's group, and the supervisor checks the connecting process's UID before it reads anything. The example also mounts `/tmp`, `/var/tmp`, `/run/lock` and `/dev/shm` as `noexec` tmpfs.
 

@@ -1,0 +1,60 @@
+#!/bin/bash
+# Runs a command on a private Xvfb display, optionally recording it.
+# Usage: with-display [--size WxH] [--record out.mp4] [--fps N] -- command [args...]
+set -euo pipefail
+
+size=1920x1080
+record=
+fps=15
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --size) size=$2; shift 2 ;;
+    --record) record=$2; shift 2 ;;
+    --fps) fps=$2; shift 2 ;;
+    --) shift; break ;;
+    -h|--help) sed -n '2,3p' "$0" | sed 's/^# //'; exit 0 ;;
+    *) break ;;
+  esac
+done
+[ $# -gt 0 ] || { echo "with-display: no command given" >&2; exit 2; }
+case "$size" in *[!0-9x]*|x*|*x) echo "with-display: --size must be WxH" >&2; exit 2 ;; esac
+
+work=$(mktemp -d "${TMPDIR:-$HOME/.tmp}/with-display.XXXXXX")
+xvfb_pid=
+ffmpeg_pid=
+cleanup() {
+  [ -n "$ffmpeg_pid" ] && kill -INT "$ffmpeg_pid" 2>/dev/null && wait "$ffmpeg_pid" 2>/dev/null || true
+  [ -n "$xvfb_pid" ] && kill "$xvfb_pid" 2>/dev/null && wait "$xvfb_pid" 2>/dev/null || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# A FamilyWild cookie matches whichever display number Xvfb picks.
+export XAUTHORITY="$work/Xauthority"
+touch "$XAUTHORITY"
+xauth -q -f "$XAUTHORITY" add :0 . "$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+xauth -q -f "$XAUTHORITY" nlist | sed -e 's/^..../ffff/' | xauth -q -f "$XAUTHORITY" nmerge -
+
+# -displayfd picks a free display number.
+Xvfb -displayfd 3 -nolisten tcp -auth "$XAUTHORITY" -screen 0 "${size}x24" 3>"$work/display" 2>"$work/xvfb.log" &
+xvfb_pid=$!
+for _ in $(seq 100); do
+  [ -s "$work/display" ] && break
+  kill -0 "$xvfb_pid" 2>/dev/null || { cat "$work/xvfb.log" >&2; exit 1; }
+  sleep 0.05
+done
+[ -s "$work/display" ] || { echo "with-display: Xvfb did not start" >&2; exit 1; }
+export DISPLAY=":$(tr -d '\n' < "$work/display")"
+
+if [ -n "$record" ]; then
+  ffmpeg -nostdin -loglevel error -y -f x11grab -framerate "$fps" -video_size "$size" -i "$DISPLAY" \
+    -c:v libx264 -preset ultrafast -pix_fmt yuv420p "$record" &
+  ffmpeg_pid=$!
+fi
+
+set +e
+"$@"
+status=$?
+set -e
+exit "$status"
