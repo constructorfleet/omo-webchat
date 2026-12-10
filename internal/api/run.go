@@ -27,6 +27,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/sendqueue"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
 	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
+	awstoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/aws"
 	giteatoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gitea"
 	githubtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/github"
 	glabtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/glab"
@@ -394,7 +395,9 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		omoConfigs = accountManager
 		tools = accountManager
 		toolAuth = accountManager
+		_, awsBinaryErr := os.Stat("/usr/local/libexec/aws")
 		toolRegistry, registryErr := toolauth.NewRegistry(
+			awstoolauth.New(accountManager, awsBinaryErr == nil),
 			githubtoolauth.New(accountManager),
 			giteatoolauth.New(accountManager),
 			glabtoolauth.New(ctx, accountManager),

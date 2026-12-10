@@ -15,6 +15,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/config"
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
 	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
+	awstoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/aws"
 	giteatoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gitea"
 	githubtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/github"
 	glabtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/glab"
@@ -30,6 +31,25 @@ type toolAuthControllerStub struct {
 	configured bool
 	err        error
 	gitea      []accounts.GiteaAuthAccount
+}
+
+func (s *toolAuthControllerStub) AWSAuthStatus(
+	context.Context,
+	string,
+) (accounts.AWSAuth, error) {
+	return accounts.AWSAuth{}, s.err
+}
+
+func (s *toolAuthControllerStub) SetAWSAPIAuth(
+	context.Context,
+	string,
+	accounts.AWSAPIAuthInput,
+) error {
+	return s.err
+}
+
+func (s *toolAuthControllerStub) DeleteAWSAuth(context.Context, string) error {
+	return s.err
 }
 
 func (s *toolAuthControllerStub) ListGiteaAuth(_ context.Context, userID string) ([]accounts.GiteaAuthAccount, error) {
@@ -114,7 +134,8 @@ func newToolAuthRouteServer(t *testing.T, cfg *config.Config, stub ToolAuthContr
 	t.Helper()
 	fixture := newAuthzFixture(t)
 	registry, err := toolauth.NewRegistry(
-		githubtoolauth.New(stub), giteatoolauth.New(stub), glabtoolauth.New(t.Context(), stub),
+		awstoolauth.New(stub, true), githubtoolauth.New(stub),
+		giteatoolauth.New(stub), glabtoolauth.New(t.Context(), stub),
 	)
 	if err != nil {
 		t.Fatal(err)

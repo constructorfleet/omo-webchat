@@ -11,6 +11,9 @@ import (
 )
 
 type ToolAuthController interface {
+	AWSAuthStatus(context.Context, string) (accounts.AWSAuth, error)
+	SetAWSAPIAuth(context.Context, string, accounts.AWSAPIAuthInput) error
+	DeleteAWSAuth(context.Context, string) error
 	ToolAuthStatus(context.Context, string, accounts.ToolAuthID) (accounts.ToolAuth, error)
 	SetToolAuth(context.Context, string, accounts.ToolAuthID, string) error
 	DeleteToolAuth(context.Context, string, accounts.ToolAuthID) error
