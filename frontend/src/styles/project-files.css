@@ -1,0 +1,277 @@
+.th-modal--media:has(.th-pfiles) {
+  width: min(96vw, 1400px);
+}
+
+.th-pfiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-3);
+  height: min(calc(var(--th-vh-unit, 1dvh) * 84), 900px);
+  min-height: 0;
+}
+
+.th-pfiles-header {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-3);
+  /* Clears the modal's absolute close button. */
+  padding-right: var(--th-space-11);
+}
+
+.th-pfiles-header h2 {
+  margin: 0;
+  font-size: var(--th-type-title-size);
+  line-height: var(--th-type-title-line);
+  letter-spacing: var(--th-type-title-tracking);
+  font-weight: var(--th-weight-announce);
+  overflow-wrap: anywhere;
+}
+
+.th-pfiles-badge {
+  flex: none;
+  padding: var(--th-space-0-5) var(--th-space-2);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-accent-bg);
+  color: var(--th-accent-ink);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-pfiles-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--th-border-strong);
+  border-radius: var(--th-radius-sm);
+}
+
+.th-pfiles-sidebar {
+  min-height: 0;
+  overflow: auto;
+  border-right: 1px solid var(--th-border-strong);
+  background: var(--th-surface);
+}
+
+.th-pfiles-tree {
+  padding: var(--th-space-1);
+}
+
+.th-pfiles-row {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-1);
+  min-height: 28px;
+  padding-top: var(--th-space-0-5);
+  padding-bottom: var(--th-space-0-5);
+  padding-right: var(--th-space-2);
+  border-radius: var(--th-radius-xs);
+  color: var(--th-text-dim);
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  letter-spacing: var(--th-type-secondary-tracking);
+  transition: background var(--th-dur-fast) var(--th-ease);
+}
+
+.th-pfiles-row:hover {
+  background: var(--th-hover);
+}
+
+.th-pfiles-row:focus-visible {
+  outline: 2px solid var(--th-ring);
+  outline-offset: -2px;
+}
+
+.th-pfiles-row--open {
+  background: var(--th-accent-select);
+  color: var(--th-text);
+}
+
+.th-pfiles-row > svg {
+  flex: none;
+  color: var(--th-muted);
+}
+
+.th-pfiles-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-pfiles-chevron {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--th-muted);
+  transition: transform var(--th-dur-fast) var(--th-ease);
+}
+
+.th-pfiles-chevron--open {
+  transform: rotate(90deg);
+}
+
+.th-pfiles-row > .th-pfiles-icon--image,
+.th-pfiles-viewer-head > .th-pfiles-icon--image {
+  color: var(--th-success);
+}
+
+.th-pfiles-row > .th-pfiles-icon--video,
+.th-pfiles-row > .th-pfiles-icon--audio,
+.th-pfiles-viewer-head > .th-pfiles-icon--video,
+.th-pfiles-viewer-head > .th-pfiles-icon--audio {
+  color: var(--th-warning);
+}
+
+.th-pfiles-row > .th-pfiles-icon--code,
+.th-pfiles-viewer-head > .th-pfiles-icon--code {
+  color: var(--th-accent);
+}
+
+.th-pfiles-status {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-height: 28px;
+  color: var(--th-muted);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+}
+
+.th-pfiles-status--error {
+  color: var(--th-error);
+}
+
+.th-pfiles-viewer {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.th-pfiles-viewer-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-height: var(--th-space-12);
+  padding: var(--th-space-1) var(--th-space-3);
+  border-bottom: 1px solid var(--th-border-strong);
+}
+
+.th-pfiles-viewer-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-pfiles-dirty {
+  margin-left: var(--th-space-1);
+  color: var(--th-accent);
+}
+
+.th-pfiles-viewer-meta {
+  flex: none;
+  color: var(--th-muted);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+}
+
+.th-pfiles-viewer-actions {
+  display: flex;
+  gap: var(--th-space-2);
+  margin-left: auto;
+}
+
+.th-pfiles-editor {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.th-pfiles-empty {
+  margin: auto;
+  padding: var(--th-space-6);
+  color: var(--th-muted);
+  text-align: center;
+}
+
+.th-pfiles-notice {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--th-space-3);
+  padding: var(--th-space-6);
+  color: var(--th-muted);
+  text-align: center;
+}
+
+.th-pfiles-notice p {
+  margin: 0;
+}
+
+.th-pfiles-media {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--th-space-4);
+  overflow: auto;
+}
+
+/* Checkerboard shows image transparency. */
+.th-pfiles-media--image {
+  background-color: var(--th-surface);
+  background-image:
+    linear-gradient(45deg, var(--th-hover) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--th-hover) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--th-hover) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--th-hover) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+.th-pfiles-media img,
+.th-pfiles-media video {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.th-pfiles-media audio {
+  width: min(100%, 480px);
+}
+
+@media (max-width: 768px) {
+  .th-pfiles-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(120px, 35%) minmax(0, 1fr);
+  }
+
+  .th-pfiles-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--th-border-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .th-pfiles-chevron {
+    transition: none;
+  }
+}

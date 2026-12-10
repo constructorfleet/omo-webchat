@@ -421,6 +421,59 @@
   position: relative;
 }
 
+/* An open popup keeps its row actions painted after hover leaves. */
+.th-tree-actions:has(.th-tree-overflow) {
+  display: inline-flex;
+}
+
+/* aria-disabled, not disabled: the blocked reason stays in a reachable tooltip. */
+.th-tree-actions .th-btn-icon[aria-disabled="true"],
+.th-tree-overflow-item[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.th-tree-actions .th-btn-icon[aria-disabled="true"]:hover,
+.th-tree-overflow-item[aria-disabled="true"]:hover {
+  background: transparent;
+  color: inherit;
+}
+
+.th-project-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--th-space-4);
+  height: var(--th-space-4);
+  color: var(--th-muted);
+}
+
+.th-project-status--failed {
+  color: var(--th-error);
+}
+
+.th-project-status-spinner {
+  box-sizing: border-box;
+  width: calc(var(--th-space-2) + var(--th-space-0-5));
+  height: calc(var(--th-space-2) + var(--th-space-0-5));
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .th-project-status-spinner {
+    animation: th-project-status-spin calc(var(--th-dur) * 4) linear infinite;
+  }
+}
+
+@keyframes th-project-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .th-tree-overflow {
   position: absolute;
   top: calc(100% + var(--th-space-1));

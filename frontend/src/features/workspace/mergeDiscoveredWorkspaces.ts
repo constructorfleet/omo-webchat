@@ -36,6 +36,18 @@ function mergeChatOwner(current: Terminal, incoming: Terminal): Terminal {
   };
 }
 
+/** Copies server-owned provisioning fields, dropping ones the server omitted. */
+export function withProvisioning(current: Workspace, incoming: Pick<Workspace, "status" | "provisioningError">): Workspace {
+  const updated = { ...current };
+  delete updated.status;
+  delete updated.provisioningError;
+  return {
+    ...updated,
+    ...(incoming.status !== undefined ? { status: incoming.status } : {}),
+    ...(incoming.provisioningError !== undefined ? { provisioningError: incoming.provisioningError } : {}),
+  };
+}
+
 /** Add new chat rows while refreshing server-owned ownership metadata. */
 export function mergeDiscoveredWorkspaces(
   current: readonly Workspace[],
@@ -70,16 +82,19 @@ export function mergeDiscoveredWorkspaces(
     const missingChats = incoming.chats.filter((chat) => !knownChatIds.has(chat.id));
     const participantsChanged = incoming.participants !== undefined
       && !sameParticipants(existing.participants, incoming.participants);
-    if (missingChats.length === 0 && !participantsChanged && !chatMetadataChanged) continue;
+    const statusChanged = incoming.status !== existing.status
+      || incoming.provisioningError !== existing.provisioningError;
+    if (missingChats.length === 0 && !participantsChanged && !chatMetadataChanged && !statusChanged) continue;
 
     const index = next.findIndex((workspace) => workspace.id === existing.id);
-    next[index] = {
+    const merged: Workspace = {
       ...existing,
       ...(participantsChanged ? { participants: incoming.participants } : {}),
       chats: [...refreshedChats, ...missingChats],
     };
+    next[index] = statusChanged ? withProvisioning(merged, incoming) : merged;
     if (missingChats.length > 0) chatGrew.push(existing.id);
-    if (participantsChanged || chatMetadataChanged) metadataChanged.push(existing.id);
+    if (participantsChanged || chatMetadataChanged || statusChanged) metadataChanged.push(existing.id);
   }
 
   return { workspaces: next, newlyExpanded, chatGrew, metadataChanged };

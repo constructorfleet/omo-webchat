@@ -6,12 +6,15 @@ import type { Translate } from "../../i18n";
 import { ApiError } from "../../lib/api";
 import type { LayoutApi } from "../split/useLayout";
 import { deleteTerminal, renameTerminal } from "../terminal/terminal";
-import { deleteWorkspace, listWorkspaceSessions, listWorkspaces, mergeWorkspaceSessions, renameWorkspace, takeOverChat, touchWorkspaceSession } from "./workspace";
+import { deleteWorkspace, listWorkspaceSessions, listWorkspaces, mergeWorkspaceSessions, projectStatus, renameWorkspace, retryProjectProvisioning, takeOverChat, touchWorkspaceSession } from "./workspace";
 import type { ChatSessionRef, Terminal, Workspace, WorkspaceParticipant, WorkspaceRole, WorkspaceSession } from "./workspace";
 import type { ConfirmOptions } from "../../components/ConfirmDialog";
-import { mergeDiscoveredWorkspaces } from "./mergeDiscoveredWorkspaces";
+import { mergeDiscoveredWorkspaces, withProvisioning } from "./mergeDiscoveredWorkspaces";
 
 type Notify = (msg: string, kind?: ToastKind) => void;
+
+/** Catalog poll cadence while any project is provisioning. */
+export const PROVISIONING_POLL_MS = 2_000;
 
 /** The two shapes a catalog request takes through the single-flight gate:
  * `load` replaces the whole list (canonical), `merge` adds discovered rows. */
@@ -32,7 +35,8 @@ export interface UseWorkspacesOptions {
   /** Arms event-driven discovery. The hook itself cannot know authentication
    * state; App passes `authed === true` so an unauthenticated mount never
    * fetches. While enabled the hook adds the tab-visibility fallback and
-   * honours `requestDiscovery`; it owns no periodic discovery timer. */
+   * honours `requestDiscovery`. Its only periodic discovery runs while a
+   * project is provisioning. */
   readonly discoveryEnabled?: boolean;
 }
 
@@ -87,6 +91,7 @@ export interface UseWorkspacesResult {
   readonly handleDeleteTerminal: (ws: Workspace, tm: Terminal) => Promise<void>;
   readonly handleTakeoverChat: (ws: Workspace, tm: Terminal, owner: WorkspaceParticipant) => Promise<void>;
   readonly handleRenameWorkspace: (ws: Workspace, name: string) => Promise<void>;
+  readonly handleRetryProvisioning: (ws: Workspace) => Promise<void>;
   readonly handleRenameTerminal: (ws: Workspace, tm: Terminal, name: string) => Promise<void>;
   readonly handleChatName: (wsId: string, chatId: string, name: string) => void;
 }
@@ -670,6 +675,14 @@ export function useWorkspaces({ notify, t, layout, confirm, discoveryEnabled = f
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [discoveryEnabled, requestDiscovery]);
 
+  // Provisioning has no live frame; poll the catalog until it settles.
+  const anyProvisioning = workspaces.some((workspace) => projectStatus(workspace) === "provisioning");
+  useEffect(() => {
+    if (!discoveryEnabled || !anyProvisioning) return;
+    const timer = window.setInterval(requestDiscovery, PROVISIONING_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [anyProvisioning, discoveryEnabled, requestDiscovery]);
+
   // Discovery lives exactly as long as discoveryEnabled: disabling (logout)
   // drops the coalesced rerun and any pending retry, and an in-flight response
   // that lands afterwards finds the gate closed.
@@ -1010,6 +1023,16 @@ export function useWorkspaces({ notify, t, layout, confirm, discoveryEnabled = f
     notify(t("toast.workspaceRenamed"), "success");
   };
 
+  const handleRetryProvisioning = async (ws: Workspace): Promise<void> => {
+    try {
+      const updated = await retryProjectProvisioning(ws.id);
+      setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? withProvisioning(w, updated) : w)));
+      requestDiscovery();
+    } catch {
+      notify(t("toast.projectRetryFailed"), "error");
+    }
+  };
+
   const handleRenameTerminal = async (ws: Workspace, tm: Terminal, name: string): Promise<void> => {
     const updated = await renameTerminal(ws.id, tm.id, name);
     setWorkspaces((prev) =>
@@ -1059,6 +1082,7 @@ export function useWorkspaces({ notify, t, layout, confirm, discoveryEnabled = f
     handleDeleteTerminal,
     handleTakeoverChat,
     handleRenameWorkspace,
+    handleRetryProvisioning,
     handleRenameTerminal,
     handleChatName,
     requestDiscovery,

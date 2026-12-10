@@ -169,16 +169,16 @@ describe("SessionTree workspace overflow disclosure", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("keeps the five actions in natural Tab order after the trigger", () => {
+  it("keeps the primary actions first, then the rest, in natural Tab order after the trigger", () => {
     act(() => triggerOf("ws-1").click());
     const popup = popupOf("ws-1")!;
     const buttons = actionButtons(popup);
     expect(buttons.map((button) => button.textContent)).toEqual([
-      "sidebar.ws.rename",
       "sidebar.ws.addTerminal",
-      "sidebar.ws.delete",
       "sidebar.ws.share",
+      "sidebar.ws.rename",
       "omoConfig.projectMenu",
+      "sidebar.ws.delete",
     ]);
 
     // DOM order is Tab order: trigger, then the actions, then the next
@@ -325,7 +325,7 @@ describe("SessionTree workspace overflow disclosure", () => {
   it("returns focus after an empty rename commit", () => {
     const trigger = triggerOf("ws-1");
     act(() => trigger.click());
-    act(() => actionButtons(popupOf("ws-1")!)[0]?.click());
+    act(() => actionButtons(popupOf("ws-1")!).find((button) => button.textContent === "sidebar.ws.rename")?.click());
     const input = container.querySelector<HTMLInputElement>(".th-tree-rename")!;
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "");
@@ -339,7 +339,7 @@ describe("SessionTree workspace overflow disclosure", () => {
 
   it("uses the composer fallback when the rename trigger becomes hidden", () => {
     act(() => triggerOf("ws-2").click());
-    act(() => actionButtons(popupOf("ws-2")!)[0]?.click());
+    act(() => actionButtons(popupOf("ws-2")!).find((button) => button.textContent === "sidebar.ws.rename")?.click());
     const input = container.querySelector<HTMLInputElement>(".th-tree-rename")!;
     const composer = container.querySelector<HTMLTextAreaElement>(".th-pane--focused .th-chat-input textarea");
     container.querySelector<HTMLElement>(".th-sidebar")?.setAttribute("inert", "");
@@ -387,7 +387,7 @@ describe("SessionTree workspace overflow disclosure", () => {
     const trigger = triggerOf("ws-2");
     const composer = container.querySelector<HTMLTextAreaElement>(".th-pane--focused .th-chat-input textarea");
     act(() => trigger.click());
-    act(() => actionButtons(popupOf("ws-2")!)[1]?.click());
+    act(() => actionButtons(popupOf("ws-2")!).find((button) => button.textContent === "sidebar.ws.addTerminal")?.click());
     const sidebar = container.querySelector<HTMLElement>(".th-sidebar")!;
     sidebar.setAttribute("inert", "");
     sidebar.style.display = "none";
