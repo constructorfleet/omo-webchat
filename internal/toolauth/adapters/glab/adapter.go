@@ -27,7 +27,7 @@ type Adapter struct {
 func New(ctx context.Context, controller Controller) *Adapter {
 	return &Adapter{
 		context: ctx, controller: controller,
-		client: &http.Client{Timeout: 15 * time.Second},
+		client: newOAuthClient(),
 		now:    time.Now, after: time.After,
 	}
 }
