@@ -8,11 +8,13 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/accounts"
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
 	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth/awssso"
 )
 
 type ToolAuthController interface {
 	AWSAuthStatus(context.Context, string) (accounts.AWSAuth, error)
 	SetAWSAPIAuth(context.Context, string, accounts.AWSAPIAuthInput) error
+	SetAWSSSOAuth(context.Context, string, awssso.State) error
 	DeleteAWSAuth(context.Context, string) error
 	ToolAuthStatus(context.Context, string, accounts.ToolAuthID) (accounts.ToolAuth, error)
 	SetToolAuth(context.Context, string, accounts.ToolAuthID, string) error

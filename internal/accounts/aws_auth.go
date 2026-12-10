@@ -2,13 +2,12 @@ package accounts
 
 import (
 	"context"
-	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
-	"regexp"
-	"strings"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth/awssso"
 )
 
 const (
@@ -16,11 +15,7 @@ const (
 	awsCredentialsFile = "aws.credentials"
 	awsMethodFile      = "aws.method"
 	awsProfileFile     = "aws.profile"
-)
-
-var (
-	awsProfilePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
-	awsRegionPattern  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$`)
+	awsSSOFile         = "aws.sso.json"
 )
 
 type AWSAuth struct {
@@ -45,7 +40,7 @@ func (m *Manager) AWSAuthStatus(ctx context.Context, userID string) (AWSAuth, er
 	if err != nil {
 		return AWSAuth{}, err
 	}
-	required := []string{awsConfigFile, awsCredentialsFile, awsMethodFile, awsProfileFile}
+	required := []string{awsConfigFile, awsMethodFile, awsProfileFile}
 	for _, name := range required {
 		if !toolAuthEntryExists(directory.entries, name) {
 			return AWSAuth{}, nil
@@ -54,6 +49,18 @@ func (m *Manager) AWSAuthStatus(ctx context.Context, userID string) (AWSAuth, er
 	method, err := m.readToolAuthFile(ctx, directory, awsMethodFile, 64)
 	if err != nil {
 		return AWSAuth{}, fmt.Errorf("read AWS authentication method: %w", err)
+	}
+	switch method {
+	case "api-credentials":
+		if !toolAuthEntryExists(directory.entries, awsCredentialsFile) {
+			return AWSAuth{}, nil
+		}
+	case "sso":
+		if !toolAuthEntryExists(directory.entries, awsSSOFile) {
+			return AWSAuth{}, nil
+		}
+	default:
+		return AWSAuth{}, nil
 	}
 	profile, err := m.readToolAuthFile(ctx, directory, awsProfileFile, 64)
 	if err != nil {
@@ -65,7 +72,7 @@ func (m *Manager) AWSAuthStatus(ctx context.Context, userID string) (AWSAuth, er
 	}
 	return AWSAuth{
 		Method: method, Profile: profile, Region: awsConfigRegion(config),
-		Configured: method == "api-credentials" && awsProfilePattern.MatchString(profile),
+		Configured: awsProfilePattern.MatchString(profile),
 	}, nil
 }
 
@@ -91,7 +98,42 @@ func (m *Manager) SetAWSAPIAuth(
 		configSection = "profile " + input.Profile
 	}
 	config := fmt.Sprintf("[%s]\nregion = %s\n", configSection, input.Region)
-	return m.writeAWSAuth(ctx, userID, input.Profile, config, credentials)
+	return m.writeAWSAuth(ctx, userID, awsAuthFiles{
+		method: "api-credentials", profile: input.Profile,
+		config: config, credentials: credentials,
+	})
+}
+
+func (m *Manager) SetAWSSSOAuth(
+	ctx context.Context,
+	userID string,
+	state awssso.State,
+) error {
+	if !awsProfilePattern.MatchString(state.Profile) ||
+		!awsRegionPattern.MatchString(state.SSORegion) ||
+		!awsRegionPattern.MatchString(state.Region) ||
+		!awsAccountPattern.MatchString(state.AccountID) ||
+		!awsRolePattern.MatchString(state.RoleName) ||
+		!validAWSStartURL(state.StartURL) ||
+		state.ClientID == "" || state.ClientSecret == "" ||
+		state.AccessToken == "" || state.AccessTokenExpiresAt.IsZero() {
+		return ErrToolAuthInvalid
+	}
+	raw, err := json.Marshal(state)
+	if err != nil {
+		return fmt.Errorf("encode AWS SSO authentication: %w", err)
+	}
+	section := state.Profile
+	if state.Profile != "default" {
+		section = "profile " + state.Profile
+	}
+	config := fmt.Sprintf(
+		"[%s]\nregion = %s\ncredential_process = /usr/local/bin/omo-tool-auth-helper aws-sso\n",
+		section, state.Region,
+	)
+	return m.writeAWSAuth(ctx, userID, awsAuthFiles{
+		method: "sso", profile: state.Profile, config: config, ssoState: raw,
+	})
 }
 
 func (m *Manager) DeleteAWSAuth(ctx context.Context, userID string) error {
@@ -101,7 +143,9 @@ func (m *Manager) DeleteAWSAuth(ctx context.Context, userID string) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{awsConfigFile, awsCredentialsFile, awsMethodFile, awsProfileFile} {
+	for _, name := range []string{
+		awsConfigFile, awsCredentialsFile, awsMethodFile, awsProfileFile, awsSSOFile,
+	} {
 		if !toolAuthEntryExists(directory.entries, name) {
 			continue
 		}
@@ -113,57 +157,4 @@ func (m *Manager) DeleteAWSAuth(ctx context.Context, userID string) error {
 		}
 	}
 	return nil
-}
-
-func (m *Manager) writeAWSAuth(
-	ctx context.Context,
-	userID string,
-	profile string,
-	config string,
-	credentials string,
-) error {
-	m.toolAuthMu.Lock()
-	defer m.toolAuthMu.Unlock()
-	directory, err := m.toolAuthDirectory(ctx, userID, true)
-	if err != nil {
-		return err
-	}
-	files := []struct {
-		name, content string
-	}{
-		{awsCredentialsFile, credentials},
-		{awsConfigFile, config},
-		{awsProfileFile, profile + "\n"},
-		{awsMethodFile, "api-credentials\n"},
-	}
-	for _, file := range files {
-		if err := m.supervisor.WriteFileAs(ctx, privproto.WriteFileAsArgs{
-			Username:      directory.account.Username,
-			Path:          filepath.Join(directory.path, file.name),
-			ContentBase64: base64.StdEncoding.EncodeToString([]byte(file.content)),
-			Mode:          0o600,
-		}); err != nil {
-			return fmt.Errorf("write AWS authentication: %w", err)
-		}
-	}
-	return nil
-}
-
-func awsConfigRegion(config string) string {
-	for _, line := range strings.Split(config, "\n") {
-		key, value, found := strings.Cut(line, "=")
-		if found && strings.TrimSpace(key) == "region" {
-			return strings.TrimSpace(value)
-		}
-	}
-	return ""
-}
-
-func validSizedToolAuthCredential(credential string, maxBytes int) bool {
-	if credential == "" || len(credential) > maxBytes {
-		return false
-	}
-	return strings.IndexFunc(credential, func(character rune) bool {
-		return character < '!' || character > '~'
-	}) == -1
 }

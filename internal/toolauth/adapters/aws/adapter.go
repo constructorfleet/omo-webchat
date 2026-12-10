@@ -2,45 +2,85 @@ package aws
 
 import (
 	"context"
+	"net/http"
+	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/accounts"
 	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth/awssso"
 )
 
 type Controller interface {
 	AWSAuthStatus(context.Context, string) (accounts.AWSAuth, error)
 	SetAWSAPIAuth(context.Context, string, accounts.AWSAPIAuthInput) error
+	SetAWSSSOAuth(context.Context, string, awssso.State) error
 	DeleteAWSAuth(context.Context, string) error
 }
 
 type Adapter struct {
+	context    context.Context
 	controller Controller
 	available  bool
+	sso        *awssso.Client
+	now        func() time.Time
+	after      func(time.Duration) <-chan time.Time
 }
 
-func New(controller Controller, available bool) *Adapter {
-	return &Adapter{controller: controller, available: available}
+func New(ctx context.Context, controller Controller, available bool) *Adapter {
+	return &Adapter{
+		context: ctx, controller: controller, available: available,
+		sso: awssso.NewClient(&http.Client{Timeout: 15 * time.Second}),
+		now: time.Now, after: time.After,
+	}
 }
 
 func (adapter *Adapter) Descriptor() toolauth.ToolDescriptor {
 	return toolauth.ToolDescriptor{
 		ID: "aws", Binary: "/usr/local/bin/aws", Available: adapter.available,
-		Methods: []toolauth.MethodDescriptor{{
-			ID: "api-credentials", Interaction: toolauth.InteractionOneShot,
-			Fields: []toolauth.FieldSpec{
-				{
-					Name: "profile", Kind: toolauth.FieldText, Required: true,
-					MaxBytes: 64, Default: "default", Pattern: `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`,
-				},
-				{Name: "accessKeyId", Kind: toolauth.FieldSecret, Required: true, MaxBytes: 4 << 10},
-				{Name: "secretAccessKey", Kind: toolauth.FieldSecret, Required: true, MaxBytes: 4 << 10},
-				{Name: "sessionToken", Kind: toolauth.FieldSecret, MaxBytes: 16 << 10},
-				{
-					Name: "region", Kind: toolauth.FieldText, Required: true,
-					MaxBytes: 64, Pattern: `^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$`,
+		Methods: []toolauth.MethodDescriptor{
+			{
+				ID: "api-credentials", Interaction: toolauth.InteractionOneShot,
+				Fields: []toolauth.FieldSpec{
+					{
+						Name: "profile", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 64, Default: "default", Pattern: `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`,
+					},
+					{Name: "accessKeyId", Kind: toolauth.FieldSecret, Required: true, MaxBytes: 4 << 10},
+					{Name: "secretAccessKey", Kind: toolauth.FieldSecret, Required: true, MaxBytes: 4 << 10},
+					{Name: "sessionToken", Kind: toolauth.FieldSecret, MaxBytes: 16 << 10},
+					{
+						Name: "region", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 64, Pattern: `^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$`,
+					},
 				},
 			},
-		}},
+			{
+				ID: "sso-device", Interaction: toolauth.InteractionInteractive,
+				Fields: []toolauth.FieldSpec{
+					{
+						Name: "profile", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 64, Default: "default", Pattern: `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`,
+					},
+					{Name: "startUrl", Kind: toolauth.FieldURL, Required: true, MaxBytes: 2048},
+					{
+						Name: "ssoRegion", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 64, Pattern: `^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$`,
+					},
+					{
+						Name: "accountId", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 12, Pattern: `^[0-9]{12}$`,
+					},
+					{
+						Name: "roleName", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 64, Pattern: `^[A-Za-z0-9+=,.@_-]{1,64}$`,
+					},
+					{
+						Name: "region", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 64, Pattern: `^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$`,
+					},
+				},
+			},
+		},
 	}
 }
 
@@ -57,6 +97,18 @@ func (adapter *Adapter) Status(ctx context.Context, subject toolauth.Subject) (t
 		})
 	}
 	return state, nil
+}
+
+func (adapter *Adapter) Begin(
+	ctx context.Context,
+	subject toolauth.Subject,
+	method toolauth.MethodID,
+	fields toolauth.Fields,
+) (toolauth.Flow, error) {
+	if method != "sso-device" {
+		return nil, toolauth.ErrUnsupported
+	}
+	return adapter.beginSSO(ctx, subject, fields)
 }
 
 func (adapter *Adapter) Submit(
