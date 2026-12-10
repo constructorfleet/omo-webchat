@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -109,14 +110,14 @@ func Test_applyACL_recursive_pins_every_entry_and_skips_symlinks_and_rpc(t *test
 	os.WriteFile(filepath.Join(proj, "sub", "f"), nil, 0o644)
 	os.Symlink(fx.outside, filepath.Join(proj, "escape"))
 	fx.ok(t, privproto.OpApplyACL, aclArgs(proj, true, true))
-	commands := fx.runner.recorded()
-	want := map[uint64]string{inode(t, proj): "/proc/self/fd/3/.", inode(t, filepath.Join(proj, "sub")): "/proc/self/fd/3/.", inode(t, filepath.Join(proj, "sub", "f")): "/proc/self/fd/3"}
-	if len(commands) != len(want) {
-		t.Fatalf("commands = %d, want %d (symlink must be skipped)", len(commands), len(want))
+	want := map[uint64]string{inode(t, proj): "/.", inode(t, filepath.Join(proj, "sub")): "/.", inode(t, filepath.Join(proj, "sub", "f")): ""}
+	got := pinnedOperands(t, fx.runner.recorded())
+	if len(got) != len(want) {
+		t.Fatalf("pinned %d entries, want %d (symlink must be skipped)", len(got), len(want))
 	}
-	for _, cmd := range commands {
-		if cmd.FileStat == nil || want[cmd.FileStat.Ino] != cmd.Args[len(cmd.Args)-1] {
-			t.Fatalf("unexpected setfacl %q on inode %+v", cmd.Args, cmd.FileStat)
+	for ino, suffix := range want {
+		if got[ino] != suffix {
+			t.Fatalf("inode %d operand suffix = %q, want %q", ino, got[ino], suffix)
 		}
 	}
 
@@ -125,10 +126,48 @@ func Test_applyACL_recursive_pins_every_entry_and_skips_symlinks_and_rpc(t *test
 	os.MkdirAll(filepath.Join(home, ".omo", "agent", "sessions"), 0o700)
 	before := len(fx.runner.recorded())
 	fx.ok(t, privproto.OpApplyACL, aclArgs(filepath.Join(home, ".omo"), true, false))
-	for _, cmd := range fx.runner.recorded()[before:] {
-		if cmd.FileStat.Ino == inode(t, filepath.Join(home, ".omo", "agent", "rpc")) {
-			t.Fatal("recursive apply-acl touched the engine rpc directory")
+	if _, touched := pinnedOperands(t, fx.runner.recorded()[before:])[inode(t, filepath.Join(home, ".omo", "agent", "rpc"))]; touched {
+		t.Fatal("recursive apply-acl touched the engine rpc directory")
+	}
+}
+
+// pinnedOperands maps each inherited inode to its operand suffix after the
+// procfd alias, and fails unless operand i names fd 3+i.
+func pinnedOperands(t *testing.T, commands []recordedCommand) map[uint64]string {
+	t.Helper()
+	out := map[uint64]string{}
+	for _, cmd := range commands {
+		sep := slices.Index(cmd.Args, "--")
+		if sep < 0 || len(cmd.Args[sep+1:]) != len(cmd.FileStats) {
+			t.Fatalf("setfacl %q does not name one operand per descriptor (%d)", cmd.Args, len(cmd.FileStats))
 		}
+		for i, operand := range cmd.Args[sep+1:] {
+			alias := fmt.Sprintf("/proc/self/fd/%d", 3+i)
+			if !strings.HasPrefix(operand, alias) || cmd.FileStats[i] == nil {
+				t.Fatalf("operand %d = %q, want alias %s", i, operand, alias)
+			}
+			out[cmd.FileStats[i].Ino] = strings.TrimPrefix(operand, alias)
+		}
+	}
+	return out
+}
+
+func Test_applyACL_recursive_batches_setfacl_runs(t *testing.T) {
+	requireRoot(t)
+	fx := newFixture(t)
+	proj := filepath.Join(fx.root, "proj")
+	os.MkdirAll(proj, 0o755)
+	entries := 2*aclBatchSize + 5
+	for i := range entries {
+		os.WriteFile(filepath.Join(proj, fmt.Sprintf("f%03d", i)), nil, 0o644)
+	}
+	fx.ok(t, privproto.OpApplyACL, aclArgs(proj, true, true))
+	commands := fx.runner.recorded()
+	if want := 1 + 3; len(commands) != want {
+		t.Fatalf("setfacl ran %d times for %d files, want %d", len(commands), entries, want)
+	}
+	if got := len(pinnedOperands(t, commands)); got != entries+1 {
+		t.Fatalf("pinned %d inodes, want %d", got, entries+1)
 	}
 }
 
@@ -174,6 +213,33 @@ func Test_applyACL_real_setfacl_sets_access_and_default_acls(t *testing.T) {
 	fx.ok(t, privproto.OpApplyACL, aclArgs(proj, false, false))
 	if acl := getfacl(t, proj); strings.Contains(acl, "default:") {
 		t.Fatalf("default=false must leave no default ACL: %s", acl)
+	}
+}
+
+func Test_applyACL_real_setfacl_covers_every_entry_of_a_batched_tree(t *testing.T) {
+	requireSetfacl(t)
+	fx := newFixture(t)
+	fx.server.run = execRunner{}
+	proj := filepath.Join(fx.root, "proj")
+	var dirs, files []string
+	for d := range aclBatchSize + 3 {
+		dir := filepath.Join(proj, fmt.Sprintf("d%03d", d))
+		os.MkdirAll(dir, 0o755)
+		dirs = append(dirs, dir)
+		file := filepath.Join(dir, "f")
+		os.WriteFile(file, nil, 0o644)
+		files = append(files, file)
+	}
+	fx.ok(t, privproto.OpApplyACL, aclArgs(proj, true, true))
+	for _, dir := range dirs {
+		if acl := getfacl(t, dir); !strings.Contains(acl, "default:group:20001:rwx") {
+			t.Fatalf("%s ACL = %s", dir, acl)
+		}
+	}
+	for _, file := range files {
+		if acl := getfacl(t, file); !strings.Contains(acl, "group:20001:rwx") || strings.Contains(acl, "default:") {
+			t.Fatalf("%s ACL = %s", file, acl)
+		}
 	}
 }
 

@@ -86,15 +86,22 @@ type recordedCommand struct {
 	Path     string
 	Args     []string
 	FileStat *unix.Stat_t
+	// FileStats holds one entry per inherited descriptor, fd 3 first.
+	FileStats []*unix.Stat_t
 }
 
 func (r *recordingRunner) Run(ctx context.Context, c command) ([]byte, error) {
 	recorded := recordedCommand{Path: c.Path, Args: append([]string(nil), c.Args...)}
-	if c.File != nil {
+	for _, file := range c.Files {
 		var stat unix.Stat_t
-		if err := unix.Fstat(int(c.File.Fd()), &stat); err == nil {
-			recorded.FileStat = &stat
+		if err := unix.Fstat(int(file.Fd()), &stat); err != nil {
+			recorded.FileStats = append(recorded.FileStats, nil)
+			continue
 		}
+		recorded.FileStats = append(recorded.FileStats, &stat)
+	}
+	if len(recorded.FileStats) > 0 {
+		recorded.FileStat = recorded.FileStats[0]
 	}
 	r.mu.Lock()
 	r.commands = append(r.commands, recorded)

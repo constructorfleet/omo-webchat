@@ -25,7 +25,7 @@ func (m *Manager) applyResourceACL(ctx context.Context, request ResourceRequest)
 	if err != nil {
 		return err
 	}
-	if err := m.supervisor.ApplyACL(ctx, privproto.ApplyACLArgs{
+	if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
 		Path: root, Entries: entries, Default: true, Recursive: true,
 	}); err != nil {
 		return fmt.Errorf("apply resource ACL: %w", err)

@@ -13,12 +13,12 @@ import (
 	"time"
 )
 
-// command is one fixed-argv invocation; File, when set, becomes the child's
-// fd 3 and is the only descriptor the child inherits beyond stdio.
+// command is one fixed-argv invocation; Files become the child's fds 3, 4, ...
+// and are the only descriptors it inherits beyond stdio.
 type command struct {
-	Path string
-	Args []string
-	File *os.File
+	Path  string
+	Args  []string
+	Files []*os.File
 }
 
 // commandRunner executes commands; tests record instead of executing.
@@ -41,9 +41,7 @@ func (execRunner) Run(ctx context.Context, c command) ([]byte, error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = commandWaitDelay
-	if c.File != nil {
-		cmd.ExtraFiles = []*os.File{c.File}
-	}
+	cmd.ExtraFiles = c.Files
 	var output bytes.Buffer
 	cmd.Stdout = &limitedBuffer{buf: &output, limit: 64 << 10}
 	cmd.Stderr = cmd.Stdout
