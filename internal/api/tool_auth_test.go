@@ -17,6 +17,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
 	giteatoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gitea"
 	githubtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/github"
+	glabtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/glab"
 )
 
 type toolAuthCall struct {
@@ -54,6 +55,21 @@ func (s *toolAuthControllerStub) DeleteGiteaAuth(
 	return s.gitea, s.err
 }
 
+func (s *toolAuthControllerStub) GlabAuthStatus(_ context.Context, userID string) (accounts.GlabAuth, error) {
+	s.calls <- toolAuthCall{op: "glab-status", userID: userID}
+	return accounts.GlabAuth{}, s.err
+}
+
+func (s *toolAuthControllerStub) SetGlabAuth(_ context.Context, userID string, host string, token string) error {
+	s.calls <- toolAuthCall{op: "glab-set", userID: userID, host: host, credential: token}
+	return s.err
+}
+
+func (s *toolAuthControllerStub) DeleteGlabAuth(_ context.Context, userID string) error {
+	s.calls <- toolAuthCall{op: "glab-delete", userID: userID}
+	return s.err
+}
+
 func (s *toolAuthControllerStub) ToolAuthStatus(
 	_ context.Context,
 	userID string,
@@ -87,7 +103,9 @@ func (s *toolAuthControllerStub) DeleteToolAuth(
 func newToolAuthRouteServer(t *testing.T, cfg *config.Config, stub ToolAuthController) authzFixture {
 	t.Helper()
 	fixture := newAuthzFixture(t)
-	registry, err := toolauth.NewRegistry(githubtoolauth.New(stub), giteatoolauth.New(stub))
+	registry, err := toolauth.NewRegistry(
+		githubtoolauth.New(stub), giteatoolauth.New(stub), glabtoolauth.New(stub),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +192,7 @@ func TestToolAuthCatalogListsRegisteredAdaptersAndCurrentState(t *testing.T) {
 	}
 	body := response.Body.String()
 	for _, marker := range []string{
-		`"id":"github"`, `"id":"gitea"`, `"interaction":"one-shot"`,
+		`"id":"github"`, `"id":"gitea"`, `"id":"glab"`, `"interaction":"one-shot"`,
 		`"key":"default"`, `"host":"https://gitea.example.com"`,
 	} {
 		if !strings.Contains(body, marker) {

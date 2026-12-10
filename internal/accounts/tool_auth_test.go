@@ -161,3 +161,58 @@ func TestGiteaSSHAuthRejectsMissingManagedKey(t *testing.T) {
 		t.Fatalf("missing key error = %v, want SSH key missing", err)
 	}
 }
+
+func TestGlabAuthStoresHostAndTokenSeparatelyAndReturnsOnlyHost(t *testing.T) {
+	manager, home, account := newSSHKeyFixture(t)
+	const token = "glpat-private-marker-0123456789"
+	if err := manager.SetGlabAuth(
+		context.Background(), account.userID, "https://GitLab.Example.com", token,
+	); err != nil {
+		t.Fatal(err)
+	}
+	status, err := manager.GlabAuthStatus(context.Background(), account.userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Configured || status.Host != "gitlab.example.com" {
+		t.Fatalf("GitLab status = %+v", status)
+	}
+	encoded, err := json.Marshal(status)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), token) {
+		t.Fatal("GitLab status exposed token")
+	}
+	dir := path.Join(account.home, ".config", "omo-webchat", "tool-auth")
+	if got := string(home.file(t, path.Join(dir, glabHostFile), 0o600)); got != "gitlab.example.com\n" {
+		t.Fatalf("GitLab host file = %q", got)
+	}
+	if got := string(home.file(t, path.Join(dir, glabTokenFile), 0o600)); got != token+"\n" {
+		t.Fatalf("GitLab token file = %q", got)
+	}
+	if err := manager.DeleteGlabAuth(context.Background(), account.userID); err != nil {
+		t.Fatal(err)
+	}
+	if home.exists(path.Join(dir, glabHostFile)) || home.exists(path.Join(dir, glabTokenFile)) {
+		t.Fatal("GitLab authentication remains after deletion")
+	}
+}
+
+func TestGlabAuthRejectsHostPathsAndInvalidTokens(t *testing.T) {
+	manager, _, account := newSSHKeyFixture(t)
+	for _, input := range []struct {
+		host  string
+		token string
+	}{
+		{host: "https://gitlab.example.com/group", token: "glpat-valid"},
+		{host: "http://gitlab.example.com", token: "glpat-valid"},
+		{host: "https://gitlab.example.com", token: "token with space"},
+	} {
+		if err := manager.SetGlabAuth(
+			context.Background(), account.userID, input.host, input.token,
+		); !errors.Is(err, ErrToolAuthInvalid) {
+			t.Errorf("SetGlabAuth(%q) error = %v, want invalid", input.host, err)
+		}
+	}
+}
