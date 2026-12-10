@@ -49,6 +49,14 @@ func (s *toolAuthControllerStub) SetAWSAPIAuth(
 	return s.err
 }
 
+func (s *toolAuthControllerStub) SetAWSRolesAnywhereAuth(
+	context.Context,
+	string,
+	accounts.AWSRolesAnywhereInput,
+) error {
+	return s.err
+}
+
 func (s *toolAuthControllerStub) SetAWSSSOAuth(
 	context.Context,
 	string,

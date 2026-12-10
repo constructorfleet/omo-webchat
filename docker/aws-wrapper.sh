@@ -7,6 +7,8 @@ method_file="$credential_dir/aws.method"
 profile_file="$credential_dir/aws.profile"
 credentials_file="$credential_dir/aws.credentials"
 config_file="$credential_dir/aws.config"
+roles_certificate_file="$credential_dir/aws.roles-certificate.pem"
+roles_key_file="$credential_dir/aws.roles-private-key.pem"
 sso_file="$credential_dir/aws.sso.json"
 
 if [ -n "${HOME:-}" ] &&
@@ -15,24 +17,30 @@ if [ -n "${HOME:-}" ] &&
 	[ -r "$config_file" ]; then
 	managed_method="$(head -n 1 "$method_file")"
 	managed_profile="$(head -n 1 "$profile_file")"
-	if [ -n "$managed_profile" ]; then
+	managed_ready=false
+	case "$managed_method" in
+		api-credentials)
+			[ -r "$credentials_file" ] && managed_ready=true
+			;;
+		sso)
+			[ -r "$sso_file" ] && managed_ready=true
+			;;
+		roles-anywhere)
+			[ -r "$roles_certificate_file" ] &&
+				[ -r "$roles_key_file" ] &&
+				managed_ready=true
+			;;
+	esac
+	if [ "$managed_ready" = true ] && [ -n "$managed_profile" ]; then
 		unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
+		unset AWS_SHARED_CREDENTIALS_FILE
 		AWS_CONFIG_FILE="$config_file"
 		AWS_PROFILE="$managed_profile"
 		export AWS_CONFIG_FILE AWS_PROFILE
-		case "$managed_method" in
-			api-credentials)
-				if [ -r "$credentials_file" ]; then
-					AWS_SHARED_CREDENTIALS_FILE="$credentials_file"
-					export AWS_SHARED_CREDENTIALS_FILE
-				fi
-				;;
-			sso)
-				if [ -r "$sso_file" ]; then
-					unset AWS_SHARED_CREDENTIALS_FILE
-				fi
-				;;
-		esac
+		if [ "$managed_method" = "api-credentials" ]; then
+			AWS_SHARED_CREDENTIALS_FILE="$credentials_file"
+			export AWS_SHARED_CREDENTIALS_FILE
+		fi
 	fi
 fi
 

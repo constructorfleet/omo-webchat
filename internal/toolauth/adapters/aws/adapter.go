@@ -3,6 +3,7 @@ package aws
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/accounts"
@@ -13,6 +14,7 @@ import (
 type Controller interface {
 	AWSAuthStatus(context.Context, string) (accounts.AWSAuth, error)
 	SetAWSAPIAuth(context.Context, string, accounts.AWSAPIAuthInput) error
+	SetAWSRolesAnywhereAuth(context.Context, string, accounts.AWSRolesAnywhereInput) error
 	SetAWSSSOAuth(context.Context, string, awssso.State) error
 	DeleteAWSAuth(context.Context, string) error
 }
@@ -80,6 +82,43 @@ func (adapter *Adapter) Descriptor() toolauth.ToolDescriptor {
 					},
 				},
 			},
+			{
+				ID: "roles-anywhere", Interaction: toolauth.InteractionOneShot,
+				Fields: []toolauth.FieldSpec{
+					{
+						Name: "profile", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 64, Default: "default", Pattern: `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`,
+					},
+					{
+						Name: "region", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 64, Pattern: `^[a-z0-9][a-z0-9-]{0,62}[a-z0-9]$`,
+					},
+					{
+						Name: "certificate", Kind: toolauth.FieldSecretMultiline,
+						Required: true, MaxBytes: 64 << 10,
+					},
+					{
+						Name: "privateKey", Kind: toolauth.FieldSecretMultiline,
+						Required: true, MaxBytes: 64 << 10,
+					},
+					{
+						Name: "trustAnchorArn", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 256, Pattern: `^arn:(aws|aws-us-gov|aws-cn):rolesanywhere:[a-z0-9-]+:[0-9]{12}:trust-anchor/[A-Za-z0-9-]+$`,
+					},
+					{
+						Name: "rolesProfileArn", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 256, Pattern: `^arn:(aws|aws-us-gov|aws-cn):rolesanywhere:[a-z0-9-]+:[0-9]{12}:profile/[A-Za-z0-9-]+$`,
+					},
+					{
+						Name: "roleArn", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 2048, Pattern: `^arn:(aws|aws-us-gov|aws-cn):iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+$`,
+					},
+					{
+						Name: "sessionDuration", Kind: toolauth.FieldText, Required: true,
+						MaxBytes: 5, Default: "3600", Pattern: `^[0-9]{3,5}$`,
+					},
+				},
+			},
 		},
 	}
 }
@@ -117,19 +156,54 @@ func (adapter *Adapter) Submit(
 	method toolauth.MethodID,
 	fields toolauth.Fields,
 ) (toolauth.State, error) {
-	if method != "api-credentials" {
+	switch method {
+	case "api-credentials":
+		if err := adapter.submitAPI(ctx, subject, fields); err != nil {
+			return toolauth.State{}, err
+		}
+	case "roles-anywhere":
+		if err := adapter.submitRolesAnywhere(ctx, subject, fields); err != nil {
+			return toolauth.State{}, err
+		}
+	default:
 		return toolauth.State{}, toolauth.ErrUnsupported
 	}
-	if err := adapter.controller.SetAWSAPIAuth(
+	return adapter.Status(ctx, subject)
+}
+
+func (adapter *Adapter) submitAPI(
+	ctx context.Context,
+	subject toolauth.Subject,
+	fields toolauth.Fields,
+) error {
+	return adapter.controller.SetAWSAPIAuth(
 		ctx, subject.UserID, accounts.AWSAPIAuthInput{
 			Profile: fields["profile"].Reveal(), AccessKeyID: fields["accessKeyId"].Reveal(),
 			SecretAccessKey: fields["secretAccessKey"].Reveal(),
 			SessionToken:    fields["sessionToken"].Reveal(), Region: fields["region"].Reveal(),
 		},
-	); err != nil {
-		return toolauth.State{}, err
+	)
+}
+
+func (adapter *Adapter) submitRolesAnywhere(
+	ctx context.Context,
+	subject toolauth.Subject,
+	fields toolauth.Fields,
+) error {
+	duration, err := strconv.Atoi(fields["sessionDuration"].Reveal())
+	if err != nil {
+		return toolauth.ErrInvalid
 	}
-	return adapter.Status(ctx, subject)
+	return adapter.controller.SetAWSRolesAnywhereAuth(
+		ctx, subject.UserID, accounts.AWSRolesAnywhereInput{
+			Profile: fields["profile"].Reveal(), Region: fields["region"].Reveal(),
+			CertificatePEM:  fields["certificate"].Reveal(),
+			PrivateKeyPEM:   fields["privateKey"].Reveal(),
+			TrustAnchorARN:  fields["trustAnchorArn"].Reveal(),
+			RolesProfileARN: fields["rolesProfileArn"].Reveal(),
+			RoleARN:         fields["roleArn"].Reveal(), SessionDuration: duration,
+		},
+	)
 }
 
 func (adapter *Adapter) Remove(

@@ -15,6 +15,8 @@ const (
 	awsCredentialsFile = "aws.credentials"
 	awsMethodFile      = "aws.method"
 	awsProfileFile     = "aws.profile"
+	awsRolesCertFile   = "aws.roles-certificate.pem"
+	awsRolesKeyFile    = "aws.roles-private-key.pem"
 	awsSSOFile         = "aws.sso.json"
 )
 
@@ -31,6 +33,17 @@ type AWSAPIAuthInput struct {
 	SecretAccessKey string
 	SessionToken    string
 	Region          string
+}
+
+type AWSRolesAnywhereInput struct {
+	Profile         string
+	Region          string
+	CertificatePEM  string
+	PrivateKeyPEM   string
+	TrustAnchorARN  string
+	RolesProfileARN string
+	RoleARN         string
+	SessionDuration int
 }
 
 func (m *Manager) AWSAuthStatus(ctx context.Context, userID string) (AWSAuth, error) {
@@ -57,6 +70,11 @@ func (m *Manager) AWSAuthStatus(ctx context.Context, userID string) (AWSAuth, er
 		}
 	case "sso":
 		if !toolAuthEntryExists(directory.entries, awsSSOFile) {
+			return AWSAuth{}, nil
+		}
+	case "roles-anywhere":
+		if !toolAuthEntryExists(directory.entries, awsRolesCertFile) ||
+			!toolAuthEntryExists(directory.entries, awsRolesKeyFile) {
 			return AWSAuth{}, nil
 		}
 	default:
@@ -136,6 +154,41 @@ func (m *Manager) SetAWSSSOAuth(
 	})
 }
 
+func (m *Manager) SetAWSRolesAnywhereAuth(
+	ctx context.Context,
+	userID string,
+	input AWSRolesAnywhereInput,
+) error {
+	if err := validateAWSRolesAnywhere(input); err != nil {
+		return err
+	}
+	account, err := m.provisionedAccount(userID)
+	if err != nil {
+		return err
+	}
+	section := input.Profile
+	if input.Profile != "default" {
+		section = "profile " + input.Profile
+	}
+	directory := filepath.Join(account.Home, ".config", "omo-webchat", "tool-auth")
+	command := fmt.Sprintf(
+		"/usr/local/libexec/aws_signing_helper credential-process"+
+			" --certificate %s --private-key %s --trust-anchor-arn %s"+
+			" --profile-arn %s --role-arn %s --region %s --session-duration %d",
+		filepath.Join(directory, awsRolesCertFile), filepath.Join(directory, awsRolesKeyFile),
+		input.TrustAnchorARN, input.RolesProfileARN, input.RoleARN,
+		input.Region, input.SessionDuration,
+	)
+	config := fmt.Sprintf(
+		"[%s]\nregion = %s\ncredential_process = %s\n",
+		section, input.Region, command,
+	)
+	return m.writeAWSAuth(ctx, userID, awsAuthFiles{
+		method: "roles-anywhere", profile: input.Profile, config: config,
+		certificate: input.CertificatePEM, privateKey: input.PrivateKeyPEM,
+	})
+}
+
 func (m *Manager) DeleteAWSAuth(ctx context.Context, userID string) error {
 	m.toolAuthMu.Lock()
 	defer m.toolAuthMu.Unlock()
@@ -144,7 +197,8 @@ func (m *Manager) DeleteAWSAuth(ctx context.Context, userID string) error {
 		return err
 	}
 	for _, name := range []string{
-		awsConfigFile, awsCredentialsFile, awsMethodFile, awsProfileFile, awsSSOFile,
+		awsConfigFile, awsCredentialsFile, awsMethodFile, awsProfileFile,
+		awsRolesCertFile, awsRolesKeyFile, awsSSOFile,
 	} {
 		if !toolAuthEntryExists(directory.entries, name) {
 			continue

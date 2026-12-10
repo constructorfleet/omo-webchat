@@ -133,10 +133,40 @@ func TestAdapterCompletesSSODeviceAuthorization(t *testing.T) {
 	}
 }
 
+func TestAdapterStoresRolesAnywhereProfile(t *testing.T) {
+	controller := &fakeController{}
+	adapter := New(t.Context(), controller, true)
+	state, err := adapter.Submit(
+		t.Context(), toolauth.Subject{UserID: "alice"}, "roles-anywhere", toolauth.Fields{
+			"profile":         toolauth.NewValue("edge", false),
+			"region":          toolauth.NewValue("us-east-1", false),
+			"certificate":     toolauth.NewValue("certificate-private", true),
+			"privateKey":      toolauth.NewValue("key-private", true),
+			"trustAnchorArn":  toolauth.NewValue("trust-arn", false),
+			"rolesProfileArn": toolauth.NewValue("profile-arn", false),
+			"roleArn":         toolauth.NewValue("role-arn", false),
+			"sessionDuration": toolauth.NewValue("3600", false),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if controller.rolesInput.Profile != "edge" ||
+		controller.rolesInput.CertificatePEM != "certificate-private" ||
+		controller.rolesInput.PrivateKeyPEM != "key-private" ||
+		controller.rolesInput.SessionDuration != 3600 {
+		t.Fatalf("roles input = %+v", controller.rolesInput)
+	}
+	if len(state.Identities) != 1 || state.Identities[0].Method != "roles-anywhere" {
+		t.Fatalf("roles state = %+v", state)
+	}
+}
+
 type fakeController struct {
 	profile, accessKeyID, secretAccessKey, sessionToken, region string
 	deleted                                                     bool
 	ssoState                                                    awssso.State
+	rolesInput                                                  accounts.AWSRolesAnywhereInput
 	mu                                                          sync.Mutex
 }
 
@@ -152,10 +182,28 @@ func (controller *fakeController) AWSAuthStatus(
 			Region: controller.ssoState.Region, Configured: true,
 		}, nil
 	}
+	if controller.rolesInput.Profile != "" && !controller.deleted {
+		return accounts.AWSAuth{
+			Method: "roles-anywhere", Profile: controller.rolesInput.Profile,
+			Region: controller.rolesInput.Region, Configured: true,
+		}, nil
+	}
 	return accounts.AWSAuth{
 		Method: "api-credentials", Profile: controller.profile, Region: controller.region,
 		Configured: controller.profile != "" && !controller.deleted,
 	}, nil
+}
+
+func (controller *fakeController) SetAWSRolesAnywhereAuth(
+	_ context.Context,
+	_ string,
+	input accounts.AWSRolesAnywhereInput,
+) error {
+	controller.mu.Lock()
+	defer controller.mu.Unlock()
+	controller.rolesInput = input
+	controller.deleted = false
+	return nil
 }
 
 func (controller *fakeController) SetAWSAPIAuth(
