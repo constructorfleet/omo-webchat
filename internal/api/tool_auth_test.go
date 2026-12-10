@@ -65,6 +65,16 @@ func (s *toolAuthControllerStub) SetGlabAuth(_ context.Context, userID string, h
 	return s.err
 }
 
+func (s *toolAuthControllerStub) SetGlabDeviceAuth(
+	_ context.Context,
+	userID string,
+	host string,
+	token string,
+) error {
+	s.calls <- toolAuthCall{op: "glab-device-set", userID: userID, host: host, credential: token}
+	return s.err
+}
+
 func (s *toolAuthControllerStub) DeleteGlabAuth(_ context.Context, userID string) error {
 	s.calls <- toolAuthCall{op: "glab-delete", userID: userID}
 	return s.err
@@ -104,7 +114,7 @@ func newToolAuthRouteServer(t *testing.T, cfg *config.Config, stub ToolAuthContr
 	t.Helper()
 	fixture := newAuthzFixture(t)
 	registry, err := toolauth.NewRegistry(
-		githubtoolauth.New(stub), giteatoolauth.New(stub), glabtoolauth.New(stub),
+		githubtoolauth.New(stub), giteatoolauth.New(stub), glabtoolauth.New(t.Context(), stub),
 	)
 	if err != nil {
 		t.Fatal(err)
