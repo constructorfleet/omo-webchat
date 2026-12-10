@@ -24,10 +24,12 @@ export interface ProviderLoginState {
   readonly error: string | null;
   readonly result: ProviderLoginResult | null;
   readonly localCallback: boolean;
+  readonly loginURL: string | null;
   readonly prompt: ProviderPromptFrame | null;
   readonly promptValue: string;
   readonly promptBusy: boolean;
   readonly start: (provider: UserProvider) => Promise<void>;
+  readonly openLogin: () => void;
   readonly cancel: () => Promise<boolean>;
   readonly close: () => Promise<boolean>;
   readonly setPromptValue: (value: string) => void;
@@ -45,6 +47,7 @@ export function useProviderLogin(
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ProviderLoginResult | null>(null);
   const [localCallback, setLocalCallback] = useState(false);
+  const [loginURL, setLoginURL] = useState<string | null>(null);
   const [prompt, setPrompt] = useState<ProviderPromptFrame | null>(null);
   const [promptValue, setPromptValue] = useState("");
   const [promptBusy, setPromptBusy] = useState(false);
@@ -61,11 +64,22 @@ export function useProviderLogin(
     popup?.close();
   }, []);
 
+  // Opens about:blank first: a cross-origin window rejects the opener write.
+  const openPopup = useCallback((url: string): boolean => {
+    const popup = window.open("about:blank", "_blank");
+    if (popup === null) return false;
+    popup.opener = null;
+    popup.location.assign(url);
+    popupRef.current = popup;
+    return true;
+  }, []);
+
   const clearActiveLogin = useCallback((): void => {
     loginFlowStartedRef.current = false;
     activeProviderRef.current = null;
     setActiveProvider(null);
     setLocalCallback(false);
+    setLoginURL(null);
     setPrompt(null);
     setPromptValue("");
   }, []);
@@ -135,13 +149,6 @@ export function useProviderLogin(
 
   const start = useCallback(async (provider: UserProvider): Promise<void> => {
     if (!socketReady || startingProvider !== null || activeProviderRef.current !== null) return;
-    const popup = window.open("about:blank", "_blank");
-    if (popup === null) {
-      setError(t("providers.popupBlocked"));
-      return;
-    }
-    popup.opener = null;
-    popupRef.current = popup;
     setError(null);
     setResult(null);
     setStartingProvider(provider.id);
@@ -171,12 +178,10 @@ export function useProviderLogin(
         return;
       }
       if (closeRequestedRef.current) return;
-      if (popup.closed) {
-        setError(t("providers.popupBlocked"));
-        await cancel();
-        return;
-      }
-      popup.location.assign(url);
+      setLoginURL(url);
+      // No tab opens before the URL: providers may prompt first, here.
+      // A browser that blocks this late open leaves the open-sign-in button.
+      openPopup(url);
     } catch (error) {
       if (!(error instanceof Error)) throw error;
       closePopup();
@@ -190,7 +195,13 @@ export function useProviderLogin(
       if (startRequestRef.current === request) startRequestRef.current = null;
       setStartingProvider(null);
     }
-  }, [cancel, clearActiveLogin, closePopup, socketReady, startingProvider, t]);
+  }, [cancel, clearActiveLogin, closePopup, openPopup, socketReady, startingProvider, t]);
+
+  const openLogin = useCallback((): void => {
+    if (loginURL === null) return;
+    closePopup();
+    setError(openPopup(loginURL) ? null : t("providers.popupBlocked"));
+  }, [closePopup, loginURL, openPopup, t]);
 
   const close = useCallback(async (): Promise<boolean> => {
     if (closeRequestedRef.current) return false;
@@ -241,10 +252,12 @@ export function useProviderLogin(
     error,
     result,
     localCallback,
+    loginURL,
     prompt,
     promptValue,
     promptBusy,
     start,
+    openLogin,
     cancel,
     close,
     setPromptValue,

@@ -668,6 +668,8 @@
   "providers.loginInProgress": "이미 제공자 로그인이 진행 중입니다.",
   "providers.localCallbackHint": "로그인하면 브라우저 탭이 열리지 않는 localhost 주소로 이동합니다. 주소 표시줄의 전체 주소를 복사해 아래 로그인 질문에 붙여 넣으세요.",
   "providers.popupBlocked": "제공자 로그인 페이지를 열 수 있도록 팝업을 허용하세요.",
+  "providers.openSignIn": "로그인 페이지 열기",
+  "providers.signInReady": "로그인 페이지가 열리지 않았다면 여기서 여세요.",
   "providers.prompt.title": "제공자 로그인 질문",
   "providers.prompt.answer": "답변",
   "providers.prompt.submit": "답변 보내기",
