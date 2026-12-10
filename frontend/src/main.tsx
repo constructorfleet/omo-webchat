@@ -27,6 +27,7 @@ import "./styles/mobile-drawer.css";
 import "./styles/modal-dialog.css";
 import "./styles/wizard.css";
 import "./styles/form-controls.css";
+import "./styles/tool-auth.css";
 import "./styles/workspace-wizard-steps.css";
 import "./styles/login.css";
 import "./styles/confirm-dialog.css";

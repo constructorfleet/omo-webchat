@@ -1,0 +1,161 @@
+.th-tool-auth {
+  padding-top: var(--th-space-4);
+  border-top: 1px solid var(--th-border);
+}
+
+.th-tool-auth-list {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-4);
+}
+
+.th-tool-auth-card {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-3);
+  padding: var(--th-space-4);
+  border: 1px solid var(--th-border-visible);
+  border-radius: var(--th-radius);
+  background: var(--th-surface-raised);
+}
+
+.th-tool-auth-card-head {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--th-space-3);
+}
+
+.th-tool-auth-card-head > div {
+  min-width: 0;
+}
+
+.th-tool-auth-card-head h4 {
+  margin: 0;
+  color: var(--th-text);
+  font-size: var(--th-type-body-size);
+  line-height: var(--th-type-body-line);
+  overflow-wrap: anywhere;
+}
+
+.th-tool-auth-card-head p,
+.th-tool-auth-empty,
+.th-tool-auth-flow p {
+  margin: 0;
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  overflow-wrap: anywhere;
+}
+
+.th-tool-auth-identities {
+  display: grid;
+  gap: var(--th-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.th-tool-auth-identities li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--th-space-3);
+  padding: var(--th-space-2) var(--th-space-3);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface-overlay);
+}
+
+.th-tool-auth-identities li > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-0-5);
+}
+
+.th-tool-auth-identities strong {
+  color: var(--th-text);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  overflow-wrap: anywhere;
+}
+
+.th-tool-auth-identities span {
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+}
+
+.th-tool-auth-methods {
+  display: grid;
+  gap: var(--th-space-2);
+}
+
+.th-tool-auth-method {
+  min-width: 0;
+  border-top: 1px solid var(--th-border);
+}
+
+.th-tool-auth-method > summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--th-space-3);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  cursor: pointer;
+}
+
+.th-tool-auth-method > summary:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--th-ring);
+}
+
+.th-tool-auth-method-form,
+.th-tool-auth-flow {
+  margin-bottom: var(--th-space-3);
+  padding: var(--th-space-3);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface-overlay);
+}
+
+.th-tool-auth-flow {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  gap: var(--th-space-3);
+}
+
+.th-tool-auth-flow > a {
+  color: var(--th-accent);
+  font-size: var(--th-type-body-size);
+  font-weight: var(--th-weight-emphasize);
+  overflow-wrap: anywhere;
+}
+
+.th-tool-auth-flow code {
+  color: var(--th-text);
+  font-family: var(--th-font-mono);
+}
+
+.th-tool-auth-textarea {
+  min-height: 112px;
+  height: auto;
+  resize: vertical;
+}
+
+@container (max-width: 460px) {
+  .th-tool-auth-card-head,
+  .th-tool-auth-identities li {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .th-tool-auth-identities .th-btn {
+    align-self: flex-start;
+  }
+}

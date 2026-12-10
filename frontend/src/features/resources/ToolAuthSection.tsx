@@ -1,176 +1,96 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { FormEvent } from "react";
-import { useConfirm } from "../../components/ConfirmDialog";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
-import type { Translate } from "../../i18n";
-import { apiErrorCode } from "../../lib/api";
-import { deleteGitHubAuth, getGitHubAuth, setGitHubAuth } from "./toolAuth";
-import { GiteaSSHAuthForm } from "./GiteaSSHAuthForm";
+import { listSshKeys } from "../sshKeys/sshKeys";
+import type { SshKey } from "../sshKeys/sshKeys";
+import { ToolAuthCard } from "./ToolAuthCard";
+import { toolAuthErrorMessage } from "./toolAuthError";
+import { listToolAuth } from "./toolAuthCatalog";
+import type { ToolAuthState, ToolAuthTool } from "./toolAuthCatalog";
 
 export interface ToolAuthSectionProps {
   readonly active: boolean;
   readonly onDirtyChange: (dirty: boolean) => void;
 }
 
-function toolAuthError(error: unknown, t: Translate): string {
-  switch (apiErrorCode(error)) {
-    case "invalid_credential":
-      return t("toolAuth.error.invalid");
-    case "account_not_ready":
-      return t("toolAuth.error.accountNotReady");
-    default:
-      return t("toolAuth.error.generic");
-  }
-}
-
 export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps) {
   const { t } = useT();
-  const { confirm, dialog: confirmDialog } = useConfirm(t);
-  const titleId = useId();
-  const helpId = useId();
-  const [configured, setConfigured] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [credential, setCredential] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const githubDirtyRef = useRef(false);
-  const giteaDirtyRef = useRef(false);
+  const [tools, setTools] = useState<readonly ToolAuthTool[]>([]);
+  const [sshKeys, setSshKeys] = useState<readonly SshKey[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const generationRef = useRef(0);
+  const dirtyRef = useRef(new Set<string>());
 
-  const reportDirty = (): void => {
-    onDirtyChange(githubDirtyRef.current || giteaDirtyRef.current);
-  };
+  const reportDirty = useCallback((key: string, dirty: boolean) => {
+    if (dirty) dirtyRef.current.add(key);
+    else dirtyRef.current.delete(key);
+    onDirtyChange(dirtyRef.current.size > 0);
+  }, [onDirtyChange]);
 
-  const reload = useCallback(async (signal?: AbortSignal): Promise<void> => {
-    setLoadError(false);
-    try {
-      const status = await getGitHubAuth(signal);
-      if (signal?.aborted) return;
-      setConfigured(status.configured);
-      setLoaded(true);
-    } catch (failure) {
-      if (signal?.aborted || !(failure instanceof Error)) return;
-      setLoadError(true);
-    }
+  const updateState = useCallback((state: ToolAuthState) => {
+    setTools((current) => current.map((tool) =>
+      tool.descriptor.id === state.tool ? { ...tool, state } : tool));
   }, []);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      generationRef.current += 1;
+      setTools([]);
+      setSshKeys([]);
+      setError("");
+      setLoading(false);
+      dirtyRef.current.clear();
+      onDirtyChange(false);
+      return;
+    }
+    const generation = generationRef.current + 1;
+    generationRef.current = generation;
     const controller = new AbortController();
-    void reload(controller.signal);
-    return () => controller.abort();
-  }, [active, reload]);
-
-  const save = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
-    if (busy || credential === "") return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const status = await setGitHubAuth(credential);
-      setConfigured(status.configured);
-      setCredential("");
-      githubDirtyRef.current = false;
-      reportDirty();
-      setNotice(t("toolAuth.saved"));
-    } catch (failure) {
-      if (!(failure instanceof Error)) throw failure;
-      setError(toolAuthError(failure, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async (): Promise<void> => {
-    const accepted = await confirm({
-      title: t("toolAuth.removeTitle"),
-      message: t("toolAuth.removeMessage"),
-      confirmLabel: t("toolAuth.remove"),
-      cancelLabel: t("common.cancel"),
-      danger: true,
+    setLoading(true);
+    setError("");
+    void Promise.all([
+      listToolAuth(controller.signal),
+      listSshKeys(controller.signal),
+    ]).then(([catalog, keys]) => {
+      if (generationRef.current !== generation) return;
+      setTools(catalog);
+      setSshKeys(keys);
+    }).catch((caught: unknown) => {
+      if (controller.signal.aborted || generationRef.current !== generation) return;
+      setError(toolAuthErrorMessage(caught, t));
+    }).finally(() => {
+      if (generationRef.current === generation) setLoading(false);
     });
-    if (!accepted) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await deleteGitHubAuth();
-      setConfigured(false);
-      setCredential("");
-      githubDirtyRef.current = false;
-      reportDirty();
-      setNotice(t("toolAuth.removed"));
-    } catch (failure) {
-      if (!(failure instanceof Error)) throw failure;
-      setError(toolAuthError(failure, t));
-    } finally {
-      setBusy(false);
-    }
-  };
+    return () => {
+      controller.abort();
+      if (generationRef.current === generation) generationRef.current += 1;
+    };
+  }, [active, onDirtyChange, t]);
 
   return (
-    <section className="th-admin-resource-group th-tool-auth" aria-labelledby={titleId} aria-busy={busy}>
-      <h4 id={titleId}>{t("toolAuth.title")}</h4>
-      <p className="th-admin-help">{t("toolAuth.help")}</p>
-      {loadError ? (
-        <div className="th-alert th-alert--error" role="alert">
-          <span>{t("toolAuth.error.load")}</span>
-          <button className="th-btn th-btn--ghost" type="button" onClick={() => void reload()}>
-            {t("resources.retry")}
-          </button>
-        </div>
+    <section className="th-admin-section th-tool-auth" aria-labelledby="th-tool-auth-title">
+      <div className="th-admin-section-head">
+        <h3 id="th-tool-auth-title">{t("toolAuth.title")}</h3>
+        <p className="th-admin-description">{t("toolAuth.description")}</p>
+      </div>
+      {error !== "" ? <p className="th-alert th-alert--error">{error}</p> : null}
+      {loading ? <p className="th-admin-status">{t("toolAuth.loading")}</p> : null}
+      {!loading && error === "" && tools.length === 0 ? (
+        <p className="th-admin-empty">{t("toolAuth.empty")}</p>
       ) : null}
-      {error !== null ? <p className="th-alert th-alert--error" role="alert">{error}</p> : null}
-      {notice !== null ? <p className="th-admin-notice" role="status">{notice}</p> : null}
-      {loaded ? (
-        <div>
-          <span className={`th-admin-badge${configured ? " th-admin-badge--on" : ""}`}>
-            {configured ? t("admin.configured") : t("admin.notConfigured")}
-          </span>
-        </div>
-      ) : null}
-      <form className="th-admin-form" onSubmit={(event) => void save(event)}>
-        <label className="th-field th-field--wide">
-          <span className="th-field-label">{t("toolAuth.githubToken")}</span>
-          <input
-            className="th-input th-input--mono"
-            type="password"
-            autoComplete="new-password"
-            aria-describedby={helpId}
-            value={credential}
-            disabled={busy}
-            onChange={(event) => {
-              const next = event.currentTarget.value;
-              setCredential(next);
-              githubDirtyRef.current = next !== "";
-              reportDirty();
-            }}
+      <div className="th-tool-auth-list">
+        {tools.map((tool) => (
+          <ToolAuthCard
+            key={tool.descriptor.id}
+            tool={tool}
+            sshKeys={sshKeys}
+            onState={updateState}
+            onDirty={(method, dirty) => reportDirty(
+              `${tool.descriptor.id}:${method}`, dirty,
+            )}
           />
-          <span className="th-field-help" id={helpId}>{t("toolAuth.tokenHelp")}</span>
-        </label>
-        <div className="th-admin-form-footer">
-          {configured ? (
-            <button
-              className="th-btn th-btn--danger-outline th-admin-footer-start"
-              type="button"
-              disabled={busy}
-              onClick={() => void remove()}
-            >
-              {t("toolAuth.remove")}
-            </button>
-          ) : null}
-          <button className="th-btn th-btn--primary" type="submit" disabled={busy || credential === ""}>
-            {configured ? t("toolAuth.replace") : t("toolAuth.save")}
-          </button>
-        </div>
-      </form>
-      <GiteaSSHAuthForm active={active} onDirtyChange={(dirty) => {
-        giteaDirtyRef.current = dirty;
-        reportDirty();
-      }} />
-      {confirmDialog}
+        ))}
+      </div>
     </section>
   );
 }
