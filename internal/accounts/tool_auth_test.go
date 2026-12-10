@@ -7,9 +7,11 @@ import (
 	"path"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/privhelper"
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth/awssso"
 )
 
 func TestToolAuthStoresAndRemovesGitHubCredentialInPrivateUserConfig(t *testing.T) {
@@ -295,5 +297,57 @@ func TestAWSAPIAuthRejectsProfileAndINIInjection(t *testing.T) {
 		); !errors.Is(err, ErrToolAuthInvalid) {
 			t.Errorf("SetAWSAPIAuth(%+v) error = %v, want invalid", input, err)
 		}
+	}
+}
+
+func TestAWSSSOAuthReplacesStaticCredentialsWithPrivateBrokerState(t *testing.T) {
+	manager, home, account := newSSHKeyFixture(t)
+	if err := manager.SetAWSAPIAuth(t.Context(), account.userID, AWSAPIAuthInput{
+		Profile: "default", AccessKeyID: "AKIAEXAMPLE",
+		SecretAccessKey: "secret", Region: "us-east-1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	state := awssso.State{
+		Version: 1, Profile: "engineering",
+		StartURL: "https://example.awsapps.com/start", SSORegion: "us-east-1",
+		AccountID: "123456789012", RoleName: "AdministratorAccess", Region: "us-west-2",
+		ClientID: "client-private", ClientSecret: "client-secret-private",
+		ClientSecretExpiresAt: time.Now().Add(time.Hour).Unix(),
+		AccessToken:           "access-private", RefreshToken: "refresh-private",
+		AccessTokenExpiresAt: time.Now().Add(time.Hour),
+	}
+	if err := manager.SetAWSSSOAuth(t.Context(), account.userID, state); err != nil {
+		t.Fatal(err)
+	}
+	status, err := manager.AWSAuthStatus(t.Context(), account.userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Configured || status.Method != "sso" ||
+		status.Profile != "engineering" || status.Region != "us-west-2" {
+		t.Fatalf("AWS SSO status = %+v", status)
+	}
+	dir := path.Join(account.home, ".config", "omo-webchat", "tool-auth")
+	if home.exists(path.Join(dir, awsCredentialsFile)) {
+		t.Fatal("static AWS credentials remain after SSO configuration")
+	}
+	config := string(home.file(t, path.Join(dir, awsConfigFile), 0o600))
+	if config != "[profile engineering]\nregion = us-west-2\n"+
+		"credential_process = /usr/local/bin/omo-tool-auth-helper aws-sso\n" {
+		t.Fatalf("AWS SSO config = %q", config)
+	}
+	raw := home.file(t, path.Join(dir, awsSSOFile), 0o600)
+	if !strings.Contains(string(raw), "client-secret-private") ||
+		!strings.Contains(string(raw), "refresh-private") {
+		t.Fatalf("AWS SSO state missing credentials: %s", raw)
+	}
+	encoded, err := json.Marshal(status)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "access-private") ||
+		strings.Contains(string(encoded), "client-secret-private") {
+		t.Fatal("AWS SSO status exposed private state")
 	}
 }

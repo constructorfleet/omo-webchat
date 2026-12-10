@@ -397,7 +397,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		toolAuth = accountManager
 		_, awsBinaryErr := os.Stat("/usr/local/libexec/aws")
 		toolRegistry, registryErr := toolauth.NewRegistry(
-			awstoolauth.New(accountManager, awsBinaryErr == nil),
+			awstoolauth.New(ctx, accountManager, awsBinaryErr == nil),
 			githubtoolauth.New(accountManager),
 			giteatoolauth.New(accountManager),
 			glabtoolauth.New(ctx, accountManager),

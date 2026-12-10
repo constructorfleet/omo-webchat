@@ -19,6 +19,7 @@ import (
 	giteatoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gitea"
 	githubtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/github"
 	glabtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/glab"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth/awssso"
 )
 
 type toolAuthCall struct {
@@ -44,6 +45,14 @@ func (s *toolAuthControllerStub) SetAWSAPIAuth(
 	context.Context,
 	string,
 	accounts.AWSAPIAuthInput,
+) error {
+	return s.err
+}
+
+func (s *toolAuthControllerStub) SetAWSSSOAuth(
+	context.Context,
+	string,
+	awssso.State,
 ) error {
 	return s.err
 }
@@ -134,7 +143,7 @@ func newToolAuthRouteServer(t *testing.T, cfg *config.Config, stub ToolAuthContr
 	t.Helper()
 	fixture := newAuthzFixture(t)
 	registry, err := toolauth.NewRegistry(
-		awstoolauth.New(stub, true), githubtoolauth.New(stub),
+		awstoolauth.New(t.Context(), stub, true), githubtoolauth.New(stub),
 		giteatoolauth.New(stub), glabtoolauth.New(t.Context(), stub),
 	)
 	if err != nil {

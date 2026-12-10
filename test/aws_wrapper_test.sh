@@ -33,6 +33,19 @@ printf '%s\n' "$managed" | grep -Fx "AWS_CONFIG_FILE=$credential_dir/aws.config"
 printf '%s\n' "$managed" | grep -Fx 'AWS_ACCESS_KEY_ID='
 printf '%s\n' "$managed" | grep -Fx 'ARGS=sts get-caller-identity'
 
+printf '%s\n' 'sso' > "$credential_dir/aws.method"
+printf '%s\n' '{}' > "$credential_dir/aws.sso.json"
+sso=$(
+	HOME="$tmp/home" \
+	AWS_ACCESS_KEY_ID=caller-key \
+	AWS_SHARED_CREDENTIALS_FILE=caller-credentials \
+	OMO_WEBCHAT_AWS_REAL="$tmp/fake-aws" \
+	sh "$root/docker/aws-wrapper.sh" sts get-caller-identity
+)
+printf '%s\n' "$sso" | grep -Fx 'AWS_PROFILE=release'
+printf '%s\n' "$sso" | grep -Fx 'AWS_SHARED_CREDENTIALS_FILE='
+printf '%s\n' "$sso" | grep -Fx 'AWS_ACCESS_KEY_ID='
+
 unmanaged=$(
 	HOME="$tmp/empty-home" \
 	AWS_ACCESS_KEY_ID=caller-key \
