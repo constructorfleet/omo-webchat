@@ -12,12 +12,14 @@ import (
 )
 
 const (
-	glabHostFile  = "glab.host"
-	glabTokenFile = "glab.token"
+	glabHostFile   = "glab.host"
+	glabMethodFile = "glab.method"
+	glabTokenFile  = "glab.token"
 )
 
 type GlabAuth struct {
 	Host       string `json:"host"`
+	Method     string `json:"method"`
 	Configured bool   `json:"configured"`
 }
 
@@ -32,28 +34,45 @@ func (m *Manager) GlabAuthStatus(ctx context.Context, userID string) (GlabAuth, 
 		!toolAuthEntryExists(directory.entries, glabTokenFile) {
 		return GlabAuth{}, nil
 	}
-	result, err := m.supervisor.ReadFileAs(ctx, privproto.ReadFileAsArgs{
-		Username: directory.account.Username,
-		Path:     filepath.Join(directory.path, glabHostFile),
-		MaxBytes: 2048,
-	})
+	host, err := m.readToolAuthFile(ctx, directory, glabHostFile, 2048)
 	if err != nil {
 		return GlabAuth{}, fmt.Errorf("read GitLab host: %w", err)
 	}
-	content, err := base64.StdEncoding.DecodeString(result.ContentBase64)
-	if err != nil {
-		return GlabAuth{}, fmt.Errorf("decode GitLab host: %w", err)
-	}
-	host := strings.TrimSpace(string(content))
 	if host == "" {
 		return GlabAuth{}, nil
 	}
-	return GlabAuth{Host: host, Configured: true}, nil
+	method := "token"
+	if toolAuthEntryExists(directory.entries, glabMethodFile) {
+		method, err = m.readToolAuthFile(ctx, directory, glabMethodFile, 32)
+		if err != nil {
+			return GlabAuth{}, fmt.Errorf("read GitLab authentication method: %w", err)
+		}
+	}
+	return GlabAuth{Host: host, Method: method, Configured: true}, nil
 }
 
 func (m *Manager) SetGlabAuth(ctx context.Context, userID string, rawHost string, token string) error {
+	return m.setGlabAuth(ctx, userID, rawHost, token, "token")
+}
+
+func (m *Manager) SetGlabDeviceAuth(
+	ctx context.Context,
+	userID string,
+	rawHost string,
+	token string,
+) error {
+	return m.setGlabAuth(ctx, userID, rawHost, token, "device")
+}
+
+func (m *Manager) setGlabAuth(
+	ctx context.Context,
+	userID string,
+	rawHost string,
+	token string,
+	method string,
+) error {
 	host, err := normalizeGitLabHost(rawHost)
-	if err != nil || !validToolAuthCredential(token) {
+	if err != nil || !validToolAuthCredential(token) || (method != "token" && method != "device") {
 		return ErrToolAuthInvalid
 	}
 	m.toolAuthMu.Lock()
@@ -68,6 +87,7 @@ func (m *Manager) SetGlabAuth(ctx context.Context, userID string, rawHost string
 	}{
 		{name: glabTokenFile, content: token + "\n"},
 		{name: glabHostFile, content: host + "\n"},
+		{name: glabMethodFile, content: method + "\n"},
 	} {
 		if err := m.supervisor.WriteFileAs(ctx, privproto.WriteFileAsArgs{
 			Username:      directory.account.Username,
@@ -88,7 +108,7 @@ func (m *Manager) DeleteGlabAuth(ctx context.Context, userID string) error {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{glabHostFile, glabTokenFile} {
+	for _, name := range []string{glabHostFile, glabMethodFile, glabTokenFile} {
 		if !toolAuthEntryExists(directory.entries, name) {
 			continue
 		}
@@ -100,6 +120,27 @@ func (m *Manager) DeleteGlabAuth(ctx context.Context, userID string) error {
 		}
 	}
 	return nil
+}
+
+func (m *Manager) readToolAuthFile(
+	ctx context.Context,
+	directory toolAuthDirectory,
+	name string,
+	maxBytes int,
+) (string, error) {
+	result, err := m.supervisor.ReadFileAs(ctx, privproto.ReadFileAsArgs{
+		Username: directory.account.Username,
+		Path:     filepath.Join(directory.path, name),
+		MaxBytes: int64(maxBytes),
+	})
+	if err != nil {
+		return "", err
+	}
+	content, err := base64.StdEncoding.DecodeString(result.ContentBase64)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(content)), nil
 }
 
 func normalizeGitLabHost(raw string) (string, error) {

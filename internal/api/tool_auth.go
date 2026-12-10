@@ -19,6 +19,7 @@ type ToolAuthController interface {
 	DeleteGiteaAuth(context.Context, string, string, string) ([]accounts.GiteaAuthAccount, error)
 	GlabAuthStatus(context.Context, string) (accounts.GlabAuth, error)
 	SetGlabAuth(context.Context, string, string, string) error
+	SetGlabDeviceAuth(context.Context, string, string, string) error
 	DeleteGlabAuth(context.Context, string) error
 }
 

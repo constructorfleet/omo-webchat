@@ -177,6 +177,9 @@ func TestGlabAuthStoresHostAndTokenSeparatelyAndReturnsOnlyHost(t *testing.T) {
 	if !status.Configured || status.Host != "gitlab.example.com" {
 		t.Fatalf("GitLab status = %+v", status)
 	}
+	if status.Method != "token" {
+		t.Fatalf("GitLab method = %q, want token", status.Method)
+	}
 	encoded, err := json.Marshal(status)
 	if err != nil {
 		t.Fatal(err)
@@ -190,6 +193,9 @@ func TestGlabAuthStoresHostAndTokenSeparatelyAndReturnsOnlyHost(t *testing.T) {
 	}
 	if got := string(home.file(t, path.Join(dir, glabTokenFile), 0o600)); got != token+"\n" {
 		t.Fatalf("GitLab token file = %q", got)
+	}
+	if got := string(home.file(t, path.Join(dir, glabMethodFile), 0o600)); got != "token\n" {
+		t.Fatalf("GitLab method file = %q", got)
 	}
 	if err := manager.DeleteGlabAuth(context.Background(), account.userID); err != nil {
 		t.Fatal(err)
