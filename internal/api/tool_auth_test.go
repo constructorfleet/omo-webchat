@@ -90,7 +90,10 @@ func (s *toolAuthControllerStub) BeginGCloudLogin(
 	string,
 	accounts.GCloudLoginInput,
 ) (accounts.GCloudLoginSession, error) {
-	return accounts.GCloudLoginSession{}, s.err
+	return accounts.GCloudLoginSession{
+		SessionID: "0123456789abcdef0123456789abcdef",
+		URL:       "https://accounts.google.com/o/oauth2/auth?state=test",
+	}, s.err
 }
 
 func (s *toolAuthControllerStub) ResumeGCloudLogin(
@@ -98,7 +101,10 @@ func (s *toolAuthControllerStub) ResumeGCloudLogin(
 	string,
 	accounts.GCloudLoginResumeInput,
 ) (accounts.GCloudAuth, error) {
-	return accounts.GCloudAuth{}, s.err
+	return accounts.GCloudAuth{
+		Method: "oauth", Identity: "alice@example.com",
+		Project: "target-project", Configured: true,
+	}, s.err
 }
 
 func (s *toolAuthControllerStub) CancelGCloudLogin(context.Context, string, string) error {
