@@ -24,7 +24,7 @@ FROM debian:stable-slim AS runtime
 ARG OMO_VERSION=5.1.4
 ARG GH_VERSION=2.106.1
 ARG GLAB_VERSION=1.136.0
-ARG TEA_VERSION=0.16.0
+ARG GT_VERSION=2.1.0
 ARG EXTRA_TOOLS=""
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
@@ -49,7 +49,7 @@ RUN set -eu; \
  && case "$TARGETARCH" in amd64) cli_arch=amd64 ;; arm64) cli_arch=arm64 ;; *) echo "Unsupported TARGETARCH for developer CLIs: $TARGETARCH" >&2; exit 1 ;; esac \
  && gh_archive="gh_${GH_VERSION}_linux_${cli_arch}.tar.gz" \
  && glab_archive="glab_${GLAB_VERSION}_linux_${cli_arch}.tar.gz" \
- && tea_archive="tea-${TEA_VERSION}-linux-${cli_arch}.xz" \
+ && gt_archive="gitea-cli-${GT_VERSION}-linux-${cli_arch}.xz" \
  && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_checksums.txt" -o "$cli_dir/gh-checksums.txt" \
  && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/${gh_archive}" -o "$cli_dir/$gh_archive" \
  && grep -E "^[[:xdigit:]]{64}  ${gh_archive}$" "$cli_dir/gh-checksums.txt" > "$cli_dir/gh.sha256" \
@@ -63,11 +63,11 @@ RUN set -eu; \
  && (cd "$cli_dir" && sha256sum -c glab.sha256) \
  && tar -xzf "$cli_dir/$glab_archive" -C "$cli_dir" \
  && install -m 0755 "$cli_dir/bin/glab" /usr/local/bin/glab \
- && curl -fsSL "https://gitea.com/gitea/tea/releases/download/v${TEA_VERSION}/${tea_archive}" -o "$cli_dir/$tea_archive" \
- && curl -fsSL "https://gitea.com/gitea/tea/releases/download/v${TEA_VERSION}/${tea_archive}.sha256" -o "$cli_dir/tea.sha256" \
- && (cd "$cli_dir" && sha256sum -c tea.sha256) \
- && xz -dc "$cli_dir/$tea_archive" > /usr/local/bin/tea \
- && chmod 0755 /usr/local/bin/tea \
+ && curl -fsSL "https://gitea.com/gitea/cli/releases/download/v${GT_VERSION}/${gt_archive}" -o "$cli_dir/$gt_archive" \
+ && curl -fsSL "https://gitea.com/gitea/cli/releases/download/v${GT_VERSION}/${gt_archive}.sha256" -o "$cli_dir/gt.sha256" \
+ && (cd "$cli_dir" && sha256sum -c gt.sha256) \
+ && xz -dc "$cli_dir/$gt_archive" > /usr/local/bin/gt \
+ && chmod 0755 /usr/local/bin/gt \
  && for extra_tool in $EXTRA_TOOLS; do \
    case "$extra_tool" in \
      gcloud) \
