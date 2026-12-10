@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -173,6 +174,25 @@ func Test_ensureHome_rejects_symlinked_engine_temp_dir(t *testing.T) {
 	}
 	if uid := ownerUID(t, fx.outside); uid == 20002 {
 		t.Fatalf("ensureHome changed the symlink target owner to uid %d", uid)
+	}
+}
+
+func Test_ensureHome_keeps_the_acl_mask_of_an_existing_home(t *testing.T) {
+	requireRoot(t)
+	requireSetfacl(t)
+	fx := newFixture(t)
+	home := fx.makeHome(t, victim)
+	// The account layer grants the server traversal; other bits must still go.
+	runTool(t, "/usr/bin/setfacl", "-m", "u:999:--x,o::rwx", "--", home)
+
+	if err := fx.server.ensureHome(victim, testUIDs[victim], testUIDs[victim]); err != nil {
+		t.Fatal(err)
+	}
+
+	acl := getfacl(t, home)
+	if !strings.Contains(acl, "user:999:--x") || strings.Contains(acl, "#effective") ||
+		!strings.Contains(acl, "mask::--x") || !strings.Contains(acl, "other::---") {
+		t.Fatalf("home ACL after ensureHome = %s; want the traversal entry and mask kept, other cleared", acl)
 	}
 }
 
