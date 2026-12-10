@@ -18,6 +18,10 @@ type engineEnvSpec struct {
 	ProviderKeyPlaceholders []privproto.ProviderKeyPlaceholder
 	Passthrough             []string
 	Lookup                  func(string) (string, bool)
+	// RuntimeDir is the engine's XDG_RUNTIME_DIR, or "" when unavailable.
+	RuntimeDir string
+	// Podman points Docker clients at the socket the podman-socket helper starts.
+	Podman bool
 }
 
 const defaultEnginePath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -37,6 +41,12 @@ func buildEngineEnv(spec engineEnvSpec) []string {
 		}
 	}
 	env["PATH"] = path.Join(spec.Home, ".local", "bin") + ":" + env["PATH"]
+	if spec.RuntimeDir != "" {
+		env["XDG_RUNTIME_DIR"] = spec.RuntimeDir
+		if spec.Podman {
+			env["DOCKER_HOST"] = "unix://" + path.Join(spec.RuntimeDir, "podman", "podman.sock")
+		}
+	}
 	for _, key := range spec.Passthrough {
 		if value, ok := spec.Lookup(key); ok {
 			env[key] = value

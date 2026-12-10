@@ -77,12 +77,13 @@ func Test_spawnEngine_runs_omo_as_the_user_with_rlimits_session_and_allowlisted_
 		key, value, _ := strings.Cut(kv, "=")
 		keys = append(keys, key)
 		if (key == "HOME" && value != home) || (key == "OMO_CODING_AGENT_DIR" && value != agentDir) ||
-			(key == "SHELL" && value != "/bin/bash") || (key == "TMPDIR" && value != filepath.Join(home, ".tmp")) {
+			(key == "SHELL" && value != "/bin/bash") || (key == "TMPDIR" && value != filepath.Join(home, ".tmp")) ||
+			(key == "XDG_RUNTIME_DIR" && value != filepath.Join(fx.server.runtimeRoot, "20001")) {
 			t.Fatalf("%s = %q", key, value)
 		}
 	}
 	slices.Sort(keys)
-	want := []string{"HOME", "HTTPS_PROXY", "LANG", "LOGNAME", "OMO_CODING_AGENT_DIR", "OMO_TEST_ENGINE", "OMO_TEST_REPORT", "PATH", "SENPI_FLAG", "SHELL", "TMPDIR", "USER"}
+	want := []string{"HOME", "HTTPS_PROXY", "LANG", "LOGNAME", "OMO_CODING_AGENT_DIR", "OMO_TEST_ENGINE", "OMO_TEST_REPORT", "PATH", "SENPI_FLAG", "SHELL", "TMPDIR", "USER", "XDG_RUNTIME_DIR"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("engine env keys = %q, want %q", keys, want)
 	}

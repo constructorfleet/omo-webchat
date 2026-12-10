@@ -29,6 +29,16 @@ if ! setfacl -m u:webchat:rwx "$ROOT_DIR"; then
   exit 1
 fi
 
+# Per-engine XDG_RUNTIME_DIRs; a restart must not inherit dead Podman state.
+install -d -o root -g root -m 0755 /run/user
+find /run/user -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+# Unprivileged Xvfb writes its lock file and keymap into /tmp, so display
+# builds get the standard sticky /tmp; other builds keep it closed.
+if [ -x /usr/bin/Xvfb ]; then
+  chmod 1777 /tmp
+  install -d -o root -g root -m 1777 /tmp/.X11-unix
+fi
+
 export SOCKET_PATH STATE_DIR HOMES_DIR ROOT_DIR LEGACY_AGENT_DIR UID_RANGE
 umask 077
 node -e '

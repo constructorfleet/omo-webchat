@@ -32,7 +32,7 @@ omo-webchat: local chat web UI wrapping the `omo` CLI. Go 1.26 server (`gws` web
 │   └── src/           # SPA (own AGENTS.md); lib/ = transport, features/split/ = split-view chat
 └── test/
     ├── mock-pi/       # mock-pi.mjs: executable RPC/reconnect contract fixture used by Go tests
-    ├── container/     # multi-user E2E: bun test against the real image, scenarios 0-10
+    ├── container/     # multi-user E2E: bun test against the real image, scenarios 0-11 (11 opt-in: ROW37_EXTRAS=1)
     └── install_checksum_test.sh
 ```
 

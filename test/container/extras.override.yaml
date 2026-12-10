@@ -1,0 +1,12 @@
+# Scenario 11: image built with EXTRA_TOOLS="podman display" and the
+# privileges rootless Podman needs (docs/multi-user.md, Containers inside the image).
+services:
+  webchat:
+    image: omo-webchat:row37-extras
+    build:
+      args:
+        EXTRA_TOOLS: "podman display"
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - systempaths=unconfined

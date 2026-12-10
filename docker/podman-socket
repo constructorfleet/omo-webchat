@@ -1,0 +1,24 @@
+#!/bin/sh
+# Starts this user's Podman API socket for Docker clients and prints its path.
+# DOCKER_HOST already points here; the service lives until the engine stops.
+set -eu
+dir="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is not set}/podman"
+sock="$dir/podman.sock"
+if [ -S "$sock" ] && podman --url "unix://$sock" version >/dev/null 2>&1; then
+  echo "$sock"
+  exit 0
+fi
+mkdir -p "$dir"
+rm -f "$sock"
+nohup podman system service --time=0 "unix://$sock" >"$dir/service.log" 2>&1 &
+i=0
+while [ "$i" -lt 100 ]; do
+  if [ -S "$sock" ] && podman --url "unix://$sock" version >/dev/null 2>&1; then
+    echo "$sock"
+    exit 0
+  fi
+  i=$((i + 1))
+  sleep 0.1
+done
+echo "podman API did not start; see $dir/service.log" >&2
+exit 1

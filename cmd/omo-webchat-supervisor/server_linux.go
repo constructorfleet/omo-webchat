@@ -40,16 +40,22 @@ type Server struct {
 	run        commandRunner
 	accounts   accountDB
 	procRoot   string
-	signal     func(pid int, sig syscall.Signal) error
-	log        *slog.Logger
-	engines    *engineTable
-	events     *eventHub
+	// subIDDir holds subuid/subgid; runtimeRoot holds per-engine XDG_RUNTIME_DIRs.
+	subIDDir    string
+	runtimeRoot string
+	// podman is set when rootless Podman is installed; engines then get DOCKER_HOST.
+	podman  bool
+	signal  func(pid int, sig syscall.Signal) error
+	log     *slog.Logger
+	engines *engineTable
+	events  *eventHub
 }
 
 func newServer(cfg Config, allowedUID int, helperExe string) *Server {
 	return &Server{
 		cfg: cfg, allowedUID: allowedUID, helperExe: helperExe, tools: defaultTools,
 		run: execRunner{}, accounts: systemAccounts{}, procRoot: "/proc", signal: syscall.Kill,
+		subIDDir: "/etc", runtimeRoot: "/run/user", podman: fileExists("/usr/bin/podman"),
 		log:     slog.New(slog.NewJSONHandler(os.Stderr, nil)),
 		engines: newEngineTable(), events: newEventHub(),
 	}

@@ -250,6 +250,12 @@ func newFixture(t *testing.T) *fixture {
 		StateDir: fx.state, LegacyAgentDir: fx.legacy, UIDMin: 20000, UIDMax: 29999, OmoBinary: testHelperExe}
 	fx.server = newServer(cfg, os.Getuid(), testHelperExe)
 	fx.server.run, fx.server.accounts = fx.runner, fx.accounts
+	fx.server.subIDDir, fx.server.runtimeRoot, fx.server.podman = filepath.Join(base, "etc"), filepath.Join(base, "run-user"), false
+	for _, dir := range []string{fx.server.subIDDir, fx.server.runtimeRoot} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	fx.server.log = slog.New(slog.NewJSONHandler(io.Discard, nil))
 	return fx
 }

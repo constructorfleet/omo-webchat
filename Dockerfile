@@ -32,11 +32,16 @@ COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-runtime /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN set -eu; \
  for extra_tool in $EXTRA_TOOLS; do \
-   case "$extra_tool" in gcloud|aws) ;; *) echo "Unknown EXTRA_TOOLS token: $extra_tool (supported: gcloud aws)" >&2; exit 1 ;; esac; \
+   case "$extra_tool" in gcloud|aws|podman|display) ;; *) echo "Unknown EXTRA_TOOLS token: $extra_tool (supported: gcloud aws podman display)" >&2; exit 1 ;; esac; \
  done; \
  apt-get update \
  && apt-get install -y --no-install-recommends tini acl passwd git bash util-linux procps ca-certificates libstdc++6 openssh-client curl jq ripgrep unzip make xz-utils \
  && case " $EXTRA_TOOLS " in *" gcloud "*|*" aws "*) apt-get install -y --no-install-recommends gnupg ;; esac \
+ && case " $EXTRA_TOOLS " in *" podman "*) apt-get install -y --no-install-recommends podman uidmap catatonit podman-docker docker-compose ;; esac \
+ && case " $EXTRA_TOOLS " in *" display "*) apt-get install -y --no-install-recommends \
+      xvfb xauth x11-utils xdotool ffmpeg fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
+      libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libcups2t64 libdrm2 libdbus-1-3 \
+      libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libgtk-3-0t64 ;; esac \
  && ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && npm install --global --no-audit --no-fund --allow-scripts=bun,omo-ai,esbuild,@google/genai,protobufjs "bun@1.2.21" "omo-ai@${OMO_VERSION}" \
@@ -120,13 +125,25 @@ RUN set -eu; \
  && install -d -o root -g root -m 0711 /home/omo \
  && install -d -o webchat -g omo-webchat -m 0750 /var/lib/omo-webchat \
  && install -d -o root -g omo-webchat -m 0711 /projects \
+ && install -d -o root -g root -m 0755 /run/user \
+ && sed -i -E '/^#?[[:space:]]*SUB_[UG]ID_COUNT/d' /etc/login.defs \
+ && printf 'SUB_UID_COUNT 0\nSUB_GID_COUNT 0\n' >> /etc/login.defs \
  && chmod 0755 /tmp /var/tmp /run/lock
 COPY docker/ssh_known_hosts /etc/ssh/ssh_known_hosts
 COPY --from=go-build /out/omo-webchat /usr/local/bin/omo-webchat
 COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supervisor
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
+COPY docker/containers.conf /usr/local/share/omo-webchat/containers.conf
+COPY docker/podman-socket /usr/local/share/omo-webchat/podman-socket
+COPY docker/with-display /usr/local/share/omo-webchat/with-display
 RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-webchat-entrypoint \
- && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig
+ && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig \
+ && if command -v podman >/dev/null; then \
+      install -D -m 0644 /usr/local/share/omo-webchat/containers.conf /etc/containers/containers.conf \
+      && install -m 0755 /usr/local/share/omo-webchat/podman-socket /usr/local/bin/podman-socket \
+      && touch /etc/containers/nodocker; \
+    fi \
+ && if command -v Xvfb >/dev/null; then install -m 0755 /usr/local/share/omo-webchat/with-display /usr/local/bin/with-display; fi
 VOLUME ["/var/lib/omo-webchat", "/home/omo", "/projects"]
 EXPOSE 8080
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/omo-webchat-entrypoint"]

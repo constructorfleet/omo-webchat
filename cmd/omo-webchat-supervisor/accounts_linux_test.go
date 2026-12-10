@@ -83,6 +83,9 @@ func Test_account_ops_build_the_exact_argv_plan(t *testing.T) {
 				fx.ok(t, tc.op, args)
 			}
 			commands := fx.runner.recorded()
+			if tc.op == privproto.OpEnsureUser && len(commands) == 2 && commands[1].Path == "/usr/sbin/usermod" {
+				commands = commands[:1] // subordinate ranges; see subids_linux_test.go
+			}
 			if len(commands) != 1 || !slices.Equal(append([]string{commands[0].Path}, commands[0].Args...), tc.want) {
 				t.Fatalf("commands = %+v, want %q", commands, tc.want)
 			}

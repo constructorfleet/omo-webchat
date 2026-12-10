@@ -87,6 +87,10 @@ func (s *Server) startEngine(args privproto.SpawnEngineArgs) (privproto.SpawnEng
 	if err != nil {
 		return privproto.SpawnEngineResult{}, err
 	}
+	runtimeDir, err := s.ensureRuntimeDir(acct.UID, acct.GID)
+	if err != nil {
+		return privproto.SpawnEngineResult{}, err
+	}
 	e := &engine{id: randomHex(16), username: username, uid: acct.UID, agentDir: agentDir, env: provided, done: make(chan struct{})}
 	if !s.engines.claim(e) {
 		return privproto.SpawnEngineResult{}, reject("user %s already has a running engine", username)
@@ -98,6 +102,7 @@ func (s *Server) startEngine(args privproto.SpawnEngineArgs) (privproto.SpawnEng
 			Username: username, Home: home, AgentDir: agentDir, Provided: provided,
 			ProviderKeyPlaceholders: args.ProviderKeyPlaceholders,
 			Passthrough:             s.cfg.EnvPassthrough, Lookup: os.LookupEnv,
+			RuntimeDir: runtimeDir, Podman: s.podman,
 		}),
 		Dir: home,
 		SysProcAttr: &syscall.SysProcAttr{
