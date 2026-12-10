@@ -3,7 +3,6 @@ package accounts
 import (
 	"context"
 	"crypto/rsa"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +17,7 @@ import (
 
 const (
 	gcloudIdentityFile       = "gcloud.identity"
+	gcloudLoginConfigFile    = "gcloud.login-config.json"
 	gcloudMethodFile         = "gcloud.method"
 	gcloudProjectFile        = "gcloud.project"
 	gcloudServiceAccountFile = "gcloud.service-account.json"
@@ -35,14 +35,6 @@ type GCloudAuth struct {
 type GCloudServiceAccountInput struct {
 	Project        string
 	CredentialJSON string
-}
-
-type gcloudAuthFiles struct {
-	method         string
-	identity       string
-	project        string
-	credentialName string
-	credential     []byte
 }
 
 type gcloudServiceAccount struct {
@@ -66,9 +58,7 @@ func (m *Manager) GCloudAuthStatus(ctx context.Context, userID string) (GCloudAu
 	if err != nil {
 		return GCloudAuth{}, err
 	}
-	for _, name := range []string{
-		gcloudIdentityFile, gcloudMethodFile, gcloudProjectFile, gcloudServiceAccountFile,
-	} {
+	for _, name := range []string{gcloudIdentityFile, gcloudMethodFile, gcloudProjectFile} {
 		if !toolAuthEntryExists(directory.entries, name) {
 			return GCloudAuth{}, nil
 		}
@@ -85,10 +75,18 @@ func (m *Manager) GCloudAuthStatus(ctx context.Context, userID string) (GCloudAu
 	if err != nil {
 		return GCloudAuth{}, fmt.Errorf("read gcloud project: %w", err)
 	}
+	var methodReady bool
+	switch method {
+	case "service-account":
+		methodReady = toolAuthEntryExists(directory.entries, gcloudServiceAccountFile)
+	case "workforce":
+		methodReady = toolAuthEntryExists(directory.entries, gcloudLoginConfigFile)
+	case "oauth":
+		methodReady = true
+	}
 	return GCloudAuth{
 		Method: method, Identity: identity, Project: project,
-		Configured: method == "service-account" && identity != "" &&
-			gcloudProjectPattern.MatchString(project),
+		Configured: methodReady && identity != "" && gcloudProjectPattern.MatchString(project),
 	}, nil
 }
 
@@ -118,6 +116,22 @@ func (m *Manager) SetGCloudServiceAccountAuth(
 }
 
 func (m *Manager) DeleteGCloudAuth(ctx context.Context, userID string) error {
+	status, err := m.GCloudAuthStatus(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if status.Identity != "" && (status.Method == "oauth" || status.Method == "workforce") {
+		account, err := m.provisionedAccount(userID)
+		if err != nil {
+			return err
+		}
+		if _, err := m.supervisor.GCloudAuthAs(ctx, privproto.GCloudAuthArgs{
+			Username: account.Username, Action: privproto.GCloudAuthRevoke,
+			Account: status.Identity,
+		}); err != nil {
+			return errors.Join(ErrToolAuthExternal, fmt.Errorf("revoke gcloud authentication: %w", err))
+		}
+	}
 	m.toolAuthMu.Lock()
 	defer m.toolAuthMu.Unlock()
 	directory, err := m.toolAuthDirectory(ctx, userID, false)
@@ -125,7 +139,8 @@ func (m *Manager) DeleteGCloudAuth(ctx context.Context, userID string) error {
 		return err
 	}
 	for _, name := range []string{
-		gcloudIdentityFile, gcloudMethodFile, gcloudProjectFile, gcloudServiceAccountFile,
+		gcloudIdentityFile, gcloudLoginConfigFile, gcloudMethodFile,
+		gcloudProjectFile, gcloudServiceAccountFile,
 	} {
 		if !toolAuthEntryExists(directory.entries, name) {
 			continue
@@ -135,38 +150,6 @@ func (m *Manager) DeleteGCloudAuth(ctx context.Context, userID string) error {
 			Path:     filepath.Join(directory.path, name),
 		}); err != nil {
 			return fmt.Errorf("remove gcloud authentication: %w", err)
-		}
-	}
-	return nil
-}
-
-func (m *Manager) writeGCloudAuth(
-	ctx context.Context,
-	userID string,
-	files gcloudAuthFiles,
-) error {
-	m.toolAuthMu.Lock()
-	defer m.toolAuthMu.Unlock()
-	directory, err := m.toolAuthDirectory(ctx, userID, true)
-	if err != nil {
-		return err
-	}
-	managedFiles := []struct {
-		name, content string
-	}{
-		{files.credentialName, string(files.credential) + "\n"},
-		{gcloudProjectFile, files.project + "\n"},
-		{gcloudIdentityFile, files.identity + "\n"},
-		{gcloudMethodFile, files.method + "\n"},
-	}
-	for _, file := range managedFiles {
-		if err := m.supervisor.WriteFileAs(ctx, privproto.WriteFileAsArgs{
-			Username:      directory.account.Username,
-			Path:          filepath.Join(directory.path, file.name),
-			ContentBase64: base64.StdEncoding.EncodeToString([]byte(file.content)),
-			Mode:          0o600,
-		}); err != nil {
-			return fmt.Errorf("write gcloud authentication: %w", err)
 		}
 	}
 	return nil
