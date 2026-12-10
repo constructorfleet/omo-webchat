@@ -147,11 +147,12 @@ COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
 COPY docker/gh-wrapper.sh /usr/local/bin/gh
 COPY docker/glab-wrapper.sh /usr/local/bin/glab
 COPY docker/aws-wrapper.sh /usr/local/bin/aws
+COPY docker/gcloud-wrapper.sh /usr/local/bin/gcloud
 COPY docker/containers.conf /usr/local/share/omo-webchat/containers.conf
 COPY docker/podman-socket /usr/local/share/omo-webchat/podman-socket
 COPY docker/with-display /usr/local/share/omo-webchat/with-display
 RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-tool-auth-helper /usr/local/bin/omo-webchat-entrypoint \
- /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/aws \
+ /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/aws /usr/local/bin/gcloud \
  && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig \
  && if command -v podman >/dev/null; then \
       install -D -m 0644 /usr/local/share/omo-webchat/containers.conf /etc/containers/containers.conf \
