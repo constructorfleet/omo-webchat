@@ -83,8 +83,19 @@ func TestServiceInteractiveFlowOwnershipBusyCompletionAndExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	close(flow.done)
+	successor := newTestFlow(Step{Kind: StepPrompt})
+	adapter.flow = successor
 	if _, _, err := service.Begin(context.Background(), subject, "glab", "device", nil); err != nil {
 		t.Fatalf("completed flow stayed busy: %v", err)
+	}
+	if !service.flows.Busy(subject.UserID, "glab") {
+		t.Fatal("active successor flow was released by completed predecessor")
+	}
+	if _, _, err := service.Begin(context.Background(), subject, "glab", "device", nil); !errors.Is(err, ErrFlowBusy) {
+		t.Fatalf("third begin error = %v, want busy", err)
+	}
+	if err := successor.Cancel(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 
 	expiring := newTestFlow(Step{Kind: StepDevice})
