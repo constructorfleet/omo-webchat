@@ -4,6 +4,7 @@ import type { ResourceEntry, ResourceScopePath } from "./resources";
 import { NpmPluginInstallForm } from "./NpmPluginInstallForm";
 import { ResourceInstallForm } from "./ResourceInstallForm";
 import { ResourceKindSection } from "./ResourceKindSection";
+import { ToolAuthSection } from "./ToolAuthSection";
 import { ToolsSection } from "./ToolsSection";
 import { useResourceScope } from "./useResourceScope";
 
@@ -28,6 +29,7 @@ export function ResourceScopePanel({
   const installDirtyRef = useRef(false);
   const npmDirtyRef = useRef(false);
   const toolsDirtyRef = useRef(false);
+  const toolAuthDirtyRef = useRef(false);
   const personal = scope === "user";
   const installTitle = scope === "global"
     ? t("admin.resources.installTitle")
@@ -39,7 +41,12 @@ export function ResourceScopePanel({
       : t("resources.scopeDescription.team");
 
   const reportDirty = (): void => {
-    onDirtyChange(installDirtyRef.current || npmDirtyRef.current || toolsDirtyRef.current);
+    onDirtyChange(
+      installDirtyRef.current ||
+      npmDirtyRef.current ||
+      toolsDirtyRef.current ||
+      toolAuthDirtyRef.current,
+    );
   };
 
   const reportInstallDirty = (dirty: boolean): void => {
@@ -54,6 +61,11 @@ export function ResourceScopePanel({
 
   const reportToolsDirty = (dirty: boolean): void => {
     toolsDirtyRef.current = dirty;
+    reportDirty();
+  };
+
+  const reportToolAuthDirty = (dirty: boolean): void => {
+    toolAuthDirtyRef.current = dirty;
     reportDirty();
   };
 
@@ -116,7 +128,12 @@ export function ResourceScopePanel({
           ) : null}
         </>
       ) : null}
-      {personal ? <ToolsSection active={active} onDirtyChange={reportToolsDirty} /> : null}
+      {personal ? (
+        <>
+          <ToolAuthSection active={active} onDirtyChange={reportToolAuthDirty} />
+          <ToolsSection active={active} onDirtyChange={reportToolsDirty} />
+        </>
+      ) : null}
       {state.confirmDialog}
     </section>
   );

@@ -9,6 +9,7 @@ import { person } from "../fixture.mjs";
 import { queueModelScript } from "../runtime.mjs";
 
 const sharedKey = "row37-shared-provider-key";
+const githubToken = "github_pat_row37_managed_tool_auth_0123456789";
 
 export async function sharedCredentialStaysBehindProxy(fixture) {
   const admin = fixture.admin;
@@ -83,6 +84,45 @@ export async function sharedCredentialStaysBehindProxy(fixture) {
   const requests = await (await fetch(`${fixture.suite.modelOrigin}/__requests`)).json();
   expect(requests.every((request) =>
     request.authorization === `Bearer ${sharedKey}`)).toBe(true);
+}
+
+export async function githubToolAuthenticationUsesPrivateUserCredential(fixture) {
+  const user = person(fixture, "B");
+  const other = person(fixture, "A");
+  const response = await user.client.json("/api/me/tool-auth/github", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ credential: githubToken }),
+  });
+  expect(response.response.status).toBe(200);
+  expect(response.payload).toEqual({ tool: "github", configured: true });
+  expect(JSON.stringify(response.payload).includes(githubToken)).toBe(false);
+
+  const token = await fixture.suite.compose([
+    "exec", "-T", "--user", user.account, "webchat", "env",
+    `HOME=/home/omo/${user.account}`, "gh", "auth", "token",
+  ]);
+  expect(token.exitCode).toBe(0);
+  expect(token.stdout.trim()).toBe(githubToken);
+
+  const credentialPath = `/home/omo/${user.account}/.config/omo-webchat/tool-auth/github.token`;
+  const metadata = await fixture.suite.compose([
+    "exec", "-T", "--user", "root", "webchat", "stat", "-c", "%a:%U", credentialPath,
+  ]);
+  expect(metadata.exitCode).toBe(0);
+  expect(metadata.stdout.trim()).toBe(`600:${user.account}`);
+
+  const isolated = await fixture.suite.compose([
+    "exec", "-T", "--user", other.account, "webchat", "node", "-e",
+    "require('node:fs').readFileSync(process.argv[1])", credentialPath,
+  ]);
+  expect(isolated.exitCode).not.toBe(0);
+
+  const deleted = await user.client.request("/api/me/tool-auth/github", { method: "DELETE" });
+  expect(deleted.status).toBe(204);
+  const removed = await user.client.json("/api/me/tool-auth/github");
+  expect(removed.response.status).toBe(200);
+  expect(removed.payload).toEqual({ tool: "github", configured: false });
 }
 
 async function resetModel(fixture) {

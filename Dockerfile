@@ -55,7 +55,8 @@ RUN set -eu; \
  && grep -E "^[[:xdigit:]]{64}  ${gh_archive}$" "$cli_dir/gh-checksums.txt" > "$cli_dir/gh.sha256" \
  && (cd "$cli_dir" && sha256sum -c gh.sha256) \
  && tar -xzf "$cli_dir/$gh_archive" -C "$cli_dir" \
- && install -m 0755 "$cli_dir/gh_${GH_VERSION}_linux_${cli_arch}/bin/gh" /usr/local/bin/gh \
+ && install -d -m 0755 /usr/local/libexec \
+ && install -m 0755 "$cli_dir/gh_${GH_VERSION}_linux_${cli_arch}/bin/gh" /usr/local/libexec/gh \
  && curl -fsSL "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/checksums.txt" -o "$cli_dir/glab-checksums.txt" \
  && curl -fsSL "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/${glab_archive}" -o "$cli_dir/$glab_archive" \
  && grep -E "^[[:xdigit:]]{64}  ${glab_archive}$" "$cli_dir/glab-checksums.txt" > "$cli_dir/glab.sha256" \
@@ -133,10 +134,12 @@ COPY docker/ssh_known_hosts /etc/ssh/ssh_known_hosts
 COPY --from=go-build /out/omo-webchat /usr/local/bin/omo-webchat
 COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supervisor
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
+COPY docker/gh-wrapper.sh /usr/local/bin/gh
 COPY docker/containers.conf /usr/local/share/omo-webchat/containers.conf
 COPY docker/podman-socket /usr/local/share/omo-webchat/podman-socket
 COPY docker/with-display /usr/local/share/omo-webchat/with-display
 RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-webchat-entrypoint \
+ /usr/local/bin/gh \
  && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig \
  && if command -v podman >/dev/null; then \
       install -D -m 0644 /usr/local/share/omo-webchat/containers.conf /etc/containers/containers.conf \

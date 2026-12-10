@@ -7,7 +7,10 @@ import {
   takeoverMovesEngineOwner,
 } from "./scenarios/access.mjs";
 import { skillsAreLayeredByScope } from "./scenarios/skills.mjs";
-import { sharedCredentialStaysBehindProxy } from "./scenarios/credentials.mjs";
+import {
+  githubToolAuthenticationUsesPrivateUserCredential,
+  sharedCredentialStaysBehindProxy,
+} from "./scenarios/credentials.mjs";
 import { runtimeHardening } from "./scenarios/hardening.mjs";
 import { legacyImportSupportsTakeover } from "./scenarios/legacy.mjs";
 import { startFixture } from "./fixture.mjs";
@@ -50,18 +53,22 @@ test("scenario 6: shared credentials proxy without entering engine environment",
   await sharedCredentialStaysBehindProxy(fixture);
 }, 900000);
 
-test("scenario 7: membership revocation detaches the follower socket", async () => {
+test("scenario 7: managed GitHub authentication reaches gh for one user", async () => {
+  await githubToolAuthenticationUsesPrivateUserCredential(fixture);
+}, 900000);
+
+test("scenario 8: membership revocation detaches the follower socket", async () => {
   await revokedMemberLosesLiveBinding(fixture);
 }, 900000);
 
-test("scenario 8: chat takeover changes the engine owner", async () => {
+test("scenario 9: chat takeover changes the engine owner", async () => {
   await takeoverMovesEngineOwner(fixture);
 }, 900000);
 
-test("scenario 9: runtime hardening preserves ACLs and cleans up processes", async () => {
+test("scenario 10: runtime hardening preserves ACLs and cleans up processes", async () => {
   await runtimeHardening(fixture);
 }, 900000);
 
-test("scenario 10: legacy import supports takeover and resumed history", async () => {
+test("scenario 11: legacy import supports takeover and resumed history", async () => {
   await legacyImportSupportsTakeover(fixture);
 }, 900000);

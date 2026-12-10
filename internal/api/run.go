@@ -363,6 +363,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	var sshKeys SSHKeyController
 	var omoConfigs OmoConfigController
 	var tools ToolController
+	var toolAuth ToolAuthController
 	var resourceRestarter ResourceRestarter
 	var projectLifecycleHook projectLifecycle
 	if cfg.MultiUser {
@@ -387,6 +388,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		sshKeys = accountManager
 		omoConfigs = accountManager
 		tools = accountManager
+		toolAuth = accountManager
 		var stopEngines func()
 		engineFor, enginePool, stopEngines = startUserEngines(ctx, cfg, userEngineDeps{
 			accounts: accountManager, supervisor: supervisor, identities: identities, cursors: cursors,
@@ -470,7 +472,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	options := []Option{
 		WithIdentity(identities, authorizer), WithLegacyImportReport(legacyImportReport),
 		WithUserAccounts(userAccounts), WithEnginePool(enginePool), WithSupervisor(supervisor),
-		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithTools(tools), WithProjectLifecycle(projectLifecycleHook),
+		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithTools(tools), WithToolAuth(toolAuth), WithProjectLifecycle(projectLifecycleHook),
 	}
 	if sharedRuntime != nil {
 		options = append(options, WithSharedCredentials(sharedRuntime.store))

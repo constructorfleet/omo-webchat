@@ -37,6 +37,7 @@ type Manager struct {
 	sshMu                  sync.Mutex
 	toolsMu                sync.Mutex
 	omoConfigMu            sync.Mutex
+	toolAuthMu             sync.Mutex
 }
 
 func New(identities *identity.Store, supervisor privhelper.Client, cfg *config.Config, logger *slog.Logger) (*Manager, error) {
