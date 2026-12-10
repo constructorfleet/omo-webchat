@@ -113,7 +113,7 @@ RUN set -eu; \
        && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${aws_arch}.zip.sig" -o "$cli_dir/awscliv2.zip.sig" \
        && gpg --batch --verify "$cli_dir/awscliv2.zip.sig" "$cli_dir/awscliv2.zip" \
        && unzip -q "$cli_dir/awscliv2.zip" -d "$cli_dir" \
-       && "$cli_dir/aws/install" --install-dir /usr/local/aws-cli --bin-dir /usr/local/bin ;; \
+       && "$cli_dir/aws/install" --install-dir /usr/local/aws-cli --bin-dir /usr/local/libexec ;; \
    esac; \
  done \
  && rm -rf /root/.npm \
@@ -136,11 +136,12 @@ COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supe
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
 COPY docker/gh-wrapper.sh /usr/local/bin/gh
 COPY docker/glab-wrapper.sh /usr/local/bin/glab
+COPY docker/aws-wrapper.sh /usr/local/bin/aws
 COPY docker/containers.conf /usr/local/share/omo-webchat/containers.conf
 COPY docker/podman-socket /usr/local/share/omo-webchat/podman-socket
 COPY docker/with-display /usr/local/share/omo-webchat/with-display
 RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-webchat-entrypoint \
- /usr/local/bin/gh /usr/local/bin/glab \
+ /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/aws \
  && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig \
  && if command -v podman >/dev/null; then \
       install -D -m 0644 /usr/local/share/omo-webchat/containers.conf /etc/containers/containers.conf \

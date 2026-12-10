@@ -222,3 +222,78 @@ func TestGlabAuthRejectsHostPathsAndInvalidTokens(t *testing.T) {
 		}
 	}
 }
+
+func TestAWSAPIAuthStoresPrivateProfileWithoutReturningSecrets(t *testing.T) {
+	manager, home, account := newSSHKeyFixture(t)
+	input := AWSAPIAuthInput{
+		Profile: "release", AccessKeyID: "AKIAEXAMPLE",
+		SecretAccessKey: "secret-private-marker", SessionToken: "session-private-marker",
+		Region: "us-east-1",
+	}
+	if err := manager.SetAWSAPIAuth(t.Context(), account.userID, input); err != nil {
+		t.Fatal(err)
+	}
+	status, err := manager.AWSAuthStatus(t.Context(), account.userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Configured || status.Method != "api-credentials" ||
+		status.Profile != "release" || status.Region != "us-east-1" {
+		t.Fatalf("AWS status = %+v", status)
+	}
+	encoded, err := json.Marshal(status)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), input.SecretAccessKey) ||
+		strings.Contains(string(encoded), input.SessionToken) {
+		t.Fatal("AWS status exposed credentials")
+	}
+	dir := path.Join(account.home, ".config", "omo-webchat", "tool-auth")
+	if got := string(home.file(t, path.Join(dir, awsMethodFile), 0o600)); got != "api-credentials\n" {
+		t.Fatalf("AWS method file = %q", got)
+	}
+	if got := string(home.file(t, path.Join(dir, awsProfileFile), 0o600)); got != "release\n" {
+		t.Fatalf("AWS profile file = %q", got)
+	}
+	credentials := string(home.file(t, path.Join(dir, awsCredentialsFile), 0o600))
+	if !strings.Contains(credentials, "aws_access_key_id = AKIAEXAMPLE") ||
+		!strings.Contains(credentials, "aws_secret_access_key = secret-private-marker") ||
+		!strings.Contains(credentials, "aws_session_token = session-private-marker") {
+		t.Fatalf("AWS credentials file = %q", credentials)
+	}
+	if got := string(home.file(t, path.Join(dir, awsConfigFile), 0o600)); got !=
+		"[profile release]\nregion = us-east-1\n" {
+		t.Fatalf("AWS config file = %q", got)
+	}
+	if err := manager.DeleteAWSAuth(t.Context(), account.userID); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{awsConfigFile, awsCredentialsFile, awsMethodFile, awsProfileFile} {
+		if home.exists(path.Join(dir, name)) {
+			t.Fatalf("AWS authentication file %s remains after deletion", name)
+		}
+	}
+}
+
+func TestAWSAPIAuthRejectsProfileAndINIInjection(t *testing.T) {
+	manager, _, account := newSSHKeyFixture(t)
+	valid := AWSAPIAuthInput{
+		Profile: "default", AccessKeyID: "AKIAEXAMPLE",
+		SecretAccessKey: "secret", Region: "us-east-1",
+	}
+	for _, mutate := range []func(*AWSAPIAuthInput){
+		func(input *AWSAPIAuthInput) { input.Profile = "bad\n[other]" },
+		func(input *AWSAPIAuthInput) { input.AccessKeyID = "key\nother=value" },
+		func(input *AWSAPIAuthInput) { input.SecretAccessKey = "secret value" },
+		func(input *AWSAPIAuthInput) { input.Region = "us-east-1\noutput=json" },
+	} {
+		input := valid
+		mutate(&input)
+		if err := manager.SetAWSAPIAuth(
+			t.Context(), account.userID, input,
+		); !errors.Is(err, ErrToolAuthInvalid) {
+			t.Errorf("SetAWSAPIAuth(%+v) error = %v, want invalid", input, err)
+		}
+	}
+}
