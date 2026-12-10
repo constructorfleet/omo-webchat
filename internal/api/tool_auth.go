@@ -7,6 +7,7 @@ import (
 
 	"github.com/DevNewbie1826/omo-webchat/internal/accounts"
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
 )
 
 type ToolAuthController interface {
@@ -39,10 +40,35 @@ func newGiteaAuthView(values []accounts.GiteaAuthAccount) giteaAuthView {
 
 func (s *Server) toolAuthRoutes() []route {
 	return []route{
+		{method: http.MethodGet, pattern: "/api/me/tool-auth", policy: authenticatedPolicy, handler: s.handleListToolAuth},
 		{method: http.MethodGet, pattern: "/api/me/tool-auth/{tool}", policy: authenticatedPolicy, handler: s.handleGetToolAuth},
 		{method: http.MethodPut, pattern: "/api/me/tool-auth/{tool}", policy: authenticatedPolicy, handler: s.handlePutToolAuth},
 		{method: http.MethodDelete, pattern: "/api/me/tool-auth/{tool}", policy: authenticatedPolicy, handler: s.handleDeleteToolAuth},
 	}
+}
+
+func (s *Server) handleListToolAuth(w http.ResponseWriter, r *http.Request) {
+	userID, ok := s.toolAuthUser(w, r)
+	if !ok {
+		return
+	}
+	if s.toolAuthCatalog == nil {
+		writeToolAuthCode(w, http.StatusServiceUnavailable, "tool_auth_unavailable")
+		return
+	}
+	account, ok := s.identities.Account(userID)
+	if !ok || !account.Provisioned || account.Deleted || account.Locked {
+		writeToolAuthCode(w, http.StatusConflict, "account_not_ready")
+		return
+	}
+	entries, err := s.toolAuthCatalog.Catalog(r.Context(), toolauth.Subject{
+		UserID: userID, Account: account,
+	})
+	if err != nil {
+		writeToolAuthError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"tools": entries})
 }
 
 func (s *Server) handleGetToolAuth(w http.ResponseWriter, r *http.Request) {
@@ -166,6 +192,18 @@ func writeToolAuthError(w http.ResponseWriter, err error) {
 		writeToolAuthCode(w, http.StatusBadGateway, "tool_auth_upstream_failed")
 	case errors.Is(err, accounts.ErrProvisioning):
 		writeToolAuthCode(w, http.StatusConflict, "account_not_ready")
+	case errors.Is(err, toolauth.ErrUnsupported):
+		writeToolAuthCode(w, http.StatusNotFound, "unsupported_tool")
+	case errors.Is(err, toolauth.ErrInvalid):
+		writeToolAuthCode(w, http.StatusBadRequest, "invalid_credential")
+	case errors.Is(err, toolauth.ErrNotFound):
+		writeToolAuthCode(w, http.StatusNotFound, "identity_not_found")
+	case errors.Is(err, toolauth.ErrExternal):
+		writeToolAuthCode(w, http.StatusBadGateway, "tool_auth_upstream_failed")
+	case errors.Is(err, toolauth.ErrFlowExpired):
+		writeToolAuthCode(w, http.StatusGone, "flow_expired")
+	case errors.Is(err, toolauth.ErrFlowBusy):
+		writeToolAuthCode(w, http.StatusConflict, "flow_busy")
 	default:
 		writeToolAuthCode(w, http.StatusInternalServerError, "tool_auth_failed")
 	}
