@@ -17,6 +17,7 @@ func (s *Server) chatRoutes() []route {
 		{method: http.MethodGet, pattern: chat + "/activity", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatActivity},
 		{method: http.MethodGet, pattern: chat + "/history", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatHistory},
 		{method: http.MethodGet, pattern: chat + "/tasks", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatTasks},
+		{method: http.MethodGet, pattern: chat + "/tasks/{taskId}/transcript", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatTaskTranscript},
 		{method: http.MethodGet, pattern: chat + "/dag-runs", policy: chatPolicy(identity.RoleFollower), handler: s.handleListChatDagRuns},
 		{method: http.MethodGet, pattern: chat + "/dag-runs/{runId}", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatDagRun},
 		{method: http.MethodGet, pattern: chat + "/goal", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatGoal},

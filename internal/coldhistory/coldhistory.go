@@ -20,6 +20,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"unsafe"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/fileio"
@@ -97,6 +99,9 @@ type Options struct {
 	// NoCache bypasses the process-wide index cache and leaves it untouched,
 	// so every call re-indexes the file.
 	NoCache bool
+	// Root, when set, confines the read: sessionPath is a local name resolved
+	// beneath Root with os.Root traversal rules, so no symlink or ".." leaves it.
+	Root *os.Root
 }
 
 // Header contains the known session-header fields and its original JSON. The
@@ -161,7 +166,15 @@ func Stream(ctx context.Context, sessionPath string, options Options, emit func(
 // Records are read through explicit seeks, so the handle position is
 // unspecified. On an identity-fenced cache hit the index pass is skipped.
 func withSessionFile(ctx context.Context, sessionPath string, opts normalizedOptions, read func(Metadata, []entryRef, io.ReadSeeker) (Metadata, error)) (Metadata, error) {
-	f, err := fileio.Open(sessionPath)
+	cacheKey := sessionPath
+	var f *os.File
+	var err error
+	if opts.root != nil {
+		cacheKey = filepath.Join(opts.root.Name(), sessionPath)
+		f, err = fileio.OpenRoot(opts.root, sessionPath)
+	} else {
+		f, err = fileio.Open(sessionPath)
+	}
 	if err != nil {
 		return Metadata{}, fmt.Errorf("coldhistory: open %q: %w", sessionPath, err)
 	}
@@ -188,7 +201,7 @@ func withSessionFile(ctx context.Context, sessionPath string, opts normalizedOpt
 		}
 	}
 	if !opts.noCache {
-		if metadata, branch, ok := sessionIndexCache.get(sessionPath, identity, opts); ok {
+		if metadata, branch, ok := sessionIndexCache.get(cacheKey, identity, opts); ok {
 			metadata, err := read(metadata, branch, f)
 			if err != nil {
 				return Metadata{}, fmt.Errorf("coldhistory: read %q: %w", sessionPath, err)
@@ -202,7 +215,7 @@ func withSessionFile(ctx context.Context, sessionPath string, opts normalizedOpt
 	}
 	if !opts.noCache {
 		sessionIndexCache.put(cachedIndex{
-			path: sessionPath, identity: identity, metadata: metadata, branch: branch,
+			path: cacheKey, identity: identity, metadata: metadata, branch: branch,
 			maxLineBytes: opts.maxLineBytes, indexBytes: opts.indexBytes,
 		})
 	}
@@ -317,6 +330,7 @@ type normalizedOptions struct {
 	indexBytes    int64
 	skipWarm      bool
 	noCache       bool
+	root          *os.Root
 }
 
 func normalizeOptions(options Options) (normalizedOptions, error) {
@@ -331,6 +345,7 @@ func normalizeOptions(options Options) (normalizedOptions, error) {
 		indexBytes:    options.IndexBytes,
 		skipWarm:      options.SkipWarm,
 		noCache:       options.NoCache,
+		root:          options.Root,
 	}
 	if opts.chunkBytes == 0 {
 		opts.chunkBytes = DefaultChunkBytes
