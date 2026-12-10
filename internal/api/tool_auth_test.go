@@ -7,11 +7,16 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/accounts"
 	"github.com/DevNewbie1826/omo-webchat/internal/config"
+	"github.com/DevNewbie1826/omo-webchat/internal/identity"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
+	giteatoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gitea"
+	githubtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/github"
 )
 
 type toolAuthCall struct {
@@ -82,8 +87,17 @@ func (s *toolAuthControllerStub) DeleteToolAuth(
 func newToolAuthRouteServer(t *testing.T, cfg *config.Config, stub ToolAuthController) authzFixture {
 	t.Helper()
 	fixture := newAuthzFixture(t)
+	registry, err := toolauth.NewRegistry(githubtoolauth.New(stub), giteatoolauth.New(stub))
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := toolauth.NewService(registry, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	fixture.server = New(t.Context(), cfg, nil, fixture.server.sessions, nil, http.NotFoundHandler(),
-		slog.New(slog.NewTextHandler(io.Discard, nil)), WithIdentity(fixture.identities, nil), WithToolAuth(stub))
+		slog.New(slog.NewTextHandler(io.Discard, nil)), WithIdentity(fixture.identities, nil),
+		WithToolAuth(stub), WithToolAuthCatalog(catalog))
 	return fixture
 }
 
@@ -128,6 +142,44 @@ func TestToolAuthRoutesManageOnlyTheSignedInUsersCredential(t *testing.T) {
 	}
 	if call := <-stub.calls; call != (toolAuthCall{op: "delete", userID: userID, tool: accounts.ToolAuthGitHub}) {
 		t.Fatalf("delete call = %+v", call)
+	}
+}
+
+func TestToolAuthCatalogListsRegisteredAdaptersAndCurrentState(t *testing.T) {
+	stub := &toolAuthControllerStub{
+		calls: make(chan toolAuthCall, 8), configured: true,
+		gitea: []accounts.GiteaAuthAccount{{
+			Host: "https://gitea.example.com", User: "alice", Active: true,
+			Method: "httpsign", Available: true,
+		}},
+	}
+	fixture := newToolAuthRouteServer(t, &config.Config{MultiUser: true}, stub)
+	idRange, err := identity.NewUIDRange(20_000, 20_010)
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := fixture.identities.ReserveAccount(identity.AccountAllocation{
+		UserID: "editor", Username: "editor", Home: filepath.Join(t.TempDir(), "editor"),
+	}, idRange)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.identities.MarkAccountProvisioned(account); err != nil {
+		t.Fatal(err)
+	}
+	response := serveAs(fixture.server.Handler(), fixture.tokens["editor"],
+		httptest.NewRequest(http.MethodGet, "/api/me/tool-auth", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("catalog = %d %s", response.Code, response.Body.String())
+	}
+	body := response.Body.String()
+	for _, marker := range []string{
+		`"id":"github"`, `"id":"gitea"`, `"interaction":"one-shot"`,
+		`"key":"default"`, `"host":"https://gitea.example.com"`,
+	} {
+		if !strings.Contains(body, marker) {
+			t.Errorf("catalog missing %q: %s", marker, body)
+		}
 	}
 }
 

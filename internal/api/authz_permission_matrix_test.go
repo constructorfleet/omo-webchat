@@ -99,6 +99,7 @@ func TestPermissionMatrix(t *testing.T) {
 		"POST /api/me/tools/fetch":                                   everyone,
 		"DELETE /api/me/tools/{name}":                                everyone,
 		"GET /api/me/tool-auth/{tool}":                                everyone,
+		"GET /api/me/tool-auth":                                       everyone,
 		"PUT /api/me/tool-auth/{tool}":                                everyone,
 		"DELETE /api/me/tool-auth/{tool}":                             everyone,
 		"POST /api/me/provider-login/cancel":                         everyone,

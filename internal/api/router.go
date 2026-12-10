@@ -28,6 +28,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/rpcwatch"
 	"github.com/DevNewbie1826/omo-webchat/internal/sendqueue"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
 )
 
 const maxChatLifecycleGenerationRecords = 1024
@@ -59,6 +60,7 @@ type Server struct {
 	omoConfigMu        sync.Mutex
 	tools              ToolController
 	toolAuth           ToolAuthController
+	toolAuthCatalog    *toolauth.Service
 	toolHTTP           *http.Client
 	projectLifecycle   projectLifecycle
 	manager            *session.Manager
@@ -189,6 +191,12 @@ func WithTools(tools ToolController) Option {
 func WithToolAuth(toolAuth ToolAuthController) Option {
 	return func(server *Server) {
 		server.toolAuth = toolAuth
+	}
+}
+
+func WithToolAuthCatalog(catalog *toolauth.Service) Option {
+	return func(server *Server) {
+		server.toolAuthCatalog = catalog
 	}
 }
 
