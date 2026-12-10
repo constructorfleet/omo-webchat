@@ -256,7 +256,7 @@ describe("ProvidersDialog", () => {
   it("answers a prompt raised before the sign-in URL and guides a localhost callback login", async () => {
     await mount();
     const popup = popupDouble();
-    vi.spyOn(window, "open").mockReturnValue(popup.popup);
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(popup.popup);
     let resolveLogin: (response: Response) => void = () => undefined;
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       if (new URL(String(input), window.location.origin).pathname === "/api/me/providers/openai/login") {
@@ -287,6 +287,7 @@ describe("ProvidersDialog", () => {
       value: "Browser login",
     });
     expect(document.querySelector(".th-provider-status-note[role=status]")).toBeNull();
+    expect(openSpy).not.toHaveBeenCalled();
 
     resolveLogin(jsonResponse({
       url: "https://auth.example.test/login?redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback",
@@ -300,6 +301,34 @@ describe("ProvidersDialog", () => {
     );
     expect(document.querySelector(".th-provider-status-note[role=status]")).not.toBeNull();
     expect(document.querySelector(".th-alert--error")).toBeNull();
+  });
+
+  it("offers an open-sign-in button when the browser blocks the late popup", async () => {
+    await mount();
+    const popup = popupDouble();
+    const openSpy = vi.spyOn(window, "open").mockReturnValueOnce(null).mockReturnValue(popup.popup);
+
+    const connectButton = providerRow().querySelector<HTMLButtonElement>(".th-provider-actions button");
+    if (connectButton === null) throw new Error("Missing provider connect action");
+    await act(async () => connectButton.click());
+    await settleFetches();
+    expect(openSpy).toHaveBeenCalledOnce();
+    expect(popup.assign).not.toHaveBeenCalled();
+    expect(document.querySelector(".th-alert--error")).toBeNull();
+
+    const openButton = document.querySelector<HTMLButtonElement>(".th-provider-signin button");
+    if (openButton === null) throw new Error("Missing open sign-in action");
+    await act(async () => openButton.click());
+    expect(popup.assign).toHaveBeenCalledExactlyOnceWith("https://auth.example.test/login");
+
+    await act(async () => providerSocket.dispatch({
+      type: "provider.login",
+      provider: "openai",
+      success: true,
+    }));
+    await settleFetches();
+    expect(document.querySelector(".th-provider-signin")).toBeNull();
+    expect(popup.close).toHaveBeenCalled();
   });
 
   it("cancels an active login before the user closes the provider dialog", async () => {

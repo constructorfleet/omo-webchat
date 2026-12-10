@@ -141,6 +141,13 @@
   overflow-wrap: anywhere;
 }
 
+.th-provider-signin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--th-space-3);
+}
+
 .th-provider-notice {
   margin: 0;
   padding: var(--th-space-3);

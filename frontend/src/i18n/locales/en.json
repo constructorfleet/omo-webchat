@@ -668,6 +668,8 @@
   "providers.loginInProgress": "A provider login is already in progress.",
   "providers.localCallbackHint": "After you sign in, the browser tab opens a localhost address that will not load. Copy that full address from the address bar and paste it into the sign-in question below.",
   "providers.popupBlocked": "Allow pop-ups to open the provider sign-in page.",
+  "providers.openSignIn": "Open sign-in page",
+  "providers.signInReady": "If the sign-in page did not open, open it here.",
   "providers.prompt.title": "Provider sign-in question",
   "providers.prompt.answer": "Your answer",
   "providers.prompt.submit": "Send answer",

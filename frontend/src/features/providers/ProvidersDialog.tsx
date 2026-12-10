@@ -118,6 +118,14 @@ export function ProvidersDialog({ open, onClose }: ProvidersDialogProps) {
                 {loginResultMessage}
               </p>
             ) : null}
+            {login.loginURL !== null && login.activeProvider !== null ? (
+              <div className="th-provider-signin">
+                <p className="th-provider-status-note" role="status">{t("providers.signInReady")}</p>
+                <button className="th-btn th-btn--primary" type="button" onClick={login.openLogin}>
+                  {t("providers.openSignIn")}
+                </button>
+              </div>
+            ) : null}
             {login.localCallback && login.activeProvider !== null ? (
               <p className="th-provider-status-note" role="status">{t("providers.localCallbackHint")}</p>
             ) : null}
