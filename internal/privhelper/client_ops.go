@@ -168,3 +168,11 @@ func (c *SocketClient) CloneProjectAs(ctx context.Context, args privproto.CloneP
 	_, err := call(c, ctx, callRequest[privproto.CloneProjectAsArgs, struct{}]{op: privproto.OpCloneProjectAs, args: args})
 	return err
 }
+
+func (c *SocketClient) GiteaAuthAs(ctx context.Context, args privproto.GiteaAuthArgs) (privproto.GiteaAuthResult, error) {
+	var result privproto.GiteaAuthResult
+	_, err := call(c, ctx, callRequest[privproto.GiteaAuthArgs, privproto.GiteaAuthResult]{
+		op: privproto.OpGiteaAuthAs, args: args, result: &result,
+	})
+	return result, err
+}

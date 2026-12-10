@@ -32,6 +32,7 @@ var handlers = map[privproto.Op]handler{
 	privproto.OpPing: op(func(*Server, context.Context, privproto.PingArgs) (any, error) {
 		return map[string]bool{"pong": true}, nil
 	}),
+	privproto.OpGCloudAuthAs:      op((*Server).gcloudAuthAs),
 	privproto.OpEnsureGroup:       op((*Server).ensureGroup),
 	privproto.OpDeleteGroup:       op((*Server).deleteGroup),
 	privproto.OpEnsureUser:        op((*Server).ensureUser),
@@ -54,6 +55,7 @@ var handlers = map[privproto.Op]handler{
 	privproto.OpExtractZipAs:      op((*Server).extractZipAs),
 	privproto.OpCloneAs:           op((*Server).cloneAs),
 	privproto.OpCloneProjectAs:    op((*Server).cloneProjectAs),
+	privproto.OpGiteaAuthAs:       op((*Server).giteaAuthAs),
 	privproto.OpConnectEngine:     (*Server).connectEngine,
 }
 

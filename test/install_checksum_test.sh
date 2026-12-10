@@ -52,7 +52,7 @@ make_mock_bin() {
   mock_bin=$1
   mkdir "$mock_bin"
 
-  for tool in awk cat dirname grep install mkdir mktemp rm sed tar tr; do
+  for tool in awk cat dirname grep gzip install mkdir mktemp rm sed tar tr; do
     tool_path=$(command -v "$tool") || fail "required test tool is unavailable: $tool"
     ln -s "$tool_path" "$mock_bin/$tool"
   done
@@ -186,7 +186,10 @@ run_installer() {
 }
 
 expect_success() {
-  [ "$run_status" -eq 0 ] || fail "$case_label: installer failed unexpectedly"
+  if [ "$run_status" -ne 0 ]; then
+    cat "$run_dir/stderr" >&2
+    fail "$case_label: installer failed unexpectedly"
+  fi
   [ -f "$install_dir/$binary" ] || fail "$case_label: installer did not install the binary"
   [ "$(cat "$install_dir/$binary")" = "$valid_contents" ] || fail "$case_label: installed binary contents differ"
   [ -s "$run_dir/hash.log" ] || fail "$case_label: checksum tool was not invoked"

@@ -160,6 +160,28 @@ func ValidateCloneURL(raw string) error {
 	return nil
 }
 
+func ValidateGiteaHost(raw string) error {
+	if raw == "" || len(raw) > 2048 || strings.ContainsFunc(raw, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
+		return errors.New("invalid Gitea host")
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Opaque != "" || parsed.Hostname() == "" || parsed.User != nil ||
+		parsed.RawQuery != "" || parsed.Fragment != "" ||
+		(parsed.Scheme != "https" && parsed.Scheme != "http") ||
+		strings.Contains(parsed.Path, "\\") {
+		return errors.New("Gitea host must be an http(s) instance URL without credentials, query or fragment")
+	}
+	return nil
+}
+
+func ValidateGiteaUser(user string) error {
+	if user == "" || len(user) > 256 || strings.HasPrefix(user, "-") ||
+		strings.ContainsFunc(user, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+		return errors.New("invalid Gitea user")
+	}
+	return nil
+}
+
 // ACL entry kinds.
 const (
 	ACLUser  = "user"

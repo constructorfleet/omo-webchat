@@ -26,6 +26,12 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/privhelper"
 	"github.com/DevNewbie1826/omo-webchat/internal/sendqueue"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
+	awstoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/aws"
+	gcloudtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gcloud"
+	giteatoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gitea"
+	githubtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/github"
+	glabtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/glab"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 	"github.com/DevNewbie1826/omo-webchat/internal/wscontract"
 )
@@ -363,6 +369,8 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	var sshKeys SSHKeyController
 	var omoConfigs OmoConfigController
 	var tools ToolController
+	var toolAuth ToolAuthController
+	var toolAuthCatalog *toolauth.Service
 	var resourceRestarter ResourceRestarter
 	var projectLifecycleHook projectLifecycle
 	if cfg.MultiUser {
@@ -387,6 +395,23 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		sshKeys = accountManager
 		omoConfigs = accountManager
 		tools = accountManager
+		toolAuth = accountManager
+		_, awsBinaryErr := os.Stat("/usr/local/libexec/aws")
+		_, gcloudBinaryErr := os.Stat("/usr/bin/gcloud")
+		toolRegistry, registryErr := toolauth.NewRegistry(
+			awstoolauth.New(ctx, accountManager, awsBinaryErr == nil),
+			gcloudtoolauth.New(accountManager, gcloudBinaryErr == nil),
+			githubtoolauth.New(accountManager),
+			giteatoolauth.New(accountManager),
+			glabtoolauth.New(ctx, accountManager),
+		)
+		if registryErr != nil {
+			return fmt.Errorf("building tool authentication registry: %w", registryErr)
+		}
+		toolAuthCatalog, registryErr = toolauth.NewService(toolRegistry, time.Now)
+		if registryErr != nil {
+			return fmt.Errorf("building tool authentication service: %w", registryErr)
+		}
 		var stopEngines func()
 		engineFor, enginePool, stopEngines = startUserEngines(ctx, cfg, userEngineDeps{
 			accounts: accountManager, supervisor: supervisor, identities: identities, cursors: cursors,
@@ -470,7 +495,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	options := []Option{
 		WithIdentity(identities, authorizer), WithLegacyImportReport(legacyImportReport),
 		WithUserAccounts(userAccounts), WithEnginePool(enginePool), WithSupervisor(supervisor),
-		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithTools(tools), WithProjectLifecycle(projectLifecycleHook),
+		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
 	}
 	if sharedRuntime != nil {
 		options = append(options, WithSharedCredentials(sharedRuntime.store))

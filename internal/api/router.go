@@ -28,6 +28,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/rpcwatch"
 	"github.com/DevNewbie1826/omo-webchat/internal/sendqueue"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
+	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
 )
 
 const maxChatLifecycleGenerationRecords = 1024
@@ -58,6 +59,8 @@ type Server struct {
 	omoHome            string
 	omoConfigMu        sync.Mutex
 	tools              ToolController
+	toolAuth           ToolAuthController
+	toolAuthCatalog    *toolauth.Service
 	toolHTTP           *http.Client
 	projectLifecycle   projectLifecycle
 	manager            *session.Manager
@@ -185,6 +188,18 @@ func WithTools(tools ToolController) Option {
 	}
 }
 
+func WithToolAuth(toolAuth ToolAuthController) Option {
+	return func(server *Server) {
+		server.toolAuth = toolAuth
+	}
+}
+
+func WithToolAuthCatalog(catalog *toolauth.Service) Option {
+	return func(server *Server) {
+		server.toolAuthCatalog = catalog
+	}
+}
+
 func WithProjectLifecycle(lifecycle projectLifecycle) Option {
 	return func(server *Server) {
 		if lifecycle != nil {
@@ -218,7 +233,7 @@ func (s *Server) Handler() http.Handler {
 
 // routes is the declared REST surface; each feature owns its routes_*.go slice.
 func (s *Server) routes() []route {
-	return slices.Concat(s.authRoutes(), s.workspaceRoutes(), s.memberRoutes(), s.inviteRoutes(), s.teamRoutes(), s.adminRoutes(), s.chatRoutes(), s.fsRoutes(), s.resourceRoutes(), s.providerRoutes(), s.sshKeyRoutes(), s.omoConfigRoutes(), s.toolRoutes(), s.clientRoutes(), s.systemRoutes())
+	return slices.Concat(s.authRoutes(), s.workspaceRoutes(), s.memberRoutes(), s.inviteRoutes(), s.teamRoutes(), s.adminRoutes(), s.chatRoutes(), s.fsRoutes(), s.resourceRoutes(), s.providerRoutes(), s.sshKeyRoutes(), s.omoConfigRoutes(), s.toolRoutes(), s.toolAuthRoutes(), s.clientRoutes(), s.systemRoutes())
 }
 
 // serve registers public routes directly and every other route behind the

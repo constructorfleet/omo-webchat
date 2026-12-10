@@ -16,7 +16,8 @@ COPY --from=frontend /src/frontend/dist ./frontend/dist
 ARG TARGETOS=linux
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/omo-webchat ./cmd/server \
- && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/omo-webchat-supervisor ./cmd/omo-webchat-supervisor
+ && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/omo-webchat-supervisor ./cmd/omo-webchat-supervisor \
+ && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/omo-tool-auth-helper ./cmd/omo-tool-auth-helper
 
 FROM node:24-bookworm-slim AS node-runtime
 
@@ -24,7 +25,8 @@ FROM debian:stable-slim AS runtime
 ARG OMO_VERSION=5.1.4
 ARG GH_VERSION=2.106.1
 ARG GLAB_VERSION=1.136.0
-ARG TEA_VERSION=0.16.0
+ARG GT_VERSION=2.1.0
+ARG AWS_SIGNING_HELPER_VERSION=1.8.6
 ARG EXTRA_TOOLS=""
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
@@ -49,24 +51,25 @@ RUN set -eu; \
  && case "$TARGETARCH" in amd64) cli_arch=amd64 ;; arm64) cli_arch=arm64 ;; *) echo "Unsupported TARGETARCH for developer CLIs: $TARGETARCH" >&2; exit 1 ;; esac \
  && gh_archive="gh_${GH_VERSION}_linux_${cli_arch}.tar.gz" \
  && glab_archive="glab_${GLAB_VERSION}_linux_${cli_arch}.tar.gz" \
- && tea_archive="tea-${TEA_VERSION}-linux-${cli_arch}.xz" \
+ && gt_archive="gitea-cli-${GT_VERSION}-linux-${cli_arch}.xz" \
  && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_checksums.txt" -o "$cli_dir/gh-checksums.txt" \
  && curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/${gh_archive}" -o "$cli_dir/$gh_archive" \
  && grep -E "^[[:xdigit:]]{64}  ${gh_archive}$" "$cli_dir/gh-checksums.txt" > "$cli_dir/gh.sha256" \
  && (cd "$cli_dir" && sha256sum -c gh.sha256) \
  && tar -xzf "$cli_dir/$gh_archive" -C "$cli_dir" \
- && install -m 0755 "$cli_dir/gh_${GH_VERSION}_linux_${cli_arch}/bin/gh" /usr/local/bin/gh \
+ && install -d -m 0755 /usr/local/libexec \
+ && install -m 0755 "$cli_dir/gh_${GH_VERSION}_linux_${cli_arch}/bin/gh" /usr/local/libexec/gh \
  && curl -fsSL "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/checksums.txt" -o "$cli_dir/glab-checksums.txt" \
  && curl -fsSL "https://gitlab.com/gitlab-org/cli/-/releases/v${GLAB_VERSION}/downloads/${glab_archive}" -o "$cli_dir/$glab_archive" \
  && grep -E "^[[:xdigit:]]{64}  ${glab_archive}$" "$cli_dir/glab-checksums.txt" > "$cli_dir/glab.sha256" \
  && (cd "$cli_dir" && sha256sum -c glab.sha256) \
  && tar -xzf "$cli_dir/$glab_archive" -C "$cli_dir" \
- && install -m 0755 "$cli_dir/bin/glab" /usr/local/bin/glab \
- && curl -fsSL "https://gitea.com/gitea/tea/releases/download/v${TEA_VERSION}/${tea_archive}" -o "$cli_dir/$tea_archive" \
- && curl -fsSL "https://gitea.com/gitea/tea/releases/download/v${TEA_VERSION}/${tea_archive}.sha256" -o "$cli_dir/tea.sha256" \
- && (cd "$cli_dir" && sha256sum -c tea.sha256) \
- && xz -dc "$cli_dir/$tea_archive" > /usr/local/bin/tea \
- && chmod 0755 /usr/local/bin/tea \
+ && install -m 0755 "$cli_dir/bin/glab" /usr/local/libexec/glab \
+ && curl -fsSL "https://gitea.com/gitea/cli/releases/download/v${GT_VERSION}/${gt_archive}" -o "$cli_dir/$gt_archive" \
+ && curl -fsSL "https://gitea.com/gitea/cli/releases/download/v${GT_VERSION}/${gt_archive}.sha256" -o "$cli_dir/gt.sha256" \
+ && (cd "$cli_dir" && sha256sum -c gt.sha256) \
+ && xz -dc "$cli_dir/$gt_archive" > /usr/local/bin/gt \
+ && chmod 0755 /usr/local/bin/gt \
  && for extra_tool in $EXTRA_TOOLS; do \
    case "$extra_tool" in \
      gcloud) \
@@ -112,7 +115,14 @@ RUN set -eu; \
        && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${aws_arch}.zip.sig" -o "$cli_dir/awscliv2.zip.sig" \
        && gpg --batch --verify "$cli_dir/awscliv2.zip.sig" "$cli_dir/awscliv2.zip" \
        && unzip -q "$cli_dir/awscliv2.zip" -d "$cli_dir" \
-       && "$cli_dir/aws/install" --install-dir /usr/local/aws-cli --bin-dir /usr/local/bin ;; \
+       && "$cli_dir/aws/install" --install-dir /usr/local/aws-cli --bin-dir /usr/local/libexec \
+       && case "$TARGETARCH" in \
+            amd64) signing_arch=X86_64; signing_sha=3553fdc515e5682541a9ebdd37031ec7f461169aa13ccbb6fbd5b7259644113d ;; \
+            arm64) signing_arch=Aarch64; signing_sha=b8a1800a9f483674a376170e1eabc0796a4ad3b7ac048670de9346975e9925dc ;; \
+          esac \
+       && curl -fsSL "https://rolesanywhere.amazonaws.com/releases/${AWS_SIGNING_HELPER_VERSION}/${signing_arch}/Linux/Amzn2023/aws_signing_helper" -o "$cli_dir/aws_signing_helper" \
+       && printf '%s  %s\n' "$signing_sha" "$cli_dir/aws_signing_helper" | sha256sum -c - \
+       && install -m 0755 "$cli_dir/aws_signing_helper" /usr/local/libexec/aws_signing_helper ;; \
    esac; \
  done \
  && rm -rf /root/.npm \
@@ -132,11 +142,17 @@ RUN set -eu; \
 COPY docker/ssh_known_hosts /etc/ssh/ssh_known_hosts
 COPY --from=go-build /out/omo-webchat /usr/local/bin/omo-webchat
 COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supervisor
+COPY --from=go-build /out/omo-tool-auth-helper /usr/local/bin/omo-tool-auth-helper
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
+COPY docker/gh-wrapper.sh /usr/local/bin/gh
+COPY docker/glab-wrapper.sh /usr/local/bin/glab
+COPY docker/aws-wrapper.sh /usr/local/bin/aws
+COPY docker/gcloud-wrapper.sh /usr/local/bin/gcloud
 COPY docker/containers.conf /usr/local/share/omo-webchat/containers.conf
 COPY docker/podman-socket /usr/local/share/omo-webchat/podman-socket
 COPY docker/with-display /usr/local/share/omo-webchat/with-display
-RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-webchat-entrypoint \
+RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-tool-auth-helper /usr/local/bin/omo-webchat-entrypoint \
+ /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/aws /usr/local/bin/gcloud \
  && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig \
  && if command -v podman >/dev/null; then \
       install -D -m 0644 /usr/local/share/omo-webchat/containers.conf /etc/containers/containers.conf \
