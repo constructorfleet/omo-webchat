@@ -3,7 +3,7 @@ package toolauth
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
+	"path"
 	"regexp"
 	"slices"
 )
@@ -23,7 +23,9 @@ func validateDescriptor(descriptor ToolDescriptor) error {
 	if !toolIDPattern.MatchString(string(descriptor.ID)) {
 		errs = append(errs, fmt.Errorf("%w: invalid tool id %q", ErrInvalid, descriptor.ID))
 	}
-	if descriptor.Binary != "" && !filepath.IsAbs(descriptor.Binary) {
+	// Binary names a path inside the Linux image, so it is checked as a slash
+	// path whatever OS the server is built for.
+	if descriptor.Binary != "" && !path.IsAbs(descriptor.Binary) {
 		errs = append(errs, fmt.Errorf("%w: tool binary must be absolute", ErrInvalid))
 	}
 	if len(descriptor.Methods) == 0 {
