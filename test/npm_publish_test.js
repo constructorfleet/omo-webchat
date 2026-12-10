@@ -250,14 +250,40 @@ for (const phase of ['existing wrapper', 'newly stored platform']) {
       }
       if (existing) corrupt();
       else ctx.registry.events.once('publish', corrupt); // Storage precedes this exact event and confirmation follows it.
+      if (issue === 'HTTP 404') ctx.env.NPM_CONFIRM_POLL_MS = '1';
       const result = await publish(ctx);
       failed(t, result, issue.includes('URL') ? /Invalid remote tarball URL/ : issue.startsWith('HTTP') ? /Remote tarball HTTP/ : issue === 'wrong bytes' ? /Remote tarball integrity mismatch/ : /fetch failed|terminated/);
       assert.equal(ctx.registry.requests.filter((r) => r.method === 'PUT').length, existing ? 0 : 1);
       assert.equal(ctx.registry.packages.has('@constructorfleet/omo-webchat'), existing);
-      assert.equal(tarballs.requests.length, issue.includes('URL') ? 0 : 1);
+      // A listed version's 404 is CDN lag: one read plus 60 bounded polls.
+      assert.equal(tarballs.requests.length, issue.includes('URL') ? 0 : issue === 'HTTP 404' ? 61 : 1);
       assert.ok(tarballs.requests.every((r) => !r.credentials));
     });
   }
+  test(`remote tarball ${phase}: 404 until propagated is awaited, not fatal`, options, async (t) => {
+    const existing = phase === 'existing wrapper';
+    const m = (await helpers).manifest(base);
+    const entry = existing ? m.packages.at(-1) : m.packages[0];
+    const ctx = await setup(t, existing ? { tarballs: [path.join(base.out, entry.file)] } : {});
+    const bytes = fs.readFileSync(path.join(ctx.out, entry.file));
+    const tarballs = await tarballServer(t, (req, res) => {
+      if (tarballs.requests.length <= 3) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200); res.end(bytes);
+    });
+    function relocate() {
+      const doc = ctx.registry.packages.get(entry.name);
+      doc['dist-tags'] = { next: entry.version };
+      doc.versions[entry.version].dist.tarball = `${tarballs.url}/package.tgz`;
+    }
+    if (existing) relocate();
+    else ctx.registry.events.once('publish', relocate);
+    ctx.env.NPM_CONFIRM_POLL_MS = '1';
+    const { ok } = await helpers;
+    ok(await publish(ctx));
+    assert.equal(tarballs.requests.length, 4);
+    assert.equal(ctx.registry.requests.filter((r) => r.method === 'PUT').length, existing ? m.packages.length - 1 : m.packages.length);
+    assert.equal(ctx.events.at(-1).name, existing ? m.packages.at(-2).name : '@constructorfleet/omo-webchat');
+  });
 }
 test('matching cross-origin tarball reads carry no registry credentials and precede all writes', options, async (t) => {
   const m = (await helpers).manifest(base);

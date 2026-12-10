@@ -179,10 +179,11 @@ async function remote(registry, name) {
   requireValue(response.ok, `Registry preflight HTTP ${response.status}: ${name}`);
   return response.json();
 }
+// Returns 'absent', 'lagging' (listed version, tarball still 404) or 'matched'.
 async function matching(document, entry, tag) {
   requireValue(document && document.name === entry.name && document.versions && typeof document.versions === 'object', `Invalid registry metadata: ${entry.name}`);
   const stored = document.versions[entry.version];
-  if (!stored) return false;
+  if (!stored) return 'absent';
   requireValue(stored.name === entry.name && stored.version === entry.version && stored.dist?.integrity === entry.integrity, `Remote immutable integrity/identity mismatch: ${entry.name}`);
   for (const field of ['os', 'cpu', 'optionalDependencies', 'bin']) requireValue(isDeepStrictEqual(stored[field], entry.payload[field]), `Remote payload metadata mismatch: ${entry.name}`);
   requireValue(document['dist-tags']?.[tag] === entry.version, `Existing ${entry.name}@${entry.version} does not have tag ${tag}; no dist-tag mutation was performed`);
@@ -194,11 +195,27 @@ async function matching(document, entry, tag) {
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000), redirect: 'error', headers: { 'cache-control': 'no-cache' } });
   if (!response.ok) {
     await response.body?.cancel();
+    // The tarball CDN lags the packument: v0.4.0 wrapper 404'd minutes after listing.
+    if (response.status === 404) return 'lagging';
     throw new Error(`Remote tarball HTTP ${response.status}: ${entry.name}`);
   }
   const actual = hashes(Buffer.from(await response.arrayBuffer()));
   requireValue(actual.sha256 === entry.sha256 && actual.integrity === entry.integrity, `Remote tarball integrity mismatch: ${entry.name}`);
-  return true;
+  return 'matched';
+}
+async function remoteState(endpoint, entry, tag) {
+  const document = await remote(endpoint, entry.name);
+  return document === undefined ? 'absent' : matching(document, entry, tag);
+}
+// Polls up to ten minutes: v0.3.2 packuments and v0.4.0 tarballs lagged for minutes.
+// NPM_CONFIRM_POLL_MS is a test-only cadence knob.
+async function settle(endpoint, entry, tag, state) {
+  const pollMs = Number(process.env.NPM_CONFIRM_POLL_MS ?? '10000');
+  for (let attempt = 0; attempt < 60 && state !== 'matched'; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+    state = await remoteState(endpoint, entry, tag);
+  }
+  return state;
 }
 async function publish(manifestFile, tag, registry, provenance) {
   const { manifest, packages } = await validate(manifestFile);
@@ -209,8 +226,11 @@ async function publish(manifestFile, tag, registry, provenance) {
   // Inspect every remote version before the first write, including the wrapper.
   const pending = [];
   for (const entry of packages) {
-    const document = await remote(endpoint, entry.name);
-    if (document === undefined || !await matching(document, entry, tag)) pending.push(entry);
+    let state = await remoteState(endpoint, entry, tag);
+    // A listed version cannot be republished, so wait for its bytes instead.
+    if (state === 'lagging') state = await settle(endpoint, entry, tag, state);
+    requireValue(state !== 'lagging', `Remote tarball HTTP 404: ${entry.name}`);
+    if (state === 'absent') pending.push(entry);
     else console.log(`resume: ${entry.name}@${entry.version} already matches (${tag})`);
   }
   // Snapshot validated inputs privately: subsequent input-file changes cannot
@@ -226,20 +246,9 @@ async function publish(manifestFile, tag, registry, provenance) {
       const args = ['publish', path.join(staging, path.basename(entry.file)), '--access', 'public', '--tag', tag, '--registry', endpoint.href,
         '--ignore-scripts', '--fetch-retries=0', '--fetch-timeout=30000', provenance ? '--provenance' : '--provenance=false'];
       await npm(args, { cwd: staging });
-      // The registry is eventually consistent: a freshly published version
-      // can lag in the packument for minutes (v0.3.2 concealed linux-arm64
-      // and the wrapper beyond the old 2-minute window), so poll for up to
-      // ten minutes instead of failing on the first reads. NPM_CONFIRM_POLL_MS
-      // is a test-only cadence knob.
-      const pollMs = Number(process.env.NPM_CONFIRM_POLL_MS ?? '10000');
-      let document = await remote(endpoint, entry.name);
-      let confirmed = document !== undefined && await matching(document, entry, tag);
-      for (let attempt = 0; attempt < 60 && !confirmed; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, pollMs));
-        document = await remote(endpoint, entry.name);
-        confirmed = document !== undefined && await matching(document, entry, tag);
-      }
-      requireValue(confirmed, `Publication was not confirmed: ${entry.name}`);
+      const state = await settle(endpoint, entry, tag, await remoteState(endpoint, entry, tag));
+      requireValue(state !== 'lagging', `Remote tarball HTTP 404: ${entry.name}`);
+      requireValue(state === 'matched', `Publication was not confirmed: ${entry.name}`);
       console.log(`published: ${entry.name}@${entry.version} (${tag})`);
     }
   } finally { await fs.rm(staging, { recursive: true, force: true }); }
