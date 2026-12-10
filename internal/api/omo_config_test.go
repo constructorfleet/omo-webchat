@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -73,11 +74,17 @@ func TestUserOmoConfigOutsideMultiUserIsTheServerHomeForAdminsOnly(t *testing.T)
 	}
 	saved := decodeOmoConfig(t, f.omoConfigRequest(http.MethodPut, "/api/me/omo-config", "admin", saveBody("{ // c\n}", "")))
 	info, err := os.Stat(filepath.Join(home, ".omo", "omo.jsonc"))
-	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("written file = %v, %v", info, err)
+	if err != nil {
+		t.Fatalf("written file: %v", err)
 	}
-	if dir, _ := os.Stat(filepath.Join(home, ".omo")); dir.Mode().Perm() != 0o700 {
-		t.Fatalf("~/.omo mode = %o", dir.Mode().Perm())
+	// Windows has no POSIX permission bits.
+	if runtime.GOOS != "windows" {
+		if info.Mode().Perm() != 0o600 {
+			t.Fatalf("omo.jsonc mode = %o", info.Mode().Perm())
+		}
+		if dir, _ := os.Stat(filepath.Join(home, ".omo")); dir.Mode().Perm() != 0o700 {
+			t.Fatalf("~/.omo mode = %o", dir.Mode().Perm())
+		}
 	}
 	if response := f.omoConfigRequest(http.MethodPut, "/api/me/omo-config", "admin", saveBody("{}", "")); response.Code != http.StatusConflict ||
 		!strings.Contains(response.Body.String(), "config_changed") {
