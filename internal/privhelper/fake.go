@@ -267,3 +267,11 @@ func (f *Fake) CloneAs(ctx context.Context, args privproto.CloneAsArgs) error {
 func (f *Fake) CloneProjectAs(ctx context.Context, args privproto.CloneProjectAsArgs) error {
 	return invokeFake(f, ctx, callRequest[privproto.CloneProjectAsArgs, struct{}]{op: privproto.OpCloneProjectAs, args: args})
 }
+
+func (f *Fake) GiteaAuthAs(ctx context.Context, args privproto.GiteaAuthArgs) (privproto.GiteaAuthResult, error) {
+	var result privproto.GiteaAuthResult
+	err := invokeFake(f, ctx, callRequest[privproto.GiteaAuthArgs, privproto.GiteaAuthResult]{
+		op: privproto.OpGiteaAuthAs, args: args, result: &result,
+	})
+	return result, err
+}

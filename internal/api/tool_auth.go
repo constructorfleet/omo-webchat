@@ -13,10 +13,28 @@ type ToolAuthController interface {
 	ToolAuthStatus(context.Context, string, accounts.ToolAuthID) (accounts.ToolAuth, error)
 	SetToolAuth(context.Context, string, accounts.ToolAuthID, string) error
 	DeleteToolAuth(context.Context, string, accounts.ToolAuthID) error
+	ListGiteaAuth(context.Context, string) ([]accounts.GiteaAuthAccount, error)
+	SetGiteaSSHAuth(context.Context, string, string, string) ([]accounts.GiteaAuthAccount, error)
+	DeleteGiteaAuth(context.Context, string, string, string) ([]accounts.GiteaAuthAccount, error)
 }
 
 type toolAuthRequest struct {
 	Credential string `json:"credential"`
+	Host       string `json:"host"`
+	KeyName    string `json:"keyName"`
+	User       string `json:"user"`
+}
+
+type giteaAuthView struct {
+	Tool     string                      `json:"tool"`
+	Accounts []accounts.GiteaAuthAccount `json:"accounts"`
+}
+
+func newGiteaAuthView(values []accounts.GiteaAuthAccount) giteaAuthView {
+	if values == nil {
+		values = []accounts.GiteaAuthAccount{}
+	}
+	return giteaAuthView{Tool: "gitea", Accounts: values}
 }
 
 func (s *Server) toolAuthRoutes() []route {
@@ -32,7 +50,17 @@ func (s *Server) handleGetToolAuth(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	status, err := s.toolAuth.ToolAuthStatus(r.Context(), userID, accounts.ToolAuthID(r.PathValue("tool")))
+	tool := accounts.ToolAuthID(r.PathValue("tool"))
+	if tool == "gitea" {
+		values, err := s.toolAuth.ListGiteaAuth(r.Context(), userID)
+		if err != nil {
+			writeToolAuthError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, newGiteaAuthView(values))
+		return
+	}
+	status, err := s.toolAuth.ToolAuthStatus(r.Context(), userID, tool)
 	if err != nil {
 		writeToolAuthError(w, err)
 		return
@@ -49,11 +77,24 @@ func (s *Server) handlePutToolAuth(w http.ResponseWriter, r *http.Request) {
 	if !decodeSSHKeyBody(w, r, &request) {
 		return
 	}
-	if request.Credential == "" {
+	tool := accounts.ToolAuthID(r.PathValue("tool"))
+	if tool == "gitea" {
+		if request.Credential != "" || request.Host == "" || request.KeyName == "" || request.User != "" {
+			writeToolAuthCode(w, http.StatusBadRequest, "invalid_credential")
+			return
+		}
+		values, err := s.toolAuth.SetGiteaSSHAuth(r.Context(), userID, request.Host, request.KeyName)
+		if err != nil {
+			writeToolAuthError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, newGiteaAuthView(values))
+		return
+	}
+	if request.Credential == "" || request.Host != "" || request.KeyName != "" || request.User != "" {
 		writeToolAuthCode(w, http.StatusBadRequest, "invalid_credential")
 		return
 	}
-	tool := accounts.ToolAuthID(r.PathValue("tool"))
 	if err := s.toolAuth.SetToolAuth(r.Context(), userID, tool, request.Credential); err != nil {
 		writeToolAuthError(w, err)
 		return
@@ -71,7 +112,25 @@ func (s *Server) handleDeleteToolAuth(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.toolAuth.DeleteToolAuth(r.Context(), userID, accounts.ToolAuthID(r.PathValue("tool"))); err != nil {
+	tool := accounts.ToolAuthID(r.PathValue("tool"))
+	if tool == "gitea" {
+		var request toolAuthRequest
+		if !decodeSSHKeyBody(w, r, &request) {
+			return
+		}
+		if request.Credential != "" || request.Host == "" || request.KeyName != "" || request.User == "" {
+			writeToolAuthCode(w, http.StatusBadRequest, "invalid_credential")
+			return
+		}
+		values, err := s.toolAuth.DeleteGiteaAuth(r.Context(), userID, request.Host, request.User)
+		if err != nil {
+			writeToolAuthError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, newGiteaAuthView(values))
+		return
+	}
+	if err := s.toolAuth.DeleteToolAuth(r.Context(), userID, tool); err != nil {
 		writeToolAuthError(w, err)
 		return
 	}
@@ -101,6 +160,10 @@ func writeToolAuthError(w http.ResponseWriter, err error) {
 		writeToolAuthCode(w, http.StatusNotFound, "unsupported_tool")
 	case errors.Is(err, accounts.ErrToolAuthInvalid):
 		writeToolAuthCode(w, http.StatusBadRequest, "invalid_credential")
+	case errors.Is(err, accounts.ErrSSHKeyMissing):
+		writeToolAuthCode(w, http.StatusNotFound, "key_not_found")
+	case errors.Is(err, accounts.ErrToolAuthExternal):
+		writeToolAuthCode(w, http.StatusBadGateway, "tool_auth_upstream_failed")
 	case errors.Is(err, accounts.ErrProvisioning):
 		writeToolAuthCode(w, http.StatusConflict, "account_not_ready")
 	default:

@@ -52,6 +52,7 @@ const (
 	OpExtractZipAs      Op = "extract-zip-as"
 	OpCloneAs           Op = "clone-as"
 	OpCloneProjectAs    Op = "clone-project-as"
+	OpGiteaAuthAs       Op = "gitea-auth-as"
 )
 
 var knownOps = map[Op]struct{}{
@@ -60,7 +61,7 @@ var knownOps = map[Op]struct{}{
 	OpSpawnEngine: {}, OpStopEngine: {}, OpRestartEngine: {}, OpConnectEngine: {},
 	OpKillUserProcesses: {}, OpCopyFileAs: {}, OpWriteFileAs: {}, OpReadFileAs: {},
 	OpListDirAs: {}, OpMkdirAs: {}, OpRemoveAs: {}, OpExtractZipAs: {}, OpCloneAs: {},
-	OpCloneProjectAs: {},
+	OpCloneProjectAs: {}, OpGiteaAuthAs: {},
 }
 
 // Known reports whether op is on the allowlist.
