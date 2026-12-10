@@ -169,7 +169,7 @@ describe("SessionTree workspace overflow disclosure", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("keeps the four actions in natural Tab order after the trigger", () => {
+  it("keeps the five actions in natural Tab order after the trigger", () => {
     act(() => triggerOf("ws-1").click());
     const popup = popupOf("ws-1")!;
     const buttons = actionButtons(popup);
@@ -178,9 +178,10 @@ describe("SessionTree workspace overflow disclosure", () => {
       "sidebar.ws.addTerminal",
       "sidebar.ws.delete",
       "sidebar.ws.share",
+      "omoConfig.projectMenu",
     ]);
 
-    // DOM order is Tab order: trigger, then the three actions, then the next
+    // DOM order is Tab order: trigger, then the actions, then the next
     // workspace's controls. jsdom has no layout, so assert the order
     // directly instead of simulating Tab presses.
     const focusables = Array.from(container.querySelectorAll<HTMLButtonElement>("button"));

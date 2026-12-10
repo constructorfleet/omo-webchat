@@ -20,6 +20,7 @@ internal/
 ├── identity/     # users, teams, grants, project roles, change feed
 ├── oidc/         # OIDC relying party: discovery, PKCE login, sealed login transactions
 ├── omorpc/       # omo RPC client, lifecycle, and protocol integration
+├── omoconfig/    # omo.jsonc editor rules: file names, vendored schema, JSONC checks, revisions
 ├── privproto/    # wire contract for the root supervisor (cmd/omo-webchat-supervisor)
 ├── privhelper/   # typed server-side root-supervisor client and fake
 ├── procexec/     # process execution helpers
@@ -59,6 +60,7 @@ internal/
 | Supervisor accounts, engines, file ops | cmd/omo-webchat-supervisor | `accounts_linux.go`: group and user lifecycle. `subids_linux.go`: fixed subuid/subgid range `uid*65536` per account (rootless Podman) and the per-engine `/run/user/<uid>` runtime dir. `engine_linux.go`, `events_linux.go`: engines spawned `setsid` under the user's dropped credentials, reaped with `engine.exited`. `files_linux.go`, `worker_linux.go`: file ops run in a dropped-uid child |
 | Accounts and projects | internal/accounts | `provision.go`: `Manager.Provision` creates an `omo-u-<hash>` account with a UID from `--uid-range`; the local admin gets none (`ErrLocalUser`). `startup.go`: `Startup` probes ACL support on the state, homes and root directories, then rematerializes saved groups and accounts. `projects.go`, `project_lifecycle.go`: project folders. `resource_*.go`, `settings_*.go`: skills, packages and engine settings |
 | Per-user engines | internal/engines | `pool.go`: `Pool` starts one engine per user under `MaxEngines` and evicts an idle one at the cap. `resolve.go`: `ChatOwner` is the takeover owner, else the creator, else `local`; `SessionEngines` refuses `local` (`ErrOwnerRequired`), so those chats need a takeover |
+| omo config editing | internal/omoconfig, internal/accounts, internal/api | `omoconfig`: `omo.schema.json.gz` (refresh: `make omo-schema`), `Validate`, `Revision`; user file via `accounts.Manager.ReadOmoConfig/WriteOmoConfig` (supervisor, as the user) or the server home outside multi-user (admins only); project file in `internal/api/omo_config.go`; symlinks refused, stale revision is `ErrConflict` |
 | Shared provider keys | internal/credentials | `store.go`: keys live in the state directory (`0600`) and the admin API never returns them. `proxy.go`: `Proxy` answers loopback callers only and adds the real key upstream; engines hold a placeholder |
 | OIDC sign-in | internal/oidc | `provider.go`: `RelyingParty` discovers with backoff, uses PKCE S256, checks nonce and `azp`, and reads claims from the ID token only. `txn.go`: sealed login transaction and `SanitizeReturnTo` |
 

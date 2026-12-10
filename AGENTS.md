@@ -17,6 +17,7 @@ omo-webchat: local chat web UI wrapping the `omo` CLI. Go 1.26 server (`gws` web
 │   ├── api/           # HTTP/WS boundary: route table + authz policies, embedded SPA, fs handlers (own AGENTS.md)
 │   ├── session/       # chat session lifecycle, history, activity
 │   ├── omorpc/        # omo RPC client and engine lifecycle
+│   ├── omoconfig/     # omo.jsonc editor: vendored schema (`make omo-schema`), JSONC checks
 │   ├── cursorstore/   # persisted chats and workspaces (atomic temp+rename, mode 0600)
 │   ├── identity/      # users, teams, grants, roles, change feed
 │   ├── accounts/      # per-user OS accounts, project folders, skills and settings (multi-user)

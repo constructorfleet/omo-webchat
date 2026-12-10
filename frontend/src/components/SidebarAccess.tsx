@@ -11,6 +11,7 @@ import { TeamsDialog } from "./TeamsDialog";
 import { ProvidersDialog } from "../features/providers/ProvidersDialog";
 import { SkillsPluginsDialog } from "../features/resources/SkillsPluginsDialog";
 import { SshKeysDialog } from "../features/sshKeys/SshKeysDialog";
+import { OmoConfigDialog } from "../features/omoConfig/OmoConfigDialog";
 import { UserMenu } from "./UserMenu";
 import { IconMail } from "./icons";
 
@@ -24,6 +25,7 @@ interface SidebarAccessValue {
   readonly openProviders: () => void;
   readonly openResources: () => void;
   readonly openSshKeys: () => void;
+  readonly openOmoConfig: () => void;
 }
 
 const SidebarAccessContext = createContext<SidebarAccessValue | null>(null);
@@ -45,6 +47,7 @@ export function SidebarAccessProvider({
   const [providersOpen, setProvidersOpen] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const [sshKeysOpen, setSshKeysOpen] = useState(false);
+  const [omoConfigOpen, setOmoConfigOpen] = useState(false);
   const invites = useInviteInbox(user !== null, t, onProjectAccessChange);
   const teams = useTeamsManagement(user !== null, t);
   const value: SidebarAccessValue = {
@@ -57,6 +60,7 @@ export function SidebarAccessProvider({
     openProviders: () => setProvidersOpen(true),
     openResources: () => setResourcesOpen(true),
     openSshKeys: () => setSshKeysOpen(true),
+    openOmoConfig: () => setOmoConfigOpen(true),
   };
 
   return (
@@ -66,6 +70,9 @@ export function SidebarAccessProvider({
         <>
           <InvitesDialog open={invitesOpen} onClose={() => setInvitesOpen(false)} inbox={invites} />
           <TeamsDialog open={teamsOpen} onClose={() => setTeamsOpen(false)} user={user} teams={teams} />
+          {canEditUserOmoConfig(user) ? (
+            <OmoConfigDialog scope={omoConfigOpen ? USER_SCOPE : null} onClose={() => setOmoConfigOpen(false)} />
+          ) : null}
           {user.mode === "multi-user" ? (
             <>
               <ProvidersDialog open={providersOpen} onClose={() => setProvidersOpen(false)} />
@@ -82,6 +89,13 @@ export function SidebarAccessProvider({
       ) : null}
     </SidebarAccessContext.Provider>
   );
+}
+
+const USER_SCOPE = { kind: "user" } as const;
+
+// Multi-user accounts edit their own ~/.omo; otherwise it is the server's, so admins only.
+function canEditUserOmoConfig(user: AuthUser): boolean {
+  return user.mode === "multi-user" ? user.userId !== "local" : user.admin;
 }
 
 function useSidebarAccess(): SidebarAccessValue {
@@ -121,7 +135,8 @@ export interface SidebarUserMenuProps {
 }
 
 export function SidebarUserMenu({ user, onLogout }: SidebarUserMenuProps) {
-  const { openTeams, openProviders, openResources, openSshKeys } = useSidebarAccess();
+  const { openTeams, openProviders, openResources, openSshKeys, openOmoConfig } = useSidebarAccess();
+  const omoConfig = canEditUserOmoConfig(user) ? { onOpenOmoConfig: openOmoConfig } : {};
   return user.mode === "multi-user"
     ? (
       <UserMenu
@@ -131,7 +146,8 @@ export function SidebarUserMenu({ user, onLogout }: SidebarUserMenuProps) {
         onOpenProviders={openProviders}
         onOpenResources={openResources}
         onOpenSshKeys={openSshKeys}
+        {...omoConfig}
       />
     )
-    : <UserMenu user={user} onLogout={onLogout} onOpenTeams={openTeams} />;
+    : <UserMenu user={user} onLogout={onLogout} onOpenTeams={openTeams} {...omoConfig} />;
 }

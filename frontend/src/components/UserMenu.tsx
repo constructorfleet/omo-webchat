@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useT } from "../i18n";
 import type { AuthUser } from "../features/auth/auth";
-import { IconFile, IconGlobe, IconKey, IconLogOut, IconUsers } from "./icons";
+import { IconFile, IconGlobe, IconKey, IconLogOut, IconSettings, IconUsers } from "./icons";
 import { ModalDialog } from "./ModalDialog";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import "../styles/sidebar-user-menu.css";
@@ -13,9 +13,12 @@ export interface UserMenuProps {
   readonly onOpenProviders?: () => void;
   readonly onOpenResources?: () => void;
   readonly onOpenSshKeys?: () => void;
+  readonly onOpenOmoConfig?: () => void;
 }
 
-export function UserMenu({ user, onLogout, onOpenTeams, onOpenProviders, onOpenResources, onOpenSshKeys }: UserMenuProps) {
+export function UserMenu({
+  user, onLogout, onOpenTeams, onOpenProviders, onOpenResources, onOpenSshKeys, onOpenOmoConfig,
+}: UserMenuProps) {
   const { t } = useT();
   const compact = useMediaQuery("(max-width: 768px)");
   const [open, setOpen] = useState(false);
@@ -33,9 +36,11 @@ export function UserMenu({ user, onLogout, onOpenTeams, onOpenProviders, onOpenR
     ? "providers"
     : showSshKeys
       ? "sshKeys"
-      : showResources
-        ? "resources"
-        : onOpenTeams !== undefined ? "teams" : "logout";
+      : onOpenOmoConfig !== undefined
+        ? "omoConfig"
+        : showResources
+          ? "resources"
+          : onOpenTeams !== undefined ? "teams" : "logout";
 
   const closeMenu = (): void => {
     if (!open) return;
@@ -109,6 +114,24 @@ export function UserMenu({ user, onLogout, onOpenTeams, onOpenProviders, onOpenR
         >
           <IconKey size={15} />
           <span>{t("sshKeys.menu")}</span>
+        </button>
+      ) : null}
+      {onOpenOmoConfig ? (
+        <button
+          ref={firstAction === "omoConfig" ? firstMenuItemRef : undefined}
+          className="th-user-menu-item"
+          type="button"
+          role="menuitem"
+          tabIndex={open ? 0 : -1}
+          aria-haspopup="dialog"
+          aria-controls="th-omo-config-dialog"
+          onClick={() => {
+            onOpenOmoConfig();
+            closeMenu();
+          }}
+        >
+          <IconSettings size={15} />
+          <span>{t("omoConfig.menu")}</span>
         </button>
       ) : null}
       {showResources ? (

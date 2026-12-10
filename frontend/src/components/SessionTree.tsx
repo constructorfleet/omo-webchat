@@ -7,6 +7,7 @@ import {
   IconFolderOpen,
   IconMore,
   IconPlus,
+  IconSettings,
   IconShare,
   IconTerminal,
   IconTrash,
@@ -17,6 +18,7 @@ import type { WorkspaceSessionPaging } from "../features/workspace/useWorkspaces
 import type { AuthUser } from "../features/auth/auth";
 import { ModalDialog } from "./ModalDialog";
 import { ProjectShareDialog } from "./ProjectShareDialog";
+import { OmoConfigDialog } from "../features/omoConfig/OmoConfigDialog";
 
 export type ToastKind = "info" | "success" | "error";
 
@@ -138,6 +140,8 @@ export function SessionTree({
   const [rename, setRename] = useState<RenameTarget | null>(null);
   const [shareWorkspaceId, setShareWorkspaceId] = useState<string | null>(null);
   const shareWorkspace = workspaces.find((workspace) => workspace.id === shareWorkspaceId) ?? null;
+  const [omoConfigWorkspaceId, setOmoConfigWorkspaceId] = useState<string | null>(null);
+  const omoConfigWorkspace = workspaces.find((workspace) => workspace.id === omoConfigWorkspaceId) ?? null;
   // Workspace-row overflow menu (coarse pointers, G40): three row actions
   // collapse behind one trigger so the disclosure, the workspace identity,
   // and every 44px hit area fit the 264px shell. The popup is a disclosure
@@ -326,6 +330,21 @@ export function SessionTree({
                 {t("sidebar.ws.share")}
               </button>
             ) : null}
+            {permissions.writeFiles ? (
+              <button
+                type="button"
+                className="th-tree-overflow-item"
+                aria-haspopup="dialog"
+                aria-controls="th-omo-config-dialog"
+                onClick={() => {
+                  setOverflowFor(null);
+                  setOmoConfigWorkspaceId(ws.id);
+                }}
+              >
+                <IconSettings size={13} />
+                {t("omoConfig.projectMenu")}
+              </button>
+            ) : null}
           </>
         );
         return (
@@ -427,6 +446,18 @@ export function SessionTree({
                       onClick={() => setShareWorkspaceId(ws.id)}
                     >
                       <IconShare size={13} />
+                    </button>
+                  ) : null}
+                  {permissions.writeFiles ? (
+                    <button
+                      type="button"
+                      className="th-btn-icon"
+                      title={t("omoConfig.projectMenu")}
+                      aria-label={t("omoConfig.projectMenu")}
+                      aria-haspopup="dialog"
+                      onClick={() => setOmoConfigWorkspaceId(ws.id)}
+                    >
+                      <IconSettings size={13} />
                     </button>
                   ) : null}
                   {permissions.manageProject ? (
@@ -613,6 +644,12 @@ export function SessionTree({
         workspace={shareWorkspace}
         onClose={() => setShareWorkspaceId(null)}
         {...(onProjectAccessChange ? { onAccessChange: onProjectAccessChange } : {})}
+      />
+      <OmoConfigDialog
+        scope={omoConfigWorkspace === null
+          ? null
+          : { kind: "project", workspaceId: omoConfigWorkspace.id, name: omoConfigWorkspace.name }}
+        onClose={() => setOmoConfigWorkspaceId(null)}
       />
     </div>
   );
