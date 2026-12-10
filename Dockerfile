@@ -62,7 +62,7 @@ RUN set -eu; \
  && grep -E "^[[:xdigit:]]{64}  ${glab_archive}$" "$cli_dir/glab-checksums.txt" > "$cli_dir/glab.sha256" \
  && (cd "$cli_dir" && sha256sum -c glab.sha256) \
  && tar -xzf "$cli_dir/$glab_archive" -C "$cli_dir" \
- && install -m 0755 "$cli_dir/bin/glab" /usr/local/bin/glab \
+ && install -m 0755 "$cli_dir/bin/glab" /usr/local/libexec/glab \
  && curl -fsSL "https://gitea.com/gitea/cli/releases/download/v${GT_VERSION}/${gt_archive}" -o "$cli_dir/$gt_archive" \
  && curl -fsSL "https://gitea.com/gitea/cli/releases/download/v${GT_VERSION}/${gt_archive}.sha256" -o "$cli_dir/gt.sha256" \
  && (cd "$cli_dir" && sha256sum -c gt.sha256) \
@@ -135,11 +135,12 @@ COPY --from=go-build /out/omo-webchat /usr/local/bin/omo-webchat
 COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supervisor
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
 COPY docker/gh-wrapper.sh /usr/local/bin/gh
+COPY docker/glab-wrapper.sh /usr/local/bin/glab
 COPY docker/containers.conf /usr/local/share/omo-webchat/containers.conf
 COPY docker/podman-socket /usr/local/share/omo-webchat/podman-socket
 COPY docker/with-display /usr/local/share/omo-webchat/with-display
 RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-webchat-entrypoint \
- /usr/local/bin/gh \
+ /usr/local/bin/gh /usr/local/bin/glab \
  && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig \
  && if command -v podman >/dev/null; then \
       install -D -m 0644 /usr/local/share/omo-webchat/containers.conf /etc/containers/containers.conf \

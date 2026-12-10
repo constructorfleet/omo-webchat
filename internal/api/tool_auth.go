@@ -17,6 +17,9 @@ type ToolAuthController interface {
 	ListGiteaAuth(context.Context, string) ([]accounts.GiteaAuthAccount, error)
 	SetGiteaSSHAuth(context.Context, string, string, string) ([]accounts.GiteaAuthAccount, error)
 	DeleteGiteaAuth(context.Context, string, string, string) ([]accounts.GiteaAuthAccount, error)
+	GlabAuthStatus(context.Context, string) (accounts.GlabAuth, error)
+	SetGlabAuth(context.Context, string, string, string) error
+	DeleteGlabAuth(context.Context, string) error
 }
 
 type toolAuthRequest struct {

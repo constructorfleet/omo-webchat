@@ -29,6 +29,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
 	giteatoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gitea"
 	githubtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/github"
+	glabtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/glab"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 	"github.com/DevNewbie1826/omo-webchat/internal/wscontract"
 )
@@ -396,6 +397,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		toolRegistry, registryErr := toolauth.NewRegistry(
 			githubtoolauth.New(accountManager),
 			giteatoolauth.New(accountManager),
+			glabtoolauth.New(accountManager),
 		)
 		if registryErr != nil {
 			return fmt.Errorf("building tool authentication registry: %w", registryErr)
