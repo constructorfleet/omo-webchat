@@ -175,7 +175,10 @@ func TestProjectACLSync_startupReplayReappliesProjectACLs(t *testing.T) {
 	if !ok {
 		t.Fatal("project group missing after startup replay")
 	}
-	groupCall, membersCall, projectACL := -1, -1, -1
+	if settings, _ := fixture.identities.ProjectSettings(fixture.workspace.ID); settings.Provisioning != identity.ProjectProvisioningReady {
+		t.Fatalf("ready project after startup = %+v, want ready without waiting on a tree walk", settings)
+	}
+	groupCall, membersCall, projectACL, lastReadACL := -1, -1, -1, -1
 	readACLs := 0
 	for index, call := range calls {
 		switch call.Op {
@@ -202,14 +205,48 @@ func TestProjectACLSync_startupReplayReappliesProjectACLs(t *testing.T) {
 			}
 			if args.Path == fixture.workspace.Path {
 				projectACL = index
+				if args.Recursive {
+					t.Fatal("startup walked the whole tree of a ready project")
+				}
 			}
 			if args.Path == filepath.Join(fixture.manager.homesDir, "omo-u-"+nameHash("owner"), ".omo", "agent", "sessions") ||
 				args.Path == filepath.Join(fixture.manager.homesDir, "omo-u-"+nameHash("owner"), ".omo", "agent", "projects") {
 				readACLs++
+				lastReadACL = index
 			}
 		}
 	}
-	if groupCall < 0 || membersCall <= groupCall || projectACL <= membersCall || readACLs != 2 {
-		t.Fatalf("startup replay order = group %d, members %d, project ACL %d, session/project ACLs %d", groupCall, membersCall, projectACL, readACLs)
+	// Session access is restored before the project ACL, so a failing project
+	// walk cannot leave the server unable to read sessions.
+	if groupCall < 0 || membersCall <= groupCall || lastReadACL <= membersCall || projectACL <= lastReadACL || readACLs != 2 {
+		t.Fatalf("startup replay order = group %d, members %d, session/project ACLs %d (last %d), project ACL %d", groupCall, membersCall, readACLs, lastReadACL, projectACL)
+	}
+}
+
+func TestProjectACLSync_startupFinishesAnUnreadyProjectInTheBackground(t *testing.T) {
+	fixture := newProjectFixture(t, false)
+	awaitProjectReady(t, fixture)
+	if err := fixture.identities.SetProjectProvisioning(fixture.workspace.ID, identity.ProjectProvisioningFailed, "apply project ACL: context deadline exceeded"); err != nil {
+		t.Fatal(err)
+	}
+	before := len(fixture.supervisor.Calls())
+
+	awaitProjectState(t, fixture, identity.ProjectProvisioningReady, func() error {
+		return fixture.lifecycle.Startup(fixture.ctx)
+	})
+
+	walked := false
+	for _, call := range fixture.supervisor.Calls()[before:] {
+		if call.Op != privproto.OpApplyACL {
+			continue
+		}
+		var args privproto.ApplyACLArgs
+		if err := json.Unmarshal(call.Args, &args); err != nil {
+			t.Fatal(err)
+		}
+		walked = walked || (args.Path == fixture.workspace.Path && args.Recursive)
+	}
+	if !walked {
+		t.Fatal("a project that was not ready at startup never got its full tree ACL")
 	}
 }

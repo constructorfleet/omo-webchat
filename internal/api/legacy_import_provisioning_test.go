@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/accounts"
 	"github.com/DevNewbie1826/omo-webchat/internal/config"
@@ -51,14 +52,27 @@ func TestImportedWorkspaceEntersProjectProvisioningBeforeStartupCompletes(t *tes
 	if err := manager.Startup(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	ready := make(chan struct{}, 1)
+	defer identities.Subscribe(func(identity.Change) {
+		if settings, ok := identities.ProjectSettings("ws-mapped"); ok && settings.Provisioning == identity.ProjectProvisioningReady {
+			select {
+			case ready <- struct{}{}:
+			default:
+			}
+		}
+	})()
 	if _, err := (projectLifecycleRuntime{
 		context: t.Context(), accounts: manager, cursors: cursors, identities: identities,
 	}).start(); err != nil {
 		t.Fatal(err)
 	}
 
-	settings, ok := identities.ProjectSettings("ws-mapped")
-	if !ok || settings.Provisioning != identity.ProjectProvisioningReady {
+	// An imported workspace was never provisioned, so its full tree ACL runs
+	// after startup returns.
+	select {
+	case <-ready:
+	case <-time.After(5 * time.Second):
+		settings, ok := identities.ProjectSettings("ws-mapped")
 		t.Fatalf("imported workspace provisioning = %+v, exists=%v", settings, ok)
 	}
 	var projectACL bool

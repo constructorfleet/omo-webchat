@@ -54,6 +54,8 @@ The example declares three named volumes, and all three matter:
 
 They must live on a filesystem that supports POSIX ACLs, because project sharing is built on ACLs. If the filesystem can't do ACLs, the server refuses to start and the error mentions ACLs. The suite checks this with `test/container/noacl.compose.yaml`.
 
+A restart doesn't walk the project trees again. The ACLs are stored on disk, so a project that was ready stays ready and the server reapplies only the top-level ACLs. A project that wasn't ready finishes provisioning in the background once the server is up. **Retry** on a failed project reapplies the ACL to the whole tree.
+
 The server also checks at startup that `--root` doesn't overlap `--homes-dir` or the state directory, and that the homes directory exists.
 
 ### Flags

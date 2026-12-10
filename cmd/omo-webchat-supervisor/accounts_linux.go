@@ -119,15 +119,22 @@ func (s *Server) checkNewUserIDs(a privproto.EnsureUserArgs) error {
 }
 
 // ensureHome creates <homesDir>/<username> 0700 owned by the user, fixing
-// ownership and mode through a descriptor that never followed a symlink.
+// ownership and mode through a descriptor that never followed a symlink. An
+// existing home keeps its group-class bits: when the home carries an ACL those
+// bits are the ACL mask, and resetting them to 0700 on every start would zero
+// the mask and revoke the server's traversal entry.
 func (s *Server) ensureHome(username string, uid, gid int) error {
 	homesFD, err := openTrustedDir(s.cfg.HomesDir)
 	if err != nil {
 		return err
 	}
 	defer unix.Close(homesFD)
-	if err := unix.Mkdirat(homesFD, username, 0o700); err != nil && !errors.Is(err, unix.EEXIST) {
-		return fmt.Errorf("create home: %w", err)
+	created := true
+	if err := unix.Mkdirat(homesFD, username, 0o700); err != nil {
+		if !errors.Is(err, unix.EEXIST) {
+			return fmt.Errorf("create home: %w", err)
+		}
+		created = false
 	}
 	homeFD, err := openBeneath(homesFD, username, unix.O_RDONLY|unix.O_DIRECTORY)
 	if err != nil {
@@ -137,8 +144,18 @@ func (s *Server) ensureHome(username string, uid, gid int) error {
 	if err := unix.Fchown(homeFD, uid, gid); err != nil {
 		return fmt.Errorf("chown home: %w", err)
 	}
-	if err := unix.Fchmod(homeFD, 0o700); err != nil {
-		return fmt.Errorf("chmod home: %w", err)
+	var stat unix.Stat_t
+	if err := unix.Fstat(homeFD, &stat); err != nil {
+		return fmt.Errorf("stat home: %w", err)
+	}
+	mode := uint32(0o700)
+	if !created {
+		mode |= stat.Mode & 0o070
+	}
+	if stat.Mode&0o7777 != mode {
+		if err := unix.Fchmod(homeFD, mode); err != nil {
+			return fmt.Errorf("chmod home: %w", err)
+		}
 	}
 	if err := unix.Mkdirat(homeFD, ".tmp", 0o700); err != nil && !errors.Is(err, unix.EEXIST) {
 		return fmt.Errorf("create engine temp dir: %w", err)

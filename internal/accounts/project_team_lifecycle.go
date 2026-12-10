@@ -44,7 +44,7 @@ func (l *ProjectLifecycle) syncTeam(ctx context.Context, teamID string, startup 
 		if err != nil {
 			return fmt.Errorf("provision team member %s: %w", userID, err)
 		}
-		if err := l.cfg.Manager.ensureAccountACLs(ctx, account); err != nil {
+		if err := l.cfg.Manager.ensureAccountACLs(ctx, account, true); err != nil {
 			return err
 		}
 		usernames = append(usernames, account.Username)

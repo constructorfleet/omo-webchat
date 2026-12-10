@@ -110,7 +110,7 @@ func TestProjectACLSync_rejectsNestedAndSymlinkedPathsBeforeSupervisorCalls(t *t
 					t.Fatal(err)
 				}
 			}
-			_, err := fixture.manager.SyncProject(fixture.ctx, fixture.workspace, fixture.projects)
+			_, err := fixture.manager.SyncProject(fixture.ctx, fixture.workspace, fixture.projects, true)
 			if !errors.Is(err, ErrProjectPathOverlap) || len(fixture.supervisor.Calls()) != 0 {
 				t.Fatalf("sync error = %v, supervisor calls = %v; want path overlap with no helper calls", err, operationNames(fixture.supervisor.Calls()))
 			}
