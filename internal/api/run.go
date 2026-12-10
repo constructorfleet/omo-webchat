@@ -361,6 +361,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	var userAccounts UserAccounts
 	var resourceController ResourceController
 	var sshKeys SSHKeyController
+	var omoConfigs OmoConfigController
 	var tools ToolController
 	var resourceRestarter ResourceRestarter
 	var projectLifecycleHook projectLifecycle
@@ -384,6 +385,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		userAccounts = accountManagerHook{manager: accountManager, identities: identities}
 		resourceController = accountManager
 		sshKeys = accountManager
+		omoConfigs = accountManager
 		tools = accountManager
 		var stopEngines func()
 		engineFor, enginePool, stopEngines = startUserEngines(ctx, cfg, userEngineDeps{
@@ -468,7 +470,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	options := []Option{
 		WithIdentity(identities, authorizer), WithLegacyImportReport(legacyImportReport),
 		WithUserAccounts(userAccounts), WithEnginePool(enginePool), WithSupervisor(supervisor),
-		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithTools(tools), WithProjectLifecycle(projectLifecycleHook),
+		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithTools(tools), WithProjectLifecycle(projectLifecycleHook),
 	}
 	if sharedRuntime != nil {
 		options = append(options, WithSharedCredentials(sharedRuntime.store))
@@ -565,4 +567,14 @@ func openIdentityStore(path string, cursors *cursorstore.Store) (*identity.Store
 		}
 	}
 	return store, nil
+}
+
+// serverHomeDir is where a server-user engine reads ~/.omo; omo resolves it from HOME.
+func serverHomeDir(logger *slog.Logger) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		logger.Warn("omo config editing disabled: no home directory", "err", err)
+		return ""
+	}
+	return home
 }

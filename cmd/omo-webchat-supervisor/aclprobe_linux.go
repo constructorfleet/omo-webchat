@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
@@ -33,10 +34,10 @@ func (s *Server) probeACL(ctx context.Context, a privproto.ProbeACLArgs) (any, e
 		_ = unix.Unlinkat(dirFD, name, 0) // scratch cleanup; the probe verdict is already decided
 	}()
 	named := fmt.Sprintf("u::rw-,u:%d:r--,g::---,m::r--,o::---", s.allowedUID)
-	if err := s.setfacl(ctx, scratch, []string{"-L", "--set", named, "--", setfaclFileOperand}); err != nil {
+	if err := s.setfacl(ctx, []*os.File{scratch}, []string{"-L", "--set", named, "--", setfaclFileOperand}); err != nil {
 		return privproto.ProbeACLResult{Detail: "setfacl access ACL: " + err.Error()}, nil
 	}
-	out, err := s.run.Run(ctx, command{Path: s.tools.getfacl, Args: []string{"-n", "--omit-header", "--", setfaclFileOperand}, File: scratch})
+	out, err := s.run.Run(ctx, command{Path: s.tools.getfacl, Args: []string{"-n", "--omit-header", "--", setfaclFileOperand}, Files: []*os.File{scratch}})
 	if err != nil {
 		return privproto.ProbeACLResult{Detail: "getfacl: " + err.Error()}, nil
 	}
@@ -60,7 +61,7 @@ func (s *Server) probeDefaultACL(ctx context.Context, dirFD int, name string) st
 	}
 	defer dir.Close()
 	spec := fmt.Sprintf("u::rwx,g::---,o::---,m::r-x,u:%d:r-x,d:u::rwx,d:g::---,d:o::---,d:m::r-x,d:u:%d:r-x", s.allowedUID, s.allowedUID)
-	if err := s.setfacl(ctx, dir, []string{"-P", "--set", spec, "--", setfaclDirOperand}); err != nil {
+	if err := s.setfacl(ctx, []*os.File{dir}, []string{"-P", "--set", spec, "--", setfaclDirOperand}); err != nil {
 		return "setfacl default ACL: " + err.Error()
 	}
 	return ""

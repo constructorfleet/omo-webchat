@@ -11,8 +11,10 @@
     "doctor": "npx react-doctor@latest"
   },
   "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
     "@tanstack/react-virtual": "3.14.13",
     "katex": "^0.18.2",
+    "monaco-editor": "^0.58.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^10.1.0",

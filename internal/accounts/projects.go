@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
@@ -45,7 +46,7 @@ func (m *Manager) SyncProject(ctx context.Context, workspace cursorstore.Workspa
 	}); err != nil {
 		return nil, provisioningError("set project group members "+workspace.ID, err)
 	}
-	if err := m.supervisor.ApplyACL(ctx, privproto.ApplyACLArgs{
+	if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
 		Path: workspace.Path, Entries: projectACLEntries(group.GID), Default: true, Recursive: true,
 	}); err != nil {
 		return nil, provisioningError("apply project ACL "+workspace.ID, err)
@@ -91,7 +92,7 @@ func (m *Manager) ensureAccountACLs(ctx context.Context, account identity.Accoun
 		}
 	}
 	for _, name := range []string{"sessions", "projects"} {
-		if err := m.supervisor.ApplyACL(ctx, privproto.ApplyACLArgs{
+		if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
 			Path: filepath.Join(agent, name), Entries: readACLEntries(), Default: true, Recursive: true,
 		}); err != nil {
 			return provisioningError("apply read ACL "+account.UserID+" "+name, err)
@@ -119,7 +120,7 @@ func (m *Manager) DeleteProject(ctx context.Context, workspace cursorstore.Works
 		restartErr = afterMembersRemoved()
 	}
 	if _, err := os.Lstat(workspace.Path); err == nil {
-		if err := m.supervisor.ApplyACL(ctx, privproto.ApplyACLArgs{
+		if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
 			Path: workspace.Path, Entries: retainedProjectACLEntries(), Default: true, Recursive: true,
 		}); err != nil {
 			return errors.Join(restartErr, provisioningError("remove project group ACL "+workspace.ID, err))
@@ -134,6 +135,15 @@ func (m *Manager) DeleteProject(ctx context.Context, workspace cursorstore.Works
 		return errors.Join(restartErr, provisioningError("delete project group "+workspace.ID, err))
 	}
 	return restartErr
+}
+
+// treeACLTimeout replaces the 30s supervisor default; cloned trees hold many thousands of entries.
+const treeACLTimeout = 10 * time.Minute
+
+func (m *Manager) applyTreeACL(ctx context.Context, args privproto.ApplyACLArgs) error {
+	ctx, cancel := context.WithTimeout(ctx, treeACLTimeout)
+	defer cancel()
+	return m.supervisor.ApplyACL(ctx, args)
 }
 
 func projectACLEntries(groupID int) []privproto.ACLEntry {

@@ -41,6 +41,8 @@ export interface SidebarProps {
   readonly onRenameWorkspace: (ws: Workspace, name: string) => Promise<void>;
   readonly onRenameTerminal: (ws: Workspace, tm: Terminal, name: string) => Promise<void>;
   readonly onProjectAccessChange?: () => void;
+  readonly onRetryProvisioning?: (ws: Workspace) => Promise<void>;
+  readonly onOpenProjectFiles?: (ws: Workspace) => void;
   readonly authUser?: AuthUser | null;
   readonly onLogout: () => void;
   readonly notify: (msg: string, kind?: ToastKind) => void;
@@ -76,6 +78,8 @@ export function Sidebar({
   onRenameWorkspace,
   onRenameTerminal,
   onProjectAccessChange,
+  onRetryProvisioning,
+  onOpenProjectFiles,
   authUser,
   onLogout,
   notify,
@@ -201,6 +205,8 @@ export function Sidebar({
                 onRenameWorkspace={onRenameWorkspace}
                 onRenameTerminal={onRenameTerminal}
                 {...(onProjectAccessChange ? { onProjectAccessChange } : {})}
+                {...(onRetryProvisioning ? { onRetryProvisioning } : {})}
+                {...(onOpenProjectFiles ? { onOpenProjectFiles } : {})}
                 {...(authUser !== undefined ? { authUser } : {})}
                 notify={notify}
               />

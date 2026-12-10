@@ -61,8 +61,9 @@ describe("SessionTree project roles", () => {
   });
 
   it.each([
+    // Inline: New session, Files, Share (owner), then the More trigger.
     { role: "owner" as const, projectActions: 4, chatDeletes: 2 },
-    { role: "editor" as const, projectActions: 1, chatDeletes: 1 },
+    { role: "editor" as const, projectActions: 3, chatDeletes: 1 },
     { role: "follower" as const, projectActions: 0, chatDeletes: 0 },
   ])("shows the $role badge and only permitted actions", ({ role, projectActions, chatDeletes }) => {
     const ws = workspace(role);
@@ -85,6 +86,7 @@ describe("SessionTree project roles", () => {
             onDeleteTerminal={() => undefined}
             onRenameWorkspace={async () => undefined}
             onRenameTerminal={async () => undefined}
+            onOpenProjectFiles={() => undefined}
             notify={() => undefined}
           />
         </I18nContext.Provider>,
@@ -122,6 +124,7 @@ describe("SessionTree project roles", () => {
             onDeleteTerminal={() => undefined}
             onRenameWorkspace={async () => undefined}
             onRenameTerminal={async () => undefined}
+            onOpenProjectFiles={() => undefined}
             notify={() => undefined}
           />
         </I18nContext.Provider>,

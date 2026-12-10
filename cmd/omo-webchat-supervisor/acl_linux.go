@@ -14,14 +14,29 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// setfacl operands: only the kernel procfd alias of the descriptor the child
-// inherited as fd 3. Directories use -P on "<alias>/." (not a symlink, so -P
-// semantics hold); a non-directory alias is itself a magic link, which -P
+// setfacl operands: only kernel procfd aliases of descriptors the child
+// inherited from fd 3 up. Directories use -P on "<alias>/." (not a symlink, so
+// -P semantics hold); a non-directory alias is itself a magic link, which -P
 // would silently skip, so -L dereferences that kernel alias and nothing else.
 const (
 	setfaclDirOperand  = "/proc/self/fd/3/."
 	setfaclFileOperand = "/proc/self/fd/3"
 )
+
+// aclBatchSize bounds pinned descriptors per setfacl run; one fork per entry
+// made recursive applies on cloned repositories exceed the request deadline.
+const aclBatchSize = 128
+
+func setfaclOperands(isDir bool, count int) []string {
+	operands := make([]string, count)
+	for i := range operands {
+		operands[i] = "/proc/self/fd/" + strconv.Itoa(3+i)
+		if isDir {
+			operands[i] += "/."
+		}
+	}
+	return operands
+}
 
 type aclRoot struct {
 	dir   string
@@ -68,15 +83,18 @@ func newACLPlan(a privproto.ApplyACLArgs) aclPlan {
 	return aclPlan{access: strings.Join(access, ","), defaults: strings.Join(defaults, ","), withDefault: a.Default}
 }
 
-func (p aclPlan) argv(isDir bool) []string {
+// argv targets count descriptors, all directories or all non-directories.
+func (p aclPlan) argv(isDir bool, count int) []string {
+	var flags []string
 	switch {
 	case !isDir:
-		return []string{"-L", "--set", p.access, "--", setfaclFileOperand}
+		flags = []string{"-L", "--set", p.access, "--"}
 	case p.withDefault:
-		return []string{"-P", "--set", p.access + "," + p.defaults, "--", setfaclDirOperand}
+		flags = []string{"-P", "--set", p.access + "," + p.defaults, "--"}
 	default:
-		return []string{"-P", "-k", "--set", p.access, "--", setfaclDirOperand}
+		flags = []string{"-P", "-k", "--set", p.access, "--"}
 	}
+	return append(flags, setfaclOperands(isDir, count)...)
 }
 
 func (s *Server) applyACL(ctx context.Context, a privproto.ApplyACLArgs) (any, error) {
@@ -98,7 +116,7 @@ func (s *Server) applyACL(ctx context.Context, a privproto.ApplyACLArgs) (any, e
 		return nil, reject("default ACL requires a directory")
 	}
 	plan := newACLPlan(a)
-	if err := s.setfacl(ctx, target, plan.argv(isDir)); err != nil {
+	if err := s.setfacl(ctx, []*os.File{target}, plan.argv(isDir, 1)); err != nil {
 		return nil, err
 	}
 	applied := 1
@@ -134,8 +152,8 @@ func openACLTarget(dirFD int, rel string) (*os.File, bool, error) {
 	return fileFromFD(fd, rel), stat.Mode&unix.S_IFMT == unix.S_IFDIR, nil
 }
 
-func (s *Server) setfacl(ctx context.Context, target *os.File, args []string) error {
-	_, err := s.run.Run(ctx, command{Path: s.tools.setfacl, Args: args, File: target})
+func (s *Server) setfacl(ctx context.Context, targets []*os.File, args []string) error {
+	_, err := s.run.Run(ctx, command{Path: s.tools.setfacl, Args: args, Files: targets})
 	return err
 }
 
@@ -154,6 +172,22 @@ func (w *aclWalker) walk(ctx context.Context, dirFD int, rel string) error {
 	if err != nil {
 		return err
 	}
+	for start := 0; start < len(names); start += aclBatchSize {
+		if err := w.walkBatch(ctx, dirFD, rel, names[start:min(start+aclBatchSize, len(names))]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (w *aclWalker) walkBatch(ctx context.Context, dirFD int, rel string, names []string) error {
+	var dirs, files []*os.File
+	var dirRels []string
+	defer func() {
+		for _, f := range append(dirs, files...) {
+			f.Close()
+		}
+	}()
 	for _, name := range names {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -169,15 +203,31 @@ func (w *aclWalker) walk(ctx context.Context, dirFD int, rel string) error {
 		if err != nil {
 			return err
 		}
-		err = w.s.setfacl(ctx, child, w.plan.argv(isDir))
-		if err == nil {
-			w.applied++
-			if isDir {
-				err = w.walk(ctx, int(child.Fd()), childRel)
-			}
+		if isDir {
+			dirs = append(dirs, child)
+			dirRels = append(dirRels, childRel)
+		} else {
+			files = append(files, child)
 		}
-		child.Close()
-		if err != nil {
+	}
+	for _, group := range []struct {
+		targets []*os.File
+		isDir   bool
+	}{{files, false}, {dirs, true}} {
+		if len(group.targets) == 0 {
+			continue
+		}
+		if err := w.s.setfacl(ctx, group.targets, w.plan.argv(group.isDir, len(group.targets))); err != nil {
+			return err
+		}
+		w.applied += len(group.targets)
+	}
+	for _, file := range files {
+		file.Close()
+	}
+	files = nil
+	for i, dir := range dirs {
+		if err := w.walk(ctx, int(dir.Fd()), dirRels[i]); err != nil {
 			return err
 		}
 	}

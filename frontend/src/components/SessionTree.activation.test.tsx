@@ -158,7 +158,7 @@ describe("SessionTree session-row activation target", () => {
     const parent = container.querySelector(".th-tree-workspace > .th-tree-node");
     const disclosure = parent?.querySelector<HTMLButtonElement>(".th-tree-workspace-activation");
 
-    expect(parent?.querySelectorAll("button[aria-expanded]")).toHaveLength(1);
+    expect(parent?.querySelectorAll("button[aria-expanded]:not([aria-controls^='th-tree-overflow-'])")).toHaveLength(1);
     expect(disclosure?.getAttribute("aria-expanded")).toBe("true");
     expect(disclosure?.getAttribute("aria-label")).toBe(workspace.name);
     expect(disclosure?.querySelector(".th-tree-icon")?.getAttribute("aria-hidden")).toBe("true");

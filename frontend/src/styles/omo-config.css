@@ -1,0 +1,29 @@
+.th-modal--media:has(.th-omo-config) {
+  width: min(96vw, 1100px);
+}
+
+.th-omo-config-path {
+  margin: 0;
+  color: var(--th-muted);
+  overflow-wrap: anywhere;
+}
+
+.th-omo-config-path code {
+  color: var(--th-text);
+}
+
+.th-omo-config-editor {
+  height: min(60vh, 640px);
+  min-height: 240px;
+  overflow: hidden;
+  border: 1px solid var(--th-border-strong);
+  border-radius: var(--th-radius-sm);
+}
+
+.th-omo-config-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--th-space-3);
+}
