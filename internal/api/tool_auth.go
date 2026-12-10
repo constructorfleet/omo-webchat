@@ -60,6 +60,13 @@ func (s *Server) toolAuthRoutes() []route {
 		{method: http.MethodGet, pattern: "/api/me/tool-auth/{tool}", policy: authenticatedPolicy, handler: s.handleGetToolAuth},
 		{method: http.MethodPut, pattern: "/api/me/tool-auth/{tool}", policy: authenticatedPolicy, handler: s.handlePutToolAuth},
 		{method: http.MethodDelete, pattern: "/api/me/tool-auth/{tool}", policy: authenticatedPolicy, handler: s.handleDeleteToolAuth},
+		{method: http.MethodGet, pattern: "/api/me/tool-auth/{tool}/state", policy: authenticatedPolicy, handler: s.handleToolAuthState},
+		{method: http.MethodPut, pattern: "/api/me/tool-auth/{tool}/methods/{method}", policy: authenticatedPolicy, handler: s.handleToolAuthSubmit},
+		{method: http.MethodDelete, pattern: "/api/me/tool-auth/{tool}/identities", policy: authenticatedPolicy, handler: s.handleToolAuthRemove},
+		{method: http.MethodPost, pattern: "/api/me/tool-auth/{tool}/flows", policy: authenticatedPolicy, handler: s.handleToolAuthBegin},
+		{method: http.MethodGet, pattern: "/api/me/tool-auth/{tool}/flows/{flow}", policy: authenticatedPolicy, handler: s.handleToolAuthFlowStep},
+		{method: http.MethodPost, pattern: "/api/me/tool-auth/{tool}/flows/{flow}", policy: authenticatedPolicy, handler: s.handleToolAuthFlowResume},
+		{method: http.MethodDelete, pattern: "/api/me/tool-auth/{tool}/flows/{flow}", policy: authenticatedPolicy, handler: s.handleToolAuthFlowCancel},
 	}
 }
 
