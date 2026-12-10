@@ -14,6 +14,7 @@ import (
 type ToolAuthController interface {
 	AWSAuthStatus(context.Context, string) (accounts.AWSAuth, error)
 	SetAWSAPIAuth(context.Context, string, accounts.AWSAPIAuthInput) error
+	SetAWSRolesAnywhereAuth(context.Context, string, accounts.AWSRolesAnywhereInput) error
 	SetAWSSSOAuth(context.Context, string, awssso.State) error
 	DeleteAWSAuth(context.Context, string) error
 	ToolAuthStatus(context.Context, string, accounts.ToolAuthID) (accounts.ToolAuth, error)

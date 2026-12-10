@@ -26,6 +26,7 @@ ARG OMO_VERSION=5.1.4
 ARG GH_VERSION=2.106.1
 ARG GLAB_VERSION=1.136.0
 ARG GT_VERSION=2.1.0
+ARG AWS_SIGNING_HELPER_VERSION=1.8.6
 ARG EXTRA_TOOLS=""
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
@@ -114,7 +115,14 @@ RUN set -eu; \
        && curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${aws_arch}.zip.sig" -o "$cli_dir/awscliv2.zip.sig" \
        && gpg --batch --verify "$cli_dir/awscliv2.zip.sig" "$cli_dir/awscliv2.zip" \
        && unzip -q "$cli_dir/awscliv2.zip" -d "$cli_dir" \
-       && "$cli_dir/aws/install" --install-dir /usr/local/aws-cli --bin-dir /usr/local/libexec ;; \
+       && "$cli_dir/aws/install" --install-dir /usr/local/aws-cli --bin-dir /usr/local/libexec \
+       && case "$TARGETARCH" in \
+            amd64) signing_arch=X86_64; signing_sha=3553fdc515e5682541a9ebdd37031ec7f461169aa13ccbb6fbd5b7259644113d ;; \
+            arm64) signing_arch=Aarch64; signing_sha=b8a1800a9f483674a376170e1eabc0796a4ad3b7ac048670de9346975e9925dc ;; \
+          esac \
+       && curl -fsSL "https://rolesanywhere.amazonaws.com/releases/${AWS_SIGNING_HELPER_VERSION}/${signing_arch}/Linux/Amzn2023/aws_signing_helper" -o "$cli_dir/aws_signing_helper" \
+       && printf '%s  %s\n' "$signing_sha" "$cli_dir/aws_signing_helper" | sha256sum -c - \
+       && install -m 0755 "$cli_dir/aws_signing_helper" /usr/local/libexec/aws_signing_helper ;; \
    esac; \
  done \
  && rm -rf /root/.npm \
