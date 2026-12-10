@@ -110,17 +110,24 @@ func (l *ProjectLifecycle) Startup(ctx context.Context) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for _, workspace := range l.cfg.Workspaces() {
+		settings, _ := l.cfg.Manager.identities.ProjectSettings(workspace.ID)
+		wasReady := settings.Provisioning == identity.ProjectProvisioningReady
 		if err := l.cfg.Manager.identities.SetProjectProvisioning(workspace.ID, identity.ProjectProvisioning, ""); err != nil {
 			return err
 		}
+		// Startup restores groups, members and top-level ACLs only. The ACLs a
+		// ready project carries persist on disk, and walking every tree here
+		// would make startup as slow as the largest project and let one timeout
+		// lock its users out.
 		if err := l.syncProject(ctx, workspace, true); err != nil {
 			if statusErr := l.cfg.Manager.identities.SetProjectProvisioning(workspace.ID, identity.ProjectProvisioningFailed, err.Error()); statusErr != nil {
 				return statusErr
 			}
 			continue
 		}
-		if l.cfg.Manager.clonePending(workspace.ID) {
-			// Runs after Startup releases mu, so startup never waits on git.
+		if !wasReady || l.cfg.Manager.clonePending(workspace.ID) {
+			// The full tree walk and any pending clone run after Startup
+			// releases mu, so startup never waits on either.
 			go l.provision(workspace)
 			continue
 		}
@@ -253,7 +260,7 @@ func (l *ProjectLifecycle) syncProjectFromCurrent(ctx context.Context, projectID
 }
 
 func (l *ProjectLifecycle) syncProject(ctx context.Context, workspace cursorstore.Workspace, startup bool) error {
-	users, err := l.cfg.Manager.SyncProject(ctx, workspace, l.cfg.Workspaces())
+	users, err := l.cfg.Manager.SyncProject(ctx, workspace, l.cfg.Workspaces(), !startup)
 	if err != nil {
 		return err
 	}

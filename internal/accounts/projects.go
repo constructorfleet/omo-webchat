@@ -14,7 +14,11 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
 
-func (m *Manager) SyncProject(ctx context.Context, workspace cursorstore.Workspace, projects []cursorstore.Workspace) ([]string, error) {
+// SyncProject applies the project's group, members and ACLs. recursive walks the
+// whole project tree and each editor's session and project directories; without
+// it only their top directories are set, which is enough for a tree that already
+// carries the ACLs because new entries inherit the default ACL.
+func (m *Manager) SyncProject(ctx context.Context, workspace cursorstore.Workspace, projects []cursorstore.Workspace, recursive bool) ([]string, error) {
 	if err := m.validateProjectFolder(workspace, projects); err != nil {
 		return nil, err
 	}
@@ -46,20 +50,22 @@ func (m *Manager) SyncProject(ctx context.Context, workspace cursorstore.Workspa
 	}); err != nil {
 		return nil, provisioningError("set project group members "+workspace.ID, err)
 	}
-	if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
-		Path: workspace.Path, Entries: projectACLEntries(group.GID), Default: true, Recursive: true,
-	}); err != nil {
-		return nil, provisioningError("apply project ACL "+workspace.ID, err)
-	}
+	// Editors' account ACLs come first: a slow or failing project walk must never
+	// leave the server unable to read their sessions.
 	for _, account := range accounts {
-		if err := m.ensureAccountACLs(ctx, account); err != nil {
+		if err := m.ensureAccountACLs(ctx, account, recursive); err != nil {
 			return nil, err
 		}
+	}
+	if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
+		Path: workspace.Path, Entries: projectACLEntries(group.GID), Default: true, Recursive: recursive,
+	}); err != nil {
+		return nil, provisioningError("apply project ACL "+workspace.ID, err)
 	}
 	return userIDs, nil
 }
 
-func (m *Manager) ensureAccountACLs(ctx context.Context, account identity.Account) error {
+func (m *Manager) ensureAccountACLs(ctx context.Context, account identity.Account, recursive bool) error {
 	agent := filepath.Join(account.Home, ".omo", "agent")
 	listed, err := m.supervisor.ListDirAs(ctx, privproto.ListDirAsArgs{Username: account.Username, Path: agent})
 	if err != nil {
@@ -93,7 +99,7 @@ func (m *Manager) ensureAccountACLs(ctx context.Context, account identity.Accoun
 	}
 	for _, name := range []string{"sessions", "projects"} {
 		if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
-			Path: filepath.Join(agent, name), Entries: readACLEntries(), Default: true, Recursive: true,
+			Path: filepath.Join(agent, name), Entries: readACLEntries(), Default: true, Recursive: recursive,
 		}); err != nil {
 			return provisioningError("apply read ACL "+account.UserID+" "+name, err)
 		}
