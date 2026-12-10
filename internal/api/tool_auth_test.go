@@ -15,16 +15,38 @@ import (
 )
 
 type toolAuthCall struct {
-	op         string
-	userID     string
-	tool       accounts.ToolAuthID
-	credential string
+	op, userID, credential, host, keyName, user string
+	tool                                        accounts.ToolAuthID
 }
 
 type toolAuthControllerStub struct {
 	calls      chan toolAuthCall
 	configured bool
 	err        error
+	gitea      []accounts.GiteaAuthAccount
+}
+
+func (s *toolAuthControllerStub) ListGiteaAuth(_ context.Context, userID string) ([]accounts.GiteaAuthAccount, error) {
+	s.calls <- toolAuthCall{op: "gitea-list", userID: userID}
+	return s.gitea, s.err
+}
+
+func (s *toolAuthControllerStub) SetGiteaSSHAuth(
+	_ context.Context, userID string, host string, keyName string,
+) ([]accounts.GiteaAuthAccount, error) {
+	s.calls <- toolAuthCall{op: "gitea-set", userID: userID, host: host, keyName: keyName}
+	s.gitea = []accounts.GiteaAuthAccount{{
+		Host: host, User: "alice", Active: true, Method: "httpsign", Available: true,
+	}}
+	return s.gitea, s.err
+}
+
+func (s *toolAuthControllerStub) DeleteGiteaAuth(
+	_ context.Context, userID string, host string, user string,
+) ([]accounts.GiteaAuthAccount, error) {
+	s.calls <- toolAuthCall{op: "gitea-delete", userID: userID, host: host, user: user}
+	s.gitea = []accounts.GiteaAuthAccount{}
+	return s.gitea, s.err
 }
 
 func (s *toolAuthControllerStub) ToolAuthStatus(
@@ -149,5 +171,47 @@ func TestToolAuthRoutesRejectInvalidRequestsAndMapControllerErrors(t *testing.T)
 		httptest.NewRequest(http.MethodGet, "/api/me/tool-auth/github", nil))
 	if response.Code != http.StatusConflict {
 		t.Fatalf("single-user GET = %d, want 409", response.Code)
+	}
+}
+
+func TestGiteaToolAuthRoutesConfigureListAndDeleteSSHLogin(t *testing.T) {
+	stub := &toolAuthControllerStub{calls: make(chan toolAuthCall, 8)}
+	fixture := newToolAuthRouteServer(t, &config.Config{MultiUser: true}, stub)
+	const userID = "editor"
+	const host = "https://gitea.example.com"
+
+	put := serveAs(fixture.server.Handler(), fixture.tokens[userID], httptest.NewRequest(
+		http.MethodPut, "/api/me/tool-auth/gitea",
+		strings.NewReader(`{"host":"`+host+`","keyName":"id_ed25519"}`),
+	))
+	if put.Code != http.StatusOK || !strings.Contains(put.Body.String(), `"user":"alice"`) {
+		t.Fatalf("Gitea PUT = %d %s", put.Code, put.Body.String())
+	}
+	if call := <-stub.calls; call != (toolAuthCall{
+		op: "gitea-set", userID: userID, host: host, keyName: "id_ed25519",
+	}) {
+		t.Fatalf("Gitea set call = %+v", call)
+	}
+
+	get := serveAs(fixture.server.Handler(), fixture.tokens[userID],
+		httptest.NewRequest(http.MethodGet, "/api/me/tool-auth/gitea", nil))
+	if get.Code != http.StatusOK || !strings.Contains(get.Body.String(), `"method":"httpsign"`) {
+		t.Fatalf("Gitea GET = %d %s", get.Code, get.Body.String())
+	}
+	if call := <-stub.calls; call != (toolAuthCall{op: "gitea-list", userID: userID}) {
+		t.Fatalf("Gitea list call = %+v", call)
+	}
+
+	deleted := serveAs(fixture.server.Handler(), fixture.tokens[userID], httptest.NewRequest(
+		http.MethodDelete, "/api/me/tool-auth/gitea",
+		strings.NewReader(`{"host":"`+host+`","user":"alice"}`),
+	))
+	if deleted.Code != http.StatusOK || !strings.Contains(deleted.Body.String(), `"accounts":[]`) {
+		t.Fatalf("Gitea DELETE = %d %s", deleted.Code, deleted.Body.String())
+	}
+	if call := <-stub.calls; call != (toolAuthCall{
+		op: "gitea-delete", userID: userID, host: host, user: "alice",
+	}) {
+		t.Fatalf("Gitea delete call = %+v", call)
 	}
 }

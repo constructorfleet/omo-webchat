@@ -15,6 +15,7 @@ import (
 var (
 	ErrToolAuthInvalid     = errors.New("accounts: invalid tool authentication")
 	ErrToolAuthUnsupported = errors.New("accounts: unsupported tool authentication")
+	ErrToolAuthExternal    = errors.New("accounts: tool authentication service failed")
 )
 
 type ToolAuthID string

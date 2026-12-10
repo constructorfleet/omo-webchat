@@ -88,6 +88,17 @@ func (s *Server) cloneProjectAs(ctx context.Context, a privproto.CloneProjectAsA
 	return s.runWorker(ctx, a.Username, req, nil)
 }
 
+func (s *Server) giteaAuthAs(ctx context.Context, a privproto.GiteaAuthArgs) (any, error) {
+	req := &workerRequest{
+		Op: privproto.OpGiteaAuthAs, GTPath: s.tools.gt, Action: string(a.Action),
+		Host: a.Host, User: a.User,
+	}
+	if a.Action == privproto.GiteaAuthLoginSSH {
+		return s.fileOp(ctx, a.Username, req, map[*string]string{&req.Path: a.SSHKey}, nil)
+	}
+	return s.runWorker(ctx, a.Username, *req, nil)
+}
+
 func (s *Server) copyFileAs(ctx context.Context, a privproto.CopyFileAsArgs) (any, error) {
 	rel, err := s.homeRel(a.Username, a.Dst)
 	if err != nil {

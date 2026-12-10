@@ -98,6 +98,9 @@ export async function githubToolAuthenticationUsesPrivateUserCredential(fixture)
     "exec", "-T", "--user", user.account, "webchat", "tea", "--version",
   ]);
   expect(retiredTea.exitCode).not.toBe(0);
+  const giteaAuth = await user.client.json("/api/me/tool-auth/gitea");
+  expect(giteaAuth.response.status).toBe(200);
+  expect(giteaAuth.payload).toEqual({ tool: "gitea", accounts: [] });
 
   const response = await user.client.json("/api/me/tool-auth/github", {
     method: "PUT",

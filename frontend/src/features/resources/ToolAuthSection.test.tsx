@@ -15,14 +15,33 @@ describe("ToolAuthSection", () => {
   let container: HTMLDivElement;
   let fetchMock: ReturnType<typeof vi.fn>;
   let configured: boolean;
+  let giteaAccounts: unknown[];
   let dirty: boolean[];
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     configured = false;
+    giteaAccounts = [];
     dirty = [];
-    fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
       const method = init?.method ?? "GET";
+      if (path === "/api/me/ssh-keys") {
+        return jsonResponse({ keys: [{
+          name: "id_ed25519", type: "ssh-ed25519", fingerprint: "SHA256:test", publicKey: "ssh-ed25519 test",
+        }] });
+      }
+      if (path === "/api/me/tool-auth/gitea") {
+        if (method === "PUT") {
+          giteaAccounts = [{
+            host: "https://gitea.example.com", user: "alice", active: true,
+            method: "httpsign", credentialAvailable: true,
+          }];
+        } else if (method === "DELETE") {
+          giteaAccounts = [];
+        }
+        return jsonResponse({ tool: "gitea", accounts: giteaAccounts });
+      }
       if (method === "PUT") configured = true;
       if (method === "DELETE") {
         configured = false;
@@ -114,5 +133,42 @@ describe("ToolAuthSection", () => {
     await settle();
     expect(fetchMock.mock.calls.some((call) => call[1]?.method === "DELETE")).toBe(true);
     expect(document.querySelector(".th-admin-badge")?.textContent).toBe("Not configured");
+  });
+
+  it("connects and removes Gitea SSH authentication with a managed key", async () => {
+    await act(async () => root.render(<Harness />));
+    await settle();
+
+    const host = document.querySelector<HTMLInputElement>('input[type="url"]');
+    if (host === null) throw new Error("Missing Gitea host input");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    if (setter === undefined) throw new Error("value setter unavailable");
+    act(() => {
+      setter.call(host, "https://gitea.example.com");
+      host.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(dirty.at(-1)).toBe(true);
+    await act(async () => button("Connect Gitea with SSH").click());
+    await settle();
+
+    const saved = fetchMock.mock.calls.find((call) =>
+      String(call[0]) === "/api/me/tool-auth/gitea" && call[1]?.method === "PUT");
+    expect(saved?.[1]?.body).toBe(JSON.stringify({
+      host: "https://gitea.example.com", keyName: "id_ed25519",
+    }));
+    expect(document.body.textContent).toContain("alice");
+    expect(document.body.textContent).toContain("https://gitea.example.com");
+
+    await act(async () => button("Disconnect").click());
+    const confirm = buttons("Disconnect").at(-1);
+    if (confirm === undefined) throw new Error("Missing Gitea disconnect confirmation");
+    await act(async () => confirm.click());
+    await settle();
+
+    const removed = fetchMock.mock.calls.find((call) =>
+      String(call[0]) === "/api/me/tool-auth/gitea" && call[1]?.method === "DELETE");
+    expect(removed?.[1]?.body).toBe(JSON.stringify({
+      host: "https://gitea.example.com", user: "alice",
+    }));
   });
 });

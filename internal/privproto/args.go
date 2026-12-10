@@ -311,6 +311,46 @@ func (a CloneProjectAsArgs) Validate() error {
 	return errors.Join(validateUsername(a.Username), ValidateCloneURL(a.URL), validatePath("dst", a.Dst))
 }
 
+type GiteaAuthAction string
+
+const (
+	GiteaAuthLoginSSH GiteaAuthAction = "login-ssh"
+	GiteaAuthStatus   GiteaAuthAction = "status"
+	GiteaAuthLogout   GiteaAuthAction = "logout"
+)
+
+// GiteaAuthArgs runs one fixed gt authentication operation as Username.
+type GiteaAuthArgs struct {
+	Username string          `json:"username"`
+	Action   GiteaAuthAction `json:"action"`
+	Host     string          `json:"host,omitempty"`
+	User     string          `json:"user,omitempty"`
+	SSHKey   string          `json:"sshKey,omitempty"`
+}
+
+func (a GiteaAuthArgs) Validate() error {
+	errs := []error{validateUsername(a.Username)}
+	switch a.Action {
+	case GiteaAuthLoginSSH:
+		errs = append(errs, ValidateGiteaHost(a.Host), validatePath("sshKey", a.SSHKey))
+		if a.User != "" {
+			errs = append(errs, errors.New("login-ssh does not accept user"))
+		}
+	case GiteaAuthStatus:
+		if a.Host != "" || a.User != "" || a.SSHKey != "" {
+			errs = append(errs, errors.New("status accepts only username and action"))
+		}
+	case GiteaAuthLogout:
+		errs = append(errs, ValidateGiteaHost(a.Host), ValidateGiteaUser(a.User))
+		if a.SSHKey != "" {
+			errs = append(errs, errors.New("logout does not accept sshKey"))
+		}
+	default:
+		errs = append(errs, errors.New("invalid Gitea authentication action"))
+	}
+	return errors.Join(errs...)
+}
+
 // SpawnEngineResult answers spawn-engine and restart-engine.
 type SpawnEngineResult struct {
 	EngineID string `json:"engineId"`
@@ -349,4 +389,16 @@ type ListDirResult struct {
 type ProbeACLResult struct {
 	Supported bool   `json:"supported"`
 	Detail    string `json:"detail,omitempty"`
+}
+
+type GiteaAuthAccount struct {
+	Host      string `json:"host"`
+	User      string `json:"user"`
+	Active    bool   `json:"active"`
+	Method    string `json:"method"`
+	Available bool   `json:"credentialAvailable"`
+}
+
+type GiteaAuthResult struct {
+	Accounts []GiteaAuthAccount `json:"accounts"`
 }

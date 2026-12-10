@@ -35,6 +35,10 @@ type workerRequest struct {
 	SourceFD      bool         `json:"sourceFd,omitempty"`
 	URL           string       `json:"url,omitempty"`
 	GitPath       string       `json:"gitPath,omitempty"`
+	GTPath        string       `json:"gtPath,omitempty"`
+	Action        string       `json:"action,omitempty"`
+	Host          string       `json:"host,omitempty"`
+	User          string       `json:"user,omitempty"`
 }
 
 type workerResponse struct {
@@ -114,6 +118,8 @@ func runWorkerOp(homeFD int, req workerRequest) (any, error) {
 		return map[string]bool{"extracted": true}, extractZipBeneath(homeFD, req.Dst, reader)
 	case privproto.OpCloneAs:
 		return nil, execClone(homeFD, req)
+	case privproto.OpGiteaAuthAs:
+		return runGiteaAuth(homeFD, req)
 	default:
 		return nil, fmt.Errorf("%w: worker op %q", privproto.ErrRejected, req.Op)
 	}

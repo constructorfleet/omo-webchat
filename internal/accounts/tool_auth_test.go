@@ -7,6 +7,9 @@ import (
 	"path"
 	"strings"
 	"testing"
+
+	"github.com/DevNewbie1826/omo-webchat/internal/privhelper"
+	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
 
 func TestToolAuthStoresAndRemovesGitHubCredentialInPrivateUserConfig(t *testing.T) {
@@ -86,5 +89,75 @@ func TestToolAuthRejectsUnsupportedToolsAndUnsafeCredentials(t *testing.T) {
 	}
 	if err := manager.DeleteToolAuth(context.Background(), account.userID, "aws"); !errors.Is(err, ErrToolAuthUnsupported) {
 		t.Fatalf("unsupported delete error = %v, want unsupported", err)
+	}
+}
+
+func TestGiteaSSHAuthUsesManagedKeyAndReturnsNativeAccounts(t *testing.T) {
+	manager, home, account := newSSHKeyFixture(t)
+	if _, err := manager.GenerateSSHKey(context.Background(), account.userID, SSHKeyGenerate{}); err != nil {
+		t.Fatal(err)
+	}
+	result := privproto.GiteaAuthResult{Accounts: []privproto.GiteaAuthAccount{{
+		Host: "https://gitea.example.com", User: "alice", Active: true,
+		Method: "httpsign", Available: true,
+	}}}
+	fake, ok := home.Client.(*privhelper.Fake)
+	if !ok {
+		t.Fatal("memory home does not embed the fake supervisor")
+	}
+	if err := fake.SetResult(privproto.OpGiteaAuthAs, result); err != nil {
+		t.Fatal(err)
+	}
+
+	accounts, err := manager.SetGiteaSSHAuth(
+		context.Background(), account.userID, "https://gitea.example.com", DefaultSSHKeyName,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(accounts) != 1 || accounts[0].User != "alice" || accounts[0].Method != "httpsign" {
+		t.Fatalf("configured accounts = %+v", accounts)
+	}
+	calls := fake.Calls()
+	call := calls[len(calls)-1]
+	var args privproto.GiteaAuthArgs
+	if err := json.Unmarshal(call.Args, &args); err != nil {
+		t.Fatal(err)
+	}
+	if call.Op != privproto.OpGiteaAuthAs || args.Action != privproto.GiteaAuthLoginSSH ||
+		args.SSHKey != path.Join(account.home, ".ssh", DefaultSSHKeyName) {
+		t.Fatalf("Gitea login call = %s %+v", call.Op, args)
+	}
+
+	if _, err := manager.ListGiteaAuth(context.Background(), account.userID); err != nil {
+		t.Fatal(err)
+	}
+	calls = fake.Calls()
+	if err := json.Unmarshal(calls[len(calls)-1].Args, &args); err != nil {
+		t.Fatal(err)
+	}
+	if args.Action != privproto.GiteaAuthStatus {
+		t.Fatalf("Gitea status args = %+v", args)
+	}
+	if _, err := manager.DeleteGiteaAuth(
+		context.Background(), account.userID, "https://gitea.example.com", "alice",
+	); err != nil {
+		t.Fatal(err)
+	}
+	calls = fake.Calls()
+	if err := json.Unmarshal(calls[len(calls)-1].Args, &args); err != nil {
+		t.Fatal(err)
+	}
+	if args.Action != privproto.GiteaAuthLogout || args.Host != "https://gitea.example.com" || args.User != "alice" {
+		t.Fatalf("Gitea logout args = %+v", args)
+	}
+}
+
+func TestGiteaSSHAuthRejectsMissingManagedKey(t *testing.T) {
+	manager, _, account := newSSHKeyFixture(t)
+	if _, err := manager.SetGiteaSSHAuth(
+		context.Background(), account.userID, "https://gitea.example.com", "missing",
+	); !errors.Is(err, ErrSSHKeyMissing) {
+		t.Fatalf("missing key error = %v, want SSH key missing", err)
 	}
 }

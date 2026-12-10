@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useT } from "../../i18n";
 import type { Translate } from "../../i18n";
 import { apiErrorCode } from "../../lib/api";
 import { deleteGitHubAuth, getGitHubAuth, setGitHubAuth } from "./toolAuth";
+import { GiteaSSHAuthForm } from "./GiteaSSHAuthForm";
 
 export interface ToolAuthSectionProps {
   readonly active: boolean;
@@ -34,6 +35,12 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
   const [credential, setCredential] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const githubDirtyRef = useRef(false);
+  const giteaDirtyRef = useRef(false);
+
+  const reportDirty = (): void => {
+    onDirtyChange(githubDirtyRef.current || giteaDirtyRef.current);
+  };
 
   const reload = useCallback(async (signal?: AbortSignal): Promise<void> => {
     setLoadError(false);
@@ -65,7 +72,8 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
       const status = await setGitHubAuth(credential);
       setConfigured(status.configured);
       setCredential("");
-      onDirtyChange(false);
+      githubDirtyRef.current = false;
+      reportDirty();
       setNotice(t("toolAuth.saved"));
     } catch (failure) {
       if (!(failure instanceof Error)) throw failure;
@@ -91,7 +99,8 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
       await deleteGitHubAuth();
       setConfigured(false);
       setCredential("");
-      onDirtyChange(false);
+      githubDirtyRef.current = false;
+      reportDirty();
       setNotice(t("toolAuth.removed"));
     } catch (failure) {
       if (!(failure instanceof Error)) throw failure;
@@ -135,7 +144,8 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
             onChange={(event) => {
               const next = event.currentTarget.value;
               setCredential(next);
-              onDirtyChange(next !== "");
+              githubDirtyRef.current = next !== "";
+              reportDirty();
             }}
           />
           <span className="th-field-help" id={helpId}>{t("toolAuth.tokenHelp")}</span>
@@ -156,6 +166,10 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
           </button>
         </div>
       </form>
+      <GiteaSSHAuthForm active={active} onDirtyChange={(dirty) => {
+        giteaDirtyRef.current = dirty;
+        reportDirty();
+      }} />
       {confirmDialog}
     </section>
   );

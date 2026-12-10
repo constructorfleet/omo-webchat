@@ -21,14 +21,14 @@ import (
 )
 
 type toolPaths struct {
-	setfacl, getfacl, useradd, usermod, userdel, groupadd, groupdel, gpasswd, git string
+	setfacl, getfacl, useradd, usermod, userdel, groupadd, groupdel, gpasswd, git, gt string
 }
 
 var defaultTools = toolPaths{
 	setfacl: "/usr/bin/setfacl", getfacl: "/usr/bin/getfacl", useradd: "/usr/sbin/useradd",
 	usermod: "/usr/sbin/usermod", userdel: "/usr/sbin/userdel", groupadd: "/usr/sbin/groupadd",
 	groupdel: "/usr/sbin/groupdel",
-	gpasswd:  "/usr/bin/gpasswd", git: "/usr/bin/git",
+	gpasswd:  "/usr/bin/gpasswd", git: "/usr/bin/git", gt: "/usr/local/bin/gt",
 }
 
 // Server is the root supervisor. allowedUID is the only peer uid served.
