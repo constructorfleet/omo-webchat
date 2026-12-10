@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
@@ -116,7 +117,9 @@ func (m *Manager) ResumeGCloudLogin(
 	if err != nil {
 		return GCloudAuth{}, err
 	}
-	result, err := m.supervisor.GCloudAuthAs(ctx, privproto.GCloudAuthArgs{
+	resumeCtx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	result, err := m.supervisor.GCloudAuthAs(resumeCtx, privproto.GCloudAuthArgs{
 		Username: account.Username, Action: privproto.GCloudAuthResume,
 		SessionID: input.SessionID, Code: input.Code,
 	})
