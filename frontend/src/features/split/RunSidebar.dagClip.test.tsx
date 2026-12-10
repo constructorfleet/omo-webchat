@@ -3,46 +3,45 @@ import {
   activityState,
   click,
   makeDag,
-  mountActivityShelf,
-  openShelf,
-  renderShelf,
-  unmountActivityShelf,
-  type ActivityShelfHarness,
-} from "./ActivityShelf.support";
+  mountRunSidebar,
+  renderSidebar,
+  unmountRunSidebar,
+  type RunSidebarHarness,
+} from "./RunSidebar.support";
 import { requireElement } from "./chatPaneTestHarness";
 
 const koreanLabel = "한글 라벨이 노드 폭을 넘게 길어지는 경우 상태 글리프와 겹칩니다";
 
-describe("ActivityShelf dag graph label clipping", () => {
-  let harness: ActivityShelfHarness;
+describe("RunSidebar dag graph label clipping", () => {
+  let harness: RunSidebarHarness;
 
   beforeEach(() => {
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
   });
 
   afterEach(async () => {
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
   });
 
   // Regression: run ids are free-form (keys may contain parens and other
   // url-unsafe characters); a clip id built from them breaks the url(#…)
   // reference in real Chrome (clip-path computes to none), which jsdom does
   // not catch. Ids must stay in a safe charset.
-  // Regression (round-2 review blocker): split panes render one ActivityShelf
+  // Regression (round-2 review blocker): split panes render one RunSidebar
   // each, so positional clip ids collide document-wide; when the first pane
   // unmounts, the surviving pane's url(#…) reference dies and Chrome computes
-  // clip-path: none. Clip ids must be unique per shelf and survive a sibling
-  // shelf unmounting.
-  it("gives each shelf unique clip ids that survive a sibling unmounting", async () => {
-    const second = mountActivityShelf();
-    const openGraph = async (h: ActivityShelfHarness) => {
-      renderShelf(h, activityState({
+  // clip-path: none. Clip ids must be unique per sidebar and survive a sibling
+  // sidebar unmounting.
+  it("gives each sidebar unique clip ids that survive a sibling unmounting", async () => {
+    const second = mountRunSidebar();
+    const openGraph = async (h: RunSidebarHarness) => {
+      renderSidebar(h, activityState({
         dags: [makeDag({
           nodes: [{ id: "k", label: koreanLabel, prompt: "p", dependsOn: [], state: "running" }],
           waves: [{ index: 0, nodeIds: ["k"] }],
         })],
       }));
-      openShelf(h.container);
+
       click(requireElement(
         h.container.querySelector<HTMLButtonElement>('.th-activity-view-btn[data-view="graph"]'),
         "graph toggle",
@@ -55,13 +54,13 @@ describe("ActivityShelf dag graph label clipping", () => {
     const secondId = secondLabel.getAttribute("clip-path")!.slice(5, -1);
     expect(firstId).not.toBe(secondId);
 
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
     expect(document.getElementById(secondId)).not.toBeNull();
-    await unmountActivityShelf(second);
+    await unmountRunSidebar(second);
   });
 
   it("builds clip ids from a safe charset regardless of run id characters", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [makeDag({
         runId: "dag_(paren)+plus/slash",
         nodes: [
@@ -70,7 +69,7 @@ describe("ActivityShelf dag graph label clipping", () => {
         waves: [{ index: 0, nodeIds: ["a)b"] }],
       })],
     }));
-    openShelf(harness.container);
+
     click(requireElement(
       harness.container.querySelector<HTMLButtonElement>('.th-activity-view-btn[data-view="graph"]'),
       "graph toggle",
@@ -92,7 +91,7 @@ describe("ActivityShelf dag graph label clipping", () => {
   });
 
   it("clips graph node labels to a rect clear of the status glyph", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [makeDag({
         nodes: [
           { id: "k", label: "한글 라벨이 노드 폭을 넘게 길어지는 경우 상태 글리프와 겹칩니다", prompt: "korean long label", dependsOn: [], state: "running" },
@@ -100,7 +99,7 @@ describe("ActivityShelf dag graph label clipping", () => {
         waves: [{ index: 0, nodeIds: ["k"] }],
       })],
     }));
-    openShelf(harness.container);
+
     click(requireElement(
       harness.container.querySelector<HTMLButtonElement>('.th-activity-view-btn[data-view="graph"]'),
       "graph toggle",

@@ -7,8 +7,8 @@ The main chat surface: pane tree layout, session orchestration, activity feed, c
 |------|----------|-------|
 | Feature root / pane layout | SplitView.tsx, paneTree*, layout*, useLayout | `leaf`/`splitLeaf`/`removeNode`/`setRatio` ops |
 | Session state machine | useChatSession*, chatSessionState.ts | `reconcileHistory`/`reconcileOutcome`, `chatEntries` |
-| Activity feed | activity* | parse → state → view pipeline (DAG, todos, agents) |
-| Chat composition | ChatPane.tsx | composes ApprovalDock, ActivityShelf, ChatComposer, ModelPicker, ChatTranscript |
+| Activity feed | activity* | parse → state → view pipeline (DAG, todos, agents), rendered by RunSidebar.tsx |
+| Chat composition | ChatPane.tsx | composes ApprovalDock, RunSidebar, ChatComposer, ModelPicker, ChatTranscript |
 | Input | ChatComposer.tsx, CommandPalette, FilePalette, curatedCommands | command + file trigger matching |
 | Transcript | ChatTranscript.tsx | @tanstack/react-virtual + react-markdown + remark-gfm |
 | UI tests | chatPaneTestHarness, *.support.tsx | the integration entry point for component tests |
@@ -22,7 +22,7 @@ The main chat surface: pane tree layout, session orchestration, activity feed, c
 - History reconciliation guards are load-bearing: identical prompts, uncertain runs, stale baselines, completion identity. Do not "simplify" them; late request A must never roll back request B.
 - Curated `/compact` stays authoritative only for the curated entry; never hijack provider-advertised same-named commands.
 - No duplicate WebSocket close; reconnect on liveness loss, opt-out only via close-code callback.
-- CSS layout invariants in the chat-pane/chat-composer/activity-shelf styles are contract-tested — preserve them.
+- CSS layout invariants in the chat-pane/chat-composer/activity-section styles are contract-tested — preserve them.
 
 ## COMMANDS
 ```bash

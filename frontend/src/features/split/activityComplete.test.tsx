@@ -1,16 +1,14 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nContext } from "../../i18n";
-import { ActivityShelf } from "./ActivityShelf";
-import { activityState, click, makeDag, mountActivityShelf, unmountActivityShelf, type ActivityShelfHarness } from "./ActivityShelf.support";
-import { i18n, renderChatPane, requireElement } from "./chatPaneTestHarness";
+import { activityState, click, expandDag, makeDag, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness } from "./RunSidebar.support";
+import { renderChatPane, requireElement } from "./chatPaneTestHarness";
 import { applyActivityEvent, applyActivityHistorySnapshot } from "./activityState";
 import type { ActivityState } from "./activityTypes";
 
 const revision = "2026-09-08T10:00:00Z";
 const newer = "2026-09-08T10:01:00Z";
 const base = "/api/workspaces/ws/chats/chat/dag-runs";
-/** The DAG tab restores the vertical run list: the catalog is paged by a
+/** The DAG dialog restores the vertical run list: the catalog is paged by a
  *  fixed page size of ten newest-first runs, one page per sentinel reveal. */
 const firstPage = `${base}?limit=10`;
 const pageAfter = (cursor: string) => `${base}?limit=10&cursor=${encodeURIComponent(cursor)}`;
@@ -79,10 +77,10 @@ function revealSentinel(target: Element): void {
 }
 
 describe("complete DAG dashboard", () => {
-  let harness: ActivityShelfHarness;
+  let harness: RunSidebarHarness;
   let requests: Request[];
   beforeEach(() => {
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
     requests = [];
     observers.length = 0;
     vi.stubGlobal("IntersectionObserver", IntersectionObserverStub);
@@ -90,14 +88,16 @@ describe("complete DAG dashboard", () => {
       requests.push({ url: input, signal: init?.signal, resolve });
     }));
   });
-  afterEach(async () => { await unmountActivityShelf(harness); });
+  afterEach(async () => { await unmountRunSidebar(harness); });
   function render(activities = partial(), connected = true, chatId = "chat") {
-    // Spread lets this test use the existing shelf seam before the new binding exists.
-    const props = { activities, dagSource: { wsId: "ws", chatId, connected } };
-    act(() => harness.root.render(<I18nContext.Provider value={i18n}><ActivityShelf {...props} /></I18nContext.Provider>));
+    renderSidebar(harness, activities, { dagSource: { wsId: "ws", chatId, connected } });
   }
+  const dialog = () => requireElement(document.body.querySelector("[data-run-dag-dialog]"), "DAG dialog");
   function open() {
-    click(requireElement(harness.container.querySelector('[data-activity-tab="dag"]'), "DAG tab"));
+    expandDag(harness.container);
+  }
+  function close() {
+    click(requireElement(document.body.querySelector(".th-modal-close"), "DAG dialog close button"));
   }
   function request(url: string, index = 0): Request {
     const found = requests.filter(item => item.url === url)[index];
@@ -115,7 +115,7 @@ describe("complete DAG dashboard", () => {
       observer = new MutationObserver(() => {
         if (committed()) resolve();
       });
-      observer.observe(harness.container, { subtree: true, attributes: true });
+      observer.observe(document.body, { subtree: true, attributes: true });
     });
     try {
       await trigger();
@@ -144,13 +144,13 @@ describe("complete DAG dashboard", () => {
     await reply(request(firstPage), catalog());
     await reply(request(`${base}/r1`), full());
   }
-  const rowOf = (id: string) => requireElement(harness.container.querySelector(`[data-activity-dag-run="${id}"]`), `run row ${id}`);
-  const rowIds = () => [...harness.container.querySelectorAll("[data-activity-dag-run]")].map(row => row.getAttribute("data-activity-dag-run"));
-  const nodes = (scope: ParentNode = harness.container) => [...scope.querySelectorAll(".th-activity-gnode")].map(node => node.getAttribute("data-node"));
+  const rowOf = (id: string) => requireElement(dialog().querySelector(`[data-activity-dag-run="${id}"]`), `run row ${id}`);
+  const rowIds = () => [...dialog().querySelectorAll("[data-activity-dag-run]")].map(row => row.getAttribute("data-activity-dag-run"));
+  const nodes = (scope: ParentNode = dialog()) => [...scope.querySelectorAll(".th-activity-gnode")].map(node => node.getAttribute("data-node"));
   const status = (id?: string) => (id === undefined
-    ? harness.container.querySelector("[data-activity-dag-status]")
+    ? dialog().querySelector("[data-activity-dag-status]")
     : rowOf(id))?.getAttribute("data-activity-dag-status");
-  const catalogStatus = () => harness.container.querySelector(".th-activity-dag-complete")?.getAttribute("data-activity-dag-catalog");
+  const catalogStatus = () => dialog().querySelector(".th-activity-dag-complete")?.getAttribute("data-activity-dag-catalog");
 
   it("renders the newest ten catalog runs as a vertical list in order with per-run headers", async () => {
     const ids = Array.from({ length: 10 }, (_unused, index) => `run-${index}`);
@@ -171,10 +171,10 @@ describe("complete DAG dashboard", () => {
 
   it("renders the run list without any run picker", async () => {
     await load();
-    expect(harness.container.querySelector("[data-activity-dag-select]")).toBeNull();
-    expect(harness.container.querySelector(".th-activity-dag-picker")).toBeNull();
-    expect(harness.container.querySelector("select")).toBeNull();
-    expect(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh").textContent).toBe("activity.dagRefresh");
+    expect(dialog().querySelector("[data-activity-dag-select]")).toBeNull();
+    expect(dialog().querySelector(".th-activity-dag-picker")).toBeNull();
+    expect(dialog().querySelector("select")).toBeNull();
+    expect(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh").textContent).toBe("activity.dagRefresh");
   });
 
   it("loads exactly one more catalog page of ten from the settled list end, never from placeholders", async () => {
@@ -182,7 +182,7 @@ describe("complete DAG dashboard", () => {
     const secondTen = Array.from({ length: 10 }, (_unused, index) => `second-${index}`);
     render(); open();
     expect(catalogStatus()).toBe("loading");
-    expect(harness.container.querySelector(".th-activity-dag-complete > .th-activity-dag-freshness[role='status']")?.textContent).toBe("activity.dagCatalogLoading");
+    expect(dialog().querySelector(".th-activity-dag-complete > .th-activity-dag-freshness[role='status']")?.textContent).toBe("activity.dagCatalogLoading");
     await reply(request(firstPage), catalog(firstTen, "cursor-2"));
     expect(rowIds()).toEqual(firstTen);
     expect(requests.some(item => item.url === pageAfter("cursor-2"))).toBe(false);
@@ -190,23 +190,23 @@ describe("complete DAG dashboard", () => {
     // placeholders, the list end is not settled: their provisional height
     // keeps the sentinel in view, so an intersection report over them is a
     // layout artifact — it must not consume the next catalog page.
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "placeholder sentinel"));
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "placeholder sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "placeholder sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "placeholder sentinel"));
     expect(requests.some(item => item.url === pageAfter("cursor-2"))).toBe(false);
     await replyRuns(firstTen);
     // Settled list end: one reveal consumes exactly one more page of ten.
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "settled sentinel"));
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "settled sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "settled sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "settled sentinel"));
     await reply(request(pageAfter("cursor-2")), catalog(secondTen, "cursor-3"));
     expect(rowIds()).toEqual([...firstTen, ...secondTen]);
     expect(requests.filter(item => item.url === pageAfter("cursor-2"))).toHaveLength(1);
     // The appended rows are placeholders again — still not a settled end.
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "sentinel after append"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "sentinel after append"));
     expect(requests.some(item => item.url === pageAfter("cursor-3"))).toBe(false);
     await replyRuns(secondTen);
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "settled sentinel after append"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "settled sentinel after append"));
     await reply(request(pageAfter("cursor-3")), catalog([], null));
-    expect(harness.container.querySelector("[data-activity-dag-sentinel]")).toBeNull();
+    expect(dialog().querySelector("[data-activity-dag-sentinel]")).toBeNull();
     expect(rowIds()).toEqual([...firstTen, ...secondTen]);
     expect(requests.filter(item => item.url === pageAfter("cursor-2"))).toHaveLength(1);
     expect(requests.filter(item => item.url === pageAfter("cursor-3"))).toHaveLength(1);
@@ -221,8 +221,8 @@ describe("complete DAG dashboard", () => {
     // placeholder sentinel report above admits no eleventh.
     expect(originalReads()).toBe(10);
     expect(rowIds()).toEqual(slow);
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "placeholder sentinel"));
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "placeholder sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "placeholder sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "placeholder sentinel"));
     expect(originalReads()).toBe(10);
     expect(requests.some(item => item.url === pageAfter("cursor-2"))).toBe(false);
   });
@@ -234,16 +234,16 @@ describe("complete DAG dashboard", () => {
     render(); open();
     await reply(request(firstPage), catalog(newest, "cursor-2"));
     await replyRuns(newest);
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "settled sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "settled sentinel"));
     await reply(request(pageAfter("cursor-2")), catalog(deeper, null));
     await replyRuns(deeper);
     expect(rowIds()).toEqual([...newest, ...deeper]);
     expect(reads("newest")).toBe(10);
     expect(reads("deeper")).toBe(10);
-    // Close and reopen the tab. Until this opening's own catalog page
+    // Close and reopen the dialog. Until this opening's own catalog page
     // arrives, every retained row — the deeper page included — is fenced
     // from reading: no original is re-read at all.
-    open(); open();
+    close(); open();
     expect(requests.filter(item => item.url === firstPage)).toHaveLength(2);
     expect(reads("newest")).toBe(10);
     expect(reads("deeper")).toBe(10);
@@ -265,8 +265,8 @@ describe("complete DAG dashboard", () => {
     );
     expect(catalogStatus()).toBe("error");
     expect(rowIds()).toEqual([]);
-    expect(harness.container.querySelector(".th-activity-dag-complete > .th-activity-dag-freshness[role='alert']")?.textContent).toBe("activity.dagCatalogError");
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    expect(dialog().querySelector(".th-activity-dag-complete > .th-activity-dag-freshness[role='alert']")?.textContent).toBe("activity.dagCatalogError");
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog());
     await reply(request(`${base}/r1`), full());
     expect(catalogStatus()).toBe("ready");
@@ -279,13 +279,13 @@ describe("complete DAG dashboard", () => {
     expect(catalogStatus()).toBe("loading");
     await reply(request(firstPage), catalog([]));
     expect(catalogStatus()).toBe("empty");
-    expect(harness.container.querySelector('[data-activity-tabpanel="dag"] .th-activity-empty')?.textContent).toBe("activity.emptyDag");
+    expect(dialog().querySelector('.th-activity-empty')?.textContent).toBe("activity.emptyDag");
     expect(rowIds()).toEqual([]);
-    expect(harness.container.querySelector("[data-activity-dag-sentinel]")).toBeNull();
+    expect(dialog().querySelector("[data-activity-dag-sentinel]")).toBeNull();
   });
 
   it("automatically replaces a same-revision prefix with all original nodes, dependencies and descriptions", async () => {
-    // Given a cropped same-revision legacy summary; When the DAG tab opens.
+    // Given a cropped same-revision legacy summary; When the DAG dialog opens.
     const document = full("r1", revision, 64);
     render(projected(document, 2)); open();
     expect(nodes()).toEqual([]);
@@ -295,14 +295,14 @@ describe("complete DAG dashboard", () => {
     // Then only the complete authorized topology is current.
     expect(nodes()).toEqual(document.run.nodes.map(node => node.id));
     expect(status()).toBe("complete");
-    expect(harness.container.querySelectorAll(".th-activity-gedge")).toHaveLength(63);
-    expect(harness.container.querySelector("[data-activity-dag-total]")?.getAttribute("data-activity-dag-total")).toBe("64");
-    const disclosure = requireElement(harness.container.querySelector<HTMLDetailsElement>("details[data-activity-dag-node]"), "node disclosure");
+    expect(dialog().querySelectorAll(".th-activity-gedge")).toHaveLength(63);
+    expect(dialog().querySelector("[data-activity-dag-total]")?.getAttribute("data-activity-dag-total")).toBe("64");
+    const disclosure = requireElement(dialog().querySelector<HTMLDetailsElement>("details[data-activity-dag-node]"), "node disclosure");
     act(() => { disclosure.open = true; disclosure.dispatchEvent(new Event("toggle")); });
     expect(disclosure.querySelector("summary")?.textContent).toContain("node-0");
     expect(disclosure.querySelector("[data-activity-dag-prompt]")?.textContent).toBe(document.run.nodes[0]?.prompt);
     expect(disclosure.querySelector("[data-activity-dag-attempt]")?.textContent).toBe("0");
-    for (const state of states) expect(harness.container.querySelector(`[data-activity-dag-count="${state}"]`)?.getAttribute("data-count")).toBe("8");
+    for (const state of states) expect(dialog().querySelector(`[data-activity-dag-count="${state}"]`)?.getAttribute("data-count")).toBe("8");
   });
 
   function taskIdentityDocument(taskId: string) {
@@ -317,7 +317,7 @@ describe("complete DAG dashboard", () => {
     } };
   }
   function taskIdentityOverview(doc: ReturnType<typeof taskIdentityDocument>, projectedTask: string, lossy: boolean) {
-    // Raw projection -> actual parser/reducer -> Shelf/hook, not a manually
+    // Raw projection -> actual parser/reducer -> Sidebar/hook, not a manually
     // annotated ActivityDagNode. The Go HTTP test covers production emission.
     return applyActivityEvent(activityState(), "omo.dag.updated", { truncated_runs: true, runs: [{ ...doc.run,
       nodes: doc.run.nodes.slice(0, 1).map(node => ({ ...node, prompt: node.prompt.slice(0, 512),
@@ -336,10 +336,10 @@ describe("complete DAG dashboard", () => {
     await reply(request(`${base}/r1`), doc);
     expect(status()).toBe("complete");
     expect(nodes()).toEqual(doc.run.nodes.map(node => node.id));
-    expect(harness.container.querySelectorAll(".th-activity-gedge")).toHaveLength(63);
-    expect(harness.container.querySelector("[data-activity-dag-total]")?.getAttribute("data-activity-dag-total")).toBe("64");
-    expect([...harness.container.querySelectorAll("dd")].some(node => node.textContent === taskId)).toBe(true);
-    expect(harness.container.querySelector("[data-activity-dag-prompt]")?.textContent).toBe(doc.run.nodes[0]?.prompt);
+    expect(dialog().querySelectorAll(".th-activity-gedge")).toHaveLength(63);
+    expect(dialog().querySelector("[data-activity-dag-total]")?.getAttribute("data-activity-dag-total")).toBe("64");
+    expect([...dialog().querySelectorAll("dd")].some(node => node.textContent === taskId)).toBe(true);
+    expect(dialog().querySelector("[data-activity-dag-prompt]")?.textContent).toBe(doc.run.nodes[0]?.prompt);
   });
 
   it.each([
@@ -394,9 +394,9 @@ describe("complete DAG dashboard", () => {
     await replyF2(request(`${base}/r1`), doc);
     expect(status()).toBe("complete");
     expect(nodes()).toEqual(doc.run.nodes.map(node => node.id));
-    expect(harness.container.querySelectorAll(".th-activity-gedge")).toHaveLength(63);
-    expect(harness.container.querySelector("[data-activity-dag-total]")?.getAttribute("data-activity-dag-total")).toBe("64");
-    expect([...harness.container.querySelectorAll("dd")].some(node => node.textContent === taskId)).toBe(true);
+    expect(dialog().querySelectorAll(".th-activity-gedge")).toHaveLength(63);
+    expect(dialog().querySelector("[data-activity-dag-total]")?.getAttribute("data-activity-dag-total")).toBe("64");
+    expect([...dialog().querySelectorAll("dd")].some(node => node.textContent === taskId)).toBe(true);
     expect(next.dags.get("r1")?.nodes[0]?.taskId).toBeUndefined();
     expect(next.dags.get("r1")?.nodes[0]?.taskIdPrefix).toBe(taskId.slice(0, 512));
     expect(next.dags.get("r1")?.updatedAt).toBe(newer);
@@ -453,7 +453,7 @@ describe("complete DAG dashboard", () => {
     await reply(request(`${base}/r1`), full("r1"));
     expect(rowIds()).toEqual(["r1"]);
     expect(requests.some(item => item.url === pageAfter("opaque cursor"))).toBe(false);
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "sentinel"));
     await reply(request(pageAfter("opaque cursor")), catalog(["r2", "r/3"]));
     await reply(request(`${base}/r2`), full("r2"));
     await reply(request(`${base}/r%2F3`), full("r/3"));
@@ -467,12 +467,12 @@ describe("complete DAG dashboard", () => {
     const completed = uniform("completed", revision, "a".repeat(64));
     await reply(request(`${base}/r1`), completed);
     expect(status()).toBe("complete");
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog());
     await reply(request(`${base}/r1`, 1), uniform("running", revision, "b".repeat(64)));
     expect(status()).toBe("stale");
-    expect(harness.container.querySelector("[data-content-token]")?.getAttribute("data-content-token")).toBe(completed.content_token);
-    expect(harness.container.querySelector('[data-activity-dag-count="completed"]')?.getAttribute("data-count")).toBe("2");
+    expect(dialog().querySelector("[data-content-token]")?.getAttribute("data-content-token")).toBe(completed.content_token);
+    expect(dialog().querySelector('[data-activity-dag-count="completed"]')?.getAttribute("data-count")).toBe("2");
     expect(nodes()).toEqual(completed.run.nodes.map(node => node.id));
   });
 
@@ -485,7 +485,7 @@ describe("complete DAG dashboard", () => {
       observer = new MutationObserver(() => {
         if (["complete", "stale", "error"].includes(status(id) ?? "")) resolve();
       });
-      observer.observe(harness.container, { subtree: true, attributes: true, attributeFilter: ["data-activity-dag-status"] });
+      observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-activity-dag-status"] });
       timer = setTimeout(() => reject(new Error("F2 terminal hook commit deadline")), 2000);
     });
     try {
@@ -518,7 +518,7 @@ describe("complete DAG dashboard", () => {
         ...(kind === "task" ? { task_id: "other-task" } : {}),
         ...(kind === "prompt" ? { prompt: "changed full description" } : {}),
       }));
-      click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+      click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
       await reply(request(firstPage, 1), catalog(["a", "b"]));
       await replyF2(request(`${base}/a`, 1), { ...doc, run: { ...doc.run,
         updated_at: kind === "missing" ? undefined : kind === "invalid" ? "unknown" : doc.run.updated_at,
@@ -536,7 +536,7 @@ describe("complete DAG dashboard", () => {
 
   it("accepts F2 equal facts with a different lower token after a refresh", async () => {
     await roundTripF2();
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog(["a", "b"]));
     await replyF2(request(`${base}/a`, 1), documentF2("completed", revision, "a"), "a");
     expect(status("a")).toBe("complete");
@@ -546,14 +546,14 @@ describe("complete DAG dashboard", () => {
 
   it("accepts F2 strictly newer retry and then fences that revision across another refresh", async () => {
     await roundTripF2();
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog(["a", "b"]));
     const retry = documentF2("running", newer, "a");
     retry.run.nodes = retry.run.nodes.map(node => ({ ...node, attempt: 2 }));
     await replyF2(request(`${base}/a`, 1), retry, "a");
     expect(status("a")).toBe("complete");
     expect(rowOf("a").querySelector("[data-activity-dag-attempt]")?.textContent).toBe("2");
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 2), catalog(["a", "b"]));
     await replyF2(request(`${base}/a`, 2), documentF2("completed", newer, "z"), "a");
     expect(status("a")).toBe("stale");
@@ -564,11 +564,11 @@ describe("complete DAG dashboard", () => {
 
   it("does not let an F2 rejection poison the accepted facts on explicit retry", async () => {
     await roundTripF2();
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog(["a", "b"]));
     await replyF2(request(`${base}/a`, 1), documentF2("running", revision, "a"), "a");
     expect(status("a")).toBe("stale");
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "retry"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "retry"));
     await reply(request(firstPage, 2), catalog(["a", "b"]));
     await replyF2(request(`${base}/a`, 2), documentF2("completed", revision, "b"), "a");
     expect(status("a")).toBe("complete");
@@ -576,7 +576,7 @@ describe("complete DAG dashboard", () => {
 
   it.each(["fold", "reconnect"])("preserves F2 accepted facts across %s after returning to a", async kind => {
     await roundTripF2();
-    if (kind === "fold") { open(); open(); }
+    if (kind === "fold") { close(); open(); }
     else { render(activityState(), false); render(activityState(), true); }
     await reply(request(firstPage, kind === "fold" ? 1 : 2), catalog(["a", "b"]));
     await replyF2(request(`${base}/a`, 1), documentF2("running", revision, "b"), "a");
@@ -584,12 +584,12 @@ describe("complete DAG dashboard", () => {
     expect(rowOf("a").querySelector('[data-activity-dag-count="completed"]')?.getAttribute("data-count")).toBe("2");
   });
 
-  it("aborts in-flight per-run reads when the tab closes so late responses cannot poison authority", async () => {
+  it("aborts in-flight per-run reads when the dialog closes so late responses cannot poison authority", async () => {
     await roundTripF2();
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog(["a", "b"]));
     const cancelled = request(`${base}/a`, 1);
-    open(); open();
+    close(); open();
     expect(cancelled.signal?.aborted).toBe(true);
     await reply(cancelled, documentF2("running", newer, "cancelled"));
     await reply(request(firstPage, 2), catalog(["a", "b"]));
@@ -599,11 +599,11 @@ describe("complete DAG dashboard", () => {
 
   it.each(["chat", "workspace"])("resets F2 equality authority for a new %s binding", async kind => {
     await roundTripF2();
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog(["a", "b"]));
     const cancelled = request(`${base}/a`, 1);
     const source = { wsId: kind === "workspace" ? "other" : "ws", chatId: kind === "chat" ? "other" : "chat", connected: true };
-    act(() => harness.root.render(<I18nContext.Provider value={i18n}><ActivityShelf activities={activityState()} dagSource={source} /></I18nContext.Provider>));
+    renderSidebar(harness, activityState(), { dagSource: source });
     expect(cancelled.signal?.aborted).toBe(true); expect(nodes()).toEqual([]);
     const otherBase = `/api/workspaces/${source.wsId}/chats/${source.chatId}/dag-runs`;
     await reply(request(`${otherBase}?limit=10`), catalog(["a"]));
@@ -618,7 +618,7 @@ describe("complete DAG dashboard", () => {
     await reply(request(`${base}/r1`), uniform("running"));
     expect(status()).toBe("stale");
     expect(nodes()).toEqual([]);
-    expect(harness.container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(dialog().querySelector('[role="alert"]')).not.toBeNull();
   });
 
   it.each([
@@ -641,40 +641,40 @@ describe("complete DAG dashboard", () => {
     const changed = kind === "prompt" ? { ...previous, content_token: "other-token", run: { ...previous.run,
       nodes: previous.run.nodes.map(node => ({ ...node, prompt: "conflicting full prompt" })),
     } } : full("r1", revision, 4);
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog());
     await reply(request(`${base}/r1`, 1), changed);
     expect(status()).toBe("stale"); expect(nodes()).toEqual(previous.run.nodes.map(node => node.id));
-    expect(harness.container.querySelector("[data-activity-dag-prompt]")?.textContent).toBe(previous.run.nodes[0]?.prompt);
+    expect(dialog().querySelector("[data-activity-dag-prompt]")?.textContent).toBe(previous.run.nodes[0]?.prompt);
   });
 
   it("revalidates equal full facts with a different opaque token without ordering token values", async () => {
     render(activityState()); open(); await reply(request(firstPage), catalog());
     await reply(request(`${base}/r1`), uniform("completed", revision, "z"));
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog());
     await reply(request(`${base}/r1`, 1), uniform("completed", revision, "a"));
     expect(status()).toBe("complete");
-    expect(harness.container.querySelector("[data-content-token]")?.getAttribute("data-content-token")).toBe("a");
+    expect(dialog().querySelector("[data-content-token]")?.getAttribute("data-content-token")).toBe("a");
   });
 
   it("accepts a strictly newer legitimate retry despite completed prior full and partial states", async () => {
     const completed = uniform("completed", revision, "z");
     render(projected(completed)); open(); await reply(request(firstPage), catalog());
     await reply(request(`${base}/r1`), completed);
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog());
     const retry = uniform("running", newer, "a");
     retry.run.nodes = retry.run.nodes.map(node => ({ ...node, attempt: 2 }));
     await reply(request(`${base}/r1`, 1), retry);
     expect(status()).toBe("complete");
-    expect(harness.container.querySelector('[data-activity-dag-count="running"]')?.getAttribute("data-count")).toBe("2");
-    expect(harness.container.querySelector("[data-activity-dag-attempt]")?.textContent).toBe("2");
+    expect(dialog().querySelector('[data-activity-dag-count="running"]')?.getAttribute("data-count")).toBe("2");
+    expect(dialog().querySelector("[data-activity-dag-attempt]")?.textContent).toBe("2");
   });
 
   it.each(["missing", "invalid"])("rejects %s full revisions after a known revision", async kind => {
     await load();
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "refresh"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "refresh"));
     await reply(request(firstPage, 1), catalog());
     const doc = full();
     await reply(request(`${base}/r1`, 1), { ...doc, run: { ...doc.run, updated_at: kind === "missing" ? undefined : "unknown" } });
@@ -697,7 +697,7 @@ describe("complete DAG dashboard", () => {
     await reply(request(firstPage), catalog([first], "last"));
     expect(requests.some(item => item.url === `${base}/${encodeURIComponent(prefix)}`)).toBe(false);
     await reply(request(`${base}/${first}`), full(first));
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "sentinel"));
     await reply(request(pageAfter("last")), catalog([second]));
     await reply(request(`${base}/${second}`), full(second, revision, 4));
     expect(rowIds()).toEqual([first, second]);
@@ -710,7 +710,7 @@ describe("complete DAG dashboard", () => {
     render(projected(full("r2"))); open();
     await reply(request(firstPage), catalog(["r1"], "last"));
     await reply(request(`${base}/r1`), full("r1"));
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "sentinel"));
     await reply(request(pageAfter("last")), catalog(["r2"]));
     await reply(request(`${base}/r2`), full("r2"));
     expect(status("r2")).toBe("complete"); expect(nodes(rowOf("r2"))).toHaveLength(3);
@@ -720,19 +720,19 @@ describe("complete DAG dashboard", () => {
     render(); open(); await reply(request(firstPage), catalog(["r1", "r2"]));
     await reply(request(`${base}/r1`), full("r1"));
     await reply(request(`${base}/r2`), full("r2"));
-    open(); open();
+    close(); open();
     await reply(request(firstPage, 1), catalog(["r1"]));
     await reply(request(`${base}/r1`, 1), full("r1"));
     expect(rowIds()).toEqual(["r1"]);
     expect(status("r1")).toBe("complete");
-    expect(harness.container.querySelector('[data-activity-dag-run="r2"]')).toBeNull();
+    expect(dialog().querySelector('[data-activity-dag-run="r2"]')).toBeNull();
   });
 
   it("keeps loaded runs stable while a later catalog page arrives", async () => {
     render(); open(); await reply(request(firstPage), catalog(["r2"], "last"));
     await reply(request(`${base}/r2`), full("r2"));
     expect(status("r2")).toBe("complete");
-    revealSentinel(requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "sentinel"));
+    revealSentinel(requireElement(dialog().querySelector("[data-activity-dag-sentinel]"), "sentinel"));
     await reply(request(pageAfter("last")), catalog(["r3"]));
     await reply(request(`${base}/r3`), full("r3"));
     expect(rowIds()).toEqual(["r2", "r3"]);
@@ -766,7 +766,7 @@ describe("complete DAG dashboard", () => {
     await reply(request(`${base}/r1`, 1), completed);
     expect(status()).toBe("complete");
     expect(nodes()).toHaveLength(2);
-    expect(harness.container.querySelector('[data-activity-dag-count="completed"]')?.getAttribute("data-count")).toBe("2");
+    expect(dialog().querySelector('[data-activity-dag-count="completed"]')?.getAttribute("data-count")).toBe("2");
   });
 
   it("does not restart full reads for heartbeat or progress-only updates", async () => {
@@ -819,7 +819,7 @@ describe("complete DAG dashboard", () => {
     await reply(request(`${base}/r1`), malformed(full()));
     expect(nodes()).toEqual([]);
     expect(status()).toBe("error");
-    expect(harness.container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(dialog().querySelector('[role="alert"]')).not.toBeNull();
   });
 
   it("shows retrieval errors without falling back to partial topology and retries explicitly", async () => {
@@ -827,18 +827,18 @@ describe("complete DAG dashboard", () => {
     render(); open(); await reply(request(firstPage), catalog());
     await reply(request(`${base}/r1`), { error: "invalid checkpoint" }, 422);
     expect(nodes()).toEqual([]); expect(status()).toBe("error");
-    click(requireElement(harness.container.querySelector("[data-activity-dag-retry]"), "retry"));
+    click(requireElement(dialog().querySelector("[data-activity-dag-retry]"), "retry"));
     await reply(request(firstPage, 1), catalog());
     await reply(request(`${base}/r1`, 1), full());
     expect(status()).toBe("complete");
   });
 
-  it("retains accepted documents and freshness high-water marks across closing the transient panel", async () => {
+  it("retains accepted documents and freshness high-water marks across closing the transient dialog", async () => {
     // Given a historical run with a newer full revision; When closing and reopening.
     render(); open(); await reply(request(firstPage), catalog(["r1", "r2"]));
     await reply(request(`${base}/r1`), full("r1"));
     await reply(request(`${base}/r2`), full("r2", newer, 4));
-    open(); open();
+    close(); open();
     await reply(request(firstPage, 1), catalog(["r1", "r2"]));
     await reply(request(`${base}/r2`, 1), full("r2", revision));
     expect(status("r2")).toBe("stale"); expect(nodes(rowOf("r2"))).toHaveLength(4);
@@ -854,7 +854,7 @@ describe("complete DAG dashboard", () => {
     } };
     await reply(request(`${base}/r1`), repeated);
     expect(status()).toBe("complete"); expect(nodes()).toHaveLength(3);
-    expect(harness.container.querySelectorAll(".th-activity-gedge")).toHaveLength(4);
+    expect(dialog().querySelectorAll(".th-activity-gedge")).toHaveLength(4);
   });
 
   it("preserves live progress overlays without replacing trusted topology or restarting retrieval", async () => {
@@ -864,13 +864,14 @@ describe("complete DAG dashboard", () => {
     render(summary); open(); await reply(request(firstPage), catalog()); await reply(request(`${base}/r1`), doc);
     const progress = { runId: "r1", nodeId: doc.run.nodes[0]?.id, at: newer, currentTool: "tool-live", activity: "working" };
     render(applyActivityEvent(summary, "omo.dag.activity", progress));
-    expect(harness.container.querySelector("[data-activity-dag-progress]")?.textContent).toBe(`${progress.activity}\n${progress.currentTool}`);
+    expect(dialog().querySelector("[data-activity-dag-progress]")?.textContent).toBe(`${progress.activity}\n${progress.currentTool}`);
     expect(status()).toBe("complete"); expect(nodes()).toHaveLength(3);
     expect(requests.filter(item => item.url === `${base}/r1`)).toHaveLength(1);
   });
 
   it("binds the real primary ChatPane to automatic authorized retrieval", async () => {
-    // Given a real chat pane with no replay graph; When opening its DAG tab.
+    // A roomy pane opens the Run sidebar by default, even without a replay graph.
+    vi.stubGlobal("innerWidth", 1280);
     renderChatPane(harness.root, { id: "chat", wsId: "ws", name: "chat", cwd: "/work", provider: "omo" });
     open(); await reply(request(firstPage), catalog()); await reply(request(`${base}/r1`), full());
     expect(nodes()).toHaveLength(3); expect(status()).toBe("complete");

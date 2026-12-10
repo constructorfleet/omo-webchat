@@ -1,7 +1,7 @@
 // allow: SIZE_OK — one pane composition owns the session hook and its composer, transcript, approval, and activity surfaces.
 import type { ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { IconFolder, IconFolderOpen, IconMenu, IconPower, IconSplitH, IconSplitV, IconX } from "../../components/icons";
+import { IconActivity, IconFolder, IconFolderOpen, IconMenu, IconPower, IconSplitH, IconSplitV, IconX } from "../../components/icons";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { ModalDialog } from "../../components/ModalDialog";
 import type { ToastKind } from "../../components/SessionTree";
@@ -17,7 +17,7 @@ import type { ApprovalRequest, ApprovalResponse } from "./QuestionWindow";
 import { QuestionDraftProvider, questionDraftResponse, useApprovalQuestionDraft } from "./ApprovalDockQuestions";
 import { approvalRequestOf } from "./chatSessionState";
 import { questionKey } from "../../lib/chatWsParseApproval";
-import { ActivityShelf } from "./ActivityShelf";
+import { RunSidebar } from "./RunSidebar";
 import { ChatComposer } from "./ChatComposer";
 import { ExternalWriteBanner } from "./ExternalWriteBanner";
 import { SessionActiveBanner } from "./SessionActiveBanner";
@@ -203,6 +203,10 @@ function ChatPaneContent({
   }, [pane]);
   const [showFiles, setShowFiles] = useState(false);
   const [filePanelWidth, setFilePanelWidth] = useState(320);
+  // The Run sidebar is the discoverable home for todos, subagents and the
+  // DAG: open by default on roomy panes, opt-in on narrow ones.
+  const [showRun, setShowRun] = useState(() => window.innerWidth > NARROW_PANE_MAX_WIDTH);
+  const [runPanelWidth, setRunPanelWidth] = useState(320);
   const [showDisconnect, setShowDisconnect] = useState(false);
   const disconnectTitleId = useId();
   const originalTitleId = useId();
@@ -468,6 +472,17 @@ function ChatPaneContent({
           ) : null}
           <button
             type="button"
+            className={`th-btn-icon th-run-toggle${showRun ? " th-run-toggle--on" : ""}`}
+            title={t("run.title")}
+            aria-label={t("run.title")}
+            aria-pressed={showRun}
+            data-run-toggle
+            onClick={() => setShowRun((visible) => !visible)}
+          >
+            <IconActivity size={16} />
+          </button>
+          <button
+            type="button"
             className="th-btn th-btn--ghost th-btn-icon th-chat-resync-btn"
             title={resyncLabel}
             aria-label={resyncLabel}
@@ -541,7 +556,6 @@ function ChatPaneContent({
           mediaSource={{ wsId: chatSession.wsId, chatId: chatSession.id }}
         />
         <GoalBar goal={chat.goal} />
-        <ActivityShelf activities={chat.activities} dagSource={{ wsId: chatSession.wsId, chatId: chatSession.id, connected: chat.connected }} />
         {/* Fixed queue slot: run-time pending feedback renders here, outside
         the transcript scrollport, anchored above the status strip/composer. */}
         <QueuePanel
@@ -739,6 +753,15 @@ function ChatPaneContent({
           notify={notify}
           width={filePanelWidth}
           onWidthChange={setFilePanelWidth}
+        />
+      ) : null}
+      {showRun ? (
+        <RunSidebar
+          activities={chat.activities}
+          dagSource={{ wsId: chatSession.wsId, chatId: chatSession.id, connected: chat.connected }}
+          width={runPanelWidth}
+          onWidthChange={setRunPanelWidth}
+          onClose={() => setShowRun(false)}
         />
       ) : null}
       {update.dialog}

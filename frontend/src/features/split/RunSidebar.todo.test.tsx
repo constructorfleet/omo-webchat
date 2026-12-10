@@ -2,22 +2,21 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { TodoPhase } from "./activityTypes";
 import {
   activityState,
-  mountActivityShelf,
-  openShelf,
-  renderShelf,
-  unmountActivityShelf,
-  type ActivityShelfHarness,
-} from "./ActivityShelf.support";
+  mountRunSidebar,
+  renderSidebar,
+  unmountRunSidebar,
+  type RunSidebarHarness,
+} from "./RunSidebar.support";
 
-describe("ActivityShelf", () => {
-  let harness: ActivityShelfHarness;
+describe("RunSidebar", () => {
+  let harness: RunSidebarHarness;
 
   beforeEach(() => {
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
   });
 
   afterEach(async () => {
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
   });
 
   it("renders todo phases as timeline rows with a status glyph per task", () => {
@@ -32,8 +31,8 @@ describe("ActivityShelf", () => {
         ],
       },
     ];
-    renderShelf(harness, activityState({ todo }));
-    openShelf(harness.container);
+    renderSidebar(harness, activityState({ todo }));
+
     const items = harness.container.querySelectorAll(".th-activity-todo-task");
     expect(items.length).toBe(4);
     const glyphOf = (index: number): string | null => {
@@ -63,7 +62,7 @@ describe("ActivityShelf", () => {
 
     // Honest motion: the in-progress arc spins only while a run is in flight.
     expect(harness.container.querySelector(".th-activity-glyph--live")).toBeNull();
-    renderShelf(harness, { ...activityState({ todo }), runInFlight: true });
+    renderSidebar(harness, { ...activityState({ todo }), runInFlight: true });
     const live = harness.container.querySelectorAll(".th-activity-glyph--live");
     expect(live.length).toBe(1);
     expect(live[0]?.closest(".th-activity-todo-task")?.className).toContain("th-activity-todo-task--in_progress");

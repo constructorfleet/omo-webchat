@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   activityState,
-  click,
   makeDag,
   makeTask,
-  mountActivityShelf,
-  renderShelf,
-  unmountActivityShelf,
-  type ActivityShelfHarness,
-} from "./ActivityShelf.support";
+  mountRunSidebar,
+  renderSidebar,
+  unmountRunSidebar,
+  type RunSidebarHarness,
+} from "./RunSidebar.support";
 import type { ActivityDagRun } from "./activityTypes";
 import { applyActivityEvent, applyActivityHistorySnapshot, emptyActivityState } from "./activityState";
 import { parseDagCounts, parseDagUpdated } from "./activityParseDag";
@@ -35,45 +34,42 @@ function sourceRun(overrides: Partial<ActivityDagRun> = {}): ActivityDagRun {
 /** The Subagents count slot always renders exact running/total numbers.
  * Server task scalars override retained task-row counts; scalar-less inputs
  * use the exact local rows, regardless of history truncation markers. */
-describe("ActivityShelf exact DAG-derived Subagents counts", () => {
-  let harness: ActivityShelfHarness;
+describe("RunSidebar exact DAG-derived Subagents counts", () => {
+  let harness: RunSidebarHarness;
 
   beforeEach(() => {
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
   });
 
   afterEach(async () => {
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
   });
 
-  function agentsTab(): HTMLButtonElement {
-    return requireElement(
-      harness.container.querySelector<HTMLButtonElement>('[data-activity-tab="agents"]'),
-      "Subagents tab",
-    );
+  function agentsChip(): HTMLElement | null {
+    return harness.container.querySelector<HTMLElement>('[data-run-chip="agents"]');
   }
 
   function count(): string | null {
-    return agentsTab().querySelector(".th-activity-tab-count")?.textContent ?? null;
+    return agentsChip()?.querySelector(".th-run-chip-count")?.textContent ?? null;
   }
 
   function agentsPanel(): HTMLElement {
     return requireElement(
-      harness.container.querySelector<HTMLElement>('[data-activity-tabpanel="agents"]'),
+      harness.container.querySelector<HTMLElement>('[data-run-section="agents"]'),
       "Subagents panel",
     );
   }
 
-  /** The current count surface: the Subagents tab strip renders exactly its
+  /** The current count surface: the Subagents header chip renders exactly its
    * label plus the exact running/total scalar in the count slot — no other
-   * numeric or marker text can appear on the tab. */
+   * numeric or marker text can appear on the chip. */
   function exactCountSurface(expected: string | null): void {
-    expect([...agentsTab().querySelectorAll("span")].map(span => span.textContent))
-      .toEqual(expected === null ? ["activity.subagents"] : ["activity.subagents", expected]);
+    expect(agentsChip() === null ? null : [...agentsChip()!.querySelectorAll("span")].map(span => span.textContent))
+      .toEqual(expected === null ? null : ["run.chipAgents", expected]);
   }
 
   /** Panel-absence invariant: no element carrying a partial class exists
-   * anywhere in the mounted shelf, whatever the truncation inputs. Exactness
+   * anywhere in the mounted sidebar, whatever the truncation inputs. Exactness
    * is the shipped surface, so a partial-classed note can never appear. */
   function noPartialSurface(): void {
     expect(harness.container.querySelector('[class*="partial"]')).toBeNull();
@@ -82,23 +78,21 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
   it("uses exact local retained counts through partial-to-full DAG updates", () => {
     const full = sourceRun();
     const partial = sourceRun({ nodes: full.nodes.slice(0, 1), truncated: true });
-    renderShelf(harness, activityState({ dags: [partial], truncatedDags: true }));
+    renderSidebar(harness, activityState({ dags: [partial], truncatedDags: true }));
 
     expect(count()).toBe("1/1");
-    expect(agentsTab().getAttribute("title")).toBeNull();
-    expect([...harness.container.querySelectorAll("[data-activity-tab]")].map(tab =>
-      tab.getAttribute("data-activity-tab"))).toEqual(["todo", "agents", "dag"]);
-    click(agentsTab());
+    expect(agentsChip()?.getAttribute("title") ?? null).toBeNull();
+
     expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(1);
     exactCountSurface("1/1");
     noPartialSurface();
-    click(agentsTab());
+
     expect(count()).toBe("1/1");
 
-    renderShelf(harness, activityState({ dags: [full], truncatedDags: false }));
+    renderSidebar(harness, activityState({ dags: [full], truncatedDags: false }));
     expect(count()).toBe("2/2");
-    expect(agentsTab().getAttribute("title")).toBeNull();
-    click(agentsTab());
+    expect(agentsChip()?.getAttribute("title") ?? null).toBeNull();
+
     expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(2);
     exactCountSurface("2/2");
     noPartialSurface();
@@ -108,7 +102,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
     const retained = Array.from({ length: 12 }, (_unused, index) => ({
       id: `n${index}`, prompt: `child ${index}`, dependsOn: [], state: "running" as const,
     }));
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [sourceRun({
         counts: { ...sourceRun().counts, total: 20, running: 14 },
         nodes: retained,
@@ -116,11 +110,11 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       })],
     }));
     expect(count()).toBe("12/12");
-    expect(agentsTab().getAttribute("title")).toBeNull();
+    expect(agentsChip()?.getAttribute("title") ?? null).toBeNull();
   });
 
   it("keeps exact local counts with a run-local truncation marker", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [sourceRun({ nodes: sourceRun().nodes.slice(0, 1), truncated: true })],
     }));
     expect(count()).toBe("1/1");
@@ -131,8 +125,8 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
     ["omitted nodes", activityState({ dags: [sourceRun({ nodes: [], truncated: true })] })],
     ["omitted task rows", activityState({ truncatedTasks: true })],
   ])("renders an empty exact local count slot for %s", (_name, activities) => {
-    renderShelf(harness, activities);
-    click(agentsTab());
+    renderSidebar(harness, activities);
+
     expect(agentsPanel().querySelector(".th-activity-empty")?.textContent).toBe("activity.emptyAgents");
     expect(count()).toBeNull();
     exactCountSurface(null);
@@ -140,7 +134,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
   });
 
   it("renders exact zero running for retained completed nodes", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [sourceRun({
         truncated: true,
         counts: { ...sourceRun().counts, total: 3, completed: 1 },
@@ -154,19 +148,19 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
   it("preserves task status authority and task-ID dedup through partial to full", () => {
     const task = makeTask({ taskId: "task-a", status: "completed", name: "authoritative task" });
     const full = sourceRun();
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       tasks: [task], dags: [sourceRun({ nodes: full.nodes.slice(0, 1), truncated: true })],
       truncatedDags: true,
     }));
-    click(agentsTab());
+
     expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(1);
     expect(agentsPanel().querySelector(".th-activity-agent")?.textContent).toContain(task.name);
     expect(count()).toBe("0/1");
 
-    renderShelf(harness, activityState({ tasks: [task], dags: [full] }));
+    renderSidebar(harness, activityState({ tasks: [task], dags: [full] }));
     expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(2);
     expect(count()).toBe("1/2");
-    expect(agentsTab().getAttribute("title")).toBeNull();
+    expect(agentsChip()?.getAttribute("title") ?? null).toBeNull();
     expect(agentsPanel().textContent).not.toContain("retained child");
   });
 
@@ -198,16 +192,16 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       }],
     });
 
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBe("3/5");
-    expect(agentsTab().getAttribute("title")).toBeNull();
-    click(agentsTab());
+    expect(agentsChip()?.getAttribute("title") ?? null).toBeNull();
+
     expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(2);
     exactCountSurface("3/5");
     noPartialSurface();
   });
 
-  it("takes a live count-only DAG frame as the aggregate while the shelf stays closed", () => {
+  it("takes a live count-only DAG frame as the aggregate while the sidebar stays mounted", () => {
     let state = applyActivityHistorySnapshot(emptyActivityState(), "omo.task.updated", {
       truncated_tasks: true,
       tasks: [{
@@ -228,12 +222,12 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       }],
     });
     // Without scalars the exact local rows are the fallback.
-    renderShelf(harness, state);
-    expect(harness.container.querySelector(".th-activity-shelf")?.getAttribute("data-open")).toBe("false");
+    renderSidebar(harness, state);
+
     expect(count()).toBe("2/2");
 
     // The frame handler composes row reconciliation with count-only authority;
-    // a DAG frame carries the aggregate alone and still updates the closed tab.
+    // a DAG frame carries the aggregate alone and still updates the chip.
     const dagData = {
       parent_session_id: "sess", truncated_runs: false, runs: [],
       running_count: 9, agent_running_count: 5, agent_total_count: 7,
@@ -243,8 +237,8 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       parseDagCounts(dagData)!,
     );
     expect(next).not.toBe(state);
-    renderShelf(harness, next);
-    expect(harness.container.querySelector(".th-activity-shelf")?.getAttribute("data-open")).toBe("false");
+    renderSidebar(harness, next);
+
     expect(count()).toBe("5/7");
   });
 
@@ -256,7 +250,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
         updated_at: "2026-09-09T10:02:00Z",
       }],
     });
-    renderShelf(harness, base);
+    renderSidebar(harness, base);
     expect(count()).toBe("1/1");
 
     // A stale row beside a newer accepted one is rejected for rows, but the
@@ -270,7 +264,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       applyActivityEvent(base, "omo.task.updated", frame),
       parseTaskCounts(frame)!,
     );
-    renderShelf(harness, next);
+    renderSidebar(harness, next);
     expect(count()).toBe("4/6");
   });
 
@@ -309,7 +303,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
         const exactCount = status === "running" ? "1/1" : "0/1";
         if (priorExact) {
           state = apply(state, "omo.dag.updated", snapshot([exactRun]));
-          renderShelf(harness, state);
+          renderSidebar(harness, state);
           expect(count()).toBe(exactCount);
         }
         state = apply(state, "omo.dag.updated", snapshot([{
@@ -319,10 +313,10 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
         expect(state.dags.get("raw-run")?.nodes[0]?.taskId).toBeUndefined();
         expect(state.dags.get("raw-run")?.nodes[0]?.taskIdPrefix).toBe(prefix);
         expect(state.tasks.get(taskId)).toBe(task);
-        renderShelf(harness, state);
+        renderSidebar(harness, state);
         expect(count()).toBe(exactCount);
-        expect(agentsTab().getAttribute("title")).toBeNull();
-        click(agentsTab());
+        expect(agentsChip()?.getAttribute("title") ?? null).toBeNull();
+
         expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(1);
         exactCountSurface(exactCount);
         noPartialSurface();
@@ -330,12 +324,12 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
         state = apply(state, "omo.dag.updated", snapshot([{
           ...exactRun, updated_at: "2026-09-09T10:02:00Z",
         }]));
-        renderShelf(harness, state);
+        renderSidebar(harness, state);
         expect(count()).toBe(exactCount);
         expect(state.dags.get("raw-run")?.nodes[0]?.taskId).toBe(taskId);
         expect(state.dags.get("raw-run")?.nodes[0]?.taskIdPrefix).toBeUndefined();
         expect(state.tasks.get(taskId)).toBe(task);
-        expect(agentsTab().getAttribute("title")).toBeNull();
+        expect(agentsChip()?.getAttribute("title") ?? null).toBeNull();
         expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(1);
         exactCountSurface(exactCount);
         noPartialSurface();
@@ -355,10 +349,10 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
         nodes: [{ id: "a", prompt: "child", depends_on: [], state: "running", ...identity }],
         counts: { total: 1, running: 1 },
       })]));
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(count()).toBe("2/2");
-      expect(agentsTab().getAttribute("title")).toBeNull();
-      click(agentsTab());
+      expect(agentsChip()?.getAttribute("title") ?? null).toBeNull();
+
       expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(2);
     });
 
@@ -370,14 +364,14 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       })) });
       const nodes = taskIds.map((task_id, index) => ({ ...nodeA, id: `n${index}`, task_id }));
       state = apply(state, "omo.dag.updated", snapshot([wireRun({ nodes })]));
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(count()).toBe("2/2");
       state = apply(state, "omo.dag.updated", snapshot([wireRun({
         updated_at: newer, nodes: nodes.map(node => ({ ...node, task_id: prefix, task_id_truncated: true })),
       })]));
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(count()).toBe("2/2");
-      click(agentsTab());
+
       expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(2);
     });
 
@@ -388,17 +382,17 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       ["malformed duplicate node", [wireRun({ nodes: [nodeA, { id: "a" }, nodeB] })], "1/1", 1, false],
       ["malformed duplicate run", [wireRun(), { run_id: "raw-run" }], null, 0, true],
       ["duplicate runs with different revisions", [wireRun(), wireRun({ updated_at: newer })], null, 0, true],
-    ] as const)("quarantines %s through raw parser/reducer/Shelf and recovers exact2", (_case, runs, expected, retained, lostRuns) => {
+    ] as const)("quarantines %s through raw parser/reducer/sidebar and recovers exact2", (_case, runs, expected, retained, lostRuns) => {
       const parsed = parseDagUpdated(snapshot(runs));
       let state = apply(emptyActivityState(), "omo.dag.updated", snapshot(runs));
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(count()).toBe(expected);
       expect(parsed?.truncatedRuns).toBe(lostRuns);
       expect(parsed?.runs.every(run => run.truncated === true)).toBe(true);
       expect(state.truncatedDags).toBe(true);
       expect(state.dags.size).toBe(1);
       expect(state.dags.get("raw-run")?.nodes).toHaveLength(retained);
-      click(agentsTab());
+
       expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(retained);
       exactCountSurface(expected);
       noPartialSurface();
@@ -407,7 +401,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       expect(state.dags.get("raw-run")).toBe(incumbent);
       expect(state.truncatedDags).toBe(true);
       state = apply(state, "omo.dag.updated", snapshot([wireRun({ updated_at: "2026-09-09T10:02:00Z" })]));
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(count()).toBe("2/2");
       expect(state.truncatedDags).toBe(false);
       expect(state.dags.get("raw-run")?.nodes.map(node => node.id)).toEqual(["a", "b"]);
@@ -419,7 +413,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       const runs = [wireRun({ run_id: prefix + "a", nodes: [{ ...nodeA, id: prefix + "a", task_id: undefined }], counts: { total: 1, running: 1 } }),
         wireRun({ run_id: prefix + "b", nodes: [{ ...nodeB, id: prefix + "b" }], counts: { total: 1, running: 1 } })];
       const state = apply(emptyActivityState(), "omo.dag.updated", snapshot(runs));
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(state.dags.size).toBe(2);
       expect(state.truncatedDags).toBe(false);
       expect(count()).toBe("2/2");
@@ -437,17 +431,17 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       ["all runs dropped", [{ run_id: "lost" }, null], null, 0],
     ] as const)("renders exact local counts for %s and restores accepted complete2", (_case, runs, expected, retained) => {
       let state = apply(emptyActivityState(), "omo.dag.updated", snapshot(runs));
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(count()).toBe(expected);
       expect(state.truncatedDags).toBe(true);
-      click(agentsTab());
+
       expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(retained);
       expect(agentsPanel().querySelector(".th-activity-empty") === null).toBe(retained > 0);
       exactCountSurface(expected);
       noPartialSurface();
 
       state = apply(state, "omo.dag.updated", snapshot([wireRun({ updated_at: newer })]));
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(count()).toBe("2/2");
       expect(state.truncatedDags).toBe(false);
       expect(state.dags.get("raw-run")?.truncated).toBe(false);
@@ -465,7 +459,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
         const stale = apply(complete, "omo.dag.updated", snapshot([wireRun({ ...overrides, updated_at })]));
         expect(stale.dags.get("raw-run")).toBe(complete.dags.get("raw-run"));
         expect(stale.truncatedDags).toBe(false);
-        renderShelf(harness, stale);
+        renderSidebar(harness, stale);
         expect(count()).toBe("2/2");
       }
     });
@@ -476,7 +470,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
         const stale = apply(partial, "omo.dag.updated", snapshot([wireRun({ updated_at })]));
         expect(stale.dags.get("raw-run")).toBe(partial.dags.get("raw-run"));
         expect(stale.truncatedDags).toBe(true);
-        renderShelf(harness, stale);
+        renderSidebar(harness, stale);
         expect(count()).toBe("1/1");
       }
     });
@@ -486,7 +480,7 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       const lost = apply(complete, "omo.dag.updated", snapshot([{ run_id: "raw-run" }]));
       expect(lost.dags.get("raw-run")).toBe(complete.dags.get("raw-run"));
       expect(lost.truncatedDags).toBe(true);
-      renderShelf(harness, lost);
+      renderSidebar(harness, lost);
       expect(count()).toBe("2/2");
     });
 
@@ -497,14 +491,14 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
       state = apply(state, "omo.dag.updated", snapshot([wireRun({ nodes: [nodeA, malformedNode] })]));
       const task = state.tasks.get("task-a");
       expect(task?.status).toBe("completed");
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(count()).toBe("0/1");
-      click(agentsTab());
+
       expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(1);
 
       state = apply(state, "omo.dag.updated", snapshot([wireRun({ updated_at: newer })]));
       expect(state.tasks.get("task-a")).toBe(task);
-      renderShelf(harness, state);
+      renderSidebar(harness, state);
       expect(count()).toBe("1/2");
       expect(agentsPanel().querySelectorAll(".th-activity-agent")).toHaveLength(2);
       exactCountSurface("1/2");
@@ -530,11 +524,11 @@ describe("ActivityShelf exact DAG-derived Subagents counts", () => {
   });
 
   it("keeps task-only complete counts exact and authoritative empty content empty", () => {
-    renderShelf(harness, activityState({ tasks: [makeTask()] }));
+    renderSidebar(harness, activityState({ tasks: [makeTask()] }));
     expect(count()).toBe("1/1");
-    renderShelf(harness, activityState({ todo: [] }));
+    renderSidebar(harness, activityState({ todo: [] }));
     expect(count()).toBeNull();
-    click(agentsTab());
+
     expect(agentsPanel().querySelector(".th-activity-empty")?.textContent).toBe("activity.emptyAgents");
     exactCountSurface(null);
     noPartialSurface();

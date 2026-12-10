@@ -1,18 +1,15 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nContext } from "../../i18n";
 import {
   activityState,
   click,
   makeDag,
-  mountActivityShelf,
-  openShelf,
-  renderShelf,
-  unmountActivityShelf,
-  type ActivityShelfHarness,
-} from "./ActivityShelf.support";
+  mountRunSidebar,
+  renderSidebar,
+  unmountRunSidebar,
+  type RunSidebarHarness,
+} from "./RunSidebar.support";
 import { i18n, requireElement } from "./chatPaneTestHarness";
-import { ActivityShelf } from "./ActivityShelf";
 import { applyActivityEvent, emptyActivityState } from "./activityState";
 
 // jsdom has no SVG ink boxes; these compact-font offsets approximate the
@@ -35,15 +32,15 @@ function expectCompactSpacing(node: Element): void {
   expect(gap).toBeLessThanOrEqual(Math.min(top, bottom));
 }
 
-describe("ActivityShelf", () => {
-  let harness: ActivityShelfHarness;
+describe("RunSidebar", () => {
+  let harness: RunSidebarHarness;
 
   beforeEach(() => {
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
   });
 
   afterEach(async () => {
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
   });
 
   it("renders engine-shaped task and multi-node DAG snapshots", () => {
@@ -111,8 +108,8 @@ describe("ActivityShelf", () => {
     const withTasks = applyActivityEvent(emptyActivityState(), "omo.task.updated", taskPayload);
     const activities = applyActivityEvent(withTasks, "omo.dag.updated", dagPayload);
 
-    renderShelf(harness, activities);
-    openShelf(harness.container);
+    renderSidebar(harness, activities);
+
 
     expect(harness.container.querySelectorAll(".th-activity-agent")).toHaveLength(2);
     expect(harness.container.textContent).toContain("Inspecting");
@@ -129,10 +126,10 @@ describe("ActivityShelf", () => {
   });
 
   it("keeps every DAG node visible when wave metadata omits one", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [makeDag({ waves: [{ index: 0, nodeIds: ["a", "b"] }] })],
     }));
-    openShelf(harness.container);
+
     const graphBtn = requireElement(
       harness.container.querySelector<HTMLButtonElement>('.th-activity-view-btn[data-view="graph"]'),
       "graph toggle",
@@ -145,8 +142,8 @@ describe("ActivityShelf", () => {
   });
 
   it("defaults to graph, and the List round trip keeps layered nodes", () => {
-    renderShelf(harness, activityState({ dags: [makeDag()] }));
-    openShelf(harness.container);
+    renderSidebar(harness, activityState({ dags: [makeDag()] }));
+
     const graphBtn = requireElement(
       harness.container.querySelector<HTMLButtonElement>('.th-activity-view-btn[data-view="graph"]'),
       "graph toggle",
@@ -175,10 +172,10 @@ describe("ActivityShelf", () => {
   });
 
   it("leads every card with its glyph and keeps halo, comet and accent progress to live work", () => {
-    renderShelf(harness, activityState({ dags: [makeDag()] }));
-    openShelf(harness.container);
+    renderSidebar(harness, activityState({ dags: [makeDag()] }));
+
     // Workflow node rows select Subagents first; motion belongs to the shown graph.
-    click(requireElement(harness.container.querySelector('[data-activity-tab="dag"]'), "DAG tab"));
+
     const graph = requireElement(harness.container.querySelector(".th-activity-graph"), "graph view");
     const glyphRight = (glyph: Element): number => glyph.tagName === "circle"
       ? Number(glyph.getAttribute("cx")) + Number(glyph.getAttribute("r"))
@@ -208,7 +205,7 @@ describe("ActivityShelf", () => {
       counts: { ...makeDag().counts, running: 0, completed: 3 },
       nodes: makeDag().nodes.map(node => ({ ...node, state: "completed" })),
     });
-    renderShelf(harness, activityState({ dags: [done] }));
+    renderSidebar(harness, activityState({ dags: [done] }));
     const reel = requireElement(harness.container.querySelector(".th-activity-graph"), "graph view");
     expect(reel.querySelectorAll(".th-activity-gnode-halo, .th-activity-gedge-comet, .th-activity-gedge-glow")).toHaveLength(0);
     expect(reel.hasAttribute("data-live")).toBe(false);
@@ -236,13 +233,13 @@ describe("ActivityShelf", () => {
         total: 6, pending: 1, blocked: 0, scheduled: 0, running: 1,
         completed: 1, failed: 1, cancelled: 1, skipped: 1,
       };
-      renderShelf(harness, activityState({ dags: [makeDag({ nodes, counts, edges: [] })] }));
-      openShelf(harness.container);
+      renderSidebar(harness, activityState({ dags: [makeDag({ nodes, counts, edges: [] })] }));
+
       const fill = requireElement(harness.container.querySelector<HTMLElement>(".th-activity-dag-progress-fill"), "progress fill");
       expect(fill.style.transform).toBe(`scaleX(${1 / 6})`);
       expect(harness.container.querySelector(".th-activity-dag-counts")?.textContent).toBe("1/6");
 
-      renderShelf(harness, activityState({ dags: [makeDag({
+      renderSidebar(harness, activityState({ dags: [makeDag({
         nodes: nodes.map(node => node.id === "wait" ? { ...node, state: "completed" } : node),
         counts: { ...counts, pending: 0, completed: 2 },
         edges: [],
@@ -259,9 +256,8 @@ describe("ActivityShelf", () => {
     const previousRadius = root.style.getPropertyValue("--th-radius");
     const previousSpace2 = root.style.getPropertyValue("--th-space-2");
     try {
-      renderShelf(harness, activityState({ dags: [makeDag()] }));
-      openShelf(harness.container);
-      click(requireElement(harness.container.querySelector('[data-activity-tab="dag"]'), "DAG tab"));
+      renderSidebar(harness, activityState({ dags: [makeDag()] }));
+
       const card = (): SVGRectElement => requireElement(
         harness.container.querySelector<SVGRectElement>(".th-activity-gnode-card"), "node card");
       const firstLabel = (): SVGTextElement => requireElement(
@@ -287,7 +283,7 @@ describe("ActivityShelf", () => {
         root.style.setProperty("--th-radius", "20px");
         root.style.setProperty("--th-space-2", "16px");
       });
-      renderShelf(harness, activityState({ dags: [makeDag()] }));
+      renderSidebar(harness, activityState({ dags: [makeDag()] }));
 
       // One token edit moves paint and layout together: --th-radius -> the
       // card rx; --th-space-2 (+ space-0-5) -> padX, so the glyph lane and
@@ -308,9 +304,8 @@ describe("ActivityShelf", () => {
     const original = window.matchMedia;
     const media = Object.assign(new EventTarget(), { matches: true, media: "(prefers-reduced-motion: reduce)", onchange: null, addListener() {}, removeListener() {} });
     vi.stubGlobal("matchMedia", (query: string) => query === media.media ? media : original(query));
-    renderShelf(harness, activityState({ dags: [makeDag()] }));
-    openShelf(harness.container);
-    click(requireElement(harness.container.querySelector('[data-activity-tab="dag"]'), "DAG tab"));
+    renderSidebar(harness, activityState({ dags: [makeDag()] }));
+
     const graph = requireElement(harness.container.querySelector(".th-activity-graph"), "graph view");
     expect(graph.querySelectorAll(".th-activity-gnode-halo, .th-activity-gedge-comet, .th-activity-gedge-glow")).toHaveLength(0);
     expect(graph.querySelector('[data-node="c"] .th-activity-gstatus--running')?.getAttribute("data-glyph")).toBe("running");
@@ -333,9 +328,8 @@ describe("ActivityShelf", () => {
         edges: [{ from: "source", to: "target" }],
         waves: [{ index: 0, nodeIds: ["source"] }, { index: 1, nodeIds: ["target"] }],
       });
-      renderShelf(harness, activityState({ dags: [chain] }));
-      openShelf(harness.container);
-      click(requireElement(harness.container.querySelector('[data-activity-tab="dag"]'), "DAG tab"));
+      renderSidebar(harness, activityState({ dags: [chain] }));
+
       const edge = requireElement(harness.container.querySelector<SVGPathElement>(".th-activity-gedge--flow"), "running edge");
       const comet = requireElement(harness.container.querySelector<SVGPathElement>(".th-activity-gedge-comet"), "comet");
       const glow = requireElement(harness.container.querySelector<SVGPathElement>(".th-activity-gedge-glow"), "comet glow");
@@ -367,15 +361,9 @@ describe("ActivityShelf", () => {
       const run = makeDag({ status: "completed", nodes,
         counts: { ...makeDag().counts, total: 6, running: 0, completed: 6 },
         edges: nodes.slice(1).map((node, index) => ({ from: `n${index}`, to: node.id })) });
-      act(() => {
-        harness.root.render(
-          <I18nContext.Provider value={{ ...i18n, fontSize }}>
-            <ActivityShelf activities={activityState({ dags: [run] })} />
-          </I18nContext.Provider>,
-        );
-      });
-      openShelf(harness.container);
-      click(requireElement(harness.container.querySelector('[data-activity-tab="dag"]'), "DAG tab"));
+      Object.defineProperty(i18n, "fontSize", { value: fontSize, configurable: true });
+      renderSidebar(harness, activityState({ dags: [run] }));
+
       const graph = requireElement(harness.container.querySelector(".th-activity-graph"), "desktop graph");
       const cards = [...graph.querySelectorAll<SVGRectElement>(".th-activity-gnode-card")];
       expect(cards).toHaveLength(6);
@@ -405,6 +393,7 @@ describe("ActivityShelf", () => {
     } finally {
       clientWidth.mockRestore();
       localizedStatus.mockRestore();
+      Object.defineProperty(i18n, "fontSize", { value: 13, configurable: true });
     }
   });
 
@@ -430,8 +419,8 @@ describe("ActivityShelf", () => {
         ],
         edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }, { from: "c", to: "d" }],
       });
-      renderShelf(harness, activityState({ dags: [chain] }));
-      openShelf(harness.container);
+      renderSidebar(harness, activityState({ dags: [chain] }));
+
       const graph = requireElement(harness.container.querySelector<HTMLElement>(".th-activity-graph"), "graph reel");
       const nodeX = Number(/translate\(([-\d.]+)/.exec(graph.querySelector('[data-node="d"]')?.getAttribute("transform") ?? "")?.[1]);
       const cardWidth = Number(graph.querySelector(".th-activity-gnode-card")?.getAttribute("width"));
@@ -441,7 +430,7 @@ describe("ActivityShelf", () => {
 
       act(() => { for (const frame of frames.splice(0)) frame(0); });
       graph.scrollLeft = 0;
-      renderShelf(harness, activityState({ dags: [{ ...chain, nodes: chain.nodes.map(node => ({ ...node, state: node.id === "a" ? "running" : node.state })) }] }));
+      renderSidebar(harness, activityState({ dags: [{ ...chain, nodes: chain.nodes.map(node => ({ ...node, state: node.id === "a" ? "running" : node.state })) }] }));
       expect(graph.scrollLeft).toBe(0);
     } finally {
       clientWidth.mockRestore();
@@ -476,8 +465,8 @@ describe("ActivityShelf", () => {
           { from: "e", to: "f" },
         ],
       });
-      renderShelf(harness, activityState({ dags: [chain] }));
-      openShelf(harness.container);
+      renderSidebar(harness, activityState({ dags: [chain] }));
+
       const graph = requireElement(harness.container.querySelector<HTMLElement>(".th-activity-graph"), "graph reel");
       const svg = requireElement(graph.querySelector("svg"), "graph svg");
       // The same ordered chain extends horizontally; it never snakes back.
@@ -513,7 +502,7 @@ describe("ActivityShelf", () => {
       expect(fy).toBe(ay);
       // A later state flip keeps the identical geometry (stable-layout pin).
       const before = [...graph.querySelectorAll("[data-node]")].map(node => node.getAttribute("transform"));
-      renderShelf(harness, activityState({ dags: [{ ...chain, status: "completed", nodes: chain.nodes.map(node => ({ ...node, state: "completed" })) }] }));
+      renderSidebar(harness, activityState({ dags: [{ ...chain, status: "completed", nodes: chain.nodes.map(node => ({ ...node, state: "completed" })) }] }));
       const after = [...graph.querySelectorAll("[data-node]")].map(node => node.getAttribute("transform"));
       expect(after).toEqual(before);
     } finally {
@@ -538,11 +527,10 @@ describe("ActivityShelf", () => {
       const waves = Array.from({ length: 8 }, (_, index) => ({
         index, nodeIds: nodes.slice(index * 8, (index + 1) * 8).map(node => node.id),
       }));
-      renderShelf(harness, activityState({ dags: [makeDag({
+      renderSidebar(harness, activityState({ dags: [makeDag({
         nodes, waves, edges: [], counts: { ...makeDag().counts, total: 64, running: 8, completed: 56 },
       })] }));
-      openShelf(harness.container);
-      click(requireElement(harness.container.querySelector('[data-activity-tab="dag"]'), "DAG tab"));
+
       const graph = requireElement(harness.container.querySelector(".th-activity-graph"), "dense graph");
       const svg = requireElement(graph.querySelector("svg"), "dense SVG");
       expect(graph.querySelectorAll(".th-activity-gnode")).toHaveLength(64);

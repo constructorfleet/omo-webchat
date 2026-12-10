@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nContext, translate, type I18nValue } from "../src/i18n";
-import { ActivityShelf } from "../src/features/split/ActivityShelf";
+import { RunSidebar } from "../src/features/split/RunSidebar";
 import type {
   ActivityDagCounts,
   ActivityDagNode,
@@ -14,6 +14,7 @@ import "../src/styles/tokens.css";
 import "../src/styles/global.css";
 import "../src/styles/chat-pane.css";
 import "../src/styles/activity-shelf.css";
+import "../src/styles/run-sidebar.css";
 
 /** Realistic English, repeated. The live run's prompts are 5–10K chars and
  *  unlabeled; only the strings are synthetic. Lengths and topology are the
@@ -162,7 +163,6 @@ function publish(): void {
 
 function Harness() {
   useEffect(() => {
-    document.querySelector<HTMLButtonElement>('[data-activity-tab="dag"]')?.click();
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         void document.fonts.ready.then(publish);
@@ -172,7 +172,12 @@ function Harness() {
 
   return (
     <>
-      <ActivityShelf activities={activities} />
+      <RunSidebar
+        activities={activities}
+        width={360}
+        onWidthChange={() => undefined}
+        onClose={() => undefined}
+      />
       <ol data-qa-ids hidden>
         {FIXTURE.map((node) => <li key={node.id}>{node.id}</li>)}
       </ol>

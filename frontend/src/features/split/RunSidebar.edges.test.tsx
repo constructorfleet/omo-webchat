@@ -1,12 +1,12 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activityState, click, makeDag, mountActivityShelf, openShelf, renderShelf, unmountActivityShelf, type ActivityShelfHarness } from "./ActivityShelf.support";
+import { activityState, click, makeDag, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness } from "./RunSidebar.support";
 import { requireElement } from "./chatPaneTestHarness";
 import type { ActivityDagRun } from "./activityTypes";
 
-let harness: ActivityShelfHarness;
-beforeEach(() => { harness = mountActivityShelf(); });
-afterEach(async () => { vi.useRealTimers(); await unmountActivityShelf(harness); });
+let harness: RunSidebarHarness;
+beforeEach(() => { harness = mountRunSidebar(); });
+afterEach(async () => { vi.useRealTimers(); await unmountRunSidebar(harness); });
 const states = ["pending", "scheduled", "blocked", "running", "completed", "failed", "cancelled", "skipped", "future-state"];
 function pair(source: string, destination: string, status = "running"): ActivityDagRun {
   return makeDag({ status, nodes: [
@@ -14,14 +14,8 @@ function pair(source: string, destination: string, status = "running"): Activity
     { id: "c", prompt: "Destination", state: destination, dependsOn: ["a"] },
   ], edges: [{ from: "a", to: "c" }] });
 }
-function openGraph(container: ParentNode) {
-  openShelf(container);
-  const tab = requireElement(container.querySelector('[data-activity-tab="dag"]'), "DAG tab");
-  if (tab.getAttribute("aria-selected") !== "true") click(tab);
-}
 function show(run: ActivityDagRun) {
-  renderShelf(harness, activityState({ dags: [run] }));
-  openGraph(harness.container);
+  renderSidebar(harness, activityState({ dags: [run] }));
 }
 const lines = () => [...harness.container.querySelectorAll<SVGPathElement>(".th-activity-gedge")];
 /** A dependency is one cubic bezier with horizontal tangents at both ends. */
@@ -113,42 +107,39 @@ describe("derived DAG dependency edges", () => {
       check(line, fulfilled, flow);
     }
   });
-  it.each(["tab", "close", "list"])("stops flow on %s and resumes without replaying node one-shots", exit => {
+  it.each(["list"])("stops flow on %s and resumes without replaying node one-shots", exit => {
     show(makeDag());
     // A real state update initiates settle on b while a -> c stays eligible.
     show(makeDag({ nodes: makeDag().nodes.map(n => n.id === "b" ? { ...n, state: "failed" } : n) }));
     expect(harness.container.querySelector('[data-node="b"]')?.classList.contains("th-activity-gnode--settle")).toBe(true);
     check(lines()[0]!, true, true);
-    if (exit === "tab") press('[data-activity-tab="todo"]');
-    if (exit === "close") press('[data-activity-tab="dag"]');
     if (exit === "list") press('[data-view="list"]');
     expect(harness.container.querySelectorAll(".th-activity-gedge--flow")).toHaveLength(0);
-    if (exit === "list") press('[data-view="graph"]'); else press('[data-activity-tab="dag"]');
+    press('[data-view="graph"]');
     check(lines()[0]!, true, true);
     expect(harness.container.querySelectorAll(".th-activity-gnode--enter,.th-activity-gnode--settle")).toHaveLength(0);
   });
-  it.each(["tab", "close", "list"])("consumes seen-node transitions arriving during %s but preserves new-node first entry", exit => {
+  it.each(["list"])("consumes seen-node transitions arriving during %s but preserves new-node first entry", exit => {
     const initial = makeDag();
     show(initial);
-    if (exit === "tab") press('[data-activity-tab="todo"]');
-    if (exit === "close") press('[data-activity-tab="dag"]');
     if (exit === "list") press('[data-view="list"]');
     const updated = { ...initial, nodes: [
       ...initial.nodes.map(n => n.id === "b" ? { ...n, state: "failed" } : n),
       { id: "new", prompt: "First visible entry", dependsOn: ["a"], state: "running" },
     ], edges: [...initial.edges, { from: "a", to: "new" }] };
-    renderShelf(harness, activityState({ dags: [updated] }));
+    renderSidebar(harness, activityState({ dags: [updated] }));
     expect(harness.container.querySelectorAll(".th-activity-gnode--enter,.th-activity-gnode--settle")).toHaveLength(0);
-    if (exit === "list") press('[data-view="graph"]'); else press('[data-activity-tab="dag"]');
+    press('[data-view="graph"]');
     check(lines()[0]!, true, true);
     expect([...harness.container.querySelectorAll(".th-activity-gnode--enter")].map(n => n.getAttribute("data-node"))).toEqual(["new"]);
     expect(harness.container.querySelectorAll(".th-activity-gnode--settle")).toHaveLength(0);
   });
   it("defers unseen nodes' first entry until Graph is actually selected", () => {
-    renderShelf(harness, activityState({ dags: [makeDag()] }));
-    openShelf(harness.container); // Workflow task rows initially select Subagents.
+    renderSidebar(harness, activityState({ dags: [makeDag({ nodes: [], edges: [] })] }));
+    press('[data-view="list"]');
+    renderSidebar(harness, activityState({ dags: [makeDag()] }));
     expect(harness.container.querySelectorAll(".th-activity-gnode--enter")).toHaveLength(0);
-    press('[data-activity-tab="dag"]');
+    press('[data-view="graph"]');
     expect(harness.container.querySelectorAll(".th-activity-gnode--enter")).toHaveLength(3);
   });
   it("consumes initial reduced-motion paints and suppressed transitions before normal motion resumes", () => {
@@ -162,22 +153,22 @@ describe("derived DAG dependency edges", () => {
     check(lines()[0]!, true, true);
     expect(harness.container.querySelectorAll(".th-activity-gnode--enter,.th-activity-gnode--settle")).toHaveLength(0);
   });
-  it("uses safe shelf/run-scoped marker variants even with unsafe raw IDs and sibling unmount", async () => {
-    const sibling = mountActivityShelf();
+  it("uses safe sidebar/run-scoped marker variants even with unsafe raw IDs and sibling unmount", async () => {
+    const sibling = mountRunSidebar();
     try {
       const run = pair("completed", "running");
       const runs = ["run(/# one)", "run(/# two)"].map(runId => ({ ...run, runId }));
-      renderShelf(harness, activityState({ dags: runs })); openGraph(harness.container);
-      renderShelf(sibling, activityState({ dags: runs })); openGraph(sibling.container);
+      renderSidebar(harness, activityState({ dags: runs }));
+      renderSidebar(sibling, activityState({ dags: runs }));
       const markers = [...document.querySelectorAll("marker")].map(e => e.id);
       expect(new Set(markers).size).toBe(markers.length);
       expect(markers.every(id => /^[A-Za-z0-9_-]+$/.test(id))).toBe(true);
       for (const line of document.querySelectorAll<SVGPathElement>(".th-activity-gedge")) check(line, true, true);
       const survivor = sibling.container.querySelector(".th-activity-gedge")!;
       const ref = survivor.getAttribute("marker-end");
-      renderShelf(harness, activityState());
+      renderSidebar(harness, activityState());
       expect(survivor.getAttribute("marker-end")).toBe(ref);
       expect(document.getElementById(ref!.slice(5, -1))).not.toBeNull();
-    } finally { await unmountActivityShelf(sibling); }
+    } finally { await unmountRunSidebar(sibling); }
   });
 });

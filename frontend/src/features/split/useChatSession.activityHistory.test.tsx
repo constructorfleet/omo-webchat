@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatConnector, ChatServerFrame, JsonObject } from "../../lib/chatWs";
-import { ActivityShelf } from "./ActivityShelf";
+import { RunSidebar } from "./RunSidebar";
 import { orderingDagRun, UNKNOWN_DAG_TIMESTAMPS } from "./activityState.support";
 import { useChatSession } from "./useChatSession";
 
@@ -89,7 +89,7 @@ describe("useChatSession historical activity hydration", () => {
     function Probe() {
       const chat = useChatSession(session, connect);
       current = chat;
-      return <ActivityShelf activities={chat.activities} />;
+      return <RunSidebar activities={chat.activities} width={320} onWidthChange={() => undefined} onClose={() => undefined} />;
     }
     act(() => root.render(<Probe />));
   };
@@ -125,12 +125,10 @@ describe("useChatSession historical activity hydration", () => {
     );
     expect(current?.activities.tasks.has("task-history-task")).toBe(true);
     expect(current?.activities.dags.has("dag-history-dag")).toBe(true);
-    const shelf = container.querySelector(".th-activity-shelf");
-    expect(shelf).not.toBeNull();
-    // The tab strip is the only disclosure: click the selected tab to open.
-    act(() => container.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')?.click());
+    const sidebar = container.querySelector(".th-run");
+    expect(sidebar).not.toBeNull();
     expect(container.querySelector(".th-activity-agent-name")?.textContent).toContain("history-task");
-    expect(container.querySelector(".th-activity-dag-name")?.textContent).toContain("history-dag");
+    expect(container.querySelector(".th-run-dag-title")?.textContent).toContain("history-dag");
   });
 
   it("consumes non-null oversized prefixes and retains their partial markers", async () => {

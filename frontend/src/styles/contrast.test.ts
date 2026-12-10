@@ -528,7 +528,10 @@ describe("token contrast contracts (WCAG 2.1)", () => {
   });
 
   it("retains base running-word contrast and rejects the calibrated overlapping-halo paint", () => {
-    const css = postcss.parse(readFileSync("src/styles/activity-shelf.css", "utf8"));
+    const css = postcss.parse([
+      readFileSync("src/styles/activity-shelf.css", "utf8"),
+      readFileSync("src/styles/run-sidebar.css", "utf8"),
+    ].join("\n"));
     const declaration = (selector: string, property: string): string => {
       let value: string | undefined;
       css.walkRules(selector, (rule) => {
@@ -543,7 +546,7 @@ describe("token contrast contracts (WCAG 2.1)", () => {
     };
     const ink = paintedToken(".th-activity-gnode--running .th-activity-gstate", "fill");
     const card = paintedToken(".th-activity-gnode--running .th-activity-gnode-card", "fill");
-    const backdrop = paintedToken(".th-activity-panel", "background");
+    const backdrop = paintedToken(".th-run", "background");
     expect(declaration(".th-activity-gnode-halo", "animation")).toContain("th-dag-halo-breathe");
     const keyframes = css.nodes.find(
       (node): node is postcss.AtRule => node.type === "atrule" && node.name === "keyframes" && node.params === "th-dag-halo-breathe",
@@ -601,7 +604,6 @@ describe("token contrast contracts (WCAG 2.1)", () => {
   const FAINT_METADATA_ALLOWLIST: Readonly<Record<string, string>> = {
     ".th-input::placeholder": "input placeholder hint",
     ".th-activity-bar-sep": "activity bar middot separator glyph",
-    ".th-activity-resize::after": "activity panel resize grip pill (non-text affordance, >=3:1 at rest)",
     ".th-tree-chevron": "session-tree disclosure chevron icon",
     ".th-tree-source": "session-tree source badge",
     ".th-files-chevron": "file-tree disclosure chevron icon",

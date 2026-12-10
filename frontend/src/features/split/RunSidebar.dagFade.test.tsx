@@ -3,16 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activityState,
   makeDag,
-  mountActivityShelf,
-  openShelf,
-  renderShelf,
-  unmountActivityShelf,
-  type ActivityShelfHarness,
-} from "./ActivityShelf.support";
+  mountRunSidebar,
+  renderSidebar,
+  unmountRunSidebar,
+  type RunSidebarHarness,
+} from "./RunSidebar.support";
 import { requireElement } from "./chatPaneTestHarness";
 import type { ActivityDagRun } from "./activityTypes";
 
-/** A wave stack far taller than any shelf panel, so every assertion isolates
+/** A wave stack far taller than the sidebar, so every assertion isolates
  *  the boundary measurement rather than the fixture height. */
 function tallDag(nodeCount: number): ActivityDagRun {
   return makeDag({
@@ -44,7 +43,7 @@ function pinRect(element: Element, top: number, bottom: number): void {
 }
 
 /** Controllable ResizeObserver fake: tests fire the measured resize
- *  explicitly, mirroring ActivityShelf.resize.test.tsx. */
+ *  explicitly, without timing or layout-engine assumptions. */
 class FadeResizeObserver {
   static instances: FadeResizeObserver[] = [];
   readonly targets = new Set<Element>();
@@ -70,33 +69,33 @@ class FadeResizeObserver {
   }
 }
 
-function graphAndPanel(harness: ActivityShelfHarness): { graph: HTMLElement; panel: HTMLElement } {
+function graphAndPanel(harness: RunSidebarHarness): { graph: HTMLElement; panel: HTMLElement } {
   const graph = requireElement(
     harness.container.querySelector<HTMLElement>(".th-activity-graph"),
     "graph reel",
   );
   const panel = requireElement(
-    graph.closest<HTMLElement>(".th-activity-panel"),
+    graph.closest<HTMLElement>(".th-run"),
     "panel clipper",
   );
   return { graph, panel };
 }
 
-describe("ActivityShelf DAG bottom fade", () => {
-  let harness: ActivityShelfHarness;
+describe("RunSidebar DAG bottom fade", () => {
+  let harness: RunSidebarHarness;
 
   beforeEach(() => {
     FadeResizeObserver.instances = [];
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
   });
 
   afterEach(async () => {
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
   });
 
   it("dissolves the bottom row at the clipping ancestor's visible bottom", () => {
-    renderShelf(harness, activityState({ dags: [tallDag(16)] }));
-    openShelf(harness.container);
+    renderSidebar(harness, activityState({ dags: [tallDag(16)] }));
+
     const { graph, panel } = graphAndPanel(harness);
     // jsdom loads no stylesheet: inline overflow stands in for the panel's
     // overflow:hidden rule when marking the clipping ancestor.
@@ -111,8 +110,8 @@ describe("ActivityShelf DAG bottom fade", () => {
   });
 
   it("shows no bottom fade when the graph fits its clipping ancestor", () => {
-    renderShelf(harness, activityState({ dags: [tallDag(16)] }));
-    openShelf(harness.container);
+    renderSidebar(harness, activityState({ dags: [tallDag(16)] }));
+
     const { graph, panel } = graphAndPanel(harness);
 
     expect(graph.hasAttribute("data-fade-bottom")).toBe(false);
@@ -137,15 +136,15 @@ describe("ActivityShelf DAG bottom fade", () => {
 
   it("recomputes the fade boundary when the clipping ancestor resizes", () => {
     vi.stubGlobal("ResizeObserver", FadeResizeObserver);
-    renderShelf(harness, activityState({ dags: [tallDag(16)] }));
-    openShelf(harness.container);
+    renderSidebar(harness, activityState({ dags: [tallDag(16)] }));
+
     const { graph, panel } = graphAndPanel(harness);
     panel.style.overflowY = "hidden";
     pinRect(graph, 100, 700);
     pinRect(panel, 0, 400);
     // The fade effect is the only observer that watches the svg canvas
-    // (the width-measurement observer watches the reel alone, and the shelf
-    // allocator watches the panel), so the canvas target identifies it.
+    // (the width-measurement observer watches the reel alone), so the
+    // canvas target identifies it.
     const canvas = graph.firstElementChild;
     expect(canvas).not.toBeNull();
     const observer = FadeResizeObserver.instances.find((instance) => instance.targets.has(canvas as Element));

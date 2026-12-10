@@ -1,15 +1,13 @@
 import { readFileSync } from "node:fs";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nContext } from "../../i18n";
-import { ActivityShelf } from "./ActivityShelf";
-import { activityState, mountActivityShelf, unmountActivityShelf, type ActivityShelfHarness } from "./ActivityShelf.support";
-import { i18n, requireElement } from "./chatPaneTestHarness";
+import { activityState, expandDag, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness } from "./RunSidebar.support";
+import { requireElement } from "./chatPaneTestHarness";
 
 /**
  * Real-layout regression coverage for the DAG list continuation sentinel.
  *
- * The r2 QA boundary: with the DAG tabpanel scrolled flush to its end, the
+ * The r2 QA boundary: with the DAG dialog scrolled flush to its end, the
  * settled sentinel rendered with zero height and the browser's intersection
  * contract reported it NOT intersecting, so scroll continuation never fired
  * and no second catalog request left the app. These tests pin the two sides
@@ -111,25 +109,25 @@ function placeAt(el: Element, rect: Rect): void {
   } as DOMRect);
 }
 
-/** The DAG tabpanel's visible band, matching the shipped panel: a 262px
+/** The DAG dialog's visible band, matching the shipped panel: a 262px
  *  scrollport inside an 800px viewport. */
 const PANEL_CLIP: Rect = { top: 500, bottom: 762 };
 
 describe("complete DAG list-end sentinel layout and continuation geometry", () => {
-  let harness: ActivityShelfHarness;
+  let harness: RunSidebarHarness;
   let requests: Request[];
   let styleElements: HTMLStyleElement[];
 
   beforeEach(() => {
     // The real stylesheets, so jsdom's genuine cascade answers the layout
     // contract instead of test-authored geometry.
-    styleElements = ["tokens.css", "activity-shelf.css"].map(file => {
+    styleElements = ["tokens.css", "activity-shelf.css", "modal-dialog.css", "run-sidebar.css"].map(file => {
       const el = document.createElement("style");
       el.textContent = readFileSync(`src/styles/${file}`, "utf8");
       document.head.appendChild(el);
       return el;
     });
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
     requests = [];
     armings.length = 0;
     vi.stubGlobal("IntersectionObserver", ScrollportIntersectionObserver);
@@ -138,18 +136,16 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     }));
   });
   afterEach(async () => {
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
     for (const el of styleElements) el.remove();
     styleElements = [];
   });
 
   function render() {
-    act(() => harness.root.render(<I18nContext.Provider value={i18n}><ActivityShelf
-      activities={activityState()} dagSource={{ wsId: "ws", chatId: "chat", connected: true }} /></I18nContext.Provider>));
+    renderSidebar(harness, activityState(), { dagSource: { wsId: "ws", chatId: "chat", connected: true } });
   }
   function open() {
-    act(() => { requireElement(harness.container.querySelector('[data-activity-tab="dag"]'), "DAG tab").dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true })); });
+    expandDag(harness.container);
   }
   function request(url: string, index = 0): Request {
     const found = requests.filter(item => item.url === url)[index];
@@ -160,8 +156,8 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
   async function reply(item: Request, body: unknown, status = 200) {
     await act(async () => { item.resolve(new Response(JSON.stringify(body), { status })); });
   }
-  const rowIds = () => [...harness.container.querySelectorAll("[data-activity-dag-run]")].map(row => row.getAttribute("data-activity-dag-run"));
-  const sentinel = () => requireElement(harness.container.querySelector("[data-activity-dag-sentinel]"), "sentinel");
+  const rowIds = () => [...document.body.querySelectorAll("[data-activity-dag-run]")].map(row => row.getAttribute("data-activity-dag-run"));
+  const sentinel = () => requireElement(document.body.querySelector("[data-activity-dag-sentinel]"), "sentinel");
   /** The sentinel's rendered-height contract: its only height-giving
    *  declaration is the cascaded min-height on the empty box. */
   const sentinelHeight = (target: Element): number => Number.parseFloat(getComputedStyle(target).minHeight) || 0;
@@ -171,7 +167,7 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     render(); open();
     await reply(request(firstPage), catalog(["r1"], "cursor-2"));
     await reply(request(`${base}/r1`), full("r1"));
-    const section = requireElement(harness.container.querySelector(".th-activity-dag-complete"), "complete DAG section");
+    const section = requireElement(document.body.querySelector(".th-activity-dag-complete"), "complete DAG section");
     const target = sentinel();
     // In the list flow: the sentinel is the section's trailing layout box,
     // after every run row, and is not removed from flow.
@@ -182,18 +178,18 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     expect(sentinelHeight(target)).toBeGreaterThanOrEqual(1);
   });
 
-  it("arms continuation against the real DAG tabpanel scrollport, not the viewport", async () => {
+  it("arms continuation against the real DAG dialog scrollport, not the viewport", async () => {
     render(); open();
     await reply(request(firstPage), catalog(["r1"], "cursor-2"));
     await reply(request(`${base}/r1`), full("r1"));
-    const panel = requireElement(harness.container.querySelector('[data-activity-tabpanel="dag"]'), "DAG tabpanel");
+    const panel = requireElement(document.body.querySelector('[data-run-dag-dialog]'), "DAG dialog");
     // The shipped layout really makes this element the scrollport the
     // sentinel travels in: its overflow clips the list. Both forms are read
     // because some layout engines expose the `overflow` shorthand without
     // its `overflow-y` longhand; the sheet declares plain `overflow: auto`.
     const overflow = getComputedStyle(panel);
     expect(overflow.overflowY === "auto" || overflow.overflowY === "scroll"
-      || overflow.overflow === "auto" || overflow.overflow === "scroll", "tabpanel clips its list").toBe(true);
+      || overflow.overflow === "auto" || overflow.overflow === "scroll", "dialog clips its list").toBe(true);
     expect(sentinel().parentElement?.parentElement).toBe(panel);
     const live = armings.filter(arming => arming.targets.has(sentinel()));
     expect(live.length).toBeGreaterThan(0);
@@ -206,7 +202,7 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     render(); open();
     await reply(request(firstPage), catalog(firstTen, "cursor-2"));
     const target = sentinel();
-    const panel = requireElement(harness.container.querySelector('[data-activity-tabpanel="dag"]'), "DAG tabpanel");
+    const panel = requireElement(document.body.querySelector('[data-run-dag-dialog]'), "DAG dialog");
     placeAt(panel, PANEL_CLIP);
     const height = sentinelHeight(target);
     expect(height).toBeGreaterThanOrEqual(1);
@@ -241,7 +237,7 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     deliver();
     expect(askedFor(pageAfter("cursor-3"))).toBe(1);
     await reply(request(pageAfter("cursor-3")), catalog([], null));
-    expect(harness.container.querySelector("[data-activity-dag-sentinel]")).toBeNull();
+    expect(document.body.querySelector("[data-activity-dag-sentinel]")).toBeNull();
     expect(rowIds()).toEqual([...firstTen, ...secondTen]);
     expect(askedFor(pageAfter("cursor-2"))).toBe(1);
     expect(askedFor(pageAfter("cursor-3"))).toBe(1);
@@ -253,7 +249,7 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     render(); open();
     await reply(request(firstPage), catalog(firstTen, "cursor-2"));
     const target = sentinel();
-    const panel = requireElement(harness.container.querySelector('[data-activity-tabpanel="dag"]'), "DAG tabpanel");
+    const panel = requireElement(document.body.querySelector('[data-run-dag-dialog]'), "DAG dialog");
     placeAt(panel, PANEL_CLIP);
     const height = sentinelHeight(target);
     // One original read fails terminally (HTTP 500, no prior document): its

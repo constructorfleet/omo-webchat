@@ -15,6 +15,7 @@ const iconButtonStyles = readStyle("icon-button");
 const math = readStyle("math");
 const modal = readStyle("modal-dialog");
 const activityShelf = readStyle("activity-shelf");
+const runSidebar = readStyle("run-sidebar");
 const newChat = readStyle("new-chat-dialog");
 const split = readStyle("split-view");
 const fileBrowser = readStyle("file-browser");
@@ -1002,16 +1003,23 @@ describe("transcript error readability", () => {
   });
 });
 
-describe("activity shelf DAG contracts", () => {
+describe("Run sidebar DAG contracts", () => {
   it("separates the DAG refresh row while compacting phone-height spacing", () => {
-    // E9/E26: desktop keeps a 4px toolbar margin; narrow DAG panels retain
-    // their 4px flex gap while clearing the extra toolbar margin.
-    const rules = [...activityShelf.matchAll(/\.th-activity-dag-complete\s*>\s*\.th-activity-dag-toolbar\s*\{([^}]*)\}/g)];
-    expect(rules).toHaveLength(2);
-    expect(declarationValue(rules[1]?.[1] ?? "", "margin-bottom")).toBe("var(--th-space-1)");
-    expect(declarationValue(rules[0]?.[1] ?? "", "margin-bottom")).toBe("0");
-    expect(activityShelf).toMatch(/@container chat-pane \(max-width: 640px\)/);
-    expect(activityShelf).toMatch(/\.th-activity-panel--dag \.th-activity-dag-head,\s*\.th-activity-panel--dag \.th-activity-dag\s*\{[^}]*gap:\s*var\(--th-space-1\)/);
+    const desktop = activityShelf.match(
+      /\.th-activity-dag-complete\s*>\s*\.th-activity-dag-toolbar\s*\{([^}]*)\}/,
+    )?.[1] ?? "";
+    const compact = runSidebar.match(
+      /\.th-run-dag-dialog \.th-activity-dag-complete\s*>\s*\.th-activity-dag-toolbar\s*\{([^}]*)\}/,
+    )?.[1] ?? "";
+    expect(declarationValue(desktop, "margin-bottom")).toBe("var(--th-space-1)");
+    expect(declarationValue(compact, "margin-bottom")).toBe("0");
+    expect(runSidebar).toMatch(/@container chat-pane \(max-width: 640px\)/);
+    expect(runSidebar).toMatch(
+      /\.th-run-dag-preview \.th-activity-dag-head,\s*\.th-run-dag-preview \.th-activity-dag\s*\{[^}]*gap:\s*var\(--th-space-1\)/,
+    );
+    expect(runSidebar).toMatch(
+      /@media \(max-width: 640px\)[\s\S]*?\.th-run-dag-dialog \.th-activity-dag-head,\s*\.th-run-dag-dialog \.th-activity-dag\s*\{[^}]*gap:\s*var\(--th-space-1\)/,
+    );
   });
 });
 

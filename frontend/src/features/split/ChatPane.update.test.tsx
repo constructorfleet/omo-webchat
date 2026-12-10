@@ -87,7 +87,7 @@ describe("ChatPane update", () => {
     confirmUpdate();
     await act(async () => finishUpdate(new Response('{"error":"npm exited 1"}', { status: 500 })));
     // Then the error is visible and a new attempt requires another click.
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain("npm exited 1");
+    expect(document.querySelector(".th-update-dialog [role=\"alert\"]")?.textContent).toContain("npm exited 1");
     expect(updateRequests).toHaveLength(1);
     confirmUpdate();
     expect(updateRequests).toHaveLength(2);

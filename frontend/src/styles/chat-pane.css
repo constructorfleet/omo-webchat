@@ -82,15 +82,18 @@
   height: 44px;
 }
 
-.th-files-toggle {
+.th-files-toggle,
+.th-run-toggle {
   color: var(--th-muted);
 }
 
-.th-files-toggle:hover {
+.th-files-toggle:hover,
+.th-run-toggle:hover {
   color: var(--th-text);
 }
 
-.th-files-toggle--on {
+.th-files-toggle--on,
+.th-run-toggle--on {
   background: var(--th-active);
   color: var(--th-text);
 }
@@ -100,6 +103,7 @@
    primitive 32px box from icon-button.css. */
 @media (pointer: coarse) {
   .th-chat-pane .th-files-toggle,
+  .th-chat-pane .th-run-toggle,
   .th-chat-pane .th-chat-resync-btn,
   .th-chat-pane .th-disconnect-btn,
   .th-chat-pane .th-termhead-actions .th-btn-icon {
@@ -725,14 +729,15 @@
 }
 
 /* Live-goal bar: the chat's collapsible one-line goal summary in the
-   activity-shelf visual language, stacked flush directly above the shelf.
+   activity-bar visual language, stacked flush above the queue slot and
+   composer.
    Shrink contract: .th-chat-main clips overflow, so this child must be a
-   flex column allowed to shrink (never flex: none) - when both shelves
-   expand at a short viewport, the shelf yields height instead of pushing
+   flex column allowed to shrink (never flex: none) - on a short viewport
+   the goal panel yields height instead of pushing
    the composer past the pane bottom. overflow: hidden pairs with that
-   shrink: a shelf squeezed below its content height clips the bar and
+   shrink: a panel squeezed below its content height clips the bar and
    panel instead of painting them over the status strip and composer that
-   follow later in the column. The shelf may shrink only by yielding panel
+   follow later in the column. The goal shelf may shrink only by yielding panel
    height; the bar row never collapses — overflow:hidden would otherwise
    zero the automatic minimum. While the panel is expanded, the shared
    shelf-space hook measures every chat-column band and bounds the panel with
@@ -798,16 +803,6 @@
   font-size: var(--th-type-secondary-size);
   line-height: var(--th-type-secondary-line);
   letter-spacing: var(--th-type-secondary-tracking);
-}
-
-/* The activity shelf reads as the second bounded panel below the goal
-   shelf (E23, same idiom and same composed hairline): the tab strip's
-   surface track and the expanded panel keep their own tonal fills inside
-   the boundary. Scoped here with the goal-shelf panel treatment; migrate to
-   activity-shelf.css if the style ownership is re-sliced. */
-.th-chat-main .th-activity-shelf {
-  border: 1px solid color-mix(in srgb, var(--th-text) 14%, transparent);
-  border-radius: var(--th-radius-lg);
 }
 
 /* Open state: the bar's bottom corners square off so the panel's side
