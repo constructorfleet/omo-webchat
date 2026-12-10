@@ -1,0 +1,149 @@
+import { useCallback, useId, useRef, useState } from "react";
+import { ModalDialog } from "../../components/ModalDialog";
+import type { Translate } from "../../i18n";
+import { CompleteDagSection } from "./activityCompleteDag";
+import { DagSection, type DagNodeMotion } from "./activityShelfDag";
+import type { DagView } from "./activityShelfModel";
+import type { ActivityDagRun, ActivityState } from "./activityTypes";
+import { useCompleteDag, type DagSource } from "./useCompleteDag";
+
+interface RunSidebarDagProps {
+  readonly activities: ActivityState;
+  readonly dagSource?: DagSource;
+  readonly dags: readonly ActivityDagRun[];
+  readonly dagChip: string | null;
+  readonly previewGraph: boolean;
+  readonly t: Translate;
+}
+
+export function RunSidebarDag({
+  activities,
+  dagSource,
+  dags,
+  dagChip,
+  previewGraph,
+  t,
+}: RunSidebarDagProps) {
+  const [view, setView] = useState<DagView>("graph");
+  const [expanded, setExpanded] = useState(false);
+  const [motionEpoch, setMotionEpoch] = useState(0);
+  const nodeHistory = useRef<Map<string, DagNodeMotion>>(new Map<string, DagNodeMotion>());
+  const panelId = useId();
+  const dialogTitleId = useId();
+  const completeDag = useCompleteDag(dagSource, expanded, activities);
+
+  const onNodeMotionEnd = useCallback((key: string): void => {
+    const motion = nodeHistory.current.get(key);
+    if (motion === undefined || (!motion.entering && !motion.settling)) return;
+    nodeHistory.current.set(key, { ...motion, entering: false, settling: false });
+    setMotionEpoch((epoch) => epoch + 1);
+  }, []);
+
+  const consumeGraphMotion = (): void => {
+    for (const [key, motion] of nodeHistory.current) {
+      if (motion.entering || motion.settling) onNodeMotionEnd(key);
+    }
+  };
+  const changeView = (next: DagView): void => {
+    if (next !== view) consumeGraphMotion();
+    setView(next);
+  };
+  const setDialogOpen = (next: boolean): void => {
+    consumeGraphMotion();
+    setExpanded(next);
+  };
+
+  const graphVisible = view === "graph" && (previewGraph || expanded);
+  if (!graphVisible) {
+    for (const run of dags) {
+      for (const node of run.nodes) {
+        const key = `${run.runId}\u0000${node.id}`;
+        if (nodeHistory.current.has(key)) {
+          nodeHistory.current.set(key, {
+            state: node.state,
+            entering: false,
+            settling: false,
+          });
+        }
+      }
+    }
+  }
+
+  if (dagSource === undefined && dags.length === 0) return null;
+
+  const clipIdPrefix = panelId.replace(/[^A-Za-z0-9_-]/g, "");
+  const title = dags.length > 0
+    ? dags.map((run) => run.name).join(", ")
+    : t("run.dag");
+  const sectionProps = {
+    t,
+    active: true,
+    clipIdPrefix,
+    nodeHistory,
+    onMotionEnd: onNodeMotionEnd,
+  } as const;
+
+  return (
+    <>
+      <div
+        className="th-run-dag"
+        data-run-section="dag"
+        data-motion-epoch={motionEpoch}
+      >
+        <div className="th-run-dag-head">
+          <span className="th-run-dag-title">{title}</span>
+          {dagChip !== null && <span className="th-run-section-count">{dagChip}</span>}
+          <button
+            type="button"
+            className="th-btn th-btn--ghost th-run-expand"
+            data-run-expand
+            title={t("run.expand")}
+            aria-label={t("run.expand")}
+            onClick={() => setDialogOpen(true)}
+          >
+            {t("run.expand")}
+          </button>
+        </div>
+        <div className="th-run-dag-preview">
+          {previewGraph
+            ? <DagSection {...sectionProps} dags={dags} view={view} onViewChange={changeView} />
+            : dags.length > 0
+              ? <p className="th-activity-dag-name">{title}</p>
+              : <p className="th-activity-empty">{t("activity.emptyDag")}</p>}
+        </div>
+      </div>
+      {expanded && (
+        <ModalDialog
+          open={expanded}
+          labelledBy={dialogTitleId}
+          closeLabel={t("common.close")}
+          onClose={() => setDialogOpen(false)}
+        >
+          <div className="th-run-dag-dialog" data-run-dag-dialog>
+            <h2 id={dialogTitleId} className="th-confirm-title">{title}</h2>
+            {dagSource !== undefined
+              ? <CompleteDagSection
+                  data={completeDag}
+                  activities={activities}
+                  active={expanded}
+                  t={t}
+                  view={view}
+                  onViewChange={changeView}
+                  clipIdPrefix={clipIdPrefix}
+                  nodeHistory={nodeHistory}
+                  onMotionEnd={onNodeMotionEnd}
+                />
+              : previewGraph
+                ? <DagSection
+                    {...sectionProps}
+                    dags={dags}
+                    view={view}
+                    onViewChange={changeView}
+                  />
+                : <p className="th-activity-dag-name">{title}</p>}
+          </div>
+        </ModalDialog>
+      )}
+    </>
+  );
+}

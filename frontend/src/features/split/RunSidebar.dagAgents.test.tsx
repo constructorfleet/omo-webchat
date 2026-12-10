@@ -4,12 +4,11 @@ import {
   iso,
   makeDag,
   makeTask,
-  mountActivityShelf,
-  openShelf,
-  renderShelf,
-  unmountActivityShelf,
-  type ActivityShelfHarness,
-} from "./ActivityShelf.support";
+  mountRunSidebar,
+  renderSidebar,
+  unmountRunSidebar,
+  type RunSidebarHarness,
+} from "./RunSidebar.support";
 import { requireElement } from "./chatPaneTestHarness";
 
 /**
@@ -19,22 +18,22 @@ import { requireElement } from "./chatPaneTestHarness";
  * permanently empty while DAG runs showed. Workflow node children must be
  * surfaced as agent rows.
  */
-describe("ActivityShelf workflow nodes as agents", () => {
-  let harness: ActivityShelfHarness;
+describe("RunSidebar workflow nodes as agents", () => {
+  let harness: RunSidebarHarness;
 
   beforeEach(() => {
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
   });
 
   afterEach(async () => {
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
   });
 
   // Regression (round-2 review minor): nodes report lastActivityAt while
   // running; without mapping it into updatedAt, a child that has been alive
   // over two minutes but reported seconds ago renders as stale.
   it("maps node lastActivityAt into the agent row so reporting children are not stale", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [makeDag({
         runId: "run-fresh",
         nodes: [
@@ -51,7 +50,7 @@ describe("ActivityShelf workflow nodes as agents", () => {
         waves: [{ index: 0, nodeIds: ["a"] }],
       })],
     }));
-    openShelf(harness.container);
+
 
     const row = requireElement(harness.container.querySelector(".th-activity-agent"), "agent row");
     expect(row.classList.contains("th-activity-stale")).toBe(false);
@@ -59,7 +58,7 @@ describe("ActivityShelf workflow nodes as agents", () => {
   });
 
   it("sorts skipped workflow nodes with finished work and keeps them listed", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [makeDag({
         runId: "run-skip",
         nodes: [
@@ -69,7 +68,7 @@ describe("ActivityShelf workflow nodes as agents", () => {
         waves: [{ index: 0, nodeIds: ["live", "skip"] }],
       })],
     }));
-    openShelf(harness.container);
+
 
     const rows = [...harness.container.querySelectorAll(".th-activity-agent")];
     expect(rows.length).toBe(2);
@@ -78,7 +77,7 @@ describe("ActivityShelf workflow nodes as agents", () => {
   });
 
   it("drops a node whose taskId already has a task row so a child is listed once", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       tasks: [makeTask({ taskId: "st_1", name: "a", status: "completed" })],
       dags: [makeDag({
         runId: "run-d",
@@ -90,7 +89,7 @@ describe("ActivityShelf workflow nodes as agents", () => {
         waves: [{ index: 0, nodeIds: ["a", "b"] }],
       })],
     }));
-    openShelf(harness.container);
+
 
     const rows = [...harness.container.querySelectorAll(".th-activity-agent")];
     expect(rows.length).toBe(2);
@@ -100,7 +99,7 @@ describe("ActivityShelf workflow nodes as agents", () => {
   });
 
   it("lists dag run nodes as agent rows when no task events exist", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [makeDag({
         runId: "run-9",
         name: "mass-ulw",
@@ -112,7 +111,7 @@ describe("ActivityShelf workflow nodes as agents", () => {
         waves: [{ index: 0, nodeIds: ["a", "b", "c"] }],
       })],
     }));
-    openShelf(harness.container);
+
 
     const rows = [...harness.container.querySelectorAll(".th-activity-agent")];
     expect(rows.length).toBe(3);
@@ -124,7 +123,7 @@ describe("ActivityShelf workflow nodes as agents", () => {
     // Node live progress surfaces like a task's would.
     expect(rows[0]?.textContent).toContain("bash");
 
-    // The tab count includes workflow children as agents too.
-    expect(harness.container.querySelector('[data-activity-tab="agents"] .th-activity-tab-count')?.textContent).toBe('1/3');
+    // The agents chip count includes workflow children too.
+    expect(harness.container.querySelector('[data-run-chip="agents"] .th-run-chip-count')?.textContent).toBe('1/3');
   });
 });

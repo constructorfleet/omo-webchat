@@ -55,7 +55,7 @@ contrast rules in the theme contract. `--th-bg` and `--th-accent` are pinned.
 | Token | Dark | Light | Role |
 | --- | --- | --- | --- |
 | `--th-bg` | `#17181b` | `#ffffff` | App canvas |
-| `--th-surface` | `#1d1e22` | `#f7f7f8` | Sidebar, top bar, tool timeline body, shelf |
+| `--th-surface` | `#1d1e22` | `#f7f7f8` | Sidebar, top bar, tool timeline body |
 | `--th-surface-composer` | `#232429` | `#ffffff` | Composer capsule; light separates by shadow |
 | `--th-surface-raised` | `#25262b` | `#ffffff` | Cards, menus solid fallback |
 | `--th-surface-user` | `#2a2b31` | `#f1f1f3` | User pill bubble |
@@ -125,7 +125,7 @@ create a second competing global palette.
 | Role | Token |
 | --- | --- |
 | App canvas | `--th-bg` |
-| Sidebar / top bar / shelf | `--th-surface` |
+| Sidebar / top bar | `--th-surface` |
 | Whole tool record card | `--th-tool-record-surface`, `--th-tool-record-border` |
 | Composer capsule | `--th-surface-composer` |
 | Raised card / menu solid fallback | `--th-surface-raised` |
@@ -283,13 +283,12 @@ Selected palette and model rows and the active Thinking level use
 `--th-accent-soft` wash. A check, active glyph or selected label distinguishes
 the option without colour; selected options differ from their neighbours by
 at least 1.3:1 where Q8 measures them. Segmented controls (theme, language,
-List/Graph, shelf tabs) use a neutral thumb and track, not a status-coloured
+List/Graph) use a neutral thumb and track, not a status-coloured
 border. Dark thumbs use `--th-active` over their neutral tracks; in light,
-shelf tabs use `--th-surface-raised`, settings use `--th-active` over a
-`--th-tool-record-border` track, and List/Graph uses `--th-muted` over
+settings uses `--th-active` over a `--th-tool-record-border` track, and List/Graph uses `--th-muted` over
 `--th-active`. Their active segments differ from the track by at least
 1.3:1 in both themes and at 390px.
-Section headings in the sidebar, files, settings and activity shelf use
+Section headings in the sidebar, files, settings and Run sidebar use
 emphasize weight and a text tier with at least 4.5:1, never uppercase.
 Secondary actions (Cancel, Next, New folder, Choose files and Save) need a
 visible tonal fill or neutral hairline in both themes, including disabled
@@ -308,10 +307,10 @@ levels.
 | Level and tokens | Job | Technique in both themes |
 | --- | --- | --- |
 | Canvas / `--th-bg` | Base application and transcript; also an inset output well inside a tool block | No border or shadow |
-| Surface / `--th-surface`, `--th-shadow-surface` | Persistent elevated chrome: sidebar, top bar, activity shelf | One luminance step above canvas, `--th-shadow-surface` |
+| Surface / `--th-surface`, `--th-shadow-surface` | Persistent elevated chrome: sidebar and top bar | One luminance step above canvas, `--th-shadow-surface` |
 | Tool card / `--th-tool-record-surface`, `--th-tool-record-border` | Every tool record, collapsed and expanded | One tinted fill and neutral 1px hairline enclosing header and optional body at `--th-radius`; an inset Canvas output well stays inside the same card |
 | Composer / `--th-surface-composer`, `--th-shadow-surface`, `--th-highlight` | The composer capsule only | Separates from the canvas by its one-step fill, the surface shadow, and the top-edge highlight; the light fill is white, so the shadow, highlight, and a single `--th-border-surface` hairline carry the separation |
-| Raised / `--th-surface-raised`, `--th-shadow-raised`, `--th-highlight` | Cards, file panels, and floating controls that sit above the canvas | Solid fill with the raised shadow and top-edge highlight |
+| Raised / `--th-surface-raised`, `--th-shadow-raised`, `--th-highlight` | Cards, file panels, the Run sidebar, and floating controls that sit above the canvas | Solid fill with the raised shadow and top-edge highlight |
 | Floating overlay / `--th-surface-overlay` or effective `--th-glass` + `--th-glass-filter`, `--th-border-overlay`, `--th-shadow-overlay`, `--th-highlight` | Popovers, palettes, menus, and modal panels above other content | Prefer the opaque fill where backdrop content could compete with text; glass is permitted only with a measured effective blur that prevents behind-text interference. Solid fallback is mandatory. Radius is `--th-radius-lg` for menus and palettes and `--th-radius-xl` for modal panels |
 | User / `--th-surface-user`, `--th-shadow-raised` | The user chat bubble only: an authorship surface one visible step above Raised | The dedicated user fill plus the raised shadow at `--th-radius-lg` corners; borderless (styleContracts pins border-style none), so the bubble separates at a glance without accent decoration |
 | Overlay / `--th-surface-overlay`, `--th-shadow-overlay`, `--th-highlight`, `--th-backdrop` | Modal dialogs and blocking drawers that must separate from every pane | Opaque panel with overlay shadow, top-edge highlight, and theme-scoped scrim |
@@ -450,37 +449,27 @@ Choose a tested foreground/background token pair instead.
   Resync, split, disconnect, close; in narrow panes the provider badge yields
   and the split buttons hide before controls overflow.
 - Conversation scrollport: fills all space between header and composer.
-- Goal and activity panels share one column allocator. Fixed bands include
-  dynamically mounted queue, recovery/error banners, status and composer.
-  Neither rendered panel allocation is an input to the other. The goal uses
-  its intrinsic content preference; activity retains its saved height or the
-  280px default preference. Reserve 120px for conversation when feasible,
-  allocate goal first while retaining a 48px activity row, and collapse a goal
-  allocation below 48px without losing the user's expansion intent. Activity
-  likewise hides an unreadable panel while retaining its resize grip and saved
-  preference, restoring the panel automatically when space returns. The grip
-  owns the activity panel gap for the entire open intent, including hidden
-  panels. Registration and preference changes recompute the complete shelf
-  set; saved/requested sizes remain independent of viewport allocations.
-- Activity shelf anatomy: there is no combined summary row and no separate
-  fold control; the tabs themselves are the selector and the toggle. When
-  any activity exists, three equal primary tabs in user order
-  (Todo / Subagents / DAG) sit in a `tablist` with compact per-domain counts;
-  empty tabs keep their position and show a proper empty state. Activating
-  the already-active tab while the shelf is open closes it; activating
-  another tab while open switches to it. Enter and Space toggle the focused
-  tab, while Arrow/Home/End move selection and focus across tabs. Initial
-  selection is the first available content in user order; after an explicit
-  choice, new activity never steals the selection. All three tabpanels stay
-  mounted (hidden tabs carry `hidden`), so per-view scroll state and DOM
-  identity survive switching, and hidden panels run no motion. Open intent,
-  tab selection, DAG view mode and the user's panel height are four separate
-  states: opening, closing, resizing and switching tabs never reset each
-  other. Real tab semantics: roving tabindex,
-  `aria-selected`/`aria-controls`/`tabpanel` wiring.
-- Activity DAG view: graph is the default; the List mode remains available
-  inside the DAG tab and the choice survives tab switches and open/close
-  toggles. Nodes
+- Goal panel allocation treats dynamically mounted queue, recovery/error
+  banners, status and composer as fixed bands. Reserve 120px for conversation
+  when feasible, use the goal's intrinsic content preference, and collapse an
+  allocation below 48px without losing the user's expansion intent. The
+  observer survives that temporary panel unmount and rebinds the replacement
+  panel when space returns.
+- Run sidebar anatomy: the header activity icon toggles one right-side
+  supporting pane. It opens by default in roomy panes and stays opt-in below
+  the narrow-pane threshold. The pane is resizable from 240px to 560px with a
+  keyboard-operable vertical separator, resets to 320px on double click, and
+  becomes full-width at a 494px container width. Escape and the close button
+  dismiss it. A compact summary row exposes exact To-dos, Agents and DAG
+  counts when each authority is available. "This chat" and "Subagents" are
+  independent native disclosure sections, open by default and preserving
+  their own content while collapsed. The DAG dock is pinned to the bottom of
+  the sidebar, owns at most 40% of its height, shows a compact live graph
+  preview, and expands into an accessible modal for the complete run catalog.
+  The sidebar body owns vertical scroll; the DAG preview owns its internal
+  overflow; neither changes transcript scroll position.
+- Activity DAG view: graph is the default; List remains available inside the
+  expanded DAG dialog and the choice survives dialog close/reopen. Nodes
   reuse the parsed waves/layering. Desktop/tablet Graph text follows the user's
   font-size setting and stays at least 11px at every supported size; its boxes
   and row pitch follow that text. The List view also follows the user's font
@@ -512,12 +501,12 @@ Choose a tested foreground/background token pair instead.
   return. The graph reel owns horizontal scrolling only and never scrolls
   vertically. At phone width,
   compact node-card height and row/column gaps keep the one left-to-right
-  flow far more visible than before; a phone graph taller than the panel
-  may scroll vertically inside its tabpanel, retaining its own scroll state,
-  with every card and word reachable and never cut by a non-scrolling clip.
+  flow far more visible than before; a phone graph taller than the dock or
+  dialog scrolls inside that owning surface, with every card and word
+  reachable and never cut by a non-scrolling clip.
   At desktop/tablet widths, a dense graph
-  taller than the shelf may scroll vertically inside its tabpanel, which
-  retains its own scroll state; every card remains reachable and no
+  taller than the Run sidebar may scroll vertically inside its preview or
+  dialog; every card remains reachable and no
   non-scrolling ancestor clips it. At least three WHOLE mixed-stage nodes are visible on
   first paint at 390px; phone Graph node titles and state words stay fixed at
   11px and are NEVER clipped or ellipsized. Compact sizing reduces padding and
@@ -631,11 +620,11 @@ implicitly because an ancestor does.
 | Region | Shell pattern | Scroll owner |
 | --- | --- | --- |
 | App shell | fixed-sidenav shell | the sidebar owns its own vertical scroll; the pane work area beside it is a shrinkable track and never inherits horizontal overflow |
-| Chat pane | scroll-body shell | the transcript is the sole vertical scroller; header, status row, and composer are fixed bands; banners, queue, and shelves scroll in the content shell between header and composer only when fixed bands exceed the column |
+| Chat pane | scroll-body shell | the transcript is the sole conversation scroller; header, status row, and composer are fixed bands; banners, queue, and goal content scroll in the content shell between header and composer only when fixed bands exceed the column |
 | Reading column | content limiter | a `min(760px, 100%)` constraint on message content, never a scroller itself |
 | Split panes | independent panes | each pane owns its transcript scroll independently; no cross-pane scroll sharing |
-| Activity shelf | supporting pane | each tabpanel keeps its own scroll state and stays mounted; hidden panels scroll nothing; a desktop/tablet dense DAG taller than the shelf may scroll vertically in its tabpanel so every card is reachable, never clipped by a non-scrolling ancestor |
-| DAG graph | graph reel | the graph reel owns horizontal scroll only over one left-to-right flow and never scrolls vertically; at phone width the compact flow shows far more than before, at least three whole mixed-stage nodes on first paint at 390, and a taller graph scrolls vertically in its tabpanel with every card and word reachable, never cut by a non-scrolling clip; the vertical page scroll never moves the graph |
+| Run sidebar | supporting pane | `.th-run-body` owns section scrolling; the bottom DAG dock has its own bounded preview scrollport; the full-width mobile state replaces rather than compresses the chat reading column |
+| DAG graph | graph reel | the graph reel owns horizontal scroll only over one left-to-right flow and never scrolls vertically; at phone width the compact flow shows far more than before, at least three whole mixed-stage nodes on first paint at 390, and a taller graph scrolls inside the Run preview or expanded dialog with every card and word reachable; transcript scroll never moves the graph |
 | Palettes, menus, modals, docks | imposter | overlay surfaces render above the region that summoned them, trap their own internal scroll, and never propagate wheel events into the transcript beneath |
 
 Layout: Project roles and shared-chat access - project navigation beside one focused conversation -> fixed-sidenav-shell (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/fixed-sidenav-shell.md); scroll owner: `.th-sidebar-body` and each pane's `.th-chat-scrollport` (the existing `.th-chat-main-content` deficit fallback remains); anti-patterns: no document overflow, no duplicate role panel, no hidden scroll owner.

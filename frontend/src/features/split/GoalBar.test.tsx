@@ -338,24 +338,6 @@ describe("GoalBar", () => {
       expect(panelOf().style.maxHeight).toBe("48px");
     });
 
-    it("never counts a peer panel allocation as a fixed band", () => {
-      const column = mountInColumn();
-      renderBar({ objective: "hold the line", status: "active" });
-      openGoal();
-      const activityPanel = document.createElement("div");
-      activityPanel.className = "th-activity-panel";
-      column.appendChild(activityPanel);
-      mockRect(activityPanel, 100);
-      const observer = GoalColumnObserver.instances.at(-1);
-      // Peer panels remain allocation outputs regardless of their mount position.
-      observer?.fire(800);
-      expect(panelOf().style.maxHeight).toBe(`${GOAL_CAP}px`);
-      // 500 − 324 = 176: peer rendered height is not an input.
-      mockRect(column, 500);
-      observer?.fire(500);
-      expect(panelOf().style.maxHeight).toBe("176px");
-    });
-
     it("resets the clamp state on close", () => {
       const column = mountInColumn();
       renderBar({ objective: "hold the line", status: "active" });

@@ -1,47 +1,44 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  mountActivityShelf,
-  renderShelf,
-  unmountActivityShelf,
-  type ActivityShelfHarness,
-} from "./ActivityShelf.support";
+  mountRunSidebar,
+  renderSidebar,
+  unmountRunSidebar,
+  type RunSidebarHarness,
+} from "./RunSidebar.support";
 import { applyActivityEvent, applyActivityHistorySnapshot, emptyActivityState } from "./activityState";
 import { requireElement } from "./chatPaneTestHarness";
 
-/** The scalar-less DAG tab fallback judges RUN-MEMBERSHIP completeness, never
+/** The scalar-less DAG chip fallback judges RUN-MEMBERSHIP completeness, never
  * graph/node completeness: a run whose nodes were truncated still carries its
  * identity and status, so it counts. Only a genuinely incomplete run list
  * (observed engine contract: the snapshot's run-membership truncation signal)
  * suppresses the slot. Every case flows through the real wire parser and
- * reconciliation reducers into the mounted shelf — no hand-built state. */
-describe("ActivityShelf DAG tab run-membership fallback", () => {
-  let harness: ActivityShelfHarness;
+ * reconciliation reducers into the mounted sidebar — no hand-built state. */
+describe("RunSidebar DAG chip run-membership fallback", () => {
+  let harness: RunSidebarHarness;
 
   beforeEach(() => {
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
   });
 
   afterEach(async () => {
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
   });
 
-  function dagTab(): HTMLButtonElement {
-    return requireElement(
-      harness.container.querySelector<HTMLButtonElement>('[data-activity-tab="dag"]'),
-      "DAG tab",
-    );
+  function dagChip(): HTMLElement | null {
+    return harness.container.querySelector<HTMLElement>('[data-run-chip="dag"]');
   }
 
   function count(): string | null {
-    return dagTab().querySelector(".th-activity-tab-count")?.textContent ?? null;
+    return dagChip()?.querySelector(".th-run-chip-count")?.textContent ?? null;
   }
 
-  /** The tab renders exactly its label plus the exact pair, or the label
+  /** The chip renders exactly its label plus the exact pair, or the label
    * alone — no approximate marker may ever appear. */
   function exactDagSurface(expected: string | null): void {
-    expect([...dagTab().querySelectorAll("span")].map(span => span.textContent))
-      .toEqual(expected === null ? ["activity.dag"] : ["activity.dag", expected]);
-    expect(dagTab().getAttribute("title")).toBeNull();
+    expect(dagChip() === null ? null : [...dagChip()!.querySelectorAll("span")].map(span => span.textContent))
+      .toEqual(expected === null ? null : ["run.chipDag", expected]);
+    expect(dagChip()?.getAttribute("title") ?? null).toBeNull();
   }
 
   const nodeA = { id: "a", prompt: "first step", depends_on: [], state: "running" };
@@ -76,7 +73,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
     expect(state.dags.get("run-live")?.truncated).toBe(true);
     expect(state.dags.size).toBe(2);
 
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBe("1/2");
     exactDagSurface("1/2");
   });
@@ -91,7 +88,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
     });
     expect(state.dags.size).toBe(1);
 
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBeNull();
     exactDagSurface(null);
   });
@@ -104,7 +101,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
         wireRun("run-done-b", "completed", { nodes: [], counts: { total: 0, running: 0, completed: 0 } }),
       ],
     });
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBe("0/2");
     exactDagSurface("0/2");
   });
@@ -114,7 +111,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
       truncated_runs: true,
       runs: [wireRun("run-live", "running")],
     });
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBeNull();
 
     state = applyActivityEvent(state, "omo.dag.updated", {
@@ -124,7 +121,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
         wireRun("run-done", "completed", { nodes: [], counts: { total: 0, running: 0, completed: 0 } }),
       ],
     });
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBe("1/2");
     exactDagSurface("1/2");
   });
@@ -139,7 +136,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
       truncated_runs: true,
       runs: [wireRun("run-live", "running", { updated_at: "2026-09-09T10:02:00Z" })],
     });
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBeNull();
     exactDagSurface(null);
 
@@ -152,7 +149,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
     });
     expect(state.dags.get("run-live")?.status).toBe("running");
     expect(state.dags.get("run-live")?.updatedAt).toBe("2026-09-09T10:02:00Z");
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBeNull();
     exactDagSurface(null);
   });
@@ -165,7 +162,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
       truncated_runs: true,
       runs: [wireRun("run-live", "running", { updated_at: "2026-09-09T10:02:00Z" })],
     });
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBeNull();
 
     // The complete snapshot's row is NEWER (10:03), so the delivery is
@@ -175,7 +172,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
       runs: [wireRun("run-live", "completed", { updated_at: "2026-09-09T10:03:00Z", nodes: [], counts: { total: 0, running: 0, completed: 0 } })],
     });
     expect(state.dags.get("run-live")?.status).toBe("completed");
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBe("0/1");
     exactDagSurface("0/1");
   });
@@ -188,7 +185,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
       truncated_runs: false,
       runs: [wireRun("run-live", "running", { updated_at: "2026-09-09T10:02:00Z" })],
     });
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBe("1/1");
 
     // Completeness only moves with accepted membership authority: a stale
@@ -197,7 +194,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
       truncated_runs: true,
       runs: [wireRun("run-live", "running", { updated_at: "2026-09-09T10:01:00Z" })],
     });
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBe("1/1");
     exactDagSurface("1/1");
   });
@@ -213,7 +210,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
         wireRun("run-done", "completed", { updated_at: "2026-09-09T10:02:00Z", nodes: [], counts: { total: 0, running: 0, completed: 0 } }),
       ],
     });
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBe("1/2");
 
     // Truncation is a property of THIS delivery, not of row freshness: the
@@ -224,7 +221,7 @@ describe("ActivityShelf DAG tab run-membership fallback", () => {
       truncated_runs: true,
       runs: [wireRun("run-live", "running", { updated_at: "2026-09-09T10:02:00Z" })],
     });
-    renderShelf(harness, state);
+    renderSidebar(harness, state);
     expect(count()).toBeNull();
     exactDagSurface(null);
   });

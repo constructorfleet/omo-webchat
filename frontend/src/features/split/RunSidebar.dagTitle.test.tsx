@@ -3,12 +3,11 @@ import {
   activityState,
   click,
   makeDag,
-  mountActivityShelf,
-  openShelf,
-  renderShelf,
-  unmountActivityShelf,
-  type ActivityShelfHarness,
-} from "./ActivityShelf.support";
+  mountRunSidebar,
+  renderSidebar,
+  unmountRunSidebar,
+  type RunSidebarHarness,
+} from "./RunSidebar.support";
 import { requireElement } from "./chatPaneTestHarness";
 import type { ActivityDagNode } from "./activityTypes";
 import { splitNodeLabel } from "./activityShelfDag";
@@ -81,20 +80,20 @@ function freezeRun(overrides: { nodes?: ActivityDagNode[]; status?: "running" | 
  *  label can push a card toward the ceiling. */
 const CARD_WIDTH_CAP = 240;
 
-describe("ActivityShelf DAG title freeze", () => {
-  let harness: ActivityShelfHarness;
+describe("RunSidebar DAG title freeze", () => {
+  let harness: RunSidebarHarness;
 
   beforeEach(() => {
-    harness = mountActivityShelf();
+    harness = mountRunSidebar();
   });
 
   afterEach(async () => {
-    await unmountActivityShelf(harness);
+    await unmountRunSidebar(harness);
   });
 
   it("renders every graph node title as the node id, never the prompt", () => {
-    renderShelf(harness, activityState({ dags: [freezeRun()] }));
-    openShelf(harness.container);
+    renderSidebar(harness, activityState({ dags: [freezeRun()] }));
+
     const graph = requireElement(harness.container.querySelector(".th-activity-graph"), "graph view");
     expect(graph.querySelectorAll(".th-activity-gnode")).toHaveLength(16);
 
@@ -111,8 +110,8 @@ describe("ActivityShelf DAG title freeze", () => {
   });
 
   it("keeps every prompt substring out of visible graph and list titles", () => {
-    renderShelf(harness, activityState({ dags: [freezeRun()] }));
-    openShelf(harness.container);
+    renderSidebar(harness, activityState({ dags: [freezeRun()] }));
+
     const graph = requireElement(harness.container.querySelector(".th-activity-graph"), "graph view");
     const visibleTitles = [...graph.querySelectorAll(".th-activity-glabel")]
       .map((line) => line.textContent ?? "")
@@ -161,7 +160,7 @@ describe("ActivityShelf DAG title freeze", () => {
   });
 
   it("caps a 600-character label at two lines with an ellipsis and clamps the card width", () => {
-    renderShelf(harness, activityState({
+    renderSidebar(harness, activityState({
       dags: [freezeRun({
         nodes: [{
           id: "wide-label-node",
@@ -172,7 +171,7 @@ describe("ActivityShelf DAG title freeze", () => {
         }],
       })],
     }));
-    openShelf(harness.container);
+
     const card = requireElement(
       harness.container.querySelector<SVGRectElement>(".th-activity-gnode-card"),
       "node card",
@@ -193,8 +192,8 @@ describe("ActivityShelf DAG title freeze", () => {
   });
 
   it("keeps card width and positions identical across a pending to running flip", () => {
-    renderShelf(harness, activityState({ dags: [freezeRun()] }));
-    openShelf(harness.container);
+    renderSidebar(harness, activityState({ dags: [freezeRun()] }));
+
     const snapshot = () => {
       const graph = requireElement(harness.container.querySelector(".th-activity-graph"), "graph view");
       return [...graph.querySelectorAll<SVGGElement>(".th-activity-gnode")].map((node) => ({
@@ -208,7 +207,7 @@ describe("ActivityShelf DAG title freeze", () => {
 
     const flipped = fixtureNodes().map((node) =>
       node.id === "wsbridge-v4" ? { ...node, state: "running" as const } : node);
-    renderShelf(harness, activityState({ dags: [freezeRun({ nodes: flipped })] }));
+    renderSidebar(harness, activityState({ dags: [freezeRun({ nodes: flipped })] }));
     const after = snapshot();
 
     expect(after).toEqual(before);

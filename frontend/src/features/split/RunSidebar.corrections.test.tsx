@@ -1,17 +1,15 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { activityState, click, makeDag, mountActivityShelf, renderShelf, unmountActivityShelf, type ActivityShelfHarness } from "./ActivityShelf.support";
+import { activityState, click, makeDag, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness } from "./RunSidebar.support";
 import { requireElement } from "./chatPaneTestHarness";
 
-let harness: ActivityShelfHarness;
-beforeEach(() => { harness = mountActivityShelf(); });
-afterEach(async () => { await unmountActivityShelf(harness); });
+let harness: RunSidebarHarness;
+beforeEach(() => { harness = mountRunSidebar(); });
+afterEach(async () => { await unmountRunSidebar(harness); });
 const node = () => requireElement(harness.container.querySelector<SVGGElement>('[data-node="c"]'), "node c");
 const button = (selector: string) => requireElement(harness.container.querySelector(selector), selector);
 function showGraph() {
-  renderShelf(harness, activityState({ dags: [makeDag()] }));
-  expect(harness.container.querySelectorAll('[data-activity-tab]')).toHaveLength(3);
-  click(button('[data-activity-tab="dag"]'));
+  renderSidebar(harness, activityState({ dags: [makeDag()] }));
 }
 function event(type: string, animationName: string) {
   act(() => {
@@ -21,13 +19,6 @@ function event(type: string, animationName: string) {
   });
 }
 describe("activity rendering corrections", () => {
-  it("keeps the permanent peer controls before opening", () => {
-    renderShelf(harness, activityState({ dags: [makeDag()] }));
-    expect(harness.container.querySelectorAll('[role="tab"]')).toHaveLength(3);
-    // The summary band is gone; the tab strip is the only collapsed chrome.
-    expect(harness.container.querySelector('.th-activity-bar-row')).toBeNull();
-    expect(harness.container.querySelector('.th-activity-tabs')).not.toBeNull();
-  });
   it("uses a separate single-rectangle clip for each title row", () => {
     showGraph();
     const labels = [...node().querySelectorAll('.th-activity-glabel')];
@@ -41,8 +32,8 @@ describe("activity rendering corrections", () => {
     showGraph();
     event('animationstart', 'th-dag-node-enter');
     const todo = [{ name: 'Retained', tasks: [{ content: 'Retained row', status: 'pending' as const }] }];
-    renderShelf(harness, activityState({ todo }));
-    renderShelf(harness, activityState({ todo, dags: [makeDag()] }));
+    renderSidebar(harness, activityState({ todo }));
+    renderSidebar(harness, activityState({ todo, dags: [makeDag()] }));
     expect(node().classList.contains('th-activity-gnode--enter')).toBe(false);
   });
   it.each(['animationcancel', 'animationend'])("consumes entry on %s", type => {
@@ -51,16 +42,14 @@ describe("activity rendering corrections", () => {
     event(type, 'th-dag-node-enter');
     expect(node().classList.contains('th-activity-gnode--enter')).toBe(false);
   });
-  it.each(['tab', 'close', 'list'])("consumes interrupted terminal motion across %s", kind => {
+  it.each(['list'])("consumes interrupted terminal motion across %s", kind => {
     showGraph();
     event('animationstart', 'th-dag-node-enter');
     event('animationend', 'th-dag-node-enter');
     const run = makeDag();
-    renderShelf(harness, activityState({ dags: [{ ...run, nodes: run.nodes.map(n => n.id === 'c' ? { ...n, state: 'completed' } : n) }] }));
+    renderSidebar(harness, activityState({ dags: [{ ...run, nodes: run.nodes.map(n => n.id === 'c' ? { ...n, state: 'completed' } : n) }] }));
     expect(node().classList.contains('th-activity-gnode--settle')).toBe(true);
     event('animationstart', 'th-dag-node-settle');
-    if (kind === 'tab') { click(button('[data-activity-tab="todo"]')); click(button('[data-activity-tab="dag"]')); }
-    if (kind === 'close') { click(button('[role="tab"][aria-selected="true"]')); click(button('[role="tab"][aria-selected="true"]')); }
     if (kind === 'list') { click(button('[data-view="list"]')); click(button('[data-view="graph"]')); }
     expect(node().classList.contains('th-activity-gnode--settle')).toBe(false);
   });

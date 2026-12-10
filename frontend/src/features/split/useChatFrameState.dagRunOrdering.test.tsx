@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nContext } from "../../i18n";
 import { parseChatServerFrame, type ChatServerFrame } from "../../lib/chatWs";
 import { ACTIVITY_HYDRATION_SIDE_LIMIT } from "./activityState";
-import { ActivityShelf } from "./ActivityShelf";
 import { i18n, requireElement } from "./chatPaneTestHarness";
+import { RunSidebar } from "./RunSidebar";
 import { useChatFrameState } from "./useChatFrameState";
 
 interface ProbeState {
@@ -23,7 +23,7 @@ interface ProbeState {
 let captured: ProbeState | null = null;
 
 /** The real product boundary: the frame-state hook rendering the actual
- * shelf through the same dagSource binding ChatPane always supplies. */
+ * Run sidebar through the same source binding ChatPane supplies. */
 function Probe() {
   const state = useChatFrameState();
   captured = {
@@ -34,7 +34,13 @@ function Probe() {
   };
   return (
     <I18nContext.Provider value={i18n}>
-      <ActivityShelf activities={state.activities} dagSource={{ wsId: "workspace-1", chatId: "chat-1", connected: true }} />
+      <RunSidebar
+        activities={state.activities}
+        dagSource={{ wsId: "workspace-1", chatId: "chat-1", connected: true }}
+        width={320}
+        onWidthChange={() => undefined}
+        onClose={() => undefined}
+      />
     </I18nContext.Provider>
   );
 }
@@ -91,10 +97,10 @@ function evictBufferedDagSnapshot(): void {
   for (let i = 0; i < ACTIVITY_HYDRATION_SIDE_LIMIT; i += 1) deliver(dagActivityFrame(i));
 }
 
-function dagTab(): HTMLButtonElement {
+function dagTab(): HTMLElement {
   return requireElement(
-    container.querySelector<HTMLButtonElement>('[data-activity-tab="dag"]'),
-    "DAG tab",
+    container.querySelector<HTMLElement>('[data-run-chip="dag"]'),
+    "DAG summary chip",
   );
 }
 
@@ -102,7 +108,7 @@ function dagTab(): HTMLButtonElement {
  * no approximate marker, "?" or "+" may appear instead. */
 function expectDagTabPair(expected: string): void {
   expect([...dagTab().querySelectorAll("span")].map(span => span.textContent))
-    .toEqual(["activity.dag", expected]);
+    .toEqual(["run.chipDag", expected]);
 }
 
 /** An older hydration response resolving after these deliveries must never
@@ -122,6 +128,7 @@ const STALE_DAG_DIGEST = {
 describe("useChatFrameState DAG run scalar ordering", () => {
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => undefined));
     captured = null;
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -145,7 +152,7 @@ describe("useChatFrameState DAG run scalar ordering", () => {
   }
 
   function expectNoPair() {
-    expect([...dagTab().querySelectorAll("span")].map(span => span.textContent)).toEqual(["activity.dag"]);
+    expect(container.querySelector('[data-run-chip="dag"]')).toBeNull();
   }
 
   const exact = () => dagSnapshotFrame({
@@ -232,8 +239,7 @@ describe("useChatFrameState DAG run scalar ordering", () => {
 
         snapshot([run("r", "06")]);
         // Soft assertions also execute the recovery control on the red run.
-        expect.soft([...dagTab().querySelectorAll("span")].map(span => span.textContent))
-          .toEqual(["activity.dag"]);
+        expect.soft(container.querySelector('[data-run-chip="dag"]')).toBeNull();
         expect.soft(captured!.activities.dagMembership?.unresolved).toBe(true);
         expect(captured!.activities.dagFreshness?.get(id)).toBe(Date.parse("2026-09-09T10:10:00Z"));
 

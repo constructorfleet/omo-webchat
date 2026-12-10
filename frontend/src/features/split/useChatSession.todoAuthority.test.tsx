@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseChatServerFrame, type ChatConnector, type ChatServerFrame } from "../../lib/chatWs";
 import type { TodoPhase } from "./activityTypes";
-import { ActivityShelf } from "./ActivityShelf";
+import { RunSidebar } from "./RunSidebar";
 import { messageText } from "./chatEntries";
 import { useChatSession } from "./useChatSession";
 
@@ -47,7 +47,7 @@ describe("canonical todo hook authority", () => {
       handlers.onOpen?.();
       return { send: () => true, close: () => undefined };
     };
-    function Probe() { current = useChatSession(session, connect); return <ActivityShelf activities={current.activities} />; }
+    function Probe() { current = useChatSession(session, connect); return <RunSidebar activities={current.activities} width={320} onWidthChange={() => undefined} onClose={() => undefined} />; }
     act(() => root.render(<Probe />));
   });
 
@@ -80,7 +80,6 @@ describe("canonical todo hook authority", () => {
 
   it("renders canonical replacement, unavailable retention, reopen and clear on the permanent todo tab", () => {
     act(() => { deliver(ready()); deliver(projection(A)); });
-    act(() => container.querySelector<HTMLButtonElement>('[data-activity-tab="todo"]')!.click());
     expect(container.querySelector(".th-activity-todo-task--completed .th-activity-todo-text")?.textContent).toBe("old completed");
     act(() => deliver(projection(B, 2)));
     expect(container.querySelector(".th-activity-todo-task--in_progress .th-activity-todo-text")?.textContent).toBe("new work");
@@ -89,11 +88,11 @@ describe("canonical todo hook authority", () => {
     expect(container.querySelector(".th-activity-todo-text")?.textContent).toBe("new work");
     act(() => deliver(projection([], 4)));
     expect(container.querySelectorAll(".th-activity-todo-task")).toHaveLength(0);
-    expect(container.querySelector('[data-activity-tab="todo"]')).not.toBeNull();
+    expect(container.querySelector('[data-run-section="todo"]')).not.toBeNull();
     act(() => deliver(projection(B, 5)));
     expect(container.querySelector(".th-activity-todo-text")?.textContent).toBe("new work");
     act(() => deliver(projection(null, 6)));
-    expect(container.querySelector(".th-activity-shelf")).toBeNull();
+    expect(container.querySelector(".th-run")).toBeNull();
   });
 
   it.each(["custom", "legacy-tool"] as const)("commits canonical %s pushes without tool or entries frames", kind => {

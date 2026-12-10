@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { I18nContext } from "../../i18n";
 import type { ActivityDagRun, ActivityState, ActivityTask, TodoPhase } from "./activityTypes";
 import { i18n, requireElement } from "./chatPaneTestHarness";
-import { ActivityShelf } from "./ActivityShelf";
+import { RunSidebar, type RunSidebarProps } from "./RunSidebar";
 
 const now = Date.now();
 export const iso = (msAgo: number): string => new Date(now - msAgo).toISOString();
@@ -77,39 +77,30 @@ export function click(element: Element): void {
   });
 }
 
-/** Open the shelf through its permanent tab strip: there is no separate
- *  fold control, so a click on the currently selected tab while closed
- *  opens the panel. Inspects current state — an already-open shelf is left
- *  open (a selected-tab click would close it). */
-export function openShelf(container: ParentNode): HTMLButtonElement {
-  if (container.querySelector(".th-activity-shelf")?.getAttribute("data-open") !== "true") {
-    const tab = requireElement(
-      container.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]'),
-      "selected activity tab",
-    );
-    click(tab);
-    return tab;
-  }
-  return requireElement(
-    container.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]'),
-    "selected activity tab",
+/** Open the DAG dialog through the dock's Expand button. */
+export function expandDag(container: ParentNode): HTMLButtonElement {
+  const button = requireElement(
+    container.querySelector<HTMLButtonElement>("[data-run-expand]"),
+    "run expand button",
   );
+  click(button);
+  return button;
 }
 
 /** Mutable React mount — mutation is the fixture purpose. */
-export type ActivityShelfHarness = {
+export type RunSidebarHarness = {
   readonly root: Root;
   readonly container: HTMLDivElement;
 };
 
-export function mountActivityShelf(): ActivityShelfHarness {
+export function mountRunSidebar(): RunSidebarHarness {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.appendChild(container);
   return { root: createRoot(container), container };
 }
 
-export async function unmountActivityShelf(harness: ActivityShelfHarness): Promise<void> {
+export async function unmountRunSidebar(harness: RunSidebarHarness): Promise<void> {
   await act(async () => {
     harness.root.unmount();
   });
@@ -117,11 +108,21 @@ export async function unmountActivityShelf(harness: ActivityShelfHarness): Promi
   vi.unstubAllGlobals();
 }
 
-export function renderShelf(harness: ActivityShelfHarness, activities: ActivityState): void {
+export function renderSidebar(
+  harness: RunSidebarHarness,
+  activities: ActivityState,
+  props: Partial<Pick<RunSidebarProps, "dagSource" | "width" | "onWidthChange" | "onClose">> = {},
+): void {
   act(() => {
     harness.root.render(
       <I18nContext.Provider value={i18n}>
-        <ActivityShelf activities={activities} />
+        <RunSidebar
+          activities={activities}
+          width={props.width ?? 320}
+          onWidthChange={props.onWidthChange ?? (() => undefined)}
+          onClose={props.onClose ?? (() => undefined)}
+          {...(props.dagSource !== undefined ? { dagSource: props.dagSource } : {})}
+        />
       </I18nContext.Provider>,
     );
   });

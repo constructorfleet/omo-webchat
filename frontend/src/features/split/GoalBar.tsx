@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { IconChevron } from "../../components/icons";
 import { useT } from "../../i18n";
 import type { ChatGoal } from "./goalState";
-import { useShelfAvailableSpace } from "./useShelfAvailableSpace";
+import { useGoalPanelAvailableSpace } from "./useGoalPanelAvailableSpace";
 
 export interface GoalBarProps {
   readonly goal: ChatGoal | null;
@@ -21,7 +21,7 @@ function goalPanelMaxPx(): number {
 const GOAL_PANEL_FLOOR_PX = 48;
 
 /**
- * Live-goal bar in the activity-shelf visual language: a collapsible
+ * Live-goal bar in the activity-bar visual language: a collapsible
  * one-line summary (title, status chip, objective) that expands into a
  * panel with the unclamped objective and, when blocked, the reason.
  * Unknown statuses read as active.
@@ -32,7 +32,7 @@ export function GoalBar({ goal }: GoalBarProps) {
   const panelId = useId();
   const [shelfElement, setShelfElement] = useState<HTMLElement | null>(null);
   const [panelElement, setPanelElement] = useState<HTMLDivElement | null>(null);
-  const { availableSpacePx: columnClampPx } = useShelfAvailableSpace(
+  const { availableSpacePx: columnClampPx } = useGoalPanelAvailableSpace(
     open && goal !== null,
     shelfElement,
     panelElement,
