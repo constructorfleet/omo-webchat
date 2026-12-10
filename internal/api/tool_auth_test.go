@@ -1,0 +1,153 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/DevNewbie1826/omo-webchat/internal/accounts"
+	"github.com/DevNewbie1826/omo-webchat/internal/config"
+)
+
+type toolAuthCall struct {
+	op         string
+	userID     string
+	tool       accounts.ToolAuthID
+	credential string
+}
+
+type toolAuthControllerStub struct {
+	calls      chan toolAuthCall
+	configured bool
+	err        error
+}
+
+func (s *toolAuthControllerStub) ToolAuthStatus(
+	_ context.Context,
+	userID string,
+	tool accounts.ToolAuthID,
+) (accounts.ToolAuth, error) {
+	s.calls <- toolAuthCall{op: "status", userID: userID, tool: tool}
+	return accounts.ToolAuth{Tool: tool, Configured: s.configured}, s.err
+}
+
+func (s *toolAuthControllerStub) SetToolAuth(
+	_ context.Context,
+	userID string,
+	tool accounts.ToolAuthID,
+	credential string,
+) error {
+	s.calls <- toolAuthCall{op: "set", userID: userID, tool: tool, credential: credential}
+	s.configured = true
+	return s.err
+}
+
+func (s *toolAuthControllerStub) DeleteToolAuth(
+	_ context.Context,
+	userID string,
+	tool accounts.ToolAuthID,
+) error {
+	s.calls <- toolAuthCall{op: "delete", userID: userID, tool: tool}
+	s.configured = false
+	return s.err
+}
+
+func newToolAuthRouteServer(t *testing.T, cfg *config.Config, stub ToolAuthController) authzFixture {
+	t.Helper()
+	fixture := newAuthzFixture(t)
+	fixture.server = New(t.Context(), cfg, nil, fixture.server.sessions, nil, http.NotFoundHandler(),
+		slog.New(slog.NewTextHandler(io.Discard, nil)), WithIdentity(fixture.identities, nil), WithToolAuth(stub))
+	return fixture
+}
+
+func TestToolAuthRoutesManageOnlyTheSignedInUsersCredential(t *testing.T) {
+	stub := &toolAuthControllerStub{calls: make(chan toolAuthCall, 8)}
+	fixture := newToolAuthRouteServer(t, &config.Config{MultiUser: true}, stub)
+	const userID = "editor"
+	const secret = "github_pat_private_marker_0123456789"
+
+	get := serveAs(fixture.server.Handler(), fixture.tokens[userID],
+		httptest.NewRequest(http.MethodGet, "/api/me/tool-auth/github", nil))
+	if get.Code != http.StatusOK || strings.Contains(get.Body.String(), secret) ||
+		!strings.Contains(get.Body.String(), `"configured":false`) {
+		t.Fatalf("initial GET = %d %s", get.Code, get.Body.String())
+	}
+	if call := <-stub.calls; call != (toolAuthCall{op: "status", userID: userID, tool: accounts.ToolAuthGitHub}) {
+		t.Fatalf("initial status call = %+v", call)
+	}
+
+	put := serveAs(fixture.server.Handler(), fixture.tokens[userID], httptest.NewRequest(
+		http.MethodPut,
+		"/api/me/tool-auth/github",
+		strings.NewReader(`{"credential":"`+secret+`"}`),
+	))
+	if put.Code != http.StatusOK || strings.Contains(put.Body.String(), secret) ||
+		!strings.Contains(put.Body.String(), `"configured":true`) {
+		t.Fatalf("PUT = %d %s", put.Code, put.Body.String())
+	}
+	if call := <-stub.calls; call != (toolAuthCall{
+		op: "set", userID: userID, tool: accounts.ToolAuthGitHub, credential: secret,
+	}) {
+		t.Fatalf("set call = %+v", call)
+	}
+	if call := <-stub.calls; call != (toolAuthCall{op: "status", userID: userID, tool: accounts.ToolAuthGitHub}) {
+		t.Fatalf("configured status call = %+v", call)
+	}
+
+	deleted := serveAs(fixture.server.Handler(), fixture.tokens[userID],
+		httptest.NewRequest(http.MethodDelete, "/api/me/tool-auth/github", nil))
+	if deleted.Code != http.StatusNoContent || deleted.Body.Len() != 0 {
+		t.Fatalf("DELETE = %d %s", deleted.Code, deleted.Body.String())
+	}
+	if call := <-stub.calls; call != (toolAuthCall{op: "delete", userID: userID, tool: accounts.ToolAuthGitHub}) {
+		t.Fatalf("delete call = %+v", call)
+	}
+}
+
+func TestToolAuthRoutesRejectInvalidRequestsAndMapControllerErrors(t *testing.T) {
+	stub := &toolAuthControllerStub{calls: make(chan toolAuthCall, 8)}
+	fixture := newToolAuthRouteServer(t, &config.Config{MultiUser: true}, stub)
+
+	for name, body := range map[string]string{
+		"missing credential": `{}`,
+		"unknown field":      `{"credential":"token","extra":true}`,
+		"trailing value":     `{"credential":"token"} {}`,
+	} {
+		response := serveAs(fixture.server.Handler(), fixture.tokens["editor"], httptest.NewRequest(
+			http.MethodPut, "/api/me/tool-auth/github", strings.NewReader(body),
+		))
+		if response.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d %s, want 400", name, response.Code, response.Body.String())
+		}
+	}
+	if len(stub.calls) != 0 {
+		t.Fatalf("invalid requests reached controller: %d calls", len(stub.calls))
+	}
+
+	for err, want := range map[error]int{
+		accounts.ErrToolAuthUnsupported: http.StatusNotFound,
+		accounts.ErrToolAuthInvalid:     http.StatusBadRequest,
+		accounts.ErrProvisioning:        http.StatusConflict,
+		errors.New("failed"):            http.StatusInternalServerError,
+	} {
+		failing := &toolAuthControllerStub{calls: make(chan toolAuthCall, 2), err: err}
+		server := newToolAuthRouteServer(t, &config.Config{MultiUser: true}, failing)
+		response := serveAs(server.server.Handler(), server.tokens["editor"],
+			httptest.NewRequest(http.MethodGet, "/api/me/tool-auth/github", nil))
+		if response.Code != want {
+			t.Errorf("%v = %d %s, want %d", err, response.Code, response.Body.String(), want)
+		}
+	}
+
+	single := newToolAuthRouteServer(t, &config.Config{}, stub)
+	response := serveAs(single.server.Handler(), single.tokens["editor"],
+		httptest.NewRequest(http.MethodGet, "/api/me/tool-auth/github", nil))
+	if response.Code != http.StatusConflict {
+		t.Fatalf("single-user GET = %d, want 409", response.Code)
+	}
+}
