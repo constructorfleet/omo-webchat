@@ -51,7 +51,7 @@ describe("ChatPane command palette identity", () => {
 		);
 		expect(inputs).toHaveLength(2);
 		act(() => {
-			for (const input of inputs) setTextareaValue(input, "$skill");
+			for (const input of inputs) setTextareaValue(input, "/skill");
 		});
 
 		const listboxes = Array.from(
