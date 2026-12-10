@@ -83,7 +83,7 @@ func (store *FlowStore) Get(userID string, tool ToolID, id FlowID) (Flow, error)
 	if !store.now().Before(entry.expires) {
 		_ = entry.flow.Cancel(context.Background())
 		delete(store.entries, id)
-		delete(store.active, activeFlowKey(entry.userID, entry.tool))
+		store.releaseActiveLocked(entry)
 		return nil, ErrFlowExpired
 	}
 	store.expireLocked()
@@ -98,7 +98,7 @@ func (store *FlowStore) Remove(userID string, tool ToolID, id FlowID) {
 		return
 	}
 	delete(store.entries, id)
-	delete(store.active, activeFlowKey(userID, tool))
+	store.releaseActiveLocked(entry)
 }
 
 func (store *FlowStore) expireLocked() {
@@ -107,7 +107,7 @@ func (store *FlowStore) expireLocked() {
 		if !now.Before(entry.expires) {
 			_ = entry.flow.Cancel(context.Background())
 			delete(store.entries, id)
-			delete(store.active, activeFlowKey(entry.userID, entry.tool))
+			store.releaseActiveLocked(entry)
 		}
 	}
 }
@@ -116,7 +116,7 @@ func (store *FlowStore) releaseDoneLocked() {
 	for _, entry := range store.entries {
 		select {
 		case <-entry.flow.Done():
-			delete(store.active, activeFlowKey(entry.userID, entry.tool))
+			store.releaseActiveLocked(entry)
 		default:
 		}
 	}
@@ -127,7 +127,14 @@ func (store *FlowStore) markDone(id FlowID) {
 	defer store.mu.Unlock()
 	entry, ok := store.entries[id]
 	if ok {
-		delete(store.active, activeFlowKey(entry.userID, entry.tool))
+		store.releaseActiveLocked(entry)
+	}
+}
+
+func (store *FlowStore) releaseActiveLocked(entry flowEntry) {
+	key := activeFlowKey(entry.userID, entry.tool)
+	if store.active[key] == entry.id {
+		delete(store.active, key)
 	}
 }
 
