@@ -156,7 +156,7 @@ func TestRouteTableEveryRouteHasPolicy(t *testing.T) {
 			if rt.policy.minRole == identity.RoleNone {
 				t.Errorf("route %s has a role policy without a minimum role", key)
 			}
-		case policyPublic, policyAuthenticated, policyAdmin, policyProjectFilesRead, policyPicker, policyFollowerTouchNoop, policyEditorOwnChatOrOwner:
+		case policyPublic, policyAuthenticated, policyAdmin, policyProjectFilesRead, policyChatFilesRead, policyChatFilesWrite, policyPicker, policyFollowerTouchNoop, policyEditorOwnChatOrOwner:
 		}
 	}
 	if len(seen) == 0 {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkAuth } from "../auth/auth";
-import { createTerminal, downloadUrl, fsCreateFolder, fsList, fsRead } from "./terminal";
+import { createTerminal, downloadUrl, fsCreateFolder, fsDiff, fsList, fsRead } from "./terminal";
 
 describe("createTerminal", () => {
   afterEach(() => {
@@ -94,6 +94,30 @@ describe("project filesystem route selection", () => {
     expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
       "/api/auth/check",
       "/api/fs/read?path=%2Fwork%2Fnote.txt",
+    ]);
+  });
+});
+
+describe("chat worktree filesystem route selection", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("identifies the selected agent and sends only a relative path", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => new Response(
+      JSON.stringify({ path: ".", parent: null, entries: [] }),
+      { status: 200 },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    const scope = { wsId: "workspace-1", chatId: "chat-7", agentId: "st_42" };
+
+    await fsList(".", scope.wsId, scope);
+    await fsDiff(scope);
+
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
+      "/api/workspaces/workspace-1/chats/chat-7/files/list?path=.&agentId=st_42",
+      "/api/workspaces/workspace-1/chats/chat-7/files/diff?agentId=st_42",
     ]);
   });
 });

@@ -6,8 +6,7 @@ import (
 )
 
 func (s *Server) handleProjectSearch(w http.ResponseWriter, r *http.Request) {
-	project := projectFrom(r.Context()).workspace
-	target, err := openScopedFS(project.Path, r.URL.Query().Get("path"))
+	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
@@ -20,5 +19,5 @@ func (s *Server) handleProjectSearch(w http.ResponseWriter, r *http.Request) {
 	} else {
 		results = searchFilesInFS(target.root.FS(), target.relative, query)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"path": target.displayPath(), "results": results})
+	writeJSON(w, http.StatusOK, map[string]any{"path": scopedDisplayPath(r, target), "results": results})
 }

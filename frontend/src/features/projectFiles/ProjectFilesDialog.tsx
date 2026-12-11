@@ -184,7 +184,7 @@ export function ProjectFilesDialog({ workspace, readOnly, onClose, notify }: Pro
     savingRef.current = true;
     setSaving(true);
     try {
-      await fsWrite(path, content, wsId);
+      await fsWrite(path, content, { wsId });
       if (!mountedRef.current) return;
       setFile((latest) => (latest?.path === path && latest.view.state === "text"
         ? { ...latest, size: new TextEncoder().encode(content).length, view: { ...latest.view, original: content } }

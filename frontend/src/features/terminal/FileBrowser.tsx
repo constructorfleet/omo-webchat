@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { useT } from "../../i18n";
-import { fsList, uploadFiles } from "./terminal";
+import { fsList, uploadFiles, type FileScope, type FsList } from "./terminal";
 import { joinPath } from "../../lib/path";
-import type { FsList } from "./terminal";
-import { FileEditor } from "./FileEditor";
-import type { FileEditorCloseRequest } from "./FileEditor";
+import { FileEditor, type FileEditorCloseRequest } from "./FileEditor";
+import { FileBrowserHeader } from "./FileBrowserHeader";
 import { FileTree } from "./FileTree";
-import { IconAlert, IconUpload, IconX } from "../../components/icons";
+import { FileDiff } from "./FileDiff";
+import { IconAlert, IconUpload } from "../../components/icons";
 import type { ToastKind } from "../../components/SessionTree";
 
 export interface FileBrowserProps {
   readonly path: string;
   readonly wsId: string;
   readonly tmId: string;
+  readonly scope?: FileScope;
   readonly readOnly?: boolean;
   readonly onClose: () => void;
   readonly notify: (msg: string, kind?: ToastKind) => void;
@@ -21,7 +22,7 @@ export interface FileBrowserProps {
   readonly onWidthChange: (px: number) => void;
 }
 
-export function FileBrowser({ path, wsId, tmId, readOnly = false, onClose, notify, width, onWidthChange }: FileBrowserProps) {
+export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose, notify, width, onWidthChange }: FileBrowserProps) {
   const { t, lang } = useT();
   const FILES_PANEL_MIN = 240;
   const FILES_PANEL_MAX = 720;
@@ -40,9 +41,8 @@ export function FileBrowser({ path, wsId, tmId, readOnly = false, onClose, notif
   const activeRequestRef = useRef(0);
   const restoreFilePathRef = useRef<string | null>(null);
   const [closeRequest, setCloseRequest] = useState<FileEditorCloseRequest>();
-  const [editing, setEditing] = useState<{ readonly name: string; readonly path: string } | null>(
-    null,
-  );
+  const [editing, setEditing] = useState<{ readonly name: string; readonly path: string } | null>(null);
+  const [showDiff, setShowDiff] = useState(false);
 
   useEffect(() => {
     restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -55,7 +55,7 @@ export function FileBrowser({ path, wsId, tmId, readOnly = false, onClose, notif
     activeRequestRef.current = tick;
     setLoading(true);
     setError("");
-    fsList(path, wsId)
+    fsList(path, wsId, scope)
       .then((res) => {
         if (!cancelled && activeRequestRef.current === tick) setData(res);
       })
@@ -68,7 +68,7 @@ export function FileBrowser({ path, wsId, tmId, readOnly = false, onClose, notif
     return () => {
       cancelled = true;
     };
-  }, [path, tick, t, wsId]);
+  }, [path, scope, tick, t, wsId]);
 
   const upload = useCallback(
     async (files: readonly File[]): Promise<void> => {
@@ -148,6 +148,7 @@ export function FileBrowser({ path, wsId, tmId, readOnly = false, onClose, notif
   };
 
   const locale = lang === "ko" ? "ko-KR" : "en-US";
+  const currentPath = data?.path ?? path;
 
   return (
     <aside
@@ -183,27 +184,19 @@ export function FileBrowser({ path, wsId, tmId, readOnly = false, onClose, notif
         onPointerDown={startResize}
         onKeyDown={onKeyResize}
       />
-      <div className="th-files-head">
-        <span className="th-files-title">{t("files.title")}</span>
-        <span className="th-files-path" title={path}>
-          {data?.path ?? path}
-        </span>
-        <button
-          ref={closeButtonRef}
-          type="button"
-          className="th-btn-icon"
-          title={t("files.close")}
-          aria-label={t("files.close")}
-          onClick={requestBrowserClose}
-        >
-          <IconX size={14} />
-        </button>
-      </div>
+      <FileBrowserHeader
+        path={currentPath}
+        {...(scope ? { scope } : {})}
+        closeButtonRef={closeButtonRef}
+        onClose={requestBrowserClose}
+        onOpenDiff={() => setShowDiff(true)}
+      />
       {editing ? (
         <FileEditor
           path={editing.path}
           name={editing.name}
           wsId={wsId}
+          {...(scope ? { scope } : {})}
           readOnly={readOnly}
           {...(closeRequest ? { requestClose: closeRequest } : {})}
           onClose={(target) => {
@@ -260,8 +253,11 @@ export function FileBrowser({ path, wsId, tmId, readOnly = false, onClose, notif
           ) : data.entries.length === 0 ? (
             <div className="th-files-status">{t("files.empty")}</div>
           ) : (
-            <FileTree entries={data.entries} path={data.path} wsId={wsId} locale={locale} onOpenFile={openFile} />
+            <FileTree entries={data.entries} path={data.path} wsId={wsId} {...(scope ? { scope } : {})} locale={locale} onOpenFile={openFile} />
           )}
+          {showDiff ? (
+            scope ? <FileDiff scope={scope} onClose={() => setShowDiff(false)} /> : null
+          ) : null}
         </>
       )}
     </aside>

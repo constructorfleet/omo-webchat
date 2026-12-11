@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,6 +29,37 @@ func openScopedFS(base, path string) (scopedFS, error) {
 		return scopedFS{}, err
 	}
 	return scopedFS{root: root, base: base, relative: relative}, nil
+}
+
+func (s *Server) projectFSRoot(r *http.Request) (string, error) {
+	project := projectFrom(r.Context()).workspace
+	chat := chatFrom(r.Context())
+	if chat.ID == "" {
+		return project.Path, nil
+	}
+	root, err := validatedChatCWD(project.Path, chat.CWD)
+	if err != nil {
+		return "", fs.ErrNotExist
+	}
+	return root, nil
+}
+
+func (s *Server) openProjectFS(r *http.Request, path string) (scopedFS, error) {
+	base, err := s.projectFSRoot(r)
+	if err != nil {
+		return scopedFS{}, err
+	}
+	if chatFrom(r.Context()).ID != "" && filepath.IsAbs(path) {
+		return scopedFS{}, errOutsideRoot
+	}
+	return openScopedFS(base, path)
+}
+
+func scopedDisplayPath(r *http.Request, target scopedFS) string {
+	if chatFrom(r.Context()).ID != "" {
+		return target.relative
+	}
+	return target.displayPath()
 }
 
 // resolvePathWithin resolves a path lexically and checks its existing
