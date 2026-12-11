@@ -817,6 +817,12 @@ existing tokens.
 
 The column is the fixed Surface shell in Geometry. Its chrome:
 
+- On desktop, the expanded column has a keyboard- and pointer-operable
+  vertical separator on its trailing edge. It resizes from 220px to 480px in
+  24px keyboard steps, resets to the 264px token default on double-click, and
+  never reduces the main pane below 320px. The chosen width survives
+  collapse/reopen for the mounted shell. The 44px collapsed rail and the
+  mobile drawer at 768px and below remain fixed and expose no resize grip.
 - The brand (`.th-sidebar-logo`) is Body at announce weight on the sans stack. It is never mono.
 - Section captions (`.th-sidebar-section-label` and live-session captions)
   are sentence-case at emphasize weight in `--th-muted` or stronger, with

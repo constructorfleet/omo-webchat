@@ -331,6 +331,51 @@ describe("ProvidersDialog", () => {
     expect(popup.close).toHaveBeenCalled();
   });
 
+  it("keeps the Devin callback-port error after an early failure frame", async () => {
+    let resolveLogin: (response: Response) => void = () => undefined;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), window.location.origin).pathname;
+      if (path === "/api/me/providers") {
+        return jsonResponse({
+          providers: [{
+            id: "devin",
+            name: "Devin",
+            authType: "oauth",
+            status: { configured: false },
+          }],
+        });
+      }
+      if (path === "/api/me/providers/devin/login") {
+        return new Promise<Response>((resolve) => { resolveLogin = resolve; });
+      }
+      return new Response(null, { status: 204 });
+    });
+    await mount();
+    const openSpy = vi.spyOn(window, "open");
+    const connectButton = providerRow().querySelector<HTMLButtonElement>(".th-provider-actions button");
+    if (connectButton === null) throw new Error("Missing Devin connect action");
+
+    await act(async () => connectButton.click());
+    await act(async () => providerSocket.dispatch({
+      type: "provider.login",
+      provider: "devin",
+      success: false,
+    }));
+    resolveLogin(new Response(JSON.stringify({
+      error: "provider callback address is already in use",
+      code: "provider_callback_busy",
+    }), {
+      status: 409,
+      headers: { "Content-Type": "application/json" },
+    }));
+    await settleFetches();
+
+    expect(document.body.textContent).toContain(
+      "Devin could not start because its local callback port is already in use.",
+    );
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
   it("cancels an active login before the user closes the provider dialog", async () => {
     await mount();
     const popup = popupDouble();

@@ -1,4 +1,9 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type {
+  CSSProperties,
+  KeyboardEvent as ReactKeyboardEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
 import { useT } from "../i18n";
 import { SessionTree } from "./SessionTree";
 import type { ToastKind } from "./SessionTree";
@@ -55,6 +60,16 @@ export interface SidebarProps {
 
 /** Viewport width below which the sidebar becomes a drawer. Keep in sync with the CSS @media queries. */
 export const MOBILE_QUERY = "(max-width: 768px)";
+export const SIDEBAR_DEFAULT_WIDTH = 264;
+export const SIDEBAR_MIN_WIDTH = 220;
+export const SIDEBAR_MAX_WIDTH = 480;
+const SIDEBAR_KEY_STEP = 24;
+const MAIN_MIN_WIDTH = 320;
+
+function clampSidebarWidth(width: number): number {
+  const viewportMax = Math.max(SIDEBAR_MIN_WIDTH, window.innerWidth - MAIN_MIN_WIDTH);
+  return Math.min(SIDEBAR_MAX_WIDTH, viewportMax, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)));
+}
 
 export function Sidebar({
   collapsed,
@@ -90,7 +105,17 @@ export function Sidebar({
   const showTreeActions = useMediaQuery("(hover: none)");
   const toolbarToggle = useRef<HTMLButtonElement>(null);
   const railToggle = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
   const transferToggleFocus = useRef(false);
+  const [width, setWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
+  useEffect(() => {
+    const clampToViewport = (): void => {
+      if (window.matchMedia(MOBILE_QUERY).matches) return;
+      setWidth((current) => clampSidebarWidth(current));
+    };
+    window.addEventListener("resize", clampToViewport);
+    return () => window.removeEventListener("resize", clampToViewport);
+  }, []);
   const toggleCollapse = (event: React.MouseEvent<HTMLButtonElement>) => {
     transferToggleFocus.current = !isMobile && document.activeElement === event.currentTarget;
     onToggleCollapse();
@@ -114,6 +139,32 @@ export function Sidebar({
   });
 
   const hiddenMobileDrawer = isMobile && collapsed;
+  const resize = (nextWidth: number): void => setWidth(clampSidebarWidth(nextWidth));
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    const sidebar = sidebarRef.current;
+    if (sidebar === null) return;
+    const left = sidebar.getBoundingClientRect().left;
+    const move = (pointerEvent: PointerEvent): void => resize(pointerEvent.clientX - left);
+    const stop = (): void => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", stop);
+      document.removeEventListener("pointercancel", stop);
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", stop);
+    document.addEventListener("pointercancel", stop);
+  };
+  const onKeyResize = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      resize(width - SIDEBAR_KEY_STEP);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      resize(width + SIDEBAR_KEY_STEP);
+    }
+  };
+
   return (
     <SidebarAccessProvider
       user={authUser ?? null}
@@ -129,8 +180,10 @@ export function Sidebar({
         />
       )}
       <aside
+        ref={sidebarRef}
         id="th-sidebar-content"
         className={`th-sidebar${collapsed ? " th-sidebar--collapsed" : ""}`}
+        style={isMobile ? undefined : ({ "--th-sidebar-w": `${width}px` } as CSSProperties)}
         aria-hidden={hiddenMobileDrawer || undefined}
         {...(hiddenMobileDrawer ? { inert: "" } : {})}
       >
@@ -238,6 +291,21 @@ export function Sidebar({
               <IconChevron size={13} />
             </button>
           </div>
+        )}
+        {!isMobile && !collapsed && (
+          <div
+            className="th-sidebar-resize"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t("sidebar.resize")}
+            aria-valuemin={SIDEBAR_MIN_WIDTH}
+            aria-valuemax={SIDEBAR_MAX_WIDTH}
+            aria-valuenow={width}
+            tabIndex={0}
+            onPointerDown={startResize}
+            onKeyDown={onKeyResize}
+            onDoubleClick={() => resize(SIDEBAR_DEFAULT_WIDTH)}
+          />
         )}
       </aside>
     </>
