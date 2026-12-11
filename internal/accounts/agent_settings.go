@@ -87,8 +87,6 @@ func (m *Manager) WriteAgentSettings(ctx context.Context, userID, content, revis
 		if len(currentContent) > omoconfig.MaxBytes {
 			return AgentSettings{}, omoconfig.ErrTooLarge
 		}
-		current.Exists = true
-		current.Content = string(currentContent)
 		current.Revision = omoconfig.Revision(currentContent, true)
 	}
 	if current.Revision != revision {

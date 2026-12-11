@@ -41,7 +41,6 @@ func writeAgentSettingsAt(home string, request omoConfigSaveRequest) (accounts.A
 		if err != nil {
 			return accounts.AgentSettings{}, err
 		}
-		current.Content = string(content)
 		current.Revision = omoconfig.Revision(content, true)
 	}
 	if current.Revision != request.Revision {
