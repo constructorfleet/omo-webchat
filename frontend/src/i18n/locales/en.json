@@ -822,8 +822,6 @@
   "sshKeys.error.generic": "The SSH key action failed. Try again.",
   "providers.menu": "Providers",
   "providers.title": "Providers",
-  "providers.anthropicSubscription": "Claude Subscription (claude.ai)",
-  "providers.claudeApi": "Claude API (Console)",
   "providers.loading": "Loading providers…",
   "providers.loadError": "Providers could not be loaded.",
   "providers.socketConnecting": "Connecting to provider events…",
