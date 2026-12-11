@@ -1018,7 +1018,10 @@ describe("Run sidebar DAG contracts", () => {
     expect(declarationValue(compact, "margin-bottom")).toBe("0");
     expect(runSidebar).toMatch(/@container chat-pane \(max-width: 640px\)/);
     expect(runSidebar).toMatch(
-      /\.th-run-dag-preview \.th-activity-dag-head,\s*\.th-run-dag-preview \.th-activity-dag\s*\{[^}]*gap:\s*var\(--th-space-1\)/,
+      /\.th-run-dag-preview \.th-activity-dag-head\s*\{[^}]*display:\s*none/,
+    );
+    expect(runSidebar).toMatch(
+      /@container chat-pane \(max-width: 640px\)[\s\S]*?\.th-run-dag-preview \.th-activity-dag\s*\{[^}]*gap:\s*var\(--th-space-1\)/,
     );
     expect(runSidebar).toMatch(
       /@media \(max-width: 640px\)[\s\S]*?\.th-run-dag-dialog \.th-activity-dag-head,\s*\.th-run-dag-dialog \.th-activity-dag\s*\{[^}]*gap:\s*var\(--th-space-1\)/,

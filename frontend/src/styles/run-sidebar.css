@@ -227,7 +227,7 @@
   display: none;
 }
 
-.th-run-dag-preview .th-activity-dag-run-head {
+.th-run-dag-preview .th-activity-dag-head {
   display: none;
 }
 
@@ -238,12 +238,99 @@
 .th-run-dag-dialog {
   display: flex;
   flex-direction: column;
-  gap: var(--th-space-2);
-  min-width: min(720px, 90vw);
-  max-width: 90vw;
-  max-height: 85vh;
+  min-height: 0;
+  height: min(760px, calc(var(--th-vh-unit, 1dvh) * 100 - var(--th-space-12)));
+}
+
+.th-run-dag-dialog-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  min-width: 0;
+  padding: var(--th-space-6) var(--th-space-12) var(--th-space-5) var(--th-space-6);
+  border-bottom: 1px solid var(--th-border-overlay);
+  background: var(--th-surface-overlay);
+}
+
+.th-run-dag-dialog-kicker {
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-micro-line);
+  letter-spacing: var(--th-type-micro-tracking);
+}
+
+.th-run-dag-dialog-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-3);
+  min-width: 0;
+}
+
+.th-run-dag-dialog-title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--th-text);
+  font-size: var(--th-type-title-size);
+  font-weight: var(--th-weight-announce);
+  line-height: var(--th-type-title-line);
+  letter-spacing: var(--th-type-title-tracking);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-run-dag-dialog-count {
+  flex: none;
+  padding: var(--th-space-0-5) var(--th-space-2);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-active);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-micro-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-micro-line);
+  letter-spacing: var(--th-type-micro-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.th-run-dag-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
-  padding-top: calc(var(--th-space-12) + var(--th-space-1));
+  overscroll-behavior: contain;
+  padding: var(--th-space-5) var(--th-space-6) var(--th-space-6);
+  background: var(--th-bg);
+}
+
+.th-run-dag-dialog .th-activity-dag-complete {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-3);
+}
+
+.th-run-dag-dialog .th-activity-dag-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: calc(-1 * var(--th-space-5)) calc(-1 * var(--th-space-2)) 0;
+  padding: var(--th-space-3) var(--th-space-2) var(--th-space-2);
+  background: linear-gradient(var(--th-bg) 75%, transparent);
+}
+
+.th-run-dag-dialog .th-activity-dag-run {
+  padding: var(--th-space-4);
+  border: 1px solid var(--th-border-raised);
+  border-radius: var(--th-radius-lg);
+  background: var(--th-surface);
+  box-shadow: var(--th-highlight);
+}
+
+.th-run-dag-dialog .th-activity-graph {
+  margin-inline: calc(-1 * var(--th-space-2));
+  padding: var(--th-space-3) var(--th-space-2);
+  border-radius: var(--th-radius);
+  background: color-mix(in srgb, var(--th-surface-raised) 70%, var(--th-bg));
 }
 
 .th-run-expand {
@@ -251,18 +338,55 @@
 }
 
 @container chat-pane (max-width: 640px) {
-  .th-run-dag-preview .th-activity-dag-head,
   .th-run-dag-preview .th-activity-dag {
     gap: var(--th-space-1);
   }
 }
 
 @media (max-width: 640px) {
+  .th-modal-overlay--wide {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .th-modal--wide {
+    width: 100%;
+    max-height: calc(var(--th-vh-unit, 1dvh) * 100);
+    padding-bottom: var(--th-space-4);
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: var(--th-radius-xl) var(--th-radius-xl) 0 0;
+  }
+
+  .th-modal--wide::after {
+    content: "";
+    flex: none;
+    height: env(safe-area-inset-bottom);
+  }
+
   .th-run-dag-dialog {
-    min-width: min(100%, calc(100vw - var(--th-space-6)));
-    max-width: calc(100vw - var(--th-space-6));
-    padding-block: var(--th-space-1);
-    padding-top: calc(var(--th-space-12) + var(--th-space-1));
+    height: min(720px, calc(var(--th-vh-unit, 1dvh) * 100));
+  }
+
+  .th-run-dag-dialog-head {
+    padding: var(--th-space-5) var(--th-space-12) var(--th-space-4) var(--th-space-4);
+  }
+
+  .th-run-dag-dialog-title {
+    white-space: normal;
+  }
+
+  .th-run-dag-dialog-body {
+    padding: var(--th-space-4);
+  }
+
+  .th-run-dag-dialog .th-activity-dag-toolbar {
+    margin-top: calc(-1 * var(--th-space-4));
+  }
+
+  .th-run-dag-dialog .th-activity-dag-run {
+    padding: var(--th-space-3);
   }
 
   .th-run-dag-dialog .th-activity-dag-head,

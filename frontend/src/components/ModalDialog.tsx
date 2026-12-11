@@ -12,8 +12,8 @@ export interface ModalDialogProps {
   readonly id?: string;
   readonly closeLabel?: string;
   readonly initialFocusSelector?: string;
-  /** Layout variants widen a media panel or pin a compact sheet to the viewport bottom. */
-  readonly variant?: "default" | "media" | "sheet";
+  /** Layout variants widen content or pin a compact sheet to the viewport bottom. */
+  readonly variant?: "default" | "wide" | "media" | "sheet";
   readonly children: ReactNode;
 }
 
@@ -76,7 +76,7 @@ export function ModalDialog({ open, onClose, labelledBy, id, closeLabel = "Close
   return createPortal(
     <div
       ref={overlayRef}
-      className={`th-modal-overlay${variant === "sheet" ? " th-modal-overlay--sheet" : ""}`}
+      className={`th-modal-overlay${variant === "wide" ? " th-modal-overlay--wide" : ""}${variant === "sheet" ? " th-modal-overlay--sheet" : ""}`}
       data-state={open ? "open" : "closing"}
       aria-hidden={!open || undefined}
       {...(!open ? { inert: "" } : {})}
@@ -93,7 +93,7 @@ export function ModalDialog({ open, onClose, labelledBy, id, closeLabel = "Close
       <div
         ref={panelRef}
         id={id}
-        className={`th-modal${variant === "media" ? " th-modal--media" : ""}${variant === "sheet" ? " th-modal--sheet" : ""}`}
+        className={`th-modal${variant === "wide" ? " th-modal--wide" : ""}${variant === "media" ? " th-modal--media" : ""}${variant === "sheet" ? " th-modal--sheet" : ""}`}
         role={open ? "dialog" : undefined}
         aria-modal={isTop ? "true" : undefined}
         aria-labelledby={labelledBy}
