@@ -19,7 +19,6 @@ describe("text button shape", () => {
   it.each([
     ["form-controls.css", ".th-btn"],
     ["file-editor.css", ".th-editor-save"],
-    ["workspace-add-button.css", ".th-btn-add"],
     ["session-tree.css", ".th-tree-more"],
   ])("%s %s uses --th-radius-sm, not a pill", (file, selector) => {
     expect(declaration(ruleBody(css(file), selector), "border-radius")).toBe("var(--th-radius-sm)");

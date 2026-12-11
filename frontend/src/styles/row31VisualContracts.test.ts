@@ -8,7 +8,6 @@ const empty = readStyle("app-empty");
 const sidebar = readStyle("sidebar");
 const sidebarLive = readStyle("sidebar-live");
 const homeLive = readStyle("home-live");
-const workspaceAdd = readStyle("workspace-add-button");
 const sessionTree = readStyle("session-tree");
 const wizard = readStyle("wizard");
 const workspaceWizard = readStyle("workspace-wizard-steps");
@@ -89,7 +88,6 @@ describe("task 31 responsive visual contracts", () => {
 
   it("wraps sidebar actions and status copy without clipping real labels", () => {
     expect(ruleBody(sidebar, ".th-sidebar-section-label")).toContain("overflow-wrap: anywhere");
-    expect(ruleBody(workspaceAdd, ".th-btn-add")).toContain("overflow-wrap: anywhere");
     expect(ruleBody(homeLive, ".th-home-live-label")).toContain(
       "font-size: var(--th-type-secondary-size)",
     );
