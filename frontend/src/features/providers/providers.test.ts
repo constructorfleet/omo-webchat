@@ -64,7 +64,7 @@ describe("user provider API", () => {
         source: "environment",
         sharedAvailable: true,
         usingSharedKey: true,
-        supportsOAuth: true,
+        supportsOAuth: false,
         supportsApiKey: true,
       },
     ]);
@@ -88,7 +88,7 @@ describe("user provider API", () => {
     expect(providers).toEqual([
       {
         id: "anthropic", name: "Anthropic", displayNameKey: "providers.anthropic", configured: true, source: "stored",
-        sharedAvailable: false, usingSharedKey: false, supportsOAuth: true, supportsApiKey: true,
+        sharedAvailable: false, usingSharedKey: false, supportsOAuth: false, supportsApiKey: true,
       },
       {
         id: "openrouter", name: "OpenRouter", configured: false,
@@ -103,14 +103,8 @@ describe("user provider API", () => {
         {
           id: "anthropic-subscription",
           name: "Claude Subscription (claude.ai)",
-          authType: "oauth",
-          status: { configured: true, source: "stored" },
-        },
-        {
-          id: "anthropic-subscription",
-          name: "Claude Subscription (claude.ai)",
           authType: "api_key",
-          status: { configured: false },
+          status: { configured: true, source: "stored" },
         },
         {
           id: "anthropic",
