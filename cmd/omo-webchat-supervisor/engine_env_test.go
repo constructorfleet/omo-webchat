@@ -46,8 +46,8 @@ func Test_buildEngineEnv_prefixes_home_local_bin_to_system_path(t *testing.T) {
 		override string
 		want     string
 	}{
-		{name: "default", want: "/homes/omo-u-abcdefghij/.local/bin:" + defaultEnginePath},
-		{name: "supervisor override", override: "/opt/tools:/usr/bin", want: "/homes/omo-u-abcdefghij/.local/bin:/opt/tools:/usr/bin"},
+		{name: "default", want: "/homes/omo-u-abcdefghij/.local/bin:/homes/omo-u-abcdefghij/go/bin:/homes/omo-u-abcdefghij/.cargo/bin:/homes/omo-u-abcdefghij/.npm-global/bin:/homes/omo-u-abcdefghij/.local/share/pnpm:/usr/local/go/bin:" + defaultEnginePath},
+		{name: "supervisor override", override: "/opt/tools:/usr/bin", want: "/homes/omo-u-abcdefghij/.local/bin:/homes/omo-u-abcdefghij/go/bin:/homes/omo-u-abcdefghij/.cargo/bin:/homes/omo-u-abcdefghij/.npm-global/bin:/homes/omo-u-abcdefghij/.local/share/pnpm:/usr/local/go/bin:/opt/tools:/usr/bin"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := buildEngineEnv(engineEnvSpec{
