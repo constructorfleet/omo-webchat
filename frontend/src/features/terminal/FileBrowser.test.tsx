@@ -4,12 +4,13 @@ import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { I18nContext } from "../../i18n";
 import { FileBrowser } from "./FileBrowser";
-import { fsList, fsRead, fsWrite, uploadFiles } from "./terminal";
+import { fsDiff, fsList, fsRead, fsWrite, uploadFiles } from "./terminal";
 import { deferred, dropFiles, i18n, listing, selectFiles } from "./fileBrowserTestSupport";
 
 vi.mock("./terminal", () => ({
   downloadUrl: (path: string) => `/download?path=${path}`,
   fsList: vi.fn(),
+  fsDiff: vi.fn(),
   fsRead: vi.fn(),
   fsWrite: vi.fn(),
   uploadFiles: vi.fn(),
@@ -23,6 +24,7 @@ describe("FileBrowser uploads", () => {
   beforeEach(async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     vi.mocked(fsList).mockResolvedValue(listing);
+    vi.mocked(fsDiff).mockResolvedValue({ diff: "", isGitRepository: true });
     vi.mocked(fsRead).mockResolvedValue({ content: "original", size: 8 });
     vi.mocked(fsWrite).mockResolvedValue(undefined);
     opener = document.createElement("button");
@@ -116,5 +118,47 @@ describe("FileBrowser uploads", () => {
 
     expect(input.value).toBe("");
     expect(choose.disabled).toBe(false);
+  });
+
+  it("lists the selected agent worktree and keeps its populated diff visible", async () => {
+    const scope = { wsId: "workspace-1", chatId: "terminal-1", agentId: "st_42" };
+    vi.mocked(fsList).mockResolvedValue({
+      path: ".",
+      parent: null,
+      entries: [{ name: "README.md", isDir: false, size: 12, modTime: "2026-12-11T00:00:00Z" }],
+    });
+    vi.mocked(fsDiff).mockResolvedValue({
+      diff: "diff --git a/README.md b/README.md\n-old line\n+new line",
+      isGitRepository: true,
+    });
+
+    await act(async () => {
+      root.render(
+        <I18nContext.Provider value={i18n}>
+          <FileBrowser
+            path="."
+            wsId="workspace-1"
+            tmId="terminal-1"
+            scope={scope}
+            onClose={() => undefined}
+            notify={() => undefined}
+            width={320}
+            onWidthChange={() => undefined}
+          />
+        </I18nContext.Provider>,
+      );
+    });
+    await act(async () => {});
+
+    expect(fsList).toHaveBeenLastCalledWith(".", "workspace-1", scope);
+    const diffButton = container.querySelector<HTMLButtonElement>(".th-files-diff-toggle");
+    expect(diffButton).not.toBeNull();
+    await act(async () => {
+      diffButton?.click();
+    });
+
+    expect(fsDiff).toHaveBeenCalledExactlyOnceWith(scope);
+    expect(container.textContent).toContain("README.md");
+    expect(container.querySelector(".th-files-diff-content")?.textContent).toContain("+new line");
   });
 });

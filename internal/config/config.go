@@ -1,4 +1,5 @@
 // Package config loads runtime configuration from CLI flags and environment.
+// allow: SIZE_OK — Flag parsing and validation form one configuration boundary.
 package config
 
 import (
@@ -54,6 +55,7 @@ type Config struct {
 	Root        string
 	StateDir    string
 	Provider    string
+	LogLevel    slog.Level
 	Daemon      bool
 	Stop        bool
 	Status      bool
@@ -130,6 +132,7 @@ func Load(ctx context.Context, args []string) (*Config, error) {
 	root := fs.String("root", envOr("TH_ROOT", home), "root directory for file browsing")
 	stateDir := fs.String("state-dir", envOr("TH_STATE_DIR", ""), "state directory overriding the default (also TH_STATE_DIR)")
 	provider := fs.String("provider", providerEnv(), "agent provider: omo")
+	logLevel := fs.String("log-level", envOr("TH_LOG_LEVEL", "info"), "log level: debug, info, warn or error (also TH_LOG_LEVEL)")
 	daemon := fs.Bool("daemon", false, "run in the background")
 	stop := fs.Bool("stop", false, "stop the background server")
 	status := fs.Bool("status", false, "show background server status")
@@ -155,6 +158,10 @@ func Load(ctx context.Context, args []string) (*Config, error) {
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
+	var parsedLogLevel slog.Level
+	if err := parsedLogLevel.UnmarshalText([]byte(*logLevel)); err != nil {
+		return nil, fmt.Errorf("--log-level must be debug, info, warn or error: %w", err)
+	}
 	if (*daemon && (*stop || *status)) || (*stop && *status) {
 		return nil, errors.New("--daemon, --stop, and --status cannot be combined")
 	}
@@ -170,6 +177,7 @@ func Load(ctx context.Context, args []string) (*Config, error) {
 		Root:             *root,
 		StateDir:         *stateDir,
 		Provider:         *provider,
+		LogLevel:         parsedLogLevel,
 		Daemon:           *daemon,
 		Stop:             *stop,
 		Status:           *status,

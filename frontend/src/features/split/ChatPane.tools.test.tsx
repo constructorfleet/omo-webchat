@@ -225,6 +225,39 @@ describe("ChatPane tool cards and approvals", () => {
 		expect(card?.querySelector(".th-tool-body")?.textContent).toContain("Inspection complete");
 	});
 
+	it("opens the file browser for the selected sub-agent task", () => {
+		vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+		const { deliver } = renderWithFakeConnect();
+		act(() => {
+			deliver({
+				type: "tool",
+				sessionId: "chat-1",
+				toolCallId: "task-files",
+				toolName: "task",
+				phase: "end",
+				args: { description: "Inspect worktree" },
+				result: {
+					content: [{ text: "Inspection complete" }],
+					details: { task_id: "st_42", status: "completed", task_summary: "Inspect worktree" },
+				},
+				isError: false,
+			});
+		});
+
+		const agentLink = container.querySelector<HTMLButtonElement>('[data-subagent-open="st_42"]');
+		if (!agentLink) throw new Error("missing sub-agent navigation");
+		act(() => agentLink.click());
+		const files = container.querySelector<HTMLButtonElement>(".th-files-toggle");
+		if (!files) throw new Error("missing file browser control");
+		act(() => files.click());
+
+		expect(container.querySelector(".th-files-path")?.textContent).toBe("files.agentPath");
+		expect(fetch).toHaveBeenCalledWith(
+			"/api/workspaces/workspace-1/chats/chat-1/files/list?path=.&agentId=st_42",
+			expect.any(Object),
+		);
+	});
+
 	it("renders a task name and derives completion without status details", () => {
 		const { deliver } = renderWithFakeConnect();
 		act(() => {

@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
 import type { Translate } from "../../i18n";
 import { apiErrorCode } from "../../lib/api";
+import { useAvailableModelCatalog } from "../../lib/chatModelCatalog";
 import { loadOmoConfig, loadOmoSchema, OMO_CONFIG_TEMPLATE, saveOmoConfig } from "./omoConfig";
 import type { OmoConfig, OmoConfigScope } from "./omoConfig";
 import { OmoConfigEditorPanel } from "./OmoConfigEditorPanel";
 import { parseOmoConfig } from "./omoConfigFormat";
+import { augmentOmoConfigSchema } from "./omoConfigSchema";
 import { useOmoConfigDraft } from "./useOmoConfigDraft";
 import "../../styles/providers.css";
 import "../../styles/omo-config.css";
@@ -64,6 +66,11 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
   const [saved, setSaved] = useState(false);
   const titleId = "th-omo-config-title";
   const dirty = config !== null && draft.dirty(baselineOf(config));
+  const availableModels = useAvailableModelCatalog();
+  const editorSchema = useMemo(() => {
+    const parsed = parseOmoConfig(draft.value, "json");
+    return augmentOmoConfigSchema(schema, availableModels, parsed.value ?? {}, t);
+  }, [schema, availableModels, draft.value, t]);
 
   const load = useCallback(async (target: OmoConfigScope, signal?: AbortSignal): Promise<void> => {
     setLoadError(null);
@@ -196,7 +203,7 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
             ) : null}
             {saved && !dirty ? <p className="th-provider-notice" role="status">{t("omoConfig.saved")}</p> : null}
             {config !== null ? (
-              <OmoConfigEditorPanel draft={draft} schema={schema} ariaLabel={title} />
+              <OmoConfigEditorPanel draft={draft} schema={editorSchema} ariaLabel={title} />
             ) : null}
             {config !== null ? (
               <div className="th-omo-config-footer">

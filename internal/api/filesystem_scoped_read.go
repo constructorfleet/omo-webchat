@@ -11,8 +11,7 @@ import (
 )
 
 func (s *Server) handleProjectBrowse(w http.ResponseWriter, r *http.Request) {
-	project := projectFrom(r.Context()).workspace
-	target, err := openScopedFS(project.Path, r.URL.Query().Get("path"))
+	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
@@ -32,9 +31,9 @@ func (s *Server) handleProjectBrowse(w http.ResponseWriter, r *http.Request) {
 	sort.Strings(dirs)
 	var parent any
 	if target.relative != "." {
-		parent = filepath.Dir(target.displayPath())
+		parent = filepath.Dir(scopedDisplayPath(r, target))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"path": target.displayPath(), "parent": parent, "dirs": dirs})
+	writeJSON(w, http.StatusOK, map[string]any{"path": scopedDisplayPath(r, target), "parent": parent, "dirs": dirs})
 }
 
 func (s *Server) handleProjectList(w http.ResponseWriter, r *http.Request) {
@@ -42,8 +41,7 @@ func (s *Server) handleProjectList(w http.ResponseWriter, r *http.Request) {
 		s.handleProjectListMention(w, r)
 		return
 	}
-	project := projectFrom(r.Context()).workspace
-	target, err := openScopedFS(project.Path, r.URL.Query().Get("path"))
+	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
@@ -70,14 +68,13 @@ func (s *Server) handleProjectList(w http.ResponseWriter, r *http.Request) {
 	})
 	var parent any
 	if target.relative != "." {
-		parent = filepath.Dir(target.displayPath())
+		parent = filepath.Dir(scopedDisplayPath(r, target))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"path": target.displayPath(), "parent": parent, "entries": list})
+	writeJSON(w, http.StatusOK, map[string]any{"path": scopedDisplayPath(r, target), "parent": parent, "entries": list})
 }
 
 func (s *Server) handleProjectDownload(w http.ResponseWriter, r *http.Request) {
-	project := projectFrom(r.Context()).workspace
-	target, err := openScopedFS(project.Path, r.URL.Query().Get("path"))
+	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
@@ -98,15 +95,14 @@ func (s *Server) handleProjectDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
-	name := filepath.Base(target.displayPath())
+	name := filepath.Base(target.relative)
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	http.ServeContent(w, r, name, info.ModTime(), file)
 }
 
 func (s *Server) handleProjectReadFile(w http.ResponseWriter, r *http.Request) {
-	project := projectFrom(r.Context()).workspace
-	target, err := openScopedFS(project.Path, r.URL.Query().Get("path"))
+	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return

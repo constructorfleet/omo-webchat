@@ -21,13 +21,26 @@ describe("parseChatServerFrame", () => {
       type: "models",
       sessionId: "c1",
       models: [
-        { provider: "zai", modelId: "glm-5.2", input: ["text"] },
-        { provider: "moonshot", modelId: "kimi-k2.5", input: ["text", "image"] },
+        { provider: "zai", modelId: "glm-5.2", input: ["text"], reasoning: true, thinkingLevels: ["low", "high"] },
+        { provider: "moonshot", modelId: "kimi-k2.5", input: ["text", "image"], reasoning: false },
       ],
     });
     if (frame?.type !== "models") throw new Error("expected models frame");
     expect(frame.models[0]?.input).toEqual(["text"]);
     expect(frame.models[1]?.input).toEqual(["text", "image"]);
+    expect(frame.models[0]?.reasoning).toBe(true);
+    expect(frame.models[0]?.thinkingLevels).toEqual(["low", "high"]);
+    expect(frame.models[1]?.reasoning).toBe(false);
+    expect(parseChatServerFrame({
+      type: "models",
+      sessionId: "c1",
+      models: [{ provider: "zai", modelId: "glm-5.2", reasoning: "yes" }],
+    })).toBeNull();
+    expect(parseChatServerFrame({
+      type: "models",
+      sessionId: "c1",
+      models: [{ provider: "zai", modelId: "glm-5.2", thinkingLevels: ["low", 5] }],
+    })).toBeNull();
   });
 
   it("validates every command and model entry", () => {

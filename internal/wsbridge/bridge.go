@@ -1861,28 +1861,6 @@ func (c *connection) queryState(ctx context.Context, s *session.Session) error {
 	return nil
 }
 
-func (c *connection) queryModels(ctx context.Context, s *session.Session) error {
-	binding, ok := c.beginQuery(s)
-	if !ok {
-		return nil
-	}
-	xs, err := s.Models(ctx)
-	if err != nil {
-		c.publishQueryError(binding, err, "get_available_models")
-		return err
-	}
-	sid := binding.chatID
-	out := make([]wscontract.ModelInfo, len(xs))
-	for i, x := range xs {
-		out[i] = wscontract.ModelInfo{Provider: x.Provider, ModelID: x.ModelID}
-		if x.Name != "" {
-			out[i].Name = &x.Name
-		}
-	}
-	_ = c.writeIfCurrent(binding, wscontract.ModelsFrame{Type: "models", SessionID: sid, Models: out})
-	return nil
-}
-
 func (c *connection) queryCommands(ctx context.Context, s *session.Session) error {
 	binding, ok := c.beginQuery(s)
 	if !ok {

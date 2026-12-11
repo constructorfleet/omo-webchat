@@ -61,6 +61,10 @@
   word-break: keep-all;
 }
 
+.th-modal--wide {
+  max-width: min(960px, calc(100vw - var(--th-space-12)));
+}
+
 /* The panel fill stays opaque (--th-surface-overlay): the revised overlay
    contract requires that content behind a dialog never competes with its
    rows, and the Q9 probe measures the fill alpha (glass 0.72 fails without
@@ -140,6 +144,10 @@
 }
 
 @media (max-width: 768px) {
+  .th-modal--wide {
+    max-width: none;
+  }
+
   .th-modal-overlay--sheet {
     align-items: flex-end;
     padding: 0;

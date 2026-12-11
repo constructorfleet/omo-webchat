@@ -43,6 +43,16 @@ func newProjectFSFixture(t *testing.T) (authzFixture, string, string) {
 			t.Fatal(err)
 		}
 	}
+	for _, id := range []string{"chat-owned", "chat-editor"} {
+		chat, err := fixture.cursors.GetChat(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chat.CWD = projectPath
+		if err := fixture.cursors.UpdateChat(chat); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return fixture, projectPath, outsidePath
 }
 

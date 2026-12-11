@@ -58,6 +58,7 @@
   .th-files {
     width: 100%;
     border-left: 0;
+    z-index: 50;
   }
 
   .th-files-resize {
@@ -77,6 +78,41 @@
 .th-files-head .th-btn-icon {
   width: 44px;
   height: 44px;
+}
+
+.th-files-diff-toggle {
+  flex: none;
+  min-height: 36px;
+}
+
+.th-files-diff {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  border-top: 1px solid var(--th-border-raised);
+}
+
+.th-files-diff-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--th-space-2) var(--th-space-3);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-label-size);
+}
+
+.th-files-diff-content {
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  padding: var(--th-space-2) var(--th-space-3);
+  color: var(--th-text);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-micro-size);
+  line-height: 1.55;
+  white-space: pre;
 }
 
 .th-files-title {

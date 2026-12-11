@@ -253,6 +253,12 @@ function ChatPaneContent({
   // conversation. The conversation column stays mounted underneath so its
   // scroll position and composer draft survive the visit.
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const fileScope = useMemo(() => ({
+    wsId: chatSession.wsId,
+    chatId: chatSession.id,
+    rootLabel: chatSession.name,
+    ...(openTaskId !== null ? { agentId: openTaskId } : {}),
+  }), [chatSession.id, chatSession.name, chatSession.wsId, openTaskId]);
   const [showDisconnect, setShowDisconnect] = useState(false);
   const disconnectTitleId = useId();
   const originalTitleId = useId();
@@ -857,9 +863,10 @@ function ChatPaneContent({
       </div>
       {showFiles && access.canReadFiles ? (
         <FileBrowser
-          path={chatSession.cwd}
+          path="."
           wsId={chatSession.wsId}
           tmId={chatSession.id}
+          scope={fileScope}
           readOnly={!PROJECT_PERMISSIONS[access.role].writeFiles}
           onClose={() => setShowFiles(false)}
           notify={notify}

@@ -1,6 +1,7 @@
 import type { Translate } from "../../i18n";
 import type { ChatServerFrame, CommandEntry, ContextUsage, JsonObject, ResumeCandidate } from "../../lib/chatWs";
 import { isFallbackApprovalFrame } from "../../lib/chatWsParseFallback";
+import { publishChatModelCatalog } from "../../lib/chatModelCatalog";
 import type { ApprovalRequest } from "./QuestionWindow";
 import type { ApprovalFrame } from "../../lib/contract/types_gen";
 import type { HistoryStatus, MissingOriginal } from "./useChatFrameState";
@@ -625,6 +626,7 @@ export function createChatFrameHandler(bindings: ChatFrameHandlerBindings): (fra
         return;
       case "models":
         bindings.setModels(frame.models);
+        publishChatModelCatalog(frame.sessionId, frame.models);
         return;
       case "entries": {
         // Disk-tail preview is display-only: it cannot claim a terminal or

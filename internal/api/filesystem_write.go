@@ -137,8 +137,12 @@ func writeFileAtomicAt(destination atomicFileDestination, data []byte) error {
 }
 
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
-	ws := projectFrom(r.Context()).workspace
-	target, err := openScopedFS(ws.Path, "")
+	root, err := s.projectFSRoot(r)
+	if err != nil {
+		s.writeScopedPathError(w, err)
+		return
+	}
+	target, err := openScopedFS(root, "")
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
