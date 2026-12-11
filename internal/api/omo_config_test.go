@@ -114,6 +114,21 @@ func TestUserOmoConfigInMultiUserActsForTheSignedInUser(t *testing.T) {
 	}
 }
 
+func TestUserOmoConfigDoesNotAcceptAnotherUsersPath(t *testing.T) {
+	stub := omoConfigStub{users: make(chan string, 1)}
+	f := newOmoConfigServer(t, &config.Config{MultiUser: true}, stub, "")
+
+	response := f.omoConfigRequest(http.MethodGet, "/api/users/admin/omo-config", "editor", "")
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("another user's config path = %d %s", response.Code, response.Body.String())
+	}
+	select {
+	case user := <-stub.users:
+		t.Fatalf("unexpected config read for %q", user)
+	default:
+	}
+}
+
 func TestProjectOmoConfigWritesTheProjectFolder(t *testing.T) {
 	f := newOmoConfigServer(t, &config.Config{}, nil, "")
 	workspace, err := f.cursors.GetWorkspace("ws-matrix")
