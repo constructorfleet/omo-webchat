@@ -627,6 +627,8 @@ implicitly because an ancestor does.
 | DAG graph | graph reel | the graph reel owns horizontal scroll only over one left-to-right flow and never scrolls vertically; at phone width the compact flow shows far more than before, at least three whole mixed-stage nodes on first paint at 390, and a taller graph scrolls inside the Run preview or expanded dialog with every card and word reachable; transcript scroll never moves the graph |
 | Palettes, menus, modals, docks | imposter | overlay surfaces render above the region that summoned them, trap their own internal scroll, and never propagate wheel events into the transcript beneath |
 
+Layout: Chat with Run sidebar - keep the conversation centered in the visible primary pane beside its utility panel -> panel-layout (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/panel-layout.md); scroll owner: each pane's `.th-chat-scrollport` and `.th-run-body`; anti-patterns: conversation centered behind the Run panel, left navigation or split panes resized by the overlay, transcript scroll transferred to Run.
+
 Layout: Project roles and shared-chat access - project navigation beside one focused conversation -> fixed-sidenav-shell (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/fixed-sidenav-shell.md); scroll owner: `.th-sidebar-body` and each pane's `.th-chat-scrollport` (the existing `.th-chat-main-content` deficit fallback remains); anti-patterns: no document overflow, no duplicate role panel, no hidden scroll owner.
 
 ## Invites and teams
