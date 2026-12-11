@@ -96,6 +96,52 @@ describe("user provider API", () => {
     ]);
   });
 
+  it("distinguishes subscription OAuth from Claude Console API without changing provider IDs", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      providers: [
+        {
+          id: "anthropic-subscription",
+          name: "Anthropic Subscription",
+          authType: "oauth",
+          status: { configured: true, source: "stored" },
+        },
+        {
+          id: "claude",
+          name: "Claude",
+          authType: "api_key",
+          status: { configured: true, source: "stored" },
+        },
+      ],
+    }));
+
+    const providers = await listUserProviders();
+
+    expect(providers).toEqual([
+      {
+        id: "anthropic-subscription",
+        name: "Anthropic Subscription",
+        displayNameKey: "providers.anthropicSubscription",
+        configured: true,
+        source: "stored",
+        sharedAvailable: false,
+        usingSharedKey: false,
+        supportsOAuth: true,
+        supportsApiKey: false,
+      },
+      {
+        id: "claude",
+        name: "Claude",
+        displayNameKey: "providers.claudeApi",
+        configured: true,
+        source: "stored",
+        sharedAvailable: false,
+        usingSharedKey: false,
+        supportsOAuth: false,
+        supportsApiKey: true,
+      },
+    ]);
+  });
+
   it("rejects malformed nested provider status", async () => {
     fetchMock.mockResolvedValue(jsonResponse({
       providers: [{

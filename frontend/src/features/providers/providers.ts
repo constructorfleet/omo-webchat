@@ -4,6 +4,7 @@ import { isRecord, optBoolean, optString, reqString } from "../../lib/chatWsPars
 export interface UserProvider {
   readonly id: string;
   readonly name: string;
+  readonly displayNameKey?: "providers.anthropicSubscription" | "providers.claudeApi";
   readonly configured: boolean;
   readonly source?: string;
   readonly sharedAvailable: boolean;
@@ -48,6 +49,11 @@ function parseUserProvider(value: unknown): UserProvider | null {
   return {
     id,
     name: name ?? id,
+    ...(id === "anthropic-subscription"
+      ? { displayNameKey: "providers.anthropicSubscription" as const }
+      : id === "claude"
+        ? { displayNameKey: "providers.claudeApi" as const }
+        : {}),
     configured,
     ...(source === undefined ? {} : { source }),
     sharedAvailable: sharedAvailable ?? false,

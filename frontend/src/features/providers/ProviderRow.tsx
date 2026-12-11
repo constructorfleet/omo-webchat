@@ -55,7 +55,7 @@ export function ProviderRow({
     <li className="th-provider-row" aria-busy={busy || loginBusy}>
       <div className="th-provider-row-heading">
         <div className="th-provider-row-identity">
-          <h3>{provider.name}</h3>
+          <h3>{provider.displayNameKey === undefined ? provider.name : t(provider.displayNameKey)}</h3>
           <span className={`th-provider-status ${connectionStateClass}`}>
             {provider.configured ? t("providers.connected") : t("providers.notConfigured")}
           </span>
