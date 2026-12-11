@@ -830,6 +830,8 @@
   "sshKeys.error.generic": "The SSH key action failed. Try again.",
   "providers.menu": "Providers",
   "providers.title": "Providers",
+  "providers.anthropic": "Anthropic",
+  "providers.anthropicSubscription": "Anthropic Subscription",
   "providers.loading": "Loading providers…",
   "providers.loadError": "Providers could not be loaded.",
   "providers.socketConnecting": "Connecting to provider events…",

@@ -4,6 +4,7 @@ import { isRecord, optBoolean, optString, reqString } from "../../lib/chatWsPars
 export interface UserProvider {
   readonly id: string;
   readonly name: string;
+  readonly displayNameKey?: "providers.anthropic" | "providers.anthropicSubscription";
   readonly configured: boolean;
   readonly source?: string;
   readonly sharedAvailable: boolean;
@@ -41,13 +42,25 @@ function parseUserProvider(value: unknown): UserProvider | null {
   const usingSharedKey = optBoolean(value, "usingSharedKey");
   const authType = optString(value, "authType");
   if (sharedAvailable === null || usingSharedKey === null || authType === null) return null;
-  // Engines without authType offer both methods.
-  const supportsOAuth = authType === undefined || authType === "oauth";
-  const supportsApiKey = authType === undefined || authType === "api_key";
+  // Anthropic's stable provider IDs are the authority when an engine omits or
+  // misreports method rows: API access never has an OAuth login, while the
+  // subscription provider accepts both OAuth and an API key.
+  const supportsOAuth = id === "anthropic"
+    ? false
+    : id === "anthropic-subscription" || authType === undefined || authType === "oauth";
+  const supportsApiKey = id === "anthropic"
+    || id === "anthropic-subscription"
+    || authType === undefined
+    || authType === "api_key";
 
   return {
     id,
     name: name ?? id,
+    ...(id === "anthropic"
+      ? { displayNameKey: "providers.anthropic" as const }
+      : id === "anthropic-subscription"
+        ? { displayNameKey: "providers.anthropicSubscription" as const }
+        : {}),
     configured,
     ...(source === undefined ? {} : { source }),
     sharedAvailable: sharedAvailable ?? false,
