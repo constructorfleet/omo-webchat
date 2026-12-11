@@ -59,6 +59,7 @@ describe("user provider API", () => {
       {
         id: "anthropic",
         name: "Anthropic",
+        displayNameKey: "providers.claudeApi",
         configured: true,
         source: "environment",
         sharedAvailable: true,
@@ -86,12 +87,58 @@ describe("user provider API", () => {
 
     expect(providers).toEqual([
       {
-        id: "anthropic", name: "Anthropic", configured: true, source: "stored",
+        id: "anthropic", name: "Anthropic", displayNameKey: "providers.claudeApi", configured: true, source: "stored",
         sharedAvailable: false, usingSharedKey: false, supportsOAuth: true, supportsApiKey: true,
       },
       {
         id: "openrouter", name: "OpenRouter", configured: false,
         sharedAvailable: false, usingSharedKey: false, supportsOAuth: false, supportsApiKey: true,
+      },
+    ]);
+  });
+
+  it("distinguishes subscription OAuth from Claude Console API without changing provider IDs", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({
+      providers: [
+        {
+          id: "anthropic-subscription",
+          name: "Anthropic Subscription",
+          authType: "oauth",
+          status: { configured: true, source: "stored" },
+        },
+        {
+          id: "anthropic",
+          name: "Anthropic",
+          authType: "api_key",
+          status: { configured: true, source: "stored" },
+        },
+      ],
+    }));
+
+    const providers = await listUserProviders();
+
+    expect(providers).toEqual([
+      {
+        id: "anthropic-subscription",
+        name: "Anthropic Subscription",
+        displayNameKey: "providers.anthropicSubscription",
+        configured: true,
+        source: "stored",
+        sharedAvailable: false,
+        usingSharedKey: false,
+        supportsOAuth: true,
+        supportsApiKey: false,
+      },
+      {
+        id: "anthropic",
+        name: "Anthropic",
+        displayNameKey: "providers.claudeApi",
+        configured: true,
+        source: "stored",
+        sharedAvailable: false,
+        usingSharedKey: false,
+        supportsOAuth: false,
+        supportsApiKey: true,
       },
     ]);
   });

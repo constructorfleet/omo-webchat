@@ -178,7 +178,7 @@ describe("ProvidersDialog", () => {
     expect(actions).toEqual([
       ["GitHub Copilot", ["Connect"]],
       ["OpenRouter", ["Add API key"]],
-      ["Anthropic", ["Connect", "Add API key"]],
+      ["Claude API (Console)", ["Connect", "Add API key"]],
     ]);
   });
 

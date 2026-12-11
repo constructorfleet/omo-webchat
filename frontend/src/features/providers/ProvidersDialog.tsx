@@ -67,8 +67,12 @@ export function ProvidersDialog({ open, onClose }: ProvidersDialogProps) {
     if (await catalog.saveKey(provider, apiKey, region)) clearKeyDraft();
   };
 
-  const providerName = (providerId: string): string =>
-    catalog.providers.find((provider) => provider.id === providerId)?.name ?? providerId;
+  const providerName = (providerId: string): string => {
+    const provider = catalog.providers.find((candidate) => candidate.id === providerId);
+    return provider?.displayNameKey === undefined
+      ? provider?.name ?? providerId
+      : t(provider.displayNameKey);
+  };
 
   const loginResultMessage = (() => {
     if (login.result === null) return null;
