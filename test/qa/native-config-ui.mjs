@@ -81,6 +81,25 @@ async function openSettings(page, mobile) {
   return dialog;
 }
 
+async function assertNativeContained(page, native, tag) {
+  const geometry = await page.evaluate(() => {
+    const selected = document.querySelector('.th-native-tabs [aria-selected="true"]');
+    const selectedBox = selected?.getBoundingClientRect();
+    return {
+      pageWidth: document.documentElement.scrollWidth,
+      innerWidth,
+      selectedLeft: selectedBox?.left ?? -1,
+      selectedRight: selectedBox?.right ?? Number.POSITIVE_INFINITY,
+    };
+  });
+  if (geometry.pageWidth > geometry.innerWidth + 1
+    || geometry.selectedLeft < -1
+    || geometry.selectedRight > geometry.innerWidth + 1) {
+    throw new Error(`[${tag}] native controls escape the viewport: ${JSON.stringify(geometry)}`);
+  }
+  await native.locator('[role="tab"][aria-selected="true"]').waitFor();
+}
+
 async function runFlow(browser, viewport, tag, { admin }) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
@@ -92,6 +111,7 @@ async function runFlow(browser, viewport, tag, { admin }) {
   // Navigate to Tooling in the rail (horizontal tab strip on mobile).
   await page.locator("#th-settings-tab-tooling").click();
   await dialog.locator(".th-native-config").waitFor();
+  await assertNativeContained(page, dialog.locator(".th-native-config"), tag);
   await page.screenshot({ path: `${EVIDENCE}/${tag}-tooling.png` });
 
   const native = dialog.locator(".th-native-config");
@@ -106,13 +126,14 @@ async function runFlow(browser, viewport, tag, { admin }) {
 
   // Kind switch to Language servers; missing personal lsp seeds the template + creation note.
   await native.getByRole("radio", { name: "Language servers" }).click();
-  await native.locator(".th-native-doc").first().waitFor();
-  await page.waitForTimeout(400); // lazy Monaco settles
+  await native.getByText("/home/qa/.omo/agent/lsp.json").waitFor();
+  await native.locator(".th-native-doc .monaco-editor").first().waitFor();
   console.log(`[${tag}] missing-file note:`, await native.locator(".th-native-doc [role=note]").first().textContent().catch(() => null));
 
   // Project scope: project-local file; try a rejected project LSP command.
   await native.getByRole("tab", { name: /Owned project/ }).click();
-  await page.waitForTimeout(400);
+  await native.getByText("/proj/owned/.omo/agent/lsp.json").waitFor();
+  await assertNativeContained(page, native, tag);
   const editor = native.locator(".th-native-doc .monaco-editor").first();
   await editor.waitFor();
   await editor.click();
@@ -127,9 +148,9 @@ async function runFlow(browser, viewport, tag, { admin }) {
   if (admin) {
     // Global defaults: admin-only route.
     await native.getByRole("tab", { name: /Global/ }).click();
-    await page.waitForTimeout(400);
     await native.getByRole("radio", { name: "MCP servers" }).click();
-    await page.waitForTimeout(400);
+    await native.getByText("/srv/omo-home/.omo/agent/mcp.json").waitFor();
+    await assertNativeContained(page, native, tag);
     console.log(`[${tag}] global mcp path:`, await native.locator(".th-native-doc code").first().textContent());
     await page.screenshot({ path: `${EVIDENCE}/${tag}-global-mcp.png` });
   }
@@ -138,7 +159,10 @@ async function runFlow(browser, viewport, tag, { admin }) {
   // discard confirmation (Escape is intentionally swallowed inside the
   // editor's own key surface, so the rail tab is the honest trigger).
   await native.getByRole("tab", { name: /Personal/ }).click();
-  await page.waitForTimeout(400);
+  await native.getByText(admin
+    ? "/home/qa/.omo/agent/mcp.json"
+    : "/home/qa/.omo/agent/lsp.json").waitFor();
+  await assertNativeContained(page, native, tag);
   const personalEditor = native.locator(".th-native-doc .monaco-editor").first();
   await personalEditor.click();
   await page.keyboard.press("ControlOrMeta+a");
@@ -146,6 +170,11 @@ async function runFlow(browser, viewport, tag, { admin }) {
   await page.locator("#th-settings-tab-theming").click();
   const confirm = page.locator(".th-confirm-actions");
   await confirm.waitFor();
+  await page.waitForFunction(() => {
+    const actions = document.querySelector(".th-confirm-actions");
+    const overlay = actions?.closest(".th-modal-overlay");
+    return overlay !== null && Number.parseFloat(getComputedStyle(overlay).opacity) >= 0.99;
+  });
   await page.screenshot({ path: `${EVIDENCE}/${tag}-dirty-discard.png` });
   await confirm.locator("button").last().click(); // discard and move on
 
@@ -157,7 +186,7 @@ try {
   await runFlow(browser, { width: 1280, height: 800 }, "desktop-1280x800", { admin: false });
   await runFlow(browser, { width: 1280, height: 800 }, "desktop-admin-1280x800", { admin: true });
   await runFlow(browser, { width: 390, height: 844 }, "mobile-390x844", { admin: true });
-  console.log("QA evidence complete:", EVIDENCE);
+  console.log("ISSUE82_QA_OK", EVIDENCE);
 } finally {
   await browser.close();
 }

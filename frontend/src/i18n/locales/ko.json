@@ -354,6 +354,8 @@
   "settings.section.pluginsDesc": "나 또는 팀에 설치된 스킬과 플러그인 패키지",
   "settings.section.tooling": "도구",
   "settings.section.toolingDesc": "에이전트 PATH 프로그램과 네이티브 MCP·LSP 파일",
+  "settings.toolingDiscardTitle": "저장하지 않은 도구 변경 사항을 버릴까요?",
+  "settings.toolingDiscardMessage": "저장하지 않은 도구 변경 사항이 사라집니다.",
   "settings.section.teamsDesc": "소속된 팀, 구성원 및 공유 리소스",
   "settings.group.workspace": "작업 공간",
   "settings.preferences": "환경 설정",

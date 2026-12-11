@@ -144,7 +144,10 @@ export function NativeConfigSection({ active, user, onDirtyChange }: NativeConfi
               aria-selected={scope === option.key}
               aria-controls={option.panelId}
               tabIndex={scope === option.key ? 0 : -1}
-              onClick={() => setScope(option.key)}
+              onClick={(event) => {
+                setScope(option.key);
+                event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+              }}
             >
               <span>{option.label}</span>
               <span className="th-native-tab-role">{option.roleLabel}</span>

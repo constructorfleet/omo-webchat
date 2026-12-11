@@ -112,12 +112,17 @@
 
 @media (max-width: 767px) {
   .th-native-config-controls {
+    width: 100%;
+    max-width: 100%;
     align-items: stretch;
     flex-direction: column;
+    overflow: hidden;
   }
 
   .th-native-tabs {
-    flex-basis: auto;
+    width: 100%;
+    max-width: 100%;
+    flex: 0 1 auto;
   }
 
   .th-native-editor {

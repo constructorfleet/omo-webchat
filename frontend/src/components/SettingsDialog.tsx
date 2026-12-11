@@ -210,9 +210,11 @@ export function SettingsDialog({
   };
 
   const confirmDiscard = async (discardedSection?: SettingsSection): Promise<boolean> => {
+    const toolingOnly = discardedSection === "tooling"
+      || (discardedSection === undefined && toolingDirty && !providersDirty && !pluginsDirty);
     const accepted = await confirm({
-      title: t("resources.discardTitle"),
-      message: t("resources.discardMessage"),
+      title: t(toolingOnly ? "settings.toolingDiscardTitle" : "resources.discardTitle"),
+      message: t(toolingOnly ? "settings.toolingDiscardMessage" : "resources.discardMessage"),
       confirmLabel: t("resources.discardConfirm"),
       cancelLabel: t("common.cancel"),
     });

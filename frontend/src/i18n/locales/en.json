@@ -354,6 +354,8 @@
   "settings.section.pluginsDesc": "Skills and plugin packages installed for you or your teams",
   "settings.section.tooling": "Tooling",
   "settings.section.toolingDesc": "Programs on your agent's PATH and native MCP/LSP files",
+  "settings.toolingDiscardTitle": "Discard unsaved tooling changes?",
+  "settings.toolingDiscardMessage": "Unsaved tooling changes will be lost.",
   "settings.section.teamsDesc": "Teams you belong to, their members, and shared resources",
   "settings.group.workspace": "Workspace",
   "settings.preferences": "Preferences",
