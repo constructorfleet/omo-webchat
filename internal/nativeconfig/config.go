@@ -5,18 +5,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 )
 
 const MaxBytes = 1 << 20
 
-var ErrInvalid = errors.New("native config invalid")
+var (
+	ErrInvalid  = errors.New("native config invalid")
+	ErrTooLarge = errors.New("native config too large")
+)
 
 // Validate checks native MCP and LSP JSON documents at the API boundary.
 // Project LSP entries are restricted to builtins by the installed plugin, and
 // command/env are rejected rather than relying on its ignored-field behavior.
 func Validate(kind string, project bool, content []byte) error {
 	if len(content) > MaxBytes {
-		return fmt.Errorf("%w: too large", ErrInvalid)
+		return ErrTooLarge
 	}
 	decoder := json.NewDecoder(bytes.NewReader(content))
 	decoder.DisallowUnknownFields()
@@ -24,7 +28,7 @@ func Validate(kind string, project bool, content []byte) error {
 	if err := decoder.Decode(&value); err != nil || value == nil {
 		return fmt.Errorf("%w: expected JSON object", ErrInvalid)
 	}
-	if decoder.Decode(new(any)) == nil {
+	if err := decoder.Decode(new(any)); err != io.EOF {
 		return fmt.Errorf("%w: trailing JSON", ErrInvalid)
 	}
 	switch kind {
@@ -49,9 +53,15 @@ func validateMCP(root map[string]json.RawMessage) error {
 		if name == "" {
 			return fmt.Errorf("%w: empty MCP server name", ErrInvalid)
 		}
-		for key := range server {
+		if server == nil {
+			return fmt.Errorf("%w: MCP server must be an object", ErrInvalid)
+		}
+		for key, raw := range server {
 			if !allowed[key] {
 				return fmt.Errorf("%w: unknown MCP server field %q", ErrInvalid, key)
+			}
+			if err := validateMCPField(key, raw); err != nil {
+				return err
 			}
 		}
 		var endpoint struct {
@@ -75,16 +85,67 @@ func validateMCP(root map[string]json.RawMessage) error {
 	return nil
 }
 
+func validateMCPField(key string, raw json.RawMessage) error {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return fmt.Errorf("%w: MCP field %q cannot be null", ErrInvalid, key)
+	}
+	invalid := func() error { return fmt.Errorf("%w: invalid MCP field %q", ErrInvalid, key) }
+	switch key {
+	case "type", "url", "command", "cwd", "bearerTokenEnv", "exposure", "logLevel":
+		var value string
+		if json.Unmarshal(raw, &value) != nil {
+			return invalid()
+		}
+	case "args", "includeTools", "excludeTools", "directTools":
+		var value []string
+		if json.Unmarshal(raw, &value) != nil || value == nil {
+			return invalid()
+		}
+	case "env", "headers":
+		var value map[string]string
+		if json.Unmarshal(raw, &value) != nil || value == nil {
+			return invalid()
+		}
+	case "auth", "oauth", "lifecycle":
+		var value map[string]json.RawMessage
+		if json.Unmarshal(raw, &value) != nil || value == nil {
+			return invalid()
+		}
+	case "enabled":
+		var value bool
+		if json.Unmarshal(raw, &value) != nil {
+			return invalid()
+		}
+	case "idleTimeoutMin", "requestTimeoutMs", "connectTimeoutMs", "startupTimeoutMs":
+		var value json.Number
+		if json.Unmarshal(raw, &value) != nil || value == "" {
+			return invalid()
+		}
+	}
+	return nil
+}
+
 func validateLSP(root map[string]json.RawMessage, project bool) error {
+	for key := range root {
+		if key != "lsp" {
+			return fmt.Errorf("%w: unknown LSP field %q", ErrInvalid, key)
+		}
+	}
 	var config struct {
 		LSP map[string]map[string]json.RawMessage `json:"lsp"`
 	}
 	if err := json.Unmarshal(mustMarshal(root), &config); err != nil {
 		return fmt.Errorf("%w: invalid lsp config", ErrInvalid)
 	}
+	if raw, exists := root["lsp"]; exists && (bytes.Equal(bytes.TrimSpace(raw), []byte("null")) || config.LSP == nil) {
+		return fmt.Errorf("%w: lsp must be an object", ErrInvalid)
+	}
 	for id, entry := range config.LSP {
 		if id == "" {
 			return fmt.Errorf("%w: empty LSP server id", ErrInvalid)
+		}
+		if entry == nil {
+			return fmt.Errorf("%w: LSP server must be an object", ErrInvalid)
 		}
 		for key, raw := range entry {
 			if project && (key == "command" || key == "env") {
