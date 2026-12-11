@@ -20,7 +20,6 @@ import "./styles/sidebar.css";
 import "./styles/settings-menu.css";
 import "./styles/sidebar-footer.css";
 import "./styles/icon-button.css";
-import "./styles/workspace-add-button.css";
 import "./styles/sidebar-toggle.css";
 import "./styles/session-tree.css";
 import "./styles/mobile-drawer.css";

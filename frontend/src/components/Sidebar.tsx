@@ -145,7 +145,6 @@ export function Sidebar({
             mobile={isMobile}
             toggleRef={toolbarToggle}
             onToggleCollapse={toggleCollapse}
-            onAddWorkspace={onAddWorkspace}
           />
 
           <div className="th-sidebar-body">
@@ -172,11 +171,18 @@ export function Sidebar({
                 />
               </div>
             )}
-            <div className="th-sidebar-section-label">{t("sidebar.title")}</div>
-            <button type="button" className="th-btn-add" onClick={onAddWorkspace}>
-              <IconPlus size={14} />
-              {t("sidebar.addWorkspace")}
-            </button>
+            <div className="th-sidebar-section-heading">
+              <h2 className="th-sidebar-section-label">{t("sidebar.title")}</h2>
+              <button
+                type="button"
+                className="th-btn-icon"
+                title={t("sidebar.addWorkspace")}
+                aria-label={t("sidebar.addWorkspace")}
+                onClick={onAddWorkspace}
+              >
+                <IconPlus size={14} />
+              </button>
+            </div>
             {workspaces.length === 0 ? (
               <div className="th-sidebar-empty">
                 <span className="th-sidebar-empty-title">{t("sidebar.empty")}</span>
