@@ -236,12 +236,8 @@ const Markdown = memo(({ text }: { readonly text: string }) => (
 ));
 
 function AgentMarkdownChunk({ text }: { readonly text: string }) {
-  const { t } = useT();
   return (
     <div className="th-chat-markdown">
-      <div className="th-markdown-chunk-controls">
-        <CopyControl label={t("chat.copyChunk")} text={text} />
-      </div>
       <Markdown text={text} />
     </div>
   );

@@ -21,9 +21,11 @@ describe("assistant turn copy content", () => {
     message.innerHTML = `
       <div class="th-turn-copy-controls"><summary>Copy</summary></div>
       <div class="th-chat-markdown">
-        <div class="th-markdown-chunk-controls"><span class="th-copy-control">Copy Markdown</span></div>
         <p>Hello <strong>world</strong></p>
-        <pre><code>const value = 1;</code></pre>
+        <div class="th-markdown-code-block">
+          <div class="th-markdown-code-controls"><span class="th-copy-control">Copy code</span></div>
+          <pre><code>const value = 1;</code></pre>
+        </div>
       </div>
       <div class="th-tool">tool output</div>
       <div class="th-chat-thinking">private reasoning</div>
@@ -33,7 +35,7 @@ describe("assistant turn copy content", () => {
 
     expect(copied.plainText).toContain("Hello world");
     expect(copied.plainText).toContain("const value = 1;");
-    expect(copied.plainText).not.toContain("Copy Markdown");
+    expect(copied.plainText).not.toContain("Copy code");
     expect(copied.plainText).not.toContain("tool output");
     expect(copied.plainText).not.toContain("private reasoning");
     expect(copied.html).toContain("<strong>world</strong>");

@@ -285,7 +285,6 @@
   "chat.copyAsText": "Copy as plain text",
   "chat.copyAsMarkdown": "Copy as Markdown",
   "chat.copyAsHtml": "Copy as HTML",
-  "chat.copyChunk": "Copy Markdown",
   "chat.copyCode": "Copy code",
   "chat.previewMarkdown": "Preview rendered Markdown",
   "chat.showMarkdownSource": "Show Markdown source",

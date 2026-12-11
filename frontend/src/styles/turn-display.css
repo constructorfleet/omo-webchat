@@ -131,12 +131,6 @@
   padding-inline: 0;
 }
 
-.th-markdown-chunk-controls {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: var(--th-space-1);
-}
-
 .th-markdown-code-block {
   min-width: 0;
   margin-bottom: var(--th-space-3);

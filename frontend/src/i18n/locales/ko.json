@@ -285,7 +285,6 @@
   "chat.copyAsText": "일반 텍스트로 복사",
   "chat.copyAsMarkdown": "Markdown으로 복사",
   "chat.copyAsHtml": "HTML로 복사",
-  "chat.copyChunk": "Markdown 복사",
   "chat.copyCode": "코드 복사",
   "chat.previewMarkdown": "Markdown 미리보기",
   "chat.showMarkdownSource": "Markdown 소스 보기",
