@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseChatServerFrame, type ChatConnector, type ChatServerFrame } from "../../lib/chatWs";
 import type { TodoPhase } from "./activityTypes";
 import { RunSidebar } from "./RunSidebar";
+import { idleChatProcesses } from "./RunSidebar.support";
 import { messageText } from "./chatEntries";
 import { useChatSession } from "./useChatSession";
 
@@ -47,7 +48,7 @@ describe("canonical todo hook authority", () => {
       handlers.onOpen?.();
       return { send: () => true, close: () => undefined };
     };
-    function Probe() { current = useChatSession(session, connect); return <RunSidebar activities={current.activities} width={320} onWidthChange={() => undefined} onClose={() => undefined} />; }
+    function Probe() { current = useChatSession(session, connect); return <RunSidebar activities={current.activities} processes={idleChatProcesses} canTerminateProcesses={false} notify={() => undefined} width={320} onWidthChange={() => undefined} onClose={() => undefined} />; }
     act(() => root.render(<Probe />));
   });
 
