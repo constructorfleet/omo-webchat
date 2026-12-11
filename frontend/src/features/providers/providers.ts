@@ -51,7 +51,7 @@ function parseUserProvider(value: unknown): UserProvider | null {
     name: name ?? id,
     ...(id === "anthropic-subscription"
       ? { displayNameKey: "providers.anthropicSubscription" as const }
-      : id === "claude"
+      : id === "anthropic"
         ? { displayNameKey: "providers.claudeApi" as const }
         : {}),
     configured,

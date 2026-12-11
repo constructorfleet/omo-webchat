@@ -59,6 +59,7 @@ describe("user provider API", () => {
       {
         id: "anthropic",
         name: "Anthropic",
+        displayNameKey: "providers.claudeApi",
         configured: true,
         source: "environment",
         sharedAvailable: true,
@@ -86,7 +87,7 @@ describe("user provider API", () => {
 
     expect(providers).toEqual([
       {
-        id: "anthropic", name: "Anthropic", configured: true, source: "stored",
+        id: "anthropic", name: "Anthropic", displayNameKey: "providers.claudeApi", configured: true, source: "stored",
         sharedAvailable: false, usingSharedKey: false, supportsOAuth: true, supportsApiKey: true,
       },
       {
@@ -106,8 +107,8 @@ describe("user provider API", () => {
           status: { configured: true, source: "stored" },
         },
         {
-          id: "claude",
-          name: "Claude",
+          id: "anthropic",
+          name: "Anthropic",
           authType: "api_key",
           status: { configured: true, source: "stored" },
         },
@@ -129,8 +130,8 @@ describe("user provider API", () => {
         supportsApiKey: false,
       },
       {
-        id: "claude",
-        name: "Claude",
+        id: "anthropic",
+        name: "Anthropic",
         displayNameKey: "providers.claudeApi",
         configured: true,
         source: "stored",
