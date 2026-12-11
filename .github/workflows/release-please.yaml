@@ -62,7 +62,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           build-args: |
-            OMO_VERSION=5.1.4
+            OMO_VERSION=latest
             EXTRA_TOOLS=
           push: true
           # The bare semver tag never collides with release.yaml's v-prefixed tag.

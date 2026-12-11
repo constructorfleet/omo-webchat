@@ -17,6 +17,51 @@ import (
 
 var errWindowsInstallationUpdate = errors.New("in-place updates are unsupported on Windows: loaded native modules can leave a partial installation; stop all omo/senpi agents and webchat, then update omo-ai with your installation's package manager in a terminal")
 
+// InstalledVersion returns the validated omo-ai package version for a recognized launcher.
+func InstalledVersion(binary string) (string, error) {
+	if binary == "" {
+		binary = "omo"
+	}
+	command, err := resolveOmoBinary(binary)
+	if err != nil {
+		return "", err
+	}
+	env := setEnv(setEnv(os.Environ(), "OMO_BIN", ""), "OMO_AGENT_TOOLKIT_BIN", "")
+	return installedVersionForLauncher(command, env)
+}
+
+func installedVersionForLauncher(command string, env []string) (string, error) {
+	installation, recognized, err := resolveLauncherInstallation(command, env)
+	if err != nil {
+		return "", fmt.Errorf("resolve installation: %w", err)
+	}
+	if !recognized {
+		return "", errors.New("unsupported omo installation: configured launcher is not recognized")
+	}
+	entry, err := filepath.EvalSymlinks(installation.entry)
+	if err != nil {
+		return "", fmt.Errorf("resolve installation entry: %w", err)
+	}
+	if filepath.Base(entry) != "omo.js" || filepath.Base(filepath.Dir(entry)) != "bin" {
+		return "", errors.New("unsupported omo installation: launcher entry is not bin/omo.js")
+	}
+	var manifest struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	data, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(entry)), "package.json"))
+	if err != nil {
+		return "", fmt.Errorf("read installation manifest: %w", err)
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return "", fmt.Errorf("read installation manifest: %w", err)
+	}
+	if manifest.Name != "omo-ai" {
+		return "", errors.New("unsupported omo installation: package is not omo-ai")
+	}
+	return manifest.Version, nil
+}
+
 // UpdateInstallation updates the configured omo-ai package and its pinned engine.
 // It does not contact, stop, or restart the running daemon. The caller owns the
 // bounded installation context; it must not be an HTTP request context.
@@ -53,22 +98,10 @@ func UpdateInstallation(ctx context.Context, binary string) error {
 	if filepath.Base(entry) != "omo.js" || filepath.Base(filepath.Dir(entry)) != "bin" {
 		return errors.New("unsupported omo installation: launcher entry is not bin/omo.js")
 	}
-	var manifest struct {
-		Name    string `json:"name"`
-		Version any    `json:"version"`
-	}
-	data, err := os.ReadFile(filepath.Join(root, "package.json"))
+	version, err := installedVersionForLauncher(command, detectionEnv)
 	if err != nil {
-		return fmt.Errorf("read update installation: %w", err)
+		return err
 	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return fmt.Errorf("read update manifest: %w", err)
-	}
-	if manifest.Name != "omo-ai" {
-		return errors.New("unsupported omo installation: package is not omo-ai")
-	}
-	// Missing and non-string versions are not prerelease strings, so they stay on latest.
-	version, _ := manifest.Version.(string)
 	spec := channelPackageSpec(version)
 
 	var executable, cwd, binDir string

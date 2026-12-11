@@ -110,6 +110,7 @@ func TestPermissionMatrix(t *testing.T) {
 		"GET /api/layout":                                            everyone,
 		"PUT /api/layout":                                            everyone,
 		"GET /api/system/stats":                                      admins,
+		"GET /api/system/version":                                    admins,
 		"POST /api/system/update":                                    admins,
 		"POST /api/system/engine/restart":                            admins,
 		"GET /api/system/engine/restart/{jobId}":                     admins,

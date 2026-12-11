@@ -12,6 +12,21 @@ type pingResult struct {
 	Pong bool `json:"pong"`
 }
 
+func (c *SocketClient) UpdateInstallation(ctx context.Context) error {
+	_, err := call(c, ctx, callRequest[privproto.UpdateInstallationArgs, struct{}]{op: privproto.OpUpdateInstallation, args: privproto.UpdateInstallationArgs{}})
+	return err
+}
+
+func (c *SocketClient) InstallationVersion(ctx context.Context) (string, error) {
+	var result struct {
+		Version string `json:"version"`
+	}
+	_, err := call(c, ctx, callRequest[privproto.UpdateInstallationArgs, struct {
+		Version string `json:"version"`
+	}]{op: privproto.OpInstallationVersion, args: privproto.UpdateInstallationArgs{}, result: &result})
+	return result.Version, err
+}
+
 func (c *SocketClient) Ping(ctx context.Context) error {
 	var result pingResult
 	_, err := call(c, ctx, callRequest[privproto.PingArgs, pingResult]{

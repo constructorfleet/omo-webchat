@@ -18,6 +18,36 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
 
+func TestClient_UpdateInstallation_sends_empty_allowlisted_request(t *testing.T) {
+	listener, path := listenSupervisor(t)
+	defer listener.Close()
+	served := make(chan error, 1)
+	go func() {
+		conn, err := listener.AcceptUnix()
+		if err != nil {
+			served <- err
+			return
+		}
+		defer conn.Close()
+		req, err := readRequest(conn)
+		if err == nil && (req.Op != privproto.OpUpdateInstallation || string(req.Args) != `{}`) {
+			err = fmt.Errorf("request = %+v", req)
+		}
+		if err == nil {
+			err = writeResponse(conn, privproto.Response{ID: req.ID, OK: true, Result: json.RawMessage(`{}`)})
+		}
+		served <- err
+	}()
+	client := NewClient(path)
+	defer client.Close()
+	if err := client.UpdateInstallation(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-served; err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestClient_Ping_returns_success_from_supervisor(t *testing.T) {
 	listener, path := listenSupervisor(t)
 	defer listener.Close()

@@ -154,7 +154,7 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
               key={tab.id}
             >
               {visitedTabs.has(tab.id) ? (
-                tab.id === "users" ? <AdminUsersPanel /> :
+                tab.id === "users" ? <AdminUsersPanel mode={user.mode} /> :
                   tab.id === "credentials" && user.mode === "multi-user"
                     ? <SharedCredentialsPanel onDirtyChange={setCredentialsDirty} />
                     : tab.id === "resources" && user.mode === "multi-user"
