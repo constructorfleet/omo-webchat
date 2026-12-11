@@ -161,7 +161,7 @@ function parseDagRun(record: Record<string, unknown>, parentSessionId: string | 
     nodes,
     edges,
     waves,
-    ...(truncated ? { truncated: true } : {}),
+    ...(truncated ? { truncated: true, graphTruncated: true } : {}),
     ...(parentSessionId !== undefined ? { parentSessionId } : {}),
     ...(createdAt !== undefined ? { createdAt } : {}),
     ...(updatedAt !== undefined ? { updatedAt } : {}),

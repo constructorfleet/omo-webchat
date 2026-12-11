@@ -89,6 +89,8 @@ export interface ActivityDagRun {
   readonly updatedAt?: string;
   /** This accepted row came from a truncated projection, which stale input cannot complete. */
   readonly truncated?: boolean;
+  /** Node/edge/wave content for this run is incomplete; run-list truncation alone does not set it. */
+  readonly graphTruncated?: boolean;
   readonly counts: ActivityDagCounts;
   readonly nodes: readonly ActivityDagNode[];
   readonly edges: readonly ActivityDagEdge[];
