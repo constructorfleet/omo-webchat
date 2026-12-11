@@ -147,9 +147,8 @@ export function buildRunSidebarModel(
     hasActivity,
     hasLiveActivity,
     hasDag: hasDagSource || dags.length > 0,
-    previewGraph: dags.length > 0
-      && !activities.truncatedDags
-      && !dags.some((run) => run.truncated),
+    previewGraph: dags.length > 0 && dags.every((run) =>
+      run.graphTruncated === false || (run.graphTruncated !== true && run.truncated !== true)),
     todoChip,
     agentsChip,
     dagChip,

@@ -243,6 +243,7 @@
   max-width: 90vw;
   max-height: 85vh;
   overflow: auto;
+  padding-top: calc(var(--th-space-12) + var(--th-space-1));
 }
 
 .th-run-expand {
@@ -261,6 +262,7 @@
     min-width: min(100%, calc(100vw - var(--th-space-6)));
     max-width: calc(100vw - var(--th-space-6));
     padding-block: var(--th-space-1);
+    padding-top: calc(var(--th-space-12) + var(--th-space-1));
   }
 
   .th-run-dag-dialog .th-activity-dag-head,

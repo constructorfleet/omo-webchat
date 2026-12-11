@@ -81,6 +81,7 @@ export function RunSidebarDag({
   const title = dags.length > 0
     ? dags.map((run) => run.name).join(", ")
     : t("run.dag");
+  const useLiveGraph = previewGraph && completeDag.rows.length === 0;
   const sectionProps = {
     t,
     active: true,
@@ -121,13 +122,28 @@ export function RunSidebarDag({
       {expanded && (
         <ModalDialog
           open={expanded}
+          variant="media"
           labelledBy={dialogTitleId}
           closeLabel={t("common.close")}
           onClose={() => setDialogOpen(false)}
         >
           <div className="th-run-dag-dialog" data-run-dag-dialog>
             <h2 id={dialogTitleId} className="th-confirm-title">{title}</h2>
-            {dagSource !== undefined
+            {useLiveGraph && dagSource !== undefined && (
+              <div className="th-activity-dag-toolbar">
+                <button type="button" className="th-activity-view-btn" data-run-dag-refresh onClick={completeDag.retry}>
+                  {t("activity.dagRefresh")}
+                </button>
+              </div>
+            )}
+            {useLiveGraph
+              ? <DagSection
+                  {...sectionProps}
+                  dags={dags}
+                  view={view}
+                  onViewChange={changeView}
+                />
+              : dagSource !== undefined
               ? <CompleteDagSection
                   data={completeDag}
                   activities={activities}
