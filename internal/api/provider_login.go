@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/url"
 	"strings"
@@ -117,7 +118,7 @@ type providerLoginFlow struct {
 func providerSession(ctx context.Context, client ProviderRPCClient, home string, attach bool) (string, func(context.Context) error, error) {
 	response, err := client.Call(ctx, omorpc.ListSessions{})
 	if err != nil || response == nil || !response.Success {
-		return "", nil, ErrProviderLogin
+		return "", nil, providerRPCFailure("list_sessions", err, response, "")
 	}
 	var data struct {
 		Sessions []struct {
@@ -127,7 +128,7 @@ func providerSession(ctx context.Context, client ProviderRPCClient, home string,
 		} `json:"sessions"`
 	}
 	if err := json.Unmarshal(response.Data, &data); err != nil {
-		return "", nil, ErrProviderLogin
+		return "", nil, providerRPCFailure("list_sessions response", err, nil, "")
 	}
 	for _, session := range data.Sessions {
 		if session.Status == "opening" || session.Status == "closing" ||
@@ -135,43 +136,46 @@ func providerSession(ctx context.Context, client ProviderRPCClient, home string,
 			continue
 		}
 		if session.SessionID == "" {
-			return "", nil, ErrProviderLogin
+			return "", nil, providerRPCFailure("list_sessions response", errors.New("session id is empty"), nil, "")
 		}
 		if !attach {
 			return session.SessionID, func(context.Context) error { return nil }, nil
 		}
 		if session.DurableSessionID == "" {
-			return "", nil, ErrProviderLogin
+			return "", nil, providerRPCFailure("list_sessions response", errors.New("durable session id is empty"), nil, "")
 		}
 		response, err := client.Call(ctx, omorpc.AttachSession{
 			SessionID: session.SessionID, DurableSessionID: session.DurableSessionID,
 		})
 		if err != nil || response == nil || !response.Success {
-			return "", nil, ErrProviderLogin
+			return "", nil, providerRPCFailure("attach_session", err, response, "")
 		}
 		return session.SessionID, func(cleanupCtx context.Context) error {
 			response, err := client.Call(cleanupCtx, omorpc.DetachConnection{})
 			if err != nil || response == nil || !response.Success {
-				return ErrProviderLogin
+				return providerRPCFailure("detach_connection", err, response, "")
 			}
 			return nil
 		}, nil
 	}
 	if home == "" {
-		return "", nil, ErrProviderLogin
+		return "", nil, providerRPCFailure("open_session", errors.New("engine home directory is empty"), nil, "")
 	}
 	response, err = client.Call(ctx, omorpc.OpenSession{CWD: home})
 	if err != nil || response == nil || !response.Success {
-		return "", nil, ErrProviderLogin
+		return "", nil, providerRPCFailure("open_session", err, response, "")
 	}
 	var opened omorpc.OpenSessionData
-	if err := json.Unmarshal(response.Data, &opened); err != nil || opened.SessionID == "" {
-		return "", nil, ErrProviderLogin
+	if err := json.Unmarshal(response.Data, &opened); err != nil {
+		return "", nil, providerRPCFailure("open_session response", err, nil, "")
+	}
+	if opened.SessionID == "" {
+		return "", nil, providerRPCFailure("open_session response", errors.New("session id is empty"), nil, "")
 	}
 	return opened.SessionID, func(cleanupCtx context.Context) error {
 		response, err := client.Call(cleanupCtx, omorpc.CloseSession{SessionID: opened.SessionID})
 		if err != nil || response == nil || !response.Success {
-			return ErrProviderLogin
+			return providerRPCFailure("close_session", err, response, "")
 		}
 		return nil
 	}, nil
@@ -245,7 +249,7 @@ func (m *ProviderLoginManager) acquireForUser(ctx context.Context, userID string
 	}
 	engine, release, err := m.acquire(ctx, userID)
 	if err != nil {
-		return ProviderLoginEngine{}, nil, ErrProviderLogin
+		return ProviderLoginEngine{}, nil, providerRPCFailure("acquire engine", err, nil, "")
 	}
 	return engine, release, nil
 }
@@ -263,10 +267,10 @@ func (m *ProviderLoginManager) List(ctx context.Context, principal auth.Principa
 	response, err := engine.Client.Call(ctx, omorpc.GetAuthProviders{SessionID: sessionID})
 	cleanupErr := cleanupProviderSession(ctx, cleanup)
 	if err != nil || response == nil || !response.Success {
-		return nil, ErrProviderLogin
+		return nil, providerRPCFailure("get_auth_providers", err, response, "")
 	}
 	if cleanupErr != nil {
-		return nil, ErrProviderLogin
+		return nil, providerRPCFailure("provider session cleanup", cleanupErr, nil, "")
 	}
 	return append(json.RawMessage(nil), response.Data...), nil
 }
@@ -292,13 +296,13 @@ func (m *ProviderLoginManager) LoginStart(ctx context.Context, principal auth.Pr
 	attached, err := engine.DialAttach(ctx)
 	if err != nil {
 		release()
-		return ProviderLoginStarted{}, ErrProviderLogin
+		return ProviderLoginStarted{}, providerRPCFailure("attach_connection", err, nil, "")
 	}
 	sessionID, cleanup, err := providerSession(ctx, attached, engine.Home, true)
 	if err != nil {
 		_ = attached.Close()
 		release()
-		return ProviderLoginStarted{}, ErrProviderLogin
+		return ProviderLoginStarted{}, err
 	}
 	flowCtx, cancel := context.WithCancel(m.ctx)
 	flow := &providerLoginFlow{
@@ -330,7 +334,7 @@ func (m *ProviderLoginManager) LoginStart(ctx context.Context, principal auth.Pr
 	response, err := attached.Call(ctx, omorpc.LoginStart{SessionID: sessionID, Provider: provider})
 	if err != nil || response == nil || !response.Success {
 		flow.finish(false)
-		return ProviderLoginStarted{}, ErrProviderLogin
+		return ProviderLoginStarted{}, providerRPCFailure("login_start", err, response, "")
 	}
 	select {
 	case result := <-flow.started:
@@ -340,23 +344,23 @@ func (m *ProviderLoginManager) LoginStart(ctx context.Context, principal auth.Pr
 		case result := <-flow.started:
 			return result.started, result.err
 		default:
-			return ProviderLoginStarted{}, ErrProviderLogin
+			return ProviderLoginStarted{}, providerRPCFailure("login_start", nil, nil, "")
 		}
 	case <-ctx.Done():
 		if flow.requestCancel(flow.ctx) != nil {
 			flow.finish(false)
 		}
-		return ProviderLoginStarted{}, ErrProviderLogin
+		return ProviderLoginStarted{}, providerRPCFailure("login_start", ctx.Err(), nil, "")
 	}
 }
 
 func (f *providerLoginFlow) releaseBeforeStart(result error) error {
 	if err := cleanupProviderSession(f.ctx, f.cleanup); err != nil {
-		result = errors.Join(result, ErrProviderLogin)
+		result = errors.Join(result, providerRPCFailure("provider session cleanup", err, nil, ""))
 	}
 	f.cancel()
 	if err := f.attached.Close(); err != nil {
-		result = errors.Join(result, ErrProviderLogin)
+		result = errors.Join(result, providerRPCFailure("close provider connection", err, nil, ""))
 	}
 	f.release()
 	if f.exclusive {
@@ -373,13 +377,13 @@ func (m *ProviderLoginManager) LoginAPIKey(ctx context.Context, principal auth.P
 	attached, err := engine.DialAttach(ctx)
 	if err != nil {
 		release()
-		return ErrProviderLogin
+		return providerRPCFailure("attach_connection", err, nil, "")
 	}
 	sessionID, cleanup, err := providerSession(ctx, attached, engine.Home, true)
 	if err != nil {
 		_ = attached.Close()
 		release()
-		return ErrProviderLogin
+		return err
 	}
 	response, callErr := attached.Call(ctx, omorpc.LoginAPIKey{
 		SessionID: sessionID, Provider: login.Provider, Key: login.Key, Region: login.Region,
@@ -387,11 +391,23 @@ func (m *ProviderLoginManager) LoginAPIKey(ctx context.Context, principal auth.P
 	cleanupErr := cleanupProviderSession(ctx, cleanup)
 	closeErr := attached.Close()
 	release()
-	if callErr != nil || response == nil || !response.Success || cleanupErr != nil || closeErr != nil {
-		return ErrProviderLogin
+	var failures []error
+	if callErr != nil || response == nil || !response.Success {
+		failures = append(failures, providerRPCFailure("login_api_key", callErr, response, login.Key))
 	}
-	if m.recompose != nil && m.recompose(ctx, principal.UserID) != nil {
-		return ErrProviderLogin
+	if cleanupErr != nil {
+		failures = append(failures, providerRPCFailure("provider session cleanup", cleanupErr, nil, login.Key))
+	}
+	if closeErr != nil {
+		failures = append(failures, providerRPCFailure("close provider connection", closeErr, nil, login.Key))
+	}
+	if len(failures) > 0 {
+		return errors.Join(failures...)
+	}
+	if m.recompose != nil {
+		if err := m.recompose(ctx, principal.UserID); err != nil {
+			return providerRPCFailure("recompose settings", err, nil, login.Key)
+		}
 	}
 	return nil
 }
@@ -404,13 +420,13 @@ func (m *ProviderLoginManager) Logout(ctx context.Context, principal auth.Princi
 	attached, err := engine.DialAttach(ctx)
 	if err != nil {
 		release()
-		return ErrProviderLogin
+		return providerRPCFailure("attach_connection", err, nil, "")
 	}
 	sessionID, cleanup, err := providerSession(ctx, attached, engine.Home, true)
 	if err != nil {
 		_ = attached.Close()
 		release()
-		return ErrProviderLogin
+		return err
 	}
 	response, callErr := attached.Call(ctx, omorpc.Logout{
 		SessionID: sessionID, Provider: request.Provider, SlotID: request.SlotID,
@@ -418,11 +434,23 @@ func (m *ProviderLoginManager) Logout(ctx context.Context, principal auth.Princi
 	cleanupErr := cleanupProviderSession(ctx, cleanup)
 	closeErr := attached.Close()
 	release()
-	if callErr != nil || response == nil || !response.Success || cleanupErr != nil || closeErr != nil {
-		return ErrProviderLogin
+	var failures []error
+	if callErr != nil || response == nil || !response.Success {
+		failures = append(failures, providerRPCFailure("logout", callErr, response, ""))
 	}
-	if m.recompose != nil && m.recompose(ctx, principal.UserID) != nil {
-		return ErrProviderLogin
+	if cleanupErr != nil {
+		failures = append(failures, providerRPCFailure("provider session cleanup", cleanupErr, nil, ""))
+	}
+	if closeErr != nil {
+		failures = append(failures, providerRPCFailure("close provider connection", closeErr, nil, ""))
+	}
+	if len(failures) > 0 {
+		return errors.Join(failures...)
+	}
+	if m.recompose != nil {
+		if err := m.recompose(ctx, principal.UserID); err != nil {
+			return providerRPCFailure("recompose settings", err, nil, "")
+		}
 	}
 	return nil
 }
@@ -435,13 +463,13 @@ func (m *ProviderLoginManager) Cancel(ctx context.Context, principal auth.Princi
 		return ErrProviderPromptRefused
 	}
 	if err := flow.requestCancel(ctx); err != nil {
-		return ErrProviderLogin
+		return err
 	}
 	select {
 	case <-flow.done:
 		return nil
 	case <-ctx.Done():
-		return ErrProviderLogin
+		return providerRPCFailure("login_cancel", ctx.Err(), nil, "")
 	}
 }
 
@@ -471,7 +499,7 @@ func (m *ProviderLoginManager) Answer(ctx context.Context, answer wsbridge.Provi
 	if err := flow.attached.Notify(ctx, omorpc.ExtensionUIResponse{
 		SessionID: flow.sessionID, ID: prompt.id, Value: value,
 	}); err != nil {
-		return ErrProviderLogin
+		return providerRPCFailure("extension_ui_response", err, nil, "")
 	}
 	return nil
 }
@@ -485,18 +513,15 @@ func (m *ProviderLoginManager) Shutdown(ctx context.Context) error {
 		flows = append(flows, flow)
 	}
 	m.mu.Unlock()
-	var failed bool
+	var failures []error
 	for _, flow := range flows {
 		if err := flow.requestCancel(ctx); err != nil {
-			failed = true
+			failures = append(failures, err)
 		}
 		flow.finish(false)
 	}
 	m.wg.Wait()
-	if failed {
-		return ErrProviderLogin
-	}
-	return nil
+	return errors.Join(failures...)
 }
 
 func (f *providerLoginFlow) requestCancel(ctx context.Context) error {
@@ -504,7 +529,7 @@ func (f *providerLoginFlow) requestCancel(ctx context.Context) error {
 		SessionID: f.sessionID, Provider: f.provider,
 	})
 	if err != nil || response == nil || !response.Success {
-		return ErrProviderLogin
+		return providerRPCFailure("login_cancel", err, response, "")
 	}
 	return nil
 }
@@ -563,7 +588,9 @@ func (f *providerLoginFlow) handleEvent(event *omorpc.Event) {
 			if !payload.Success {
 				loginErr := error(ErrProviderLogin)
 				if strings.Contains(payload.Error, "EADDRINUSE") || strings.Contains(payload.Error, "59653") {
-					loginErr = ErrProviderCallbackBusy
+					loginErr = fmt.Errorf("%w: command auth_login_end: %s", ErrProviderCallbackBusy, payload.Error)
+				} else if payload.Error != "" {
+					loginErr = providerRPCFailure("auth_login_end", errors.New(payload.Error), nil, "")
 				}
 				select {
 				case f.started <- providerLoginResult{err: loginErr}:

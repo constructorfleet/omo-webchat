@@ -8,10 +8,29 @@ import {
   lastActivityMs,
   statusKind,
   statusLabel,
+  todoCounts,
   type GlyphKind,
   type StatusKind,
 } from "./activityShelfModel";
 import type { ActivityTask, TodoPhase } from "./activityTypes";
+
+export function RunSummary({ phases, right, t }: {
+  readonly phases: readonly TodoPhase[];
+  readonly right: string;
+  readonly t: Translate;
+}) {
+  const { done, total } = todoCounts(phases);
+  return <div className="th-run-summary" data-run-summary="chat">
+    <div className="th-run-summary-row">
+      <span className="th-run-summary-lead">{t("run.summaryTodos", { done, total })}</span>
+      <span className="th-run-summary-meta">{right}</span>
+    </div>
+    <div className="th-run-segments" aria-label={`${done}/${total}`}>
+      {phases.flatMap((phase) => phase.tasks).map((task, index) =>
+        <span key={index} className={`th-run-segment th-run-segment--${task.status}`} />)}
+    </div>
+  </div>;
+}
 
 export function ActivityChip({ kind, label }: {
   readonly kind: StatusKind;
@@ -74,6 +93,8 @@ function AgentRow({ task, nowMs, freshnessCtx, t, onOpen, active }: {
             </span>
           )}
           <ActivityChip kind={statusKind(task.status)} label={statusLabel(t, task.status)} />
+          {onOpen !== undefined && <button type="button" className="th-btn th-btn--ghost th-agent-card-open"
+            data-agent-open={task.taskId} onClick={() => onOpen(task.taskId)}>{t("activity.open")}</button>}
           <span className="th-activity-agent-trail">
             {time !== null && (
               <span className="th-activity-agent-meta">
@@ -168,6 +189,7 @@ export function TodoSection({ phases, runInFlight, t }: {
         {phases.map((phase) => (
           <li key={phase.name} className="th-activity-phase">
             <span className="th-activity-phase-name">{phase.name}</span>
+            <span className="th-activity-phase-count">{todoCounts([phase]).done}/{phase.tasks.length}</span>
             <ul className="th-activity-timeline">
               {phase.tasks.map((task, index) => (
                 <li

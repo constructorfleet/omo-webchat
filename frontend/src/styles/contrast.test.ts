@@ -458,7 +458,7 @@ describe("token contrast contracts (WCAG 2.1)", () => {
     },
     {
       reason: "Structural dimensions are shared by every theme.",
-      names: ["--th-sidebar-w", "--th-header-h"],
+      names: ["--th-sidebar-w", "--th-header-h", "--th-topbar-h", "--th-run-w"],
     },
     {
       reason: "Motion timing and easing are shared by every theme.",

@@ -13,6 +13,7 @@ import { ProvidersDialog } from "../features/providers/ProvidersDialog";
 import { SshKeysDialog } from "../features/sshKeys/SshKeysDialog";
 import { SkillsPluginsDialog } from "../features/resources/SkillsPluginsDialog";
 import { ToolsSection } from "../features/resources/ToolsSection";
+import { OmoConfigDialog } from "../features/omoConfig/OmoConfigDialog";
 import type { TeamsManagementState } from "../features/teams/useTeamsManagement";
 import { TeamsDialog } from "./TeamsDialog";
 import {
@@ -83,6 +84,7 @@ export function SettingsDialog({
   const [statsOpen, setStatsOpen] = useState(false);
   const [engineRestartOpen, setEngineRestartOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [omoConfigOpen, setOmoConfigOpen] = useState(false);
   const tabRefs = useRef<Partial<Record<SettingsSection, HTMLButtonElement>>>({});
 
   useEffect(() => {
@@ -342,6 +344,22 @@ export function SettingsDialog({
                         ))}
                       </div>
                     </div>
+                    {isMultiUser || isAdmin ? (
+                      <div className="th-settings-row">
+                        <div className="th-settings-row-copy">
+                          <span className="th-settings-row-label">{t("omoConfig.userTitle")}</span>
+                          <span className="th-settings-row-hint">{t("omoConfig.userIntro")}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="th-btn th-btn--ghost th-settings-item"
+                          onClick={() => setOmoConfigOpen(true)}
+                        >
+                          <IconFile size={14} />
+                          <span>{t("omoConfig.menu")}</span>
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 </section>
 
@@ -562,6 +580,10 @@ export function SettingsDialog({
       {adminOpen && canOpenAdminConsole ? (
         <AdminConsoleDialog open onClose={() => setAdminOpen(false)} user={user} />
       ) : null}
+      <OmoConfigDialog
+        scope={omoConfigOpen ? { kind: "user" } : null}
+        onClose={() => setOmoConfigOpen(false)}
+      />
     </>
   );
 }

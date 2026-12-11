@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
+import { CopyControl } from "./CopyControl";
 
 interface ToolCardBodyProps {
   readonly command?: string | undefined;
@@ -40,19 +41,22 @@ export function ToolCardBody({ command, inputJson, text }: ToolCardBodyProps) {
     <div className="th-tool-body">
       {command !== undefined && (
         <section className="th-tool-section">
-          <span className="th-tool-caption">{t("tool.command")}</span>
+          <div className="th-tool-caption-row"><span className="th-tool-caption">{t("tool.command")}</span>
+          <CopyControl label={t("tool.copyCommand")} text={command} iconOnly /></div>
           <pre className="th-tool-io">{command}</pre>
         </section>
       )}
       {inputJson !== undefined && (
         <section className="th-tool-section">
-          <span className="th-tool-caption">{t("tool.input")}</span>
+          <div className="th-tool-caption-row"><span className="th-tool-caption">{t("tool.input")}</span>
+          <CopyControl label={t("tool.copyInput")} text={inputJson} iconOnly /></div>
           <pre className="th-tool-io">{inputJson}</pre>
         </section>
       )}
       {text.length > 0 && (
         <section className="th-tool-section">
-          <span className="th-tool-caption">{t("tool.output")}</span>
+          <div className="th-tool-caption-row"><span className="th-tool-caption">{t("tool.output")}</span>
+          <CopyControl label={t("tool.copyOutput")} text={text} iconOnly /></div>
           <pre
             ref={outputRef}
             className="th-tool-io th-tool-output"

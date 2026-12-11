@@ -59,7 +59,6 @@ describe("user provider API", () => {
       {
         id: "anthropic",
         name: "Anthropic",
-        displayNameKey: "providers.claudeApi",
         configured: true,
         source: "environment",
         sharedAvailable: true,
@@ -87,7 +86,7 @@ describe("user provider API", () => {
 
     expect(providers).toEqual([
       {
-        id: "anthropic", name: "Anthropic", displayNameKey: "providers.claudeApi", configured: true, source: "stored",
+        id: "anthropic", name: "Anthropic", configured: true, source: "stored",
         sharedAvailable: false, usingSharedKey: false, supportsOAuth: true, supportsApiKey: true,
       },
       {
@@ -97,14 +96,20 @@ describe("user provider API", () => {
     ]);
   });
 
-  it("distinguishes subscription OAuth from Claude Console API without changing provider IDs", async () => {
+  it("uses omo names and merges only the authentication methods returned by omo", async () => {
     fetchMock.mockResolvedValue(jsonResponse({
       providers: [
         {
           id: "anthropic-subscription",
-          name: "Anthropic Subscription",
+          name: "Anthropic Subscription (Claude Pro/Max)",
           authType: "oauth",
           status: { configured: true, source: "stored" },
+        },
+        {
+          id: "anthropic-subscription",
+          name: "Anthropic Subscription (Claude Pro/Max)",
+          authType: "api_key",
+          status: { configured: false },
         },
         {
           id: "anthropic",
@@ -120,19 +125,17 @@ describe("user provider API", () => {
     expect(providers).toEqual([
       {
         id: "anthropic-subscription",
-        name: "Anthropic Subscription",
-        displayNameKey: "providers.anthropicSubscription",
+        name: "Anthropic Subscription (Claude Pro/Max)",
         configured: true,
         source: "stored",
         sharedAvailable: false,
         usingSharedKey: false,
         supportsOAuth: true,
-        supportsApiKey: false,
+        supportsApiKey: true,
       },
       {
         id: "anthropic",
         name: "Anthropic",
-        displayNameKey: "providers.claudeApi",
         configured: true,
         source: "stored",
         sharedAvailable: false,

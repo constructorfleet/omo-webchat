@@ -31,6 +31,8 @@ export interface ChatSessionRef {
   readonly id: string;
   readonly name: string;
   readonly wsId: string;
+  /** Workspace display name for the pane breadcrumb; the cwd basename stands in when absent. */
+  readonly wsName?: string;
   readonly cwd: string;
   readonly provider: ChatProvider;
   readonly engineOwner?: string;

@@ -52,10 +52,10 @@
 }
 
 .th-chat-pane .th-termhead {
-  flex: 0 0 var(--th-header-h);
+  flex: 0 0 var(--th-topbar-h);
   width: 100%;
   min-width: 0;
-  height: var(--th-header-h);
+  height: var(--th-topbar-h);
   padding: 0 var(--th-space-2) 0 var(--th-space-5);
   gap: var(--th-space-1);
 }
@@ -90,9 +90,24 @@
   height: 44px;
 }
 
+/* Labelled topbar actions (issue #60 board S): Files and Run are 32px
+   ghost buttons with a glyph plus a visible word; the pressed Run action
+   wears the running wash and its exact progress chip. */
+.th-termhead-action {
+  flex: none;
+  height: 32px;
+  gap: var(--th-space-1);
+  padding: 0 var(--th-space-2);
+  white-space: nowrap;
+}
+
+.th-termhead-action-label {
+  flex: none;
+}
+
 .th-files-toggle,
 .th-run-toggle {
-  color: var(--th-muted);
+  color: var(--th-text-dim);
 }
 
 .th-files-toggle:hover,
@@ -101,43 +116,55 @@
 }
 
 .th-files-toggle--on,
-.th-run-toggle--on {
+.th-run-toggle--on,
+.th-chat-pane .th-btn--ghost.th-run-toggle--on,
+.th-chat-pane .th-btn--ghost.th-files-toggle--on {
   background: var(--th-active);
   color: var(--th-text);
 }
 
-.th-run-toggle {
-  position: relative;
+.th-chat-pane .th-btn--ghost.th-run-toggle--on {
+  background: var(--th-accent-bg);
+  border-color: transparent;
+  color: var(--th-accent-ink);
 }
 
 .th-run-toggle-badge {
-  position: absolute;
-  top: 0;
-  right: 0;
+  flex: none;
   min-width: 14px;
-  padding: 0 var(--th-space-0-5);
+  padding: 0 var(--th-space-1);
   border-radius: var(--th-radius-pill);
-  background: var(--th-accent-solid);
-  color: var(--th-accent-fg);
+  background: var(--th-accent-bg);
+  color: var(--th-accent-ink);
   font-size: var(--th-type-micro-size);
   font-weight: var(--th-weight-emphasize);
-  line-height: 14px;
+  line-height: var(--th-type-micro-line);
+  letter-spacing: var(--th-type-micro-tracking);
+  font-variant-numeric: tabular-nums;
   text-align: center;
   pointer-events: none;
 }
 
-/* Coarse pointers grow the pane-header icon buttons to the 44px touch
-   target (icon-button primitive: 32px, 44px coarse); fine pointers keep the
-   primitive 32px box from icon-button.css. */
+.th-run-toggle--on .th-run-toggle-badge {
+  background: var(--th-accent-solid);
+  color: var(--th-accent-fg);
+}
+
+/* Coarse pointers grow the pane-header controls to the 44px touch target
+   (icon-button primitive: 32px, 44px coarse); labelled actions keep their
+   width and grow in height only. */
 @media (pointer: coarse) {
   .th-chat-pane .th-files-toggle,
   .th-chat-pane .th-run-toggle,
   .th-chat-pane .th-chat-resync-btn,
   .th-chat-pane .th-disconnect-btn,
   .th-chat-pane .th-termhead-actions .th-btn-icon {
-    width: var(--th-space-11);
     min-width: var(--th-space-11);
     height: var(--th-space-11);
+  }
+
+  .th-chat-pane .th-termhead-menu-item {
+    min-height: var(--th-space-11);
   }
 }
 
@@ -933,6 +960,24 @@
   /* Provider metadata yields to the named composer model control. */
   .th-chat-pane .th-provider-badge {
     display: none;
+  }
+
+  /* Narrow topbar (issue #60): the workspace crumb and action words yield;
+     the engine chip keeps its dot and accessible label, and Files / Run
+     stay as glyph targets with the Run progress chip. */
+  .th-chat-pane .th-termhead-crumb,
+  .th-chat-pane .th-termhead-crumb-sep,
+  .th-chat-pane .th-termhead-action-label {
+    display: none;
+  }
+
+  .th-chat-pane .th-termhead-engine-label {
+    display: none;
+  }
+
+  .th-chat-pane .th-termhead-engine {
+    padding: 0;
+    background: transparent;
   }
 
   /* The compact trigger hugs the merged row's right edge with a 44px touch

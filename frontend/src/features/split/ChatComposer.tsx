@@ -415,6 +415,9 @@ export function ChatComposer({ session, commands, running, blockingQuestion = fa
           onStop={onStop}
         />
       </div>
+      <p className="th-chat-composer-hint" data-composer-hint={running ? "running" : "idle"}>
+        {t(stopSuppressed ? "question.reply.label" : running ? "chat.hintRunning" : isTouch ? "chat.hintIdleTouch" : "chat.hintIdle", { header: replyTarget?.header ?? "" })}
+      </p>
     </form>
   );
 }

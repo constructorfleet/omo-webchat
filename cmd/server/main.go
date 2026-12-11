@@ -29,6 +29,8 @@ func main() {
 		logger.Error("configuration error", "err", err)
 		os.Exit(1)
 	}
+	logger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	slog.SetDefault(logger)
 	if cfg.Stop {
 		pid, err := daemon.Stop(cfg.StateDir)
 		if err != nil {

@@ -66,6 +66,7 @@ func (s *Server) handleListUserProviders(w http.ResponseWriter, r *http.Request)
 	principal, _ := auth.PrincipalFrom(r.Context())
 	providers, err := manager.List(r.Context(), principal)
 	if err != nil {
+		s.logProviderFailure("", principal.UserID, err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
@@ -148,7 +149,7 @@ func (s *Server) handleStartProviderLogin(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusConflict, providerRouteError{Error: "provider callback address is already in use", Code: "provider_callback_busy"})
 	case err != nil:
 		if s.logger != nil {
-			s.logger.Error("provider login failed", "provider", provider, "userId", principal.UserID, "error", err)
+			s.logger.Error("provider login failed", "provider", provider, "userId", principal.UserID, "err", err)
 		}
 		writeError(w, http.StatusInternalServerError, "internal server error")
 	default:
@@ -168,6 +169,7 @@ func (s *Server) handleCancelProviderLogin(w http.ResponseWriter, r *http.Reques
 	}
 	principal, _ := auth.PrincipalFrom(r.Context())
 	if err := manager.Cancel(r.Context(), principal); err != nil && !errors.Is(err, ErrProviderPromptRefused) {
+		s.logProviderFailure("", principal.UserID, err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
@@ -196,9 +198,11 @@ func (s *Server) handleProviderAPIKeyLogin(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	principal, _ := auth.PrincipalFrom(r.Context())
+	provider := r.PathValue("provider")
 	if err := manager.LoginAPIKey(r.Context(), principal, ProviderAPIKeyLogin{
-		Provider: r.PathValue("provider"), Key: *request.Key, Region: request.Region,
+		Provider: provider, Key: *request.Key, Region: request.Region,
 	}); err != nil {
+		s.logProviderFailure(provider, principal.UserID, err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
@@ -214,11 +218,20 @@ func (s *Server) handleProviderLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	principal, _ := auth.PrincipalFrom(r.Context())
-	if err := manager.Logout(r.Context(), principal, ProviderLogoutRequest{Provider: r.PathValue("provider")}); err != nil {
+	provider := r.PathValue("provider")
+	if err := manager.Logout(r.Context(), principal, ProviderLogoutRequest{Provider: provider}); err != nil {
+		s.logProviderFailure(provider, principal.UserID, err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) logProviderFailure(provider, userID string, err error) {
+	if s.logger != nil {
+		s.logger.Error("provider action failed",
+			"provider", provider, "userId", userID, "err", err)
+	}
 }
 
 func providerAPIKeyEndpoint(provider string) string {

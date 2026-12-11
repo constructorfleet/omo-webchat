@@ -78,11 +78,8 @@ export function ChatComposerEditor({
         onKeyDown={onKeyDown}
         onPaste={onPaste}
       />
-      {/* Steering is otherwise keyboard-only (Cmd/Ctrl+Enter), which a soft
-          keyboard cannot produce. While a run is in flight the capsule gains
-          this action beside — never inside — the fixed send/stop slot, so the
-          stop control keeps its position. */}
-      {(running || steerVisible) && (
+      {/* A blocking question keeps its separate send-as-message action. */}
+      {(steerVisible && stopSuppressed) && (
         <button
           type="button"
           className={`th-btn th-chat-steer-btn${steerVariant === "message" ? " th-chat-steer-btn--message" : ""}`}

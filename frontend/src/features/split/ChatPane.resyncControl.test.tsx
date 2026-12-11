@@ -136,13 +136,14 @@ describe("ChatPane resync control", () => {
       "resync control",
     );
 
-  it("renders the icon-only variant with a localized accessible name", () => {
+  it("renders the More-menu item with a localized accessible name", () => {
     container.style.width = "320px";
     renderKoreanPane();
 
     const button = resyncButton();
     const accessibleName = translate("ko", "chat.header.resync");
-    expect(button.classList.contains("th-btn-icon")).toBe(true);
+    expect(button.getAttribute("role")).toBe("menuitem");
+    expect(button.closest(".th-termhead-menu")).not.toBeNull();
     expect(button.getAttribute("aria-label")).toBe(accessibleName);
     expect(button.title).toBe(accessibleName);
     expect(button.querySelector(".th-chat-resync-icon")?.getAttribute("aria-hidden")).toBe("true");
