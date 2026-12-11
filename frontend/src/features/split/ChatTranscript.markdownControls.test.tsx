@@ -31,7 +31,7 @@ describe("agent Markdown controls", () => {
     vi.unstubAllGlobals();
   });
 
-  it("adds a copy action to each Markdown chunk and code block and previews fenced Markdown", () => {
+  it("keeps code-block copy actions without a redundant text-chunk action", () => {
     const item = {
       kind: "message" as const,
       message: {
@@ -45,8 +45,11 @@ describe("agent Markdown controls", () => {
     };
     act(() => root.render(<ChatTranscript {...baseProps} items={[item]} />));
 
-    expect(container.querySelectorAll(".th-markdown-chunk-controls .th-copy-control-button")).toHaveLength(1);
+    const chunkCopyButtons = Array.from(container.querySelectorAll<HTMLButtonElement>(".th-chat-markdown button"))
+      .filter((button) => button.closest(".th-markdown-code-block") === null);
+    expect(chunkCopyButtons).toHaveLength(0);
     expect(container.querySelectorAll(".th-markdown-code-block .th-copy-control-button")).toHaveLength(2);
+    expect(container.querySelector(".th-turn-copy-controls")).not.toBeNull();
     const preview = container.querySelector<HTMLButtonElement>(".th-markdown-preview-toggle");
     if (preview === null) throw new Error("fenced Markdown preview toggle missing");
     expect(container.querySelector(".th-markdown-preview")).toBeNull();
