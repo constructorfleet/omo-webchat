@@ -102,6 +102,16 @@ describe("SettingsDialog", () => {
       const path = new URL(String(input), window.location.origin).pathname;
       requests.push(path);
       if (path === "/api/me/tools") return jsonResponse({ tools: [] });
+      if (path === "/api/workspaces") {
+        return jsonResponse([{ id: "ws-1", name: "Demo", path: "/proj/demo", role: "owner", chats: [] }]);
+      }
+      if (path === "/api/me/native-config/mcp" || path === "/api/me/native-config/lsp") {
+        return jsonResponse({
+          path: "/home/member/.omo/agent/mcp.json",
+          exists: path.endsWith("mcp"),
+          content: path.endsWith("mcp") ? '{"mcpServers":{}}' : "",
+        });
+      }
       if (path === "/api/omo-config/schema") {
         return jsonResponse({ type: "object", properties: { categories: { type: "object" } } });
       }
@@ -203,6 +213,15 @@ describe("SettingsDialog", () => {
   it("keeps the admin console available to single sign-on admins", async () => {
     await mount(<Harness user={{ ...admin, mode: "sso-dev" }} />);
     expect(document.querySelector("#th-settings-panel-general")?.textContent).toContain("Admin console");
+  });
+
+  it("navigates into tooling and shows the native MCP and LSP surface", async () => {
+    await mount(<Harness user={member} initialSection="tooling" />);
+    expect(requests).toContain("/api/me/tools");
+    expect(requests).toContain("/api/me/native-config/mcp");
+    const panel = document.querySelector("#th-settings-panel-tooling");
+    expect(panel?.textContent).toContain("Native MCP and LSP files");
+    expect(panel?.querySelectorAll(".th-native-tab").length).toBe(2); // personal + owned project
   });
 
   it("asks before closing with Escape when the tooling form has unsaved input", async () => {

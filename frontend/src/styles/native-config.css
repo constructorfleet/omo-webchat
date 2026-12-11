@@ -1,0 +1,127 @@
+/* Settings > Tooling: native MCP/LSP configuration surface. Shares the
+   resources-scope grammar (neutral track tabs, hairline separation, ink-alpha
+   selected wash) — state is never a coloured border (DESIGN.md state encoding). */
+
+.th-native-config {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--th-space-3);
+}
+
+.th-native-config-controls {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--th-space-3);
+}
+
+.th-native-tabs {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 16rem;
+  gap: var(--th-space-2);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--th-border);
+  padding-bottom: var(--th-space-2);
+  scrollbar-width: thin;
+}
+
+.th-native-tab {
+  display: flex;
+  min-width: max-content;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--th-space-2);
+  padding: var(--th-space-2) var(--th-space-3);
+  border: 0;
+  border-radius: var(--th-radius-sm);
+  background: transparent;
+  color: var(--th-text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+
+.th-native-tab[aria-selected="true"] {
+  background: var(--th-active);
+  color: var(--th-text);
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-native-tab-role {
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  font-weight: var(--th-weight-read);
+}
+
+.th-native-panel {
+  min-width: 0;
+}
+
+.th-native-doc {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--th-space-3);
+}
+
+.th-native-hint {
+  margin: 0;
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-native-file {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--th-space-2);
+  margin: 0;
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+}
+
+.th-native-file-label {
+  color: var(--th-muted);
+}
+
+.th-native-file code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-secondary-size);
+}
+
+.th-native-editor {
+  height: clamp(200px, 40vh, 360px);
+  min-height: 200px;
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-sm);
+  overflow: hidden;
+}
+
+.th-native-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--th-space-2);
+}
+
+@media (max-width: 767px) {
+  .th-native-config-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .th-native-tabs {
+    flex-basis: auto;
+  }
+
+  .th-native-editor {
+    height: clamp(160px, 45vh, 300px);
+    min-height: 160px;
+  }
+}
