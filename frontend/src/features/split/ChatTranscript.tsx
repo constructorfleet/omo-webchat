@@ -31,9 +31,13 @@ import { SummaryNoticeBox } from "./SummaryNoticeBox";
 import { useChatScroll } from "./useChatScroll";
 import { ModalDialog } from "../../components/ModalDialog";
 import { ChatAuthorChip } from "./ChatAuthorChip";
+import { CopyControl } from "./CopyControl";
+import { AssistantTurnActions } from "./AssistantTurnActions";
+import { assistantTurnMarkdown } from "./turnCopy";
 import type { WorkspaceParticipant } from "../workspace/workspace";
 import { estimateRowHeight, readRowMetrics } from "./chatRowEstimate";
 import type { TranscriptItem } from "./useChatFrameState";
+import type { ResolvedTurnDisplay, TurnBlockType, TurnDisplayMode } from "../../lib/turnDisplaySettings";
 
 function blockKey(block: NonNullable<UiMessage["blocks"]>[number]): string {
   return block.id ?? `${block.kind}:${block.name ?? ""}:${block.text ?? block.thinking ?? ""}:${JSON.stringify(block.arguments ?? null)}`;
@@ -113,6 +117,51 @@ function isStopError(reason: string): boolean {
   return STOP_ERROR_REASONS.has(reason);
 }
 
+function configuredDisplayMode(
+  settings: Readonly<Record<TurnBlockType, ResolvedTurnDisplay>> | undefined,
+  block: TurnBlockType,
+): TurnDisplayMode | undefined {
+  const setting = settings?.[block];
+  return setting === undefined || setting.source === "default" ? undefined : setting.mode;
+}
+
+function hasVisibleMessageContent(
+  message: UiMessage,
+  settings: Readonly<Record<TurnBlockType, ResolvedTurnDisplay>> | undefined,
+  toolCalls: Readonly<Record<string, ToolEntry>>,
+): boolean {
+  if (message.summaryKind !== undefined) return configuredDisplayMode(settings, "summaries") !== "hide";
+  if (message.role === "custom") return configuredDisplayMode(settings, "hooks") !== "hide";
+  if (message.role === "user" && parseAskUserAnswerFrame(firstTextBlock(message) ?? "") !== undefined) {
+    return configuredDisplayMode(settings, "answers") !== "hide";
+  }
+  const blocks = message.blocks ?? [];
+  const groupedMedia = new Set<number>();
+  let visibleBlock = false;
+  blocks.forEach((block, index) => {
+    if (isRecordMedia(block) && groupedMedia.has(index)) return;
+    if (block.kind === "thinking") {
+      if (configuredDisplayMode(settings, "thinking") !== "hide") visibleBlock = true;
+      return;
+    }
+    if (block.kind === "tool" || block.kind === "toolCall" || block.kind === "toolResult") {
+      const type = (block.name ?? (block.id ? toolCalls[block.id]?.toolName : undefined)) === "task"
+        ? "subagents" : "tools";
+      for (let next = index + 1; next < blocks.length && isRecordMedia(blocks[next]!); next += 1) {
+        groupedMedia.add(next);
+      }
+      if (configuredDisplayMode(settings, type) !== "hide") visibleBlock = true;
+      return;
+    }
+    if (isRecordMedia(block)) {
+      if (blockMedia(block) !== null) visibleBlock = true;
+      return;
+    }
+    visibleBlock = true;
+  });
+  return visibleBlock || (isFailedTurn(message) && failedTurnText(message) !== null);
+}
+
 /**
  * remark-math parses a one-line whole-paragraph `$$...$$` as inline math, so
  * without help a standalone display formula would typeset inline. Promote
@@ -160,10 +209,72 @@ const Markdown = memo(({ text }: { readonly text: string }) => (
   <ReactMarkdown
     remarkPlugins={[remarkGfm, remarkMath, remarkBackslashMath, remarkStandaloneDisplayMath]}
     rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false }]]}
+    components={{
+      pre({ children, node }) {
+        if (node === undefined) return <pre>{children}</pre>;
+        const code = node.children.find((child) => child.type === "element" && child.tagName === "code");
+        if (code?.type !== "element" || code.tagName !== "code") return <pre>{children}</pre>;
+        const classes = code.properties.className;
+        const classNames = Array.isArray(classes) ? classes : [classes];
+        const languageClass = classNames.find(
+          (className): className is string => typeof className === "string" && className.startsWith("language-"),
+        );
+        const language = languageClass?.slice("language-".length) ?? "text";
+        const source = code.children
+          .map((child) => child.type === "text" ? child.value : "")
+          .join("")
+          .replace(/\n$/, "");
+        return <MarkdownCodeBlock language={language} code={source} />;
+      },
+      code({ className, children }) {
+        return <code className={className}>{children}</code>;
+      },
+    }}
   >
     {text}
   </ReactMarkdown>
 ));
+
+function AgentMarkdownChunk({ text }: { readonly text: string }) {
+  const { t } = useT();
+  return (
+    <div className="th-chat-markdown">
+      <div className="th-markdown-chunk-controls">
+        <CopyControl label={t("chat.copyChunk")} text={text} />
+      </div>
+      <Markdown text={text} />
+    </div>
+  );
+}
+
+function MarkdownCodeBlock({ code, language }: { readonly code: string; readonly language: string }) {
+  const { t } = useT();
+  const [preview, setPreview] = useState(false);
+  const isMarkdown = ["markdown", "md", "mdx"].includes(language.toLowerCase());
+  return (
+    <div className="th-markdown-code-block">
+      <div className="th-markdown-code-controls">
+        <span className="th-markdown-code-language">{language}</span>
+        <CopyControl label={t("chat.copyCode")} text={code} />
+        {isMarkdown && (
+          <button
+            type="button"
+            className="th-btn th-btn--ghost th-markdown-preview-toggle"
+            aria-pressed={preview}
+            onClick={() => setPreview((value) => !value)}
+          >
+            {t(preview ? "chat.showMarkdownSource" : "chat.previewMarkdown")}
+          </button>
+        )}
+      </div>
+      {preview && isMarkdown ? (
+        <div className="th-markdown-preview"><Markdown text={code} /></div>
+      ) : (
+        <pre className="th-markdown-code"><code className={`language-${language}`}>{code}</code></pre>
+      )}
+    </div>
+  );
+}
 
 /** Presentational only (DESIGN.md "Conversation anatomy"): true when the
  * message at `index` is the first user message after other content, so the
@@ -332,6 +443,7 @@ interface ChatTranscriptProps {
   readonly doneReason: string | null;
   readonly error: string;
   readonly restoreVersion: number;
+  readonly turnDisplay?: Readonly<Record<TurnBlockType, ResolvedTurnDisplay>> | undefined;
   readonly focused: boolean;
   readonly historyLoaded: boolean;
   readonly participants?: readonly WorkspaceParticipant[];
@@ -357,6 +469,7 @@ export function ChatTranscript({
   doneReason,
   error,
   restoreVersion,
+  turnDisplay,
   focused,
   historyLoaded,
   participants,
@@ -501,18 +614,40 @@ export function ChatTranscript({
   // status on every render — virtualized history rows can unmount and remount
   // freely without latching a stale initial phase.
   const toolDisclosureRef = useRef(new Map<string, boolean>());
-  const [, setToolDisclosureVersion] = useState(0);
-  const rememberedToolCard = (props: ToolCardProps) => (
-    <ToolCard
-      key={props.toolCallId}
-      {...props}
-      open={toolDisclosureRef.current.get(props.toolCallId)}
-      onOpenChange={(next) => {
-        toolDisclosureRef.current.set(props.toolCallId, next);
-        setToolDisclosureVersion((version) => version + 1);
-      }}
-    />
-  );
+  const recordDisclosureRef = useRef(new Map<string, boolean>());
+  const liveThinkingSequenceRef = useRef(0);
+  const liveThinkingActiveRef = useRef(false);
+  if (thinking.length > 0 && !liveThinkingActiveRef.current) liveThinkingSequenceRef.current += 1;
+  liveThinkingActiveRef.current = thinking.length > 0;
+  const liveThinkingKey = `live:thinking:${liveThinkingSequenceRef.current}`;
+  const displayModeFor = (block: TurnBlockType): TurnDisplayMode | undefined =>
+    configuredDisplayMode(turnDisplay, block);
+  const recordOpen = (key: string, mode: TurnDisplayMode | undefined): boolean | undefined =>
+    recordDisclosureRef.current.get(key) ?? (mode === undefined ? undefined : mode === "expanded");
+  const changeRecordOpen = (key: string, open: boolean): void => {
+    recordDisclosureRef.current.set(key, open);
+    setDisclosureVersion((version) => version + 1);
+  };
+  const rememberedToolCard = (
+    props: ToolCardProps,
+    blockType: "tools" | "subagents",
+  ) => {
+    const mode = displayModeFor(blockType);
+    return (
+      <ToolCard
+        key={props.toolCallId}
+        {...props}
+        displayMode={mode}
+        open={toolDisclosureRef.current.get(props.toolCallId) ?? (
+          mode === undefined ? undefined : mode === "expanded"
+        )}
+        onOpenChange={(next) => {
+          toolDisclosureRef.current.set(props.toolCallId, next);
+          setDisclosureVersion((version) => version + 1);
+        }}
+      />
+    );
+  };
   // Zoomed image source for the media modal. Only the src is kept: the
   // modal renders through a portal, so virtualized row unmounts never tear
   // it down, and reusing the same data:/object URL never refetches.
@@ -590,11 +725,16 @@ export function ChatTranscript({
     return blocks.map((block, blockIndex) => {
       if ((block.kind === "image" || block.kind === "image_ref") && groupedResultImages.has(blockIndex)) return null;
       if (block.kind === "thinking") {
+        const disclosureKey = `thinking:${rowKey}:${block.id ?? blockIndex}`;
+        const displayMode = displayModeFor("thinking");
         return (
           <ThinkingDisclosure
-            key={blockKey(block)}
+            key={disclosureKey}
             text={block.thinking ?? block.text ?? ""}
             continuesRail={continuesRailAt(blockIndex)}
+            displayMode={displayMode}
+            open={recordOpen(disclosureKey, displayMode)}
+            onOpenChange={(open) => changeRecordOpen(disclosureKey, open)}
           />
         );
       }
@@ -630,16 +770,19 @@ export function ChatTranscript({
         const live = block.id ? toolCalls[block.id] : undefined;
         const cardId = block.id ?? blockKey(block);
         const isError = live?.isError ?? block.isError ?? false;
+        const toolName = block.name ?? live?.toolName ?? "";
+        const blockType = toolName === "task" ? "subagents" : "tools";
+        const displayMode = displayModeFor(blockType);
         const card = rememberedToolCard({
           toolCallId: cardId,
-          toolName: block.name ?? live?.toolName ?? "",
+          toolName,
           phase: live?.phase ?? "end",
           text: live ? live.text : block.text ?? "",
           isError,
           details: live?.details,
           args: live?.args ?? block.arguments,
           continuesRail: continuesRailAt(blockIndex),
-        });
+        }, blockType);
         // Every result image of this call — the one folded onto the tool
         // block plus the additional ones stored after it — renders inside
         // the disclosure regardless of its open/closed state. An image_ref
@@ -667,6 +810,8 @@ export function ChatTranscript({
         // into the blocks (a mid-run replay) renders once.
         const liveMedia = (live?.media ?? []).filter((image) => !blockList.some((existing) => sameMedia(existing, image)));
         const media: readonly ToolResultImage[] = [...blockList, ...liveMedia];
+        if (displayMode === "hide") return null;
+        if (displayMode === "minimal") return card;
         if (media.length === 0) return card;
         const mediaKey = blockKey(block);
         return (
@@ -676,11 +821,11 @@ export function ChatTranscript({
           </div>
         );
       }
-      return message.role === "assistant" ? (
-        <div key={blockKey(block)} className="th-chat-markdown">
-          <Markdown text={block.text ?? ""} />
-        </div>
-      ) : (
+      if (message.role === "assistant") {
+        const text = block.text ?? "";
+        return text.length > 0 ? <AgentMarkdownChunk key={blockKey(block)} text={text} /> : null;
+      }
+      return (
         <span key={blockKey(block)}>{block.text}</span>
       );
     });
@@ -788,7 +933,10 @@ export function ChatTranscript({
       const key = allKeys[index]!;
       // Freeze at first key appearance, not at the virtualizer's first request.
       if (!estimateCache.has(key)) estimateCache.set(key, estimateRowHeight(item, rowMetrics));
-      if (item.kind === "message" && !hasRenderableContent(item.message)) return;
+      if (item.kind === "message" && (
+        !hasRenderableContent(item.message)
+        || !hasVisibleMessageContent(item.message, turnDisplay, toolCalls)
+      )) return;
       rows.push(item);
       keys.push(key);
     });
@@ -876,7 +1024,32 @@ export function ChatTranscript({
       leadingKeyRef.current = leading;
     }
     return { rows, keys };
-  }, [items, itemKeys, rowMetrics, estimateCache]);
+  }, [items, itemKeys, rowMetrics, estimateCache, turnDisplay, toolCalls]);
+
+  const retainedDisclosureKeys = useMemo(() => {
+    const keys = new Set<string>();
+    items.forEach((item, index) => {
+      if (item.kind !== "message") return;
+      const rowKey = String(itemKeys[index] ?? "missing");
+      if (item.message.summaryKind !== undefined) keys.add(`summary:${rowKey}`);
+      if (item.message.role === "custom") keys.add(`hook:${rowKey}`);
+      if (
+        item.message.role === "user"
+        && parseAskUserAnswerFrame(firstTextBlock(item.message) ?? "") !== undefined
+      ) keys.add(`answers:${rowKey}`);
+      (item.message.blocks ?? []).forEach((block, blockIndex) => {
+        if (block.kind === "thinking") keys.add(`thinking:${rowKey}:${block.id ?? blockIndex}`);
+      });
+    });
+    if (thinking.length > 0) keys.add(liveThinkingKey);
+    return keys;
+  }, [items, itemKeys, thinking, liveThinkingKey]);
+
+  useEffect(() => {
+    for (const key of recordDisclosureRef.current.keys()) {
+      if (!retainedDisclosureKeys.has(key)) recordDisclosureRef.current.delete(key);
+    }
+  }, [retainedDisclosureKeys]);
 
   // Header lookup sources for omo answer-frame chips (IS-2): the transcript's
   // own messages plus the live toolCalls synthesized into the same shape, so
@@ -1028,7 +1201,7 @@ export function ChatTranscript({
   const [disclosureVersion, setDisclosureVersion] = useState(0);
   const onDisclosureClickCapture = (event: MouseEvent<HTMLDivElement>): void => {
     if (!(event.target instanceof Element) ||
-      !event.target.closest(".th-tool-head, .th-chat-thinking-head, .th-ask-answer-toggle")) return;
+      !event.target.closest(".th-tool-head, .th-chat-thinking-head, .th-notice-summary-toggle, .th-ask-answer-toggle")) return;
     holdDisclosurePosition();
     const row = event.target.closest<HTMLElement>(".th-chat-row[data-index]");
     if (row === null) return;
@@ -1486,7 +1659,14 @@ export function ChatTranscript({
               // busy. Live and history rows share this path.
               const answerFrame =
                 message.role === "user" ? parseAskUserAnswerFrame(firstTextBlock(message) ?? "") : undefined;
+              const answerDisclosureKey = `answers:${virtualItem.key}`;
+              const answerDisplayMode = displayModeFor("answers");
               const hasAuthor = message.role === "user" && message.authorId !== undefined;
+              const assistantMarkdown = message.role === "assistant"
+                && message.customType !== "steer"
+                && message.summaryKind === undefined
+                ? assistantTurnMarkdown(message)
+                : "";
               return (
                 <div
                   key={virtualItem.key}
@@ -1506,6 +1686,9 @@ export function ChatTranscript({
                     <AskUserAnswerChip
                       frame={answerFrame}
                       headers={askUserHeadersFor(answerFrame.requestId, answerHeaderSources)}
+                      displayMode={answerDisplayMode}
+                      open={recordOpen(answerDisclosureKey, answerDisplayMode)}
+                      onOpenChange={(open) => changeRecordOpen(answerDisclosureKey, open)}
                     />
                   ) : (
                   <div
@@ -1513,6 +1696,7 @@ export function ChatTranscript({
                     role={message.role === "user" ? "group" : undefined}
                     aria-label={message.role === "user" ? t("chat.fromUser") : undefined}
                   >
+                    {assistantMarkdown.length > 0 && <AssistantTurnActions markdown={assistantMarkdown} />}
                     {message.customType === "steer" ? (
                       <div className="th-chat-msg th-chat-msg--steer" role="note">
                         <span className="th-chat-steer-mark">{t("chat.steer")}</span>
@@ -1528,6 +1712,9 @@ export function ChatTranscript({
                       <SummaryNoticeBox
                         label={message.summaryKind === "compaction" ? "[compaction]" : "[branch]"}
                         summary={rowText(message)}
+                        displayMode={displayModeFor("summaries")}
+                        open={recordOpen(`summary:${virtualItem.key}`, displayModeFor("summaries"))}
+                        onOpenChange={(open) => changeRecordOpen(`summary:${virtualItem.key}`, open)}
                         {...(message.summaryKind === "compaction" && typeof message.tokensBefore === "number"
                           ? { tokensBefore: message.tokensBefore }
                           : {})}
@@ -1537,7 +1724,13 @@ export function ChatTranscript({
                         at={message.ts ?? 0}
                       />
                     ) : message.role === "custom" ? (
-                      <HookCard hookType={message.customType ?? "hook"} text={rowText(message)} />
+                      <HookCard
+                        hookType={message.customType ?? "hook"}
+                        text={rowText(message)}
+                        displayMode={displayModeFor("hooks")}
+                        open={recordOpen(`hook:${virtualItem.key}`, displayModeFor("hooks"))}
+                        onOpenChange={(open) => changeRecordOpen(`hook:${virtualItem.key}`, open)}
+                      />
                     ) : (
                       <>
                         {renderMessageBlocks(message, String(virtualItem.key), continuesFromPrevious)}
@@ -1564,6 +1757,9 @@ export function ChatTranscript({
                 text={thinking}
                 running
                 className={enterClassFor("live:thinking")}
+                displayMode={displayModeFor("thinking")}
+                open={recordOpen(liveThinkingKey, displayModeFor("thinking"))}
+                onOpenChange={(open) => changeRecordOpen(liveThinkingKey, open)}
               />
             )}
             {Object.entries(toolCalls)
@@ -1578,6 +1774,9 @@ export function ChatTranscript({
                 // would remount the card and orphan held head references.
                 const media = entry.media ?? [];
                 const liveEnterClass = enterClassFor(`live:tool:${id}`);
+                const blockType = entry.toolName === "task" ? "subagents" : "tools";
+                const displayMode = displayModeFor(blockType);
+                if (displayMode === "hide") return null;
                 if (media.length === 0) {
                   return rememberedToolCard({
                     toolCallId: id,
@@ -1592,7 +1791,20 @@ export function ChatTranscript({
                     // an earlier live call precedes it.
                     continuesRail: thinking !== "" || toolIndex > 0,
                     className: liveEnterClass,
-                  });
+                  }, blockType);
+                }
+                if (displayMode === "minimal") {
+                  return rememberedToolCard({
+                    toolCallId: id,
+                    toolName: entry.toolName,
+                    phase: entry.phase,
+                    text: entry.text,
+                    isError: entry.isError,
+                    details: entry.details,
+                    args: entry.args,
+                    continuesRail: thinking !== "" || toolIndex > 0,
+                    className: liveEnterClass,
+                  }, blockType);
                 }
                 return (
                   <div key={id} className={`th-chat-tool-media${liveEnterClass}`}>
@@ -1605,16 +1817,15 @@ export function ChatTranscript({
                       details: entry.details,
                       args: entry.args,
                       continuesRail: thinking !== "" || toolIndex > 0,
-                    })}
+                    }, blockType)}
                     {media.map((image, mediaIndex) => renderMedia(image, `live:${id}:${mediaIndex}`, `media:${id}:${mediaIndex}`))}
                   </div>
                 );
               })}
             {streaming && (
               <div className={`th-chat-msg th-chat-msg--streaming${enterClassFor("live:streaming")}`}>
-                <div className="th-chat-markdown">
-                  <Markdown text={streaming} />
-                </div>
+                <AgentMarkdownChunk text={streaming} />
+                <AssistantTurnActions markdown={streaming} />
               </div>
             )}
             {doneReason && (

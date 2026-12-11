@@ -1,3 +1,6 @@
+import { useState } from "react";
+import type { TurnDisplayMode } from "../../lib/turnDisplaySettings";
+
 /** Receipt time of the entry, formatted as local HH:MM:SS. */
 function formatSummaryTime(at: number): string {
   const date = new Date(at);
@@ -14,6 +17,9 @@ export interface SummaryNoticeBoxProps {
   readonly tokensBefore?: number;
   /** Receipt/entry time (epoch ms); the time element is omitted when absent. */
   readonly at?: number;
+  readonly displayMode?: TurnDisplayMode | undefined;
+  readonly open?: boolean | undefined;
+  readonly onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -23,8 +29,27 @@ export interface SummaryNoticeBoxProps {
  * expands to the full verbatim text. The receipt-time element stays on the
  * box whenever a timestamp is known.
  */
-export function SummaryNoticeBox({ label, summary, tokensBefore, at }: SummaryNoticeBoxProps) {
+export function SummaryNoticeBox({
+  label,
+  summary,
+  tokensBefore,
+  at,
+  displayMode,
+  open: controlledOpen,
+  onOpenChange,
+}: SummaryNoticeBoxProps) {
+  const [userChoice, setUserChoice] = useState<boolean | null>(null);
+  const open = controlledOpen ?? userChoice ?? displayMode === "expanded";
   const firstLine = summary.split("\n", 1)[0] ?? "";
+  if (displayMode === "hide") return null;
+  if (displayMode === "minimal") {
+    return (
+      <div className="th-chat-notice th-alert th-alert--info th-notice-summary-minimal" role="status">
+        <span className="th-notice-title">{label}</span>
+        <span className="th-notice-line">{firstLine}</span>
+      </div>
+    );
+  }
   return (
     <div className="th-chat-notice th-alert th-alert--info" role="status">
       <div className="th-chat-notice-content">
@@ -33,7 +58,15 @@ export function SummaryNoticeBox({ label, summary, tokensBefore, at }: SummaryNo
         {tokensBefore !== undefined && (
           <span className="th-notice-line">{`Tokens before compaction: ${tokensBefore}`}</span>
         )}
-        <details className="th-notice-summary">
+        <details
+          className="th-notice-summary"
+          open={open}
+          onToggle={(event) => {
+            const next = event.currentTarget.open;
+            onOpenChange?.(next);
+            if (!onOpenChange) setUserChoice(next);
+          }}
+        >
           <summary className="th-notice-summary-toggle">{firstLine}</summary>
           <span className="th-notice-line th-notice-summary-full">{summary}</span>
         </details>

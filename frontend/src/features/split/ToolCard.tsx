@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { IconCheck, IconChevron } from "../../components/icons";
 import type { JsonValue } from "../../lib/chatWs";
+import type { TurnDisplayMode } from "../../lib/turnDisplaySettings";
 
 export interface ToolCardProps {
   readonly toolCallId: string;
@@ -13,6 +14,7 @@ export interface ToolCardProps {
   readonly args?: unknown;
   readonly open?: boolean | undefined;
   readonly onOpenChange?: (open: boolean) => void;
+  readonly displayMode?: TurnDisplayMode | undefined;
   /** The previous transcript record is also a record: extend the rail up. */
   readonly continuesRail?: boolean | undefined;
   /** Extra root classes (the transcript's one-shot row entrance). */
@@ -147,7 +149,9 @@ export function ToolCard(props: ToolCardProps) {
   // controlled `open` prop (user choice recorded by the transcript) takes
   // precedence over both.
   const [userChoice, setUserChoice] = useState<boolean | null>(null);
-  const open = props.open ?? (userChoice ?? status === "error");
+  const open = props.open ?? userChoice ?? (props.displayMode === "expanded" || (
+    props.displayMode === undefined && status === "error"
+  ));
   // The output well reports a real overflow state so the bottom fade only
   // paints when content genuinely exceeds the cap (and clears once the
   // reader scrolls to the bottom). ResizeObserver and the scroll event are
@@ -203,6 +207,17 @@ export function ToolCard(props: ToolCardProps) {
       ? t("tool.skillRead", { name: skillName })
       : subagent?.title ?? toolName;
   const label = status === "running" ? t("tool.running") : status === "error" ? t("tool.error") : t("tool.done");
+  if (props.displayMode === "hide") return null;
+  if (props.displayMode === "minimal") {
+    return (
+      <div className={`th-tool th-chat-record th-tool--${status} th-tool--minimal${props.continuesRail ? " th-chat-record--continue" : ""}${props.className ?? ""}`}
+        data-tool-call-id={toolCallId}>
+        <span className="th-chat-record-rail" aria-hidden="true" />
+        <span className="th-tool-name">{name}</span>
+        <span className={`th-tool-status th-tool-status--${status}`}>{label}</span>
+      </div>
+    );
+  }
   return (
     <div
       className={

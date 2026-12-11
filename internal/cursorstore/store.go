@@ -1,9 +1,6 @@
-// Package cursorstore is the v2 cursor-only persistence layer: it holds
-// resume pointers (per-chat session file, durable session id, cwd), workspace
-// metadata, and UI layout state — nothing else. Unlike the v1 store there are
-// no transcripts, activity snapshots, notice logs, or replay seeds; the omo
-// session file itself is the source of record and this store only remembers
-// where to resume it.
+// Package cursorstore persists workspace and chat cursors, UI layout, and
+// per-user, per-project, and per-chat transcript display preferences. The omo
+// session file remains the source of record for transcripts and activity.
 package cursorstore
 
 import (
@@ -28,6 +25,8 @@ var (
 	ErrNotFound = errors.New("cursor store: not found")
 	// ErrInvalidLayout reports a SetLayout argument that is not valid JSON.
 	ErrInvalidLayout = errors.New("cursor store: invalid layout")
+	// ErrInvalidTurnDisplay reports an unknown transcript block or display mode.
+	ErrInvalidTurnDisplay = errors.New("cursor store: invalid turn display setting")
 	// ErrInvalidNameSource reports a chat name source outside "auto"/"user".
 	ErrInvalidNameSource = errors.New("cursor store: invalid nameSource")
 	// ErrPersistence classifies failures while atomically installing state.
@@ -94,6 +93,8 @@ type Chat struct {
 	// LastUsedAt is the Unix-millisecond stamp of the most recent successful
 	// open; zero means never used.
 	LastUsedAt int64 `json:"lastUsedAt,omitempty"`
+	// TurnDisplay is the per-chat override; empty modes inherit from the project.
+	TurnDisplay TurnDisplaySettings `json:"turnDisplay,omitzero"`
 }
 
 // State is the full persisted document.
@@ -101,9 +102,11 @@ type State struct {
 	Workspaces []Workspace `json:"workspaces"`
 	// Chats are stored top-level, keyed by chat ID, and reference
 	// Workspace.ID. Any chat whose workspace is deleted is deleted with it.
-	Chats                map[string]Chat `json:"chats,omitempty"`
-	Layout               json.RawMessage `json:"layout,omitempty"`
-	EnrollmentTombstones map[string]bool `json:"enrollmentTombstones,omitempty"`
+	Chats                map[string]Chat                `json:"chats,omitempty"`
+	Layout               json.RawMessage                `json:"layout,omitempty"`
+	EnrollmentTombstones map[string]bool                `json:"enrollmentTombstones,omitempty"`
+	UserTurnDisplay      map[string]TurnDisplaySettings `json:"userTurnDisplay,omitempty"`
+	ProjectTurnDisplay   map[string]TurnDisplaySettings `json:"projectTurnDisplay,omitempty"`
 }
 
 // Store is a mutex-guarded in-memory cursor store flushed to disk with an
@@ -266,6 +269,7 @@ func (s *Store) DeleteWorkspace(id string) error {
 	}
 	candidate := cloneState(s.data)
 	candidate.Workspaces = append(candidate.Workspaces[:idx], candidate.Workspaces[idx+1:]...)
+	delete(candidate.ProjectTurnDisplay, id)
 	for chatID, c := range candidate.Chats {
 		if c.WorkspaceID == id {
 			recordEnrollmentTombstone(&candidate, c)
@@ -611,6 +615,18 @@ func cloneState(src State) State {
 		out.Chats = make(map[string]Chat, len(src.Chats))
 		for id, c := range src.Chats {
 			out.Chats[id] = c
+		}
+	}
+	if src.UserTurnDisplay != nil {
+		out.UserTurnDisplay = make(map[string]TurnDisplaySettings, len(src.UserTurnDisplay))
+		for id, settings := range src.UserTurnDisplay {
+			out.UserTurnDisplay[id] = settings
+		}
+	}
+	if src.ProjectTurnDisplay != nil {
+		out.ProjectTurnDisplay = make(map[string]TurnDisplaySettings, len(src.ProjectTurnDisplay))
+		for id, settings := range src.ProjectTurnDisplay {
+			out.ProjectTurnDisplay[id] = settings
 		}
 	}
 	if len(src.Layout) > 0 {

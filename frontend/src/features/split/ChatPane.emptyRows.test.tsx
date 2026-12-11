@@ -175,7 +175,13 @@ describe("ChatPane empty assistant completions", () => {
 		// earlier virtualized rows: the same DOM node stays attached.
 		expect(container.contains(firstRow)).toBe(true);
 		const rows = [...container.querySelectorAll<HTMLElement>(".th-chat-history .th-chat-msg")];
-		expect(rows.map((row) => row.textContent)).toEqual(["first turn", "real reply"]);
+		const content = rows.map((row) => {
+			const clone = row.cloneNode(true);
+			if (!(clone instanceof HTMLElement)) throw new Error("message clone is not an element");
+			clone.querySelectorAll(".th-copy-control, .th-turn-copy-controls").forEach((control) => control.remove());
+			return clone.textContent;
+		});
+		expect(content).toEqual(["first turn", "real reply"]);
 	});
 
 	it("anchors a restored-path current tool result after the newest user turn when the restored completion is empty", () => {

@@ -11,5 +11,7 @@ func (s *Server) clientRoutes() []route {
 		{method: http.MethodGet, pattern: "/api/v2/ws", policy: authenticatedPolicy, handler: func(w http.ResponseWriter, r *http.Request) { s.bridge.ServeHTTP(w, r) }},
 		{method: http.MethodGet, pattern: "/api/layout", policy: authenticatedPolicy, handler: s.handleGetLayout},
 		{method: http.MethodPut, pattern: "/api/layout", policy: authenticatedPolicy, handler: s.handleSetLayout},
+		{method: http.MethodGet, pattern: "/api/me/turn-display", policy: authenticatedPolicy, handler: s.handleGetUserTurnDisplay},
+		{method: http.MethodPatch, pattern: "/api/me/turn-display", policy: authenticatedPolicy, handler: s.handlePatchUserTurnDisplay},
 	}
 }
