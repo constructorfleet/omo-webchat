@@ -23,6 +23,10 @@
     --sidebar-mobile-secondary-size: max(15px, var(--th-type-secondary-size));
   }
 
+  .th-tree-overflow-sheet {
+    --sidebar-mobile-secondary-size: max(15px, var(--th-type-secondary-size));
+  }
+
   .th-user-menu-sheet .th-user-menu-item {
     font-size: var(--sidebar-mobile-secondary-size);
   }
