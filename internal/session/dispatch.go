@@ -499,6 +499,13 @@ func (s *Session) forwardExtensionEventLocked(raw map[string]any) {
 	if parent.ParentSessionID != "" && parent.ParentSessionID != s.durableID {
 		return
 	}
+	if name == ProcessEventName {
+		normalized, ok := normalizeProcessEvent(dataBytes)
+		if !ok {
+			return
+		}
+		dataBytes = normalized
+	}
 	switch name {
 	case activitySnapshotOrder[0]:
 		accepted := s.taskSnapshots.merge(dataBytes, s.activitySnapshots[name], s.taskDigest)
