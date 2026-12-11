@@ -11,8 +11,7 @@ import (
 )
 
 func (s *Server) handleProjectWriteFile(w http.ResponseWriter, r *http.Request) {
-	project := projectFrom(r.Context()).workspace
-	target, err := openScopedFS(project.Path, r.URL.Query().Get("path"))
+	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
@@ -59,7 +58,6 @@ func (s *Server) handleProjectWriteFile(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) handleProjectMakeDir(w http.ResponseWriter, r *http.Request) {
-	project := projectFrom(r.Context()).workspace
 	var request struct {
 		Path string `json:"path"`
 		Name string `json:"name"`
@@ -68,7 +66,7 @@ func (s *Server) handleProjectMakeDir(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	parent, err := openScopedFS(project.Path, request.Path)
+	parent, err := s.openProjectFS(r, request.Path)
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
@@ -92,7 +90,11 @@ func (s *Server) handleProjectMakeDir(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]string{"path": filepath.Join(parent.base, relative)})
+	path := filepath.Join(parent.base, relative)
+	if chatFrom(r.Context()).ID != "" {
+		path = relative
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"path": path})
 }
 
 func saveUploadScoped(root *os.Root, header *multipart.FileHeader, mode os.FileMode) error {

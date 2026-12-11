@@ -26,6 +26,8 @@ const (
 	policyAdmin
 	policyProject
 	policyProjectFilesRead
+	policyChatFilesRead
+	policyChatFilesWrite
 	policyPicker
 	policyChat
 	policyFollowerTouchNoop
@@ -51,6 +53,14 @@ func projectPolicy(minRole identity.Role) policy {
 
 func projectFilesReadPolicy() policy {
 	return policy{kind: policyProjectFilesRead}
+}
+
+func chatFilesReadPolicy() policy {
+	return policy{kind: policyChatFilesRead}
+}
+
+func chatFilesWritePolicy() policy {
+	return policy{kind: policyChatFilesWrite}
 }
 
 func pickerPolicy() policy {
@@ -107,6 +117,10 @@ func (s *Server) guard(rt route) http.Handler {
 		return s.requireProject(rt.policy.minRole, rt.handler)
 	case policyProjectFilesRead:
 		return s.requireProjectFilesRead(rt.handler)
+	case policyChatFilesRead:
+		return s.requireChat(identity.RoleFollower, s.requireChatFilesRead(rt.handler))
+	case policyChatFilesWrite:
+		return s.requireChat(identity.RoleEditor, s.requireChatAgent(rt.handler))
 	case policyPicker:
 		return s.requirePicker(rt.handler)
 	case policyChat:
@@ -121,6 +135,63 @@ func (s *Server) guard(rt route) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 	})
+}
+
+func (s *Server) requireChatFilesRead(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if projectFrom(r.Context()).role == identity.RoleFollower {
+			settings, enabled := s.identities.ProjectSettings(projectFrom(r.Context()).workspace.ID)
+			if !enabled || !settings.FollowersCanReadFiles {
+				writeForbidden(w)
+				return
+			}
+		}
+		if !s.authorizeChatFileScope(w, r) {
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) requireChatAgent(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.authorizeChatFileScope(w, r) {
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) authorizeChatFileScope(w http.ResponseWriter, r *http.Request) bool {
+	if r.URL.Query().Has("cwd") {
+		writeError(w, http.StatusBadRequest, "invalid path")
+		return false
+	}
+	agentID := r.URL.Query().Get("agentId")
+	if agentID == "" {
+		return true
+	}
+	if !taskIDPattern.MatchString(agentID) {
+		s.writeStoreError(w, cursorstore.ErrNotFound)
+		return false
+	}
+	scope, ok := s.taskChatScope(w, r)
+	if !ok {
+		return false
+	}
+	if scope.DurableSessionID == "" {
+		s.writeStoreError(w, cursorstore.ErrNotFound)
+		return false
+	}
+	record, err := readTaskRecord(r.Context(), scope, agentID)
+	if err == nil {
+		_, err = taskLineage(r.Context(), scope, record)
+	}
+	if err != nil {
+		s.writeStoreError(w, cursorstore.ErrNotFound)
+		return false
+	}
+	return true
 }
 
 func (s *Server) requireAdmin(next http.Handler) http.Handler {

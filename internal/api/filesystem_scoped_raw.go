@@ -38,8 +38,7 @@ const rawFileCSP = "sandbox; default-src 'none'; img-src 'self' data:; media-src
 
 // Streams a project file with Range support; only allowlisted media renders inline.
 func (s *Server) handleProjectRawFile(w http.ResponseWriter, r *http.Request) {
-	project := projectFrom(r.Context()).workspace
-	target, err := openScopedFS(project.Path, r.URL.Query().Get("path"))
+	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
@@ -65,7 +64,7 @@ func (s *Server) handleProjectRawFile(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "path is not a regular file")
 		return
 	}
-	name := filepath.Base(target.displayPath())
+	name := filepath.Base(target.relative)
 	contentType, inline := inlineMediaTypes[strings.ToLower(filepath.Ext(name))]
 	disposition := "attachment"
 	if inline {

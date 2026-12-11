@@ -4,7 +4,23 @@ import type { ChatProvider, Terminal } from "../workspace/workspace";
 
 type FsRoute = "browse" | "list" | "download" | "read" | "search" | "write" | "mkdir";
 
-function fsUrl(route: FsRoute, path: string, wsId?: string, admin = currentUserIsAdmin()): string {
+export interface FileScope {
+  readonly wsId: string;
+  readonly chatId: string;
+  readonly agentId?: string;
+  readonly rootLabel?: string;
+}
+
+export interface FsLocation {
+  readonly wsId?: string;
+  readonly admin?: boolean;
+  readonly scope?: FileScope;
+}
+
+function fsUrl(route: FsRoute, path: string, { wsId, admin = currentUserIsAdmin(), scope }: FsLocation = {}): string {
+  if (scope) {
+    return `/api/workspaces/${encodeURIComponent(scope.wsId)}/chats/${encodeURIComponent(scope.chatId)}/files/${route}${qs({ path, agentId: scope.agentId })}`;
+  }
   const prefix = wsId && !admin
     ? `/api/workspaces/${encodeURIComponent(wsId)}/fs`
     : "/api/fs";
@@ -13,7 +29,7 @@ function fsUrl(route: FsRoute, path: string, wsId?: string, admin = currentUserI
 
 async function projectFsUrl(route: FsRoute, path: string, wsId?: string): Promise<string> {
   const admin = wsId === undefined ? true : await isAdmin();
-  return fsUrl(route, path, wsId, admin);
+  return fsUrl(route, path, { ...(wsId !== undefined ? { wsId } : {}), admin });
 }
 
 export async function createTerminal(
@@ -63,8 +79,8 @@ export interface FsList {
   readonly entries: readonly FsEntry[];
 }
 
-export async function fsList(path: string, wsId?: string): Promise<FsList> {
-  return apiJson<FsList>(await projectFsUrl("list", path, wsId));
+export async function fsList(path: string, wsId?: string, scope?: FileScope): Promise<FsList> {
+  return apiJson<FsList>(scope ? fsUrl("list", path, { scope }) : await projectFsUrl("list", path, wsId));
 }
 
 export interface FsBrowse {
@@ -88,8 +104,11 @@ export async function fsCreateFolder(parent: string, name: string, wsId?: string
   });
 }
 
-export function downloadUrl(path: string, wsId?: string): string {
-  return fsUrl("download", path, wsId);
+export function downloadUrl(path: string, wsId?: string, scope?: FileScope): string {
+  return fsUrl("download", path, {
+    ...(wsId !== undefined ? { wsId } : {}),
+    ...(scope !== undefined ? { scope } : {}),
+  });
 }
 
 export interface FsFile {
@@ -97,13 +116,27 @@ export interface FsFile {
   readonly size: number;
 }
 
-export async function fsRead(path: string, wsId?: string): Promise<FsFile> {
-  return apiJson<FsFile>(await projectFsUrl("read", path, wsId));
+export async function fsRead(path: string, wsId?: string, scope?: FileScope): Promise<FsFile> {
+  return apiJson<FsFile>(scope ? fsUrl("read", path, { scope }) : await projectFsUrl("read", path, wsId));
 }
 
-export async function fsWrite(path: string, content: string, wsId?: string): Promise<void> {
-  await apiVoid(await projectFsUrl("write", path, wsId), {
+export async function fsWrite(path: string, content: string, location?: FsLocation): Promise<void> {
+  await apiVoid(location?.scope
+    ? fsUrl("write", path, { scope: location.scope })
+    : await projectFsUrl("write", path, location?.wsId), {
     method: "POST",
     body: { content },
   });
+}
+
+export interface FsDiff {
+  readonly diff: string;
+  readonly isGitRepository: boolean;
+}
+
+export async function fsDiff(scope: FileScope): Promise<FsDiff> {
+  const query = new URLSearchParams();
+  if (scope.agentId) query.set("agentId", scope.agentId);
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  return apiJson<FsDiff>(`/api/workspaces/${encodeURIComponent(scope.wsId)}/chats/${encodeURIComponent(scope.chatId)}/files/diff${suffix}`);
 }

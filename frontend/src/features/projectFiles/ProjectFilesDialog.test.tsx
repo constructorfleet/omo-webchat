@@ -6,7 +6,7 @@ import type { ToastKind } from "../../components/SessionTree";
 import { I18nContext } from "../../i18n";
 import { ApiError } from "../../lib/api";
 import { i18n } from "../terminal/fileBrowserTestSupport";
-import type { FsEntry, FsFile, FsList } from "../terminal/terminal";
+import type { FsEntry, FsFile, FsList, FsLocation } from "../terminal/terminal";
 import type { Workspace } from "../workspace/workspace";
 import { ProjectFilesDialog } from "./ProjectFilesDialog";
 import type { ProjectFileEditorProps } from "./ProjectFileEditor";
@@ -14,7 +14,7 @@ import type { ProjectFileEditorProps } from "./ProjectFileEditor";
 const fsMock = vi.hoisted(() => ({
   fsList: vi.fn<(path: string, wsId?: string) => Promise<FsList>>(),
   fsRead: vi.fn<(path: string, wsId?: string) => Promise<FsFile>>(),
-  fsWrite: vi.fn<(path: string, content: string, wsId?: string) => Promise<void>>(),
+  fsWrite: vi.fn<(path: string, content: string, location?: FsLocation) => Promise<void>>(),
   editor: null as ProjectFileEditorProps | null,
 }));
 
@@ -196,7 +196,7 @@ describe("ProjectFilesDialog", () => {
     const editor = document.querySelector<HTMLTextAreaElement>(".th-test-editor");
     if (editor === null) throw new Error("Missing editor");
     await key(editor, { key: "s", ctrlKey: true });
-    expect(fsMock.fsWrite).toHaveBeenCalledWith("/p/main.ts", "export const a = 2;\n", "ws-1");
+    expect(fsMock.fsWrite).toHaveBeenCalledWith("/p/main.ts", "export const a = 2;\n", { wsId: "ws-1" });
     expect(notify).toHaveBeenCalledWith("Saved", "success");
     expect(document.querySelector(".th-pfiles-dirty")).toBeNull();
     expect(button("Save")?.disabled).toBe(true);
