@@ -374,6 +374,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	var resourceController ResourceController
 	var sshKeys SSHKeyController
 	var omoConfigs OmoConfigController
+	var agentSettings AgentSettingsController
 	var tools ToolController
 	var toolAuth ToolAuthController
 	var toolAuthCatalog *toolauth.Service
@@ -400,6 +401,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		resourceController = accountManager
 		sshKeys = accountManager
 		omoConfigs = accountManager
+		agentSettings = accountManager
 		tools = accountManager
 		toolAuth = accountManager
 		_, awsBinaryErr := os.Stat("/usr/local/libexec/aws")
@@ -501,7 +503,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	options := []Option{
 		WithIdentity(identities, authorizer), WithLegacyImportReport(legacyImportReport),
 		WithUserAccounts(userAccounts), WithEnginePool(enginePool), WithSupervisor(supervisor),
-		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
+		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithAgentSettings(agentSettings), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
 	}
 	if sharedRuntime != nil {
 		options = append(options, WithSharedCredentials(sharedRuntime.store))
