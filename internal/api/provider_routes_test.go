@@ -31,6 +31,7 @@ type providerRouteFixture struct {
 	events    map[string]chan *omorpc.Event
 	acquired  chan string
 	released  chan string
+	failLogin chan struct{}
 	failKey   chan struct{}
 	logOutput *bytes.Buffer
 	data      *json.RawMessage
@@ -44,6 +45,7 @@ func newProviderRouteFixture(t *testing.T, cfg *config.Config) providerRouteFixt
 	commands, acquired := make(chan omorpc.Command, 16), make(chan string, 16)
 	released := make(chan string, 16)
 	events := make(map[string]chan *omorpc.Event)
+	failLogin := make(chan struct{}, 1)
 	failKey := make(chan struct{}, 1)
 	data := json.RawMessage(`{"origin":"omo","providers":[{"id":"openai","authenticated":true}]}`)
 	call := func(_ context.Context, command omorpc.Command) (*omorpc.Response, error) {
@@ -55,6 +57,13 @@ func newProviderRouteFixture(t *testing.T, cfg *config.Config) providerRouteFixt
 			select {
 			case <-failKey:
 				return nil, errors.New("provider rejected key " + login.Key)
+			default:
+				return &omorpc.Response{Success: true}, nil
+			}
+		case omorpc.LoginStart:
+			select {
+			case <-failLogin:
+				return &omorpc.Response{Success: false, Error: "Devin provider authorization is unavailable"}, nil
 			default:
 				return &omorpc.Response{Success: true}, nil
 			}
@@ -86,7 +95,7 @@ func newProviderRouteFixture(t *testing.T, cfg *config.Config) providerRouteFixt
 	})
 	return providerRouteFixture{
 		authzFixture: base, commands: commands, events: events, acquired: acquired, released: released,
-		failKey: failKey, logOutput: logOutput, data: &data,
+		failLogin: failLogin, failKey: failKey, logOutput: logOutput, data: &data,
 	}
 }
 
@@ -404,5 +413,43 @@ func TestProviderLogoutRouteReturnsNoContent(t *testing.T) {
 	}
 	if command := <-f.commands; command != (omorpc.Logout{SessionID: "rpc-test", Provider: "anthropic"}) {
 		t.Fatalf("logout command = %#v", command)
+	}
+}
+
+func TestProviderAPIKeyFailureLogsRedactedCause(t *testing.T) {
+	f := newProviderRouteFixture(t, &config.Config{MultiUser: true})
+	const secret = "sensitive-key-do-not-log"
+	f.failKey <- struct{}{}
+
+	response := f.request(providerRouteRequest{
+		method: http.MethodPost, path: "/api/me/providers/anthropic/api-key", user: "owner",
+		body: `{"key":"` + secret + `"}`,
+	})
+
+	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), secret) {
+		t.Fatalf("provider API-key failure response = %d %s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(f.logOutput.String(), "provider rejected") ||
+		!strings.Contains(f.logOutput.String(), "login_api_key") ||
+		strings.Contains(f.logOutput.String(), secret) {
+		t.Fatalf("provider failure log must include the safe cause and command only: %s", f.logOutput.String())
+	}
+}
+
+func TestDevinLoginFailureLogsRPCCommandAndCause(t *testing.T) {
+	f := newProviderRouteFixture(t, &config.Config{MultiUser: true})
+	f.failLogin <- struct{}{}
+
+	response := f.request(providerRouteRequest{
+		method: http.MethodPost, path: "/api/me/providers/devin/login", user: "owner",
+	})
+
+	if response.Code != http.StatusInternalServerError ||
+		strings.Contains(response.Body.String(), "Devin provider authorization is unavailable") {
+		t.Fatalf("Devin login failure response = %d %s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(f.logOutput.String(), "login_start") ||
+		!strings.Contains(f.logOutput.String(), "Devin provider authorization is unavailable") {
+		t.Fatalf("provider failure log omitted the RPC command or cause: %s", f.logOutput.String())
 	}
 }
