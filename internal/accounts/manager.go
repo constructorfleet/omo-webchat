@@ -37,6 +37,7 @@ type Manager struct {
 	sshMu                  sync.Mutex
 	toolsMu                sync.Mutex
 	omoConfigMu            sync.Mutex
+	agentSettingsMu        sync.Mutex
 	toolAuthMu             sync.Mutex
 }
 

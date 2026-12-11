@@ -19,6 +19,7 @@ export interface OmoConfigEditorProps {
   readonly schema: unknown;
   readonly ariaLabel: string;
   readonly format: OmoConfigFormat;
+  readonly modelPath?: string;
   readonly onChange: (value: string) => void;
   readonly onDiagnostics: (diagnostics: OmoConfigDiagnostics) => void;
 }
@@ -45,7 +46,15 @@ function useDocumentTheme(): string {
   return theme;
 }
 
-export function OmoConfigEditor({ value, schema, ariaLabel, format, onChange, onDiagnostics }: OmoConfigEditorProps) {
+export function OmoConfigEditor({
+  value,
+  schema,
+  ariaLabel,
+  format,
+  modelPath = MODEL_PATH,
+  onChange,
+  onDiagnostics,
+}: OmoConfigEditorProps) {
   const theme = useDocumentTheme();
 
   useEffect(() => {
@@ -66,7 +75,7 @@ export function OmoConfigEditor({ value, schema, ariaLabel, format, onChange, on
 
   return (
     <Editor
-      path={MODEL_PATH}
+      path={modelPath}
       language={format === "json" ? "json" : "yaml"}
       theme={theme}
       value={value}

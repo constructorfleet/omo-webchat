@@ -196,9 +196,10 @@ type memoryFile struct {
 // can follow what the manager wrote; every other operation goes to the fake.
 type memoryHome struct {
 	privhelper.Client
-	mu    sync.Mutex
-	files map[string]memoryFile
-	dirs  map[string]uint32
+	mu             sync.Mutex
+	files          map[string]memoryFile
+	dirs           map[string]uint32
+	writeUsernames []string
 }
 
 func (h *memoryHome) ListDirAs(_ context.Context, args privproto.ListDirAsArgs) (privproto.ListDirResult, error) {
@@ -235,6 +236,7 @@ func (h *memoryHome) WriteFileAs(_ context.Context, args privproto.WriteFileAsAr
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.writeUsernames = append(h.writeUsernames, args.Username)
 	h.files[args.Path] = memoryFile{content: content, mode: args.Mode}
 	return nil
 }
