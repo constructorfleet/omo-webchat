@@ -16,7 +16,7 @@ src/
 ├── features/providers/   # per-user provider login dialog
 ├── features/resources/   # skills and packages by scope (user, team, global)
 ├── lib/                  # transport (api/ws/chatWs) + browser utils (own AGENTS.md)
-├── components/           # standalone dialogs, Sidebar, SessionTree, SettingsMenu, icons
+├── components/           # standalone dialogs, Sidebar, SessionTree, SettingsDialog, icons
 ├── i18n/                 # index.ts barrel; locales/en.json + ko.json
 └── styles/               # one concern per CSS file; shared tokens in tokens.css
 ```
@@ -33,7 +33,7 @@ src/
 - Named exports + `import type` only — no default exports; the only barrel is `i18n/index.ts`.
 - All user-facing text goes through `useT()`; never bypass the i18n context. Locale keys may legitimately exist only in en.json.
 - CSS classes are prefixed `th-`; layout invariants are enforced by tests (`styles/styleContracts.test.ts`, `lib/viewportSafeArea.test.ts`).
-- Async effects use cancellation/generation refs; `localStorage` keys are fixed (`th-lang`, activity-shelf width constant).
+- Async effects use cancellation/generation refs; `localStorage` keys are fixed (`th-lang`).
 - Props/data are `readonly`; tests are colocated with dotted behavior names (`ChatPane.tools.test.tsx`).
 - The server is the authority on access. `features/auth/auth.ts` reads `/api/auth/check` (`userId`, `admin`, `mode` of `password`, `sso-dev` or `multi-user`) and `/api/auth/methods` (`oidc`, `password`); `features/split/useProjectAccess.ts` reacts to the `access_revoked` frame. The UI mirrors roles for convenience; enforcement is the server's 404 or 403 `forbidden`.
 - The session cookie is `HttpOnly`, named `__Host-th_session` behind an https public URL and `th_session` otherwise, so the SPA never reads or sets it.

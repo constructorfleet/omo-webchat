@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useInviteInbox } from "../features/invites/useInviteInbox";
 import { useTeamsManagement } from "../features/teams/useTeamsManagement";
@@ -7,23 +7,20 @@ import { useT } from "../i18n";
 import type { InviteInboxState } from "../features/invites/useInviteInbox";
 import type { TeamsManagementState } from "../features/teams/useTeamsManagement";
 import { InvitesDialog } from "./InvitesDialog";
-import { TeamsDialog } from "./TeamsDialog";
-import { ProvidersDialog } from "../features/providers/ProvidersDialog";
-import { SkillsPluginsDialog } from "../features/resources/SkillsPluginsDialog";
-import { SshKeysDialog } from "../features/sshKeys/SshKeysDialog";
+import { SettingsDialog } from "./SettingsDialog";
+import type { SettingsSection } from "./SettingsDialog";
 import { UserMenu } from "./UserMenu";
-import { IconMail } from "./icons";
+import { IconMail, IconSettings } from "./icons";
 
 interface SidebarAccessValue {
   readonly user: AuthUser | null;
   readonly invites: InviteInboxState;
   readonly teams: TeamsManagementState;
   readonly invitesOpen: boolean;
+  readonly settingsSection: SettingsSection | null;
   readonly openInvites: () => void;
-  readonly openTeams: () => void;
-  readonly openProviders: () => void;
-  readonly openResources: () => void;
-  readonly openSshKeys: () => void;
+  readonly openSettings: (section?: SettingsSection) => void;
+  readonly closeSettings: () => void;
 }
 
 const SidebarAccessContext = createContext<SidebarAccessValue | null>(null);
@@ -41,10 +38,7 @@ export function SidebarAccessProvider({
 }: SidebarAccessProviderProps) {
   const { t } = useT();
   const [invitesOpen, setInvitesOpen] = useState(false);
-  const [teamsOpen, setTeamsOpen] = useState(false);
-  const [providersOpen, setProvidersOpen] = useState(false);
-  const [resourcesOpen, setResourcesOpen] = useState(false);
-  const [sshKeysOpen, setSshKeysOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const invites = useInviteInbox(user !== null, t, onProjectAccessChange);
   const teams = useTeamsManagement(user !== null, t);
   const value: SidebarAccessValue = {
@@ -52,33 +46,17 @@ export function SidebarAccessProvider({
     invites,
     teams,
     invitesOpen,
+    settingsSection,
     openInvites: () => setInvitesOpen(true),
-    openTeams: () => setTeamsOpen(true),
-    openProviders: () => setProvidersOpen(true),
-    openResources: () => setResourcesOpen(true),
-    openSshKeys: () => setSshKeysOpen(true),
+    openSettings: (section = "general") => setSettingsSection(section),
+    closeSettings: () => setSettingsSection(null),
   };
 
   return (
     <SidebarAccessContext.Provider value={value}>
       {children}
       {user !== null ? (
-        <>
-          <InvitesDialog open={invitesOpen} onClose={() => setInvitesOpen(false)} inbox={invites} />
-          <TeamsDialog open={teamsOpen} onClose={() => setTeamsOpen(false)} user={user} teams={teams} />
-          {user.mode === "multi-user" ? (
-            <>
-              <ProvidersDialog open={providersOpen} onClose={() => setProvidersOpen(false)} />
-              <SshKeysDialog open={sshKeysOpen} onClose={() => setSshKeysOpen(false)} />
-              <SkillsPluginsDialog
-                open={resourcesOpen}
-                onClose={() => setResourcesOpen(false)}
-                user={user}
-                teams={teams}
-              />
-            </>
-          ) : null}
-        </>
+        <InvitesDialog open={invitesOpen} onClose={() => setInvitesOpen(false)} inbox={invites} />
       ) : null}
     </SidebarAccessContext.Provider>
   );
@@ -121,17 +99,65 @@ export interface SidebarUserMenuProps {
 }
 
 export function SidebarUserMenu({ user, onLogout }: SidebarUserMenuProps) {
-  const { openTeams, openProviders, openResources, openSshKeys } = useSidebarAccess();
-  return user.mode === "multi-user"
-    ? (
-      <UserMenu
-        user={user}
-        onLogout={onLogout}
-        onOpenTeams={openTeams}
-        onOpenProviders={openProviders}
-        onOpenResources={openResources}
-        onOpenSshKeys={openSshKeys}
-      />
-    )
-    : <UserMenu user={user} onLogout={onLogout} onOpenTeams={openTeams} />;
+  const { teams, invites, openSettings } = useSidebarAccess();
+  const team = teams.selectedTeam;
+  const canManageTeams = team !== null
+    && (team.ownerId === user.userId || team.members[user.userId] === "manager");
+  return (
+    <UserMenu
+      user={user}
+      onLogout={onLogout}
+      onOpenSettings={openSettings}
+      {...(team !== null
+        ? {
+          teamName: team.name,
+          teamMemberCount: Math.max(teams.members.length, Object.keys(team.members).length),
+        }
+        : {})}
+      pendingInvites={invites.invites.length}
+      canManageTeams={canManageTeams}
+    />
+  );
+}
+
+export interface SidebarSettingsDialogProps {
+  readonly onLogout: () => void;
+  readonly runningChats: number;
+}
+
+export function SidebarSettingsDialog({ onLogout, runningChats }: SidebarSettingsDialogProps) {
+  const { user, teams, invites, settingsSection, closeSettings } = useSidebarAccess();
+  const lastSectionRef = useRef<SettingsSection>("general");
+  if (settingsSection !== null) lastSectionRef.current = settingsSection;
+  if (user === null) return null;
+  return (
+    <SettingsDialog
+      open={settingsSection !== null}
+      initialSection={settingsSection ?? lastSectionRef.current}
+      onClose={closeSettings}
+      onLogout={onLogout}
+      user={user}
+      teams={teams}
+      pendingInvites={invites.invites.length}
+      runningChats={runningChats}
+    />
+  );
+}
+
+export function SidebarSettingsButton() {
+  const { openSettings } = useSidebarAccess();
+  const { t } = useT();
+  return (
+    <div className="th-settings-menu">
+      <button
+        type="button"
+        className="th-btn-icon"
+        title={t("settings.title")}
+        aria-label={t("settings.title")}
+        onClick={() => openSettings("general")}
+      >
+        <IconSettings size={15} />
+      </button>
+    </div>
+  );
 }

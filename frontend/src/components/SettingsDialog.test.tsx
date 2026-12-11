@@ -1,0 +1,229 @@
+import { act } from "react";
+import type { ReactElement } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useAppConfig } from "../app-config";
+import { I18nContext } from "../i18n";
+import type { AuthUser } from "../features/auth/auth";
+import type { TeamsManagementState } from "../features/teams/useTeamsManagement";
+import { SettingsDialog } from "./SettingsDialog";
+import type { SettingsSection } from "./SettingsDialog";
+
+const admin: AuthUser = {
+  userId: "admin-1",
+  displayName: "Ada Lovelace",
+  admin: true,
+  mode: "multi-user",
+};
+
+const member: AuthUser = {
+  userId: "member-1",
+  displayName: "Grace Hopper",
+  admin: false,
+  mode: "multi-user",
+};
+
+const teams: TeamsManagementState = {
+  teams: [],
+  selectedTeamId: "",
+  selectedTeam: null,
+  members: [],
+  loading: false,
+  busy: false,
+  error: null,
+  notice: null,
+  reload: async () => undefined,
+  selectTeam: () => undefined,
+  createTeam: async () => undefined,
+  renameTeam: async () => undefined,
+  deleteTeam: async () => undefined,
+  setMemberRole: async () => undefined,
+  removeMember: async () => undefined,
+  leaveTeam: async () => undefined,
+};
+
+function jsonResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+describe("SettingsDialog", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  function Harness({
+    user,
+    initialSection = "general",
+    onClose = () => undefined,
+    onLogout = () => undefined,
+  }: {
+    readonly user: AuthUser;
+    readonly initialSection?: SettingsSection;
+    readonly onClose?: () => void;
+    readonly onLogout?: () => void;
+  }): ReactElement {
+    const config = useAppConfig();
+    return (
+      <I18nContext.Provider value={config}>
+        <SettingsDialog
+          open
+          initialSection={initialSection}
+          onClose={onClose}
+          onLogout={onLogout}
+          user={user}
+          teams={teams}
+          pendingInvites={2}
+          runningChats={0}
+        />
+      </I18nContext.Provider>
+    );
+  }
+
+  async function mount(element: ReactElement): Promise<void> {
+    await act(async () => { root.render(element); });
+    await act(async () => { await Promise.resolve(); });
+  }
+
+  function tab(id: SettingsSection): HTMLButtonElement {
+    const found = document.querySelector<HTMLButtonElement>(`#th-settings-tab-${id}`);
+    if (found === null) throw new Error(`Missing settings tab ${id}`);
+    return found;
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), window.location.origin).pathname;
+      if (path === "/api/me/tools") return jsonResponse({ tools: [] });
+      return jsonResponse([]);
+    }));
+    window.localStorage.setItem("th-lang", "en");
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    container.remove();
+    document.body.style.overflow = "";
+    window.localStorage.clear();
+    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.style.removeProperty("color-scheme");
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("shows general preferences and admin actions only to administrators", async () => {
+    await mount(<Harness user={member} />);
+    expect(document.querySelector("#th-settings-panel-general")?.textContent).toContain("Language");
+    expect(document.body.textContent).not.toContain("Server administration");
+
+    await mount(<Harness user={admin} />);
+    const adminPanel = document.querySelector("#th-settings-panel-general");
+    expect(adminPanel?.textContent).toContain("Server administration");
+    for (const label of ["Admin console", "System status", "Restart omo engine"]) {
+      const found = [...(adminPanel?.querySelectorAll("button") ?? [])]
+        .find((button) => button.textContent?.trim() === label);
+      expect(found, `Missing admin action ${label}`).toBeDefined();
+    }
+  });
+
+  it("moves between rail sections with arrow keys and persists theme changes", async () => {
+    await mount(<Harness user={admin} />);
+    expect(tab("general").tabIndex).toBe(0);
+
+    await act(async () => {
+      tab("general").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(tab("providers").getAttribute("aria-selected")).toBe("true");
+    expect(tab("providers").tabIndex).toBe(0);
+    expect(document.activeElement).toBe(tab("providers"));
+
+    await act(async () => { tab("theming").click(); });
+    const themeGroup = document.querySelector('[role="radiogroup"][aria-label="Theme"]');
+    const dark = [...(themeGroup?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? [])][1];
+    await act(async () => { dark?.click(); });
+    expect(window.localStorage.getItem("th-theme")).toBe("dark");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+  });
+
+  it("keeps the admin console available to single sign-on admins", async () => {
+    await mount(<Harness user={{ ...admin, mode: "sso-dev" }} />);
+    expect(document.querySelector("#th-settings-panel-general")?.textContent).toContain("Admin console");
+  });
+
+  it("asks before closing with Escape when the tooling form has unsaved input", async () => {
+    const onClose = vi.fn();
+    await mount(<Harness user={admin} initialSection="tooling" onClose={onClose} />);
+    const urlInput = document.querySelector<HTMLInputElement>('input[type="url"][aria-label="Download URL"]');
+    if (urlInput === null) throw new Error("Missing tooling URL input");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    await act(async () => {
+      setter?.call(urlInput, "https://example.com/tool");
+      urlInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(document.querySelector(".th-confirm-actions")).not.toBeNull();
+
+    await act(async () => {
+      const actions = [...document.querySelectorAll<HTMLElement>(".th-confirm-actions")].at(-1);
+      actions?.querySelector<HTMLButtonElement>("button:last-child")?.click();
+      await Promise.resolve();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the pending invite badge on the team management tab", async () => {
+    await mount(<Harness user={member} />);
+    expect(tab("teams").querySelector(".th-settings-nav-badge")?.textContent).toBe("2 invites");
+  });
+
+  it("confirms before leaving tooling with an unsaved install draft", async () => {
+    await mount(<Harness user={admin} initialSection="tooling" />);
+    const urlInput = document.querySelector<HTMLInputElement>('input[type="url"][aria-label="Download URL"]');
+    if (urlInput === null) throw new Error("Missing tooling URL input");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    await act(async () => {
+      setter?.call(urlInput, "https://example.com/tool");
+      urlInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    await act(async () => { tab("theming").click(); });
+    expect(document.querySelector(".th-confirm-actions")).not.toBeNull();
+    expect(tab("tooling").getAttribute("aria-selected")).toBe("true");
+
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>(".th-confirm-actions button")?.click();
+    });
+    expect(tab("tooling").getAttribute("aria-selected")).toBe("true");
+
+    await act(async () => { tab("theming").click(); });
+    await act(async () => {
+      const actions = [...document.querySelectorAll<HTMLElement>(".th-confirm-actions")].at(-1);
+      actions?.querySelector<HTMLButtonElement>("button:last-child")?.click();
+      await Promise.resolve();
+    });
+    expect(tab("theming").getAttribute("aria-selected")).toBe("true");
+
+    await act(async () => { tab("tooling").click(); });
+    const reopenedUrl = document.querySelector<HTMLInputElement>('input[type="url"][aria-label="Download URL"]');
+    expect(reopenedUrl?.value).toBe("");
+  });
+
+  it("logs out from the rail footer", async () => {
+    const onLogout = vi.fn();
+    await mount(<Harness user={member} onLogout={onLogout} />);
+    const logout = document.querySelector<HTMLButtonElement>(".th-settings-logout");
+    await act(async () => { logout?.click(); });
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+});

@@ -46,9 +46,11 @@ export interface SkillsPluginsDialogProps {
   readonly onClose: () => void;
   readonly user: AuthUser;
   readonly teams: TeamsManagementState;
+  readonly embedded?: boolean;
+  readonly onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function SkillsPluginsDialog({ open, onClose, user, teams }: SkillsPluginsDialogProps) {
+export function SkillsPluginsDialog({ open, onClose, user, teams, embedded = false, onDirtyChange }: SkillsPluginsDialogProps) {
   const { t } = useT();
   const { confirm, dialog: confirmDialog } = useConfirm(t);
   const [selectedScope, setSelectedScope] = useState("user");
@@ -98,6 +100,10 @@ export function SkillsPluginsDialog({ open, onClose, user, teams }: SkillsPlugin
   useEffect(() => {
     if (!scopes.some((scope) => scope.key === selectedScope)) setSelectedScope("user");
   }, [scopes, selectedScope]);
+
+  useEffect(() => {
+    onDirtyChange?.(Object.values(dirtyScopes).some(Boolean));
+  }, [dirtyScopes, onDirtyChange]);
 
   const reportDirty = useCallback((scopeKey: string, dirty: boolean): void => {
     setDirtyScopes((current) => ({ ...current, [scopeKey]: dirty }));
@@ -150,19 +156,11 @@ export function SkillsPluginsDialog({ open, onClose, user, teams }: SkillsPlugin
     }
   };
 
-  return (
-    <>
-      <ModalDialog
-        open={open}
-        onClose={() => void requestClose()}
-        labelledBy={titleId}
-        id="th-resources-dialog"
-        closeLabel={t("common.close")}
-      >
-        <div className="th-resources">
-          <header className="th-resources-header">
-            <h2 id={titleId}>{t("resources.title")}</h2>
-            <div className="th-resources-tabs" role="tablist" aria-label={t("resources.tabs.label")}>
+  const content = (
+    <div className="th-resources">
+      <header className="th-resources-header">
+        {embedded ? null : <h2 id={titleId}>{t("resources.title")}</h2>}
+        <div className="th-resources-tabs" role="tablist" aria-label={t("resources.tabs.label")}>
               {scopes.map((scope, index) => (
                 <button
                   key={scope.key}
@@ -209,13 +207,28 @@ export function SkillsPluginsDialog({ open, onClose, user, teams }: SkillsPlugin
                   scopeLabel={scope.label}
                   canManage={scope.canManage}
                   active={selectedScope === scope.key}
+                  hideTools={embedded}
                   onDirtyChange={(dirty) => reportDirty(scope.key, dirty)}
                 />
               </section>
             ))}
-          </div>
-        </div>
-      </ModalDialog>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {embedded ? content : (
+        <ModalDialog
+          open={open}
+          onClose={() => void requestClose()}
+          labelledBy={titleId}
+          id="th-resources-dialog"
+          closeLabel={t("common.close")}
+        >
+          {content}
+        </ModalDialog>
+      )}
       {confirmDialog}
     </>
   );
