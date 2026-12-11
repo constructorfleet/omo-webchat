@@ -26,6 +26,9 @@ type ToolAuthController interface {
 	ToolAuthStatus(context.Context, string, accounts.ToolAuthID) (accounts.ToolAuth, error)
 	SetToolAuth(context.Context, string, accounts.ToolAuthID, string) error
 	DeleteToolAuth(context.Context, string, accounts.ToolAuthID) error
+	BeginGitHubLogin(context.Context, string) (accounts.GitHubLoginSession, error)
+	PollGitHubLogin(context.Context, string, string) (accounts.GitHubLoginState, error)
+	CancelGitHubLogin(context.Context, string, string) error
 	ListGiteaAuth(context.Context, string) ([]accounts.GiteaAuthAccount, error)
 	SetGiteaSSHAuth(context.Context, string, string, string) ([]accounts.GiteaAuthAccount, error)
 	DeleteGiteaAuth(context.Context, string, string, string) ([]accounts.GiteaAuthAccount, error)

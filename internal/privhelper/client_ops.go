@@ -176,3 +176,11 @@ func (c *SocketClient) GiteaAuthAs(ctx context.Context, args privproto.GiteaAuth
 	})
 	return result, err
 }
+
+func (c *SocketClient) GitHubAuthAs(ctx context.Context, args privproto.GitHubAuthArgs) (privproto.GitHubAuthResult, error) {
+	var result privproto.GitHubAuthResult
+	_, err := call(c, ctx, callRequest[privproto.GitHubAuthArgs, privproto.GitHubAuthResult]{
+		op: privproto.OpGitHubAuthAs, args: args, result: &result,
+	})
+	return result, err
+}

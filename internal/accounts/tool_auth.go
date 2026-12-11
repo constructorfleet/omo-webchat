@@ -27,6 +27,7 @@ const maxToolAuthCredentialBytes = 4 << 10
 type ToolAuth struct {
 	Tool       ToolAuthID `json:"tool"`
 	Configured bool       `json:"configured"`
+	Method     string     `json:"method,omitempty"`
 }
 
 type toolAuthDirectory struct {
@@ -45,7 +46,31 @@ func (m *Manager) ToolAuthStatus(ctx context.Context, userID string, tool ToolAu
 	if err != nil {
 		return ToolAuth{}, err
 	}
-	return ToolAuth{Tool: tool, Configured: toolAuthEntryExists(directory.entries, toolAuthFileName(tool))}, nil
+	configured := toolAuthEntryExists(directory.entries, toolAuthFileName(tool))
+	method := ""
+	if configured {
+		method = "token"
+	}
+	if tool == ToolAuthGitHub {
+		if configured {
+			return ToolAuth{Tool: tool, Configured: true, Method: method}, nil
+		}
+		native, err := m.supervisor.GitHubAuthAs(ctx, privproto.GitHubAuthArgs{
+			Username: directory.account.Username, Action: privproto.GitHubAuthStatus,
+		})
+		if err != nil {
+			return ToolAuth{}, errors.Join(
+				ErrToolAuthExternal, fmt.Errorf("check GitHub CLI authentication: %w", err),
+			)
+		}
+		if native.Authenticated {
+			configured = true
+			if method == "" {
+				method = "device"
+			}
+		}
+	}
+	return ToolAuth{Tool: tool, Configured: configured, Method: method}, nil
 }
 
 func (m *Manager) SetToolAuth(ctx context.Context, userID string, tool ToolAuthID, credential string) error {
@@ -81,6 +106,13 @@ func (m *Manager) DeleteToolAuth(ctx context.Context, userID string, tool ToolAu
 	directory, err := m.toolAuthDirectory(ctx, userID, false)
 	if err != nil {
 		return err
+	}
+	if tool == ToolAuthGitHub {
+		if _, err := m.supervisor.GitHubAuthAs(ctx, privproto.GitHubAuthArgs{
+			Username: directory.account.Username, Action: privproto.GitHubAuthLogout,
+		}); err != nil {
+			return fmt.Errorf("clear GitHub CLI authentication: %w", err)
+		}
 	}
 	if !toolAuthEntryExists(directory.entries, toolAuthFileName(tool)) {
 		return nil

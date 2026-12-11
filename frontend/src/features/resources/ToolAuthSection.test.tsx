@@ -40,6 +40,11 @@ const catalog = {
           interaction: "one-shot",
           fields: [field("token", "secret")],
           multi: false,
+        }, {
+          id: "device",
+          interaction: "interactive",
+          fields: [],
+          multi: false,
         }],
       },
       state: githubState,
@@ -81,6 +86,22 @@ describe("ToolAuthSection", () => {
           tool: "github",
           identities: [{ key: "default", method: "token", attributes: {} }],
         });
+      }
+      if (path === "/api/me/tool-auth/github/flows" && init?.method === "POST") {
+        return jsonResponse({
+          flowId: "github-flow",
+          step: {
+            kind: "device",
+            url: "https://github.com/login/device",
+            userCode: "ABCD-1234",
+            fields: null,
+            pollAfterMs: 250,
+            expiresAt: "2026-12-10T12:10:00Z",
+          },
+        }, 201);
+      }
+      if (path === "/api/me/tool-auth/github/flows/github-flow") {
+        return jsonResponse({ error: "flow_expired", code: "flow_expired" }, 410);
       }
       if (path === "/api/me/tool-auth/gcloud/flows" && init?.method === "POST") {
         return jsonResponse({
@@ -209,6 +230,46 @@ describe("ToolAuthSection", () => {
       String(call[0]) === "/api/me/tool-auth/gcloud/identities");
     expect(removal?.[1]?.body).toBe(JSON.stringify({ identity: "alice@example.com" }));
     expect(container.textContent).toContain("toolAuth.notConnected");
+  });
+
+  it("shows the GitHub verification code and releases an expired flow", async () => {
+    vi.useFakeTimers();
+    try {
+      await render();
+      const method = [...container.querySelectorAll<HTMLDetailsElement>(
+        ".th-tool-auth-method",
+      )].find((item) => item.textContent?.includes("toolAuth.method.device"));
+      const form = method?.querySelector("form");
+      if (!form) throw new Error("Missing GitHub device form");
+      await act(async () => form.requestSubmit());
+      await settle();
+
+      const begin = fetchMock.mock.calls.find((call) =>
+        String(call[0]) === "/api/me/tool-auth/github/flows" &&
+        call[1]?.method === "POST",
+      );
+      expect(begin?.[1]?.body).toBe(JSON.stringify({
+        method: "device",
+        fields: {},
+      }));
+      expect(container.textContent).toContain("ABCD-1234");
+      expect(container.querySelector<HTMLAnchorElement>(
+        'a[href="https://github.com/login/device"]',
+      )?.textContent).toBe("toolAuth.openAuthorization");
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      await settle();
+
+      expect(container.textContent).not.toContain("ABCD-1234");
+      expect(container.textContent).toContain("toolAuth.error.expired");
+      expect(fetchMock.mock.calls.some((call) =>
+        String(call[0]) === "/api/me/tool-auth/github/flows/github-flow",
+      )).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

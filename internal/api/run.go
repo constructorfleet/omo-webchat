@@ -407,7 +407,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		toolRegistry, registryErr := toolauth.NewRegistry(
 			awstoolauth.New(ctx, accountManager, awsBinaryErr == nil),
 			gcloudtoolauth.New(accountManager, gcloudBinaryErr == nil),
-			githubtoolauth.New(accountManager),
+			githubtoolauth.New(ctx, accountManager),
 			giteatoolauth.New(accountManager),
 			glabtoolauth.New(ctx, accountManager),
 		)

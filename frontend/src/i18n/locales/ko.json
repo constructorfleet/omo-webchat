@@ -924,7 +924,7 @@
   "toolAuth.error.unavailable": "도구 인증을 사용할 수 없습니다.",
   "toolAuth.error.loginFailed": "로그인을 완료하지 못했습니다. 다시 시작하세요.",
   "toolAuth.tool.github": "GitHub CLI",
-  "toolAuth.tool.github.description": "풀 리퀘스트, 이슈, Actions에 개인 액세스 토큰을 사용합니다.",
+  "toolAuth.tool.github.description": "개인 액세스 토큰을 사용하거나 GitHub 기기 인증으로 로그인합니다.",
   "toolAuth.tool.gitea": "Gitea CLI",
   "toolAuth.tool.gitea.description": "관리형 SSH 키로 gt 요청에 서명합니다.",
   "toolAuth.tool.glab": "GitLab CLI",

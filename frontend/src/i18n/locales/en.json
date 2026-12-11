@@ -924,7 +924,7 @@
   "toolAuth.error.unavailable": "Tool authentication is unavailable.",
   "toolAuth.error.loginFailed": "The sign-in did not complete. Start again.",
   "toolAuth.tool.github": "GitHub CLI",
-  "toolAuth.tool.github.description": "Use a personal access token for pull requests, issues, and Actions.",
+  "toolAuth.tool.github.description": "Use a personal access token or sign in with GitHub device authorization.",
   "toolAuth.tool.gitea": "Gitea CLI",
   "toolAuth.tool.gitea.description": "Sign gt requests with one of your managed SSH keys.",
   "toolAuth.tool.glab": "GitLab CLI",

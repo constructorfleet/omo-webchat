@@ -193,11 +193,31 @@ func (s *toolAuthControllerStub) DeleteToolAuth(
 	return s.err
 }
 
+func (s *toolAuthControllerStub) BeginGitHubLogin(
+	context.Context, string,
+) (accounts.GitHubLoginSession, error) {
+	return accounts.GitHubLoginSession{
+		SessionID: "0123456789abcdef0123456789abcdef",
+		URL:       "https://github.com/login/device?user_code=ABCD-1234",
+		UserCode:  "ABCD-1234",
+	}, s.err
+}
+
+func (s *toolAuthControllerStub) PollGitHubLogin(
+	context.Context, string, string,
+) (accounts.GitHubLoginState, error) {
+	return accounts.GitHubLoginState{}, s.err
+}
+
+func (s *toolAuthControllerStub) CancelGitHubLogin(context.Context, string, string) error {
+	return s.err
+}
+
 func newToolAuthRouteServer(t *testing.T, cfg *config.Config, stub ToolAuthController) authzFixture {
 	t.Helper()
 	fixture := newAuthzFixture(t)
 	registry, err := toolauth.NewRegistry(
-		awstoolauth.New(t.Context(), stub, true), githubtoolauth.New(stub),
+		awstoolauth.New(t.Context(), stub, true), githubtoolauth.New(t.Context(), stub),
 		gcloudtoolauth.New(stub, true), giteatoolauth.New(stub),
 		glabtoolauth.New(t.Context(), stub),
 	)

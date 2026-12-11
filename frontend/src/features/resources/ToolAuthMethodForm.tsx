@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useT } from "../../i18n";
+import { apiErrorCode } from "../../lib/api";
 import type { SshKey } from "../sshKeys/sshKeys";
 import { ToolAuthFields } from "./ToolAuthFields";
 import { ToolAuthFlowPanel } from "./ToolAuthFlowPanel";
@@ -76,7 +77,12 @@ export function ToolAuthMethodForm({
         }
         setFlow((current) => current === null ? null : { ...current, step });
       }).catch((caught: unknown) => {
-        if (!disposed) setError(toolAuthErrorMessage(caught, t));
+        if (disposed) return;
+        if (apiErrorCode(caught) === "flow_expired") {
+          setFlow(null);
+          onDirty(false);
+        }
+        setError(toolAuthErrorMessage(caught, t));
       });
     }, delay);
     return () => {

@@ -21,7 +21,7 @@ import (
 )
 
 type toolPaths struct {
-	setfacl, getfacl, useradd, usermod, userdel, groupadd, groupdel, gpasswd, git, gt string
+	setfacl, getfacl, useradd, usermod, userdel, groupadd, groupdel, gpasswd, git, gt, gh string
 }
 
 var defaultTools = toolPaths{
@@ -29,6 +29,7 @@ var defaultTools = toolPaths{
 	usermod: "/usr/sbin/usermod", userdel: "/usr/sbin/userdel", groupadd: "/usr/sbin/groupadd",
 	groupdel: "/usr/sbin/groupdel",
 	gpasswd:  "/usr/bin/gpasswd", git: "/usr/bin/git", gt: "/usr/local/bin/gt",
+	gh: "/usr/local/libexec/gh",
 }
 
 // Server is the root supervisor. allowedUID is the only peer uid served.
@@ -48,6 +49,7 @@ type Server struct {
 	signal  func(pid int, sig syscall.Signal) error
 	log     *slog.Logger
 	gcloud  *gcloudSessions
+	github  *githubAuthSessions
 	engines *engineTable
 	events  *eventHub
 }
@@ -59,6 +61,7 @@ func newServer(cfg Config, allowedUID int, helperExe string) *Server {
 		subIDDir: "/etc", runtimeRoot: "/run/user", podman: fileExists("/usr/bin/podman"),
 		log:     slog.New(slog.NewJSONHandler(os.Stderr, nil)),
 		engines: newEngineTable(), events: newEventHub(), gcloud: newGCloudSessions(),
+		github: newGitHubAuthSessions(),
 	}
 }
 
@@ -69,6 +72,7 @@ func (s *Server) Serve(ctx context.Context, ln *net.UnixListener) error {
 	defer func() {
 		conns.Wait()
 		s.gcloud.stopAll()
+		s.github.stopAll()
 		s.stopAllEngines()
 	}()
 	go func() {
