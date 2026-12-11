@@ -195,7 +195,7 @@ function toolEffect(message: RawEntry, entryId: unknown): ToolEffect {
     ...(typeof toolName === "string" ? { name: toolName } : {}),
     text,
     ...(typeof isError === "boolean" ? { isError } : {}),
-    ...(isRecord(details) ? { details } : {}),
+    ...(toolName === "task" && isRecord(details) ? { details } : {}),
     ...(image?.data !== undefined ? { data: image.data } : {}),
     ...(image?.mimeType !== undefined ? { mimeType: image.mimeType } : {}),
     ...(image?.byteLength !== undefined ? { byteLength: image.byteLength } : {}),
