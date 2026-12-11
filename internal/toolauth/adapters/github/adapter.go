@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/accounts"
 	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
@@ -11,26 +12,53 @@ type Controller interface {
 	ToolAuthStatus(context.Context, string, accounts.ToolAuthID) (accounts.ToolAuth, error)
 	SetToolAuth(context.Context, string, accounts.ToolAuthID, string) error
 	DeleteToolAuth(context.Context, string, accounts.ToolAuthID) error
+	BeginGitHubLogin(context.Context, string) (accounts.GitHubLoginSession, error)
+	PollGitHubLogin(context.Context, string, string) (accounts.GitHubLoginState, error)
+	CancelGitHubLogin(context.Context, string, string) error
 }
 
 type Adapter struct {
 	controller Controller
+	context    context.Context
+	now        func() time.Time
+	after      func(time.Duration) <-chan time.Time
 }
 
-func New(controller Controller) *Adapter {
-	return &Adapter{controller: controller}
+func New(ctx context.Context, controller Controller) *Adapter {
+	return &Adapter{
+		controller: controller, context: ctx,
+		now: time.Now, after: time.After,
+	}
 }
 
 func (adapter *Adapter) Descriptor() toolauth.ToolDescriptor {
 	return toolauth.ToolDescriptor{
 		ID: "github", Binary: "/usr/local/bin/gh", Available: true,
-		Methods: []toolauth.MethodDescriptor{{
-			ID: "token", Interaction: toolauth.InteractionOneShot,
-			Fields: []toolauth.FieldSpec{{
-				Name: "token", Kind: toolauth.FieldSecret, Required: true, MaxBytes: 4 << 10,
-			}},
-		}},
+		Methods: []toolauth.MethodDescriptor{
+			{
+				ID: "token", Interaction: toolauth.InteractionOneShot,
+				Fields: []toolauth.FieldSpec{{
+					Name: "token", Kind: toolauth.FieldSecret, Required: true, MaxBytes: 4 << 10,
+				}},
+			},
+			{ID: "device", Interaction: toolauth.InteractionInteractive},
+		},
 	}
+}
+
+func (adapter *Adapter) Begin(
+	ctx context.Context,
+	subject toolauth.Subject,
+	method toolauth.MethodID,
+	fields toolauth.Fields,
+) (toolauth.Flow, error) {
+	if method != "device" {
+		return nil, toolauth.ErrUnsupported
+	}
+	if len(fields) != 0 {
+		return nil, toolauth.ErrInvalid
+	}
+	return adapter.beginDevice(ctx, subject)
 }
 
 func (adapter *Adapter) Status(ctx context.Context, subject toolauth.Subject) (toolauth.State, error) {
@@ -40,8 +68,12 @@ func (adapter *Adapter) Status(ctx context.Context, subject toolauth.Subject) (t
 	}
 	state := toolauth.State{Tool: "github", Identities: []toolauth.Identity{}}
 	if status.Configured {
+		method := status.Method
+		if method == "" {
+			method = "token"
+		}
 		state.Identities = append(state.Identities, toolauth.Identity{
-			Key: "default", Method: "token", Attributes: map[string]string{},
+			Key: "default", Method: toolauth.MethodID(method), Attributes: map[string]string{},
 		})
 	}
 	return state, nil

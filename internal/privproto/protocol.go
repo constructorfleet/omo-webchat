@@ -54,6 +54,7 @@ const (
 	OpCloneProjectAs    Op = "clone-project-as"
 	OpGiteaAuthAs       Op = "gitea-auth-as"
 	OpGCloudAuthAs      Op = "gcloud-auth-as"
+	OpGitHubAuthAs      Op = "github-auth-as"
 )
 
 var knownOps = map[Op]struct{}{
@@ -62,7 +63,7 @@ var knownOps = map[Op]struct{}{
 	OpSpawnEngine: {}, OpStopEngine: {}, OpRestartEngine: {}, OpConnectEngine: {},
 	OpKillUserProcesses: {}, OpCopyFileAs: {}, OpWriteFileAs: {}, OpReadFileAs: {},
 	OpListDirAs: {}, OpMkdirAs: {}, OpRemoveAs: {}, OpExtractZipAs: {}, OpCloneAs: {},
-	OpCloneProjectAs: {}, OpGiteaAuthAs: {}, OpGCloudAuthAs: {},
+	OpCloneProjectAs: {}, OpGiteaAuthAs: {}, OpGCloudAuthAs: {}, OpGitHubAuthAs: {},
 }
 
 // Known reports whether op is on the allowlist.

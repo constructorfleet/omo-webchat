@@ -275,3 +275,11 @@ func (f *Fake) GiteaAuthAs(ctx context.Context, args privproto.GiteaAuthArgs) (p
 	})
 	return result, err
 }
+
+func (f *Fake) GitHubAuthAs(ctx context.Context, args privproto.GitHubAuthArgs) (privproto.GitHubAuthResult, error) {
+	var result privproto.GitHubAuthResult
+	err := invokeFake(f, ctx, callRequest[privproto.GitHubAuthArgs, privproto.GitHubAuthResult]{
+		op: privproto.OpGitHubAuthAs, args: args, result: &result,
+	})
+	return result, err
+}
