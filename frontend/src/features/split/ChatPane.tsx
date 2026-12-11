@@ -463,6 +463,7 @@ function ChatPaneContent({
       onPointerDown={event => { if (event.target instanceof Node && event.currentTarget.contains(event.target)) onFocus(); }}
       onFocus={event => { if (event.currentTarget.contains(event.target)) onFocus(); }}
     >
+      <div className="th-chat-column">
       <header className="th-termhead">
         {resizeControl}
         <button
@@ -790,6 +791,7 @@ function ChatPaneContent({
           imageSupported={imageSupported}
           resetVersion={ownerSendGuard.resetVersion}
         />
+      </div>
       </div>
       {showFiles && access.canReadFiles ? (
         <FileBrowser
