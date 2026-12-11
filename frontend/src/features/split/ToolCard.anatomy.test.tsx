@@ -194,6 +194,32 @@ describe("ToolCard block anatomy", () => {
 		expect(card.querySelector(".th-tool-body")?.textContent).toContain("out");
 	});
 
+	it("renders eval summary and exact code with a constrained language hint", () => {
+		const code = "function answer() {\n\treturn 42;\n}\n";
+		const card = renderCard(baseProps({ toolName: "eval", args: { summary: "Compute answer", code, language: "ts;onclick=alert(1)" } }));
+		const head = headOf(card);
+		expect(card.querySelector(".th-tool-name")?.textContent).toBe("Compute answer");
+		expect(card.querySelector(".th-tool-summary")).toBeNull();
+		expect(head.getAttribute("aria-expanded")).toBe("false");
+		click(head);
+		const codeElement = card.querySelector("pre code");
+		expect(codeElement?.textContent).toBe(code);
+		expect(codeElement?.className).toBe("");
+	});
+
+	it("does not treat lookalike arguments on ordinary tools as eval code", () => {
+		const card = renderCard(baseProps({ args: { summary: "ordinary", code: "sample", language: "js" } }));
+		expect(card.querySelector(".th-tool-name")?.textContent).toBe("bash");
+		click(headOf(card));
+		expect(card.querySelector("code")).toBeNull();
+	});
+
+	it("keeps an eval card usable when optional fields are missing", () => {
+		const card = renderCard(baseProps({ toolName: "eval", args: {} }));
+		expect(card.querySelector(".th-tool-name")?.textContent).toBe("eval");
+		expect(headOf(card).getAttribute("aria-expanded")).toBe("false");
+	});
+
 	it("starts a restored completed block collapsed", () => {
 		const card = renderCard(baseProps({ phase: "end", text: "out" }));
 		expect(headOf(card).getAttribute("aria-expanded")).toBe("false");

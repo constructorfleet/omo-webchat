@@ -159,6 +159,12 @@ export function ToolCard(props: ToolCardProps) {
   ));
   const record = argsRecord(props.args);
   const command = record ? nonEmptyString(record["command"]) : undefined;
+  const evalCode = toolName === "eval" ? nonEmptyString(record?.["code"]) : undefined;
+  const evalSummary = toolName === "eval" ? nonEmptyString(record?.["summary"]) : undefined;
+  const evalLanguage = toolName === "eval" ? nonEmptyString(record?.["language"]) : undefined;
+  const safeEvalLanguage = evalLanguage !== undefined && /^[A-Za-z0-9_+-]+$/.test(evalLanguage)
+    ? `language-${evalLanguage}`
+    : undefined;
   const askUser = askUserToolSummary(toolName, props.args, props.details);
   // Question tools replace the raw-args invocation with the omo-style line:
   // `wait for answer` / `answer later` while running, `status; N answered; N
@@ -168,12 +174,12 @@ export function ToolCard(props: ToolCardProps) {
     : status === "running"
       ? t(askUser.wait ? "question.tool.wait" : "question.tool.later")
       : askUser.statusLine;
-  const invocation = askUser === undefined
+  const invocation = askUser === undefined && toolName !== "eval"
     ? command ?? nonEmptyString(record?.["path"]) ?? nonEmptyString(record?.["pattern"]) ?? (record ? JSON.stringify(record) : undefined)
     : undefined;
-  const inputJson = record && command === undefined ? JSON.stringify(record, null, 2) : undefined;
+  const inputJson = record && command === undefined && toolName !== "eval" ? JSON.stringify(record, null, 2) : undefined;
   const preview = latestOutputLine(text);
-  const hasBody = command !== undefined || inputJson !== undefined || text.length > 0;
+  const hasBody = evalCode !== undefined || command !== undefined || inputJson !== undefined || text.length > 0;
 
   const skillName = toolName === "read" ? skillReadName(props.args) : undefined;
   const name = askUser !== undefined && askUser.headers.length > 0
@@ -252,7 +258,7 @@ export function ToolCard(props: ToolCardProps) {
           <span className={`th-tool-chevron${open ? " th-tool-chevron--open" : ""}`} aria-hidden="true">
             <IconChevron size={12} />
           </span>
-          <span className="th-tool-name">{name}</span>
+          <span className="th-tool-name">{evalSummary ?? name}</span>
           <span className={`th-tool-status th-tool-status--${status}`}>{label}</span>
         </span>
         {(invocation !== undefined || askUserLine !== undefined || preview.length > 0) && (
@@ -267,7 +273,15 @@ export function ToolCard(props: ToolCardProps) {
         )}
       </button>
       {subagentLinks}
-      {open && hasBody && <ToolCardBody command={command} inputJson={inputJson} text={text} />}
+      {open && hasBody && (
+        <ToolCardBody
+          command={command}
+          code={evalCode}
+          codeLanguage={safeEvalLanguage}
+          inputJson={inputJson}
+          text={text}
+        />
+      )}
     </div>
   );
 }

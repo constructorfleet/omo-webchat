@@ -547,6 +547,7 @@
   "tool.error": "Failed",
   "tool.done": "Done",
   "tool.command": "Command",
+  "tool.code": "Code",
   "tool.input": "Input",
   "tool.output": "Output",
   "tool.skillRead": "Read skill: {name}",
