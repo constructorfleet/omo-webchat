@@ -342,6 +342,7 @@
   "settings.backToChat": "Back to chat",
   "settings.section.general": "General",
   "settings.section.generalDesc": "Language, engine controls, and server administration",
+  "settings.section.turnDisplayDesc": "Choose which parts of responses are hidden, collapsed, or expanded",
   "settings.section.theming": "Theming",
   "settings.section.themingDesc": "Theme, chat font, and interface text size",
   "settings.section.providersDesc": "Model providers and credentials your agents can use",
