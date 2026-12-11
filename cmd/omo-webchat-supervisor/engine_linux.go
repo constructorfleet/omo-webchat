@@ -87,6 +87,11 @@ func (s *Server) startEngine(args privproto.SpawnEngineArgs) (privproto.SpawnEng
 	if err != nil {
 		return privproto.SpawnEngineResult{}, err
 	}
+	for _, extension := range s.cfg.EngineExtensions {
+		if err := rootOwnedExtension(extension); err != nil {
+			return privproto.SpawnEngineResult{}, err
+		}
+	}
 	runtimeDir, err := s.ensureRuntimeDir(acct.UID, acct.GID)
 	if err != nil {
 		return privproto.SpawnEngineResult{}, err
@@ -97,7 +102,7 @@ func (s *Server) startEngine(args privproto.SpawnEngineArgs) (privproto.SpawnEng
 	}
 	cmd := &exec.Cmd{
 		Path: s.helperExe,
-		Args: append([]string{s.helperExe, roleEngineExec}, engineArgv(s.cfg.OmoBinary, agentDir)...),
+		Args: append([]string{s.helperExe, roleEngineExec}, engineArgv(s.cfg.OmoBinary, agentDir, s.cfg.EngineExtensions)...),
 		Env: buildEngineEnv(engineEnvSpec{
 			Username: username, Home: home, AgentDir: agentDir, Provided: provided,
 			ProviderKeyPlaceholders: args.ProviderKeyPlaceholders,
@@ -117,6 +122,25 @@ func (s *Server) startEngine(args privproto.SpawnEngineArgs) (privproto.SpawnEng
 	e.pid = cmd.Process.Pid
 	go s.reap(e, cmd)
 	return privproto.SpawnEngineResult{EngineID: e.id, PID: e.pid}, nil
+}
+
+// rootOwnedExtension refuses an engine extension any account but root could
+// have replaced: the file runs inside every user's engine.
+func rootOwnedExtension(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("engine extension: %w", err)
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	switch {
+	case !info.Mode().IsRegular():
+		return reject("engine extension %s must be a regular file", path)
+	case !ok || stat.Uid != 0:
+		return reject("engine extension %s must be owned by root", path)
+	case info.Mode().Perm()&0o022 != 0:
+		return reject("engine extension %s must not be group- or other-writable", path)
+	}
+	return nil
 }
 
 // reap waits for the engine child and emits exactly one engine.exited.

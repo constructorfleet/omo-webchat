@@ -23,9 +23,21 @@
 //   MOCK_PI_HOLD_MS    milliseconds before a held prompt completes (default 500)
 //   MOCK_PI_RESUME_CONTRACT path to persist history across process restarts
 //   MOCK_PI_RESUME_IDENTITY exact identity used by that restart contract
+//   MOCK_PI_SPAWN_PROCESS command each prompt starts as a background process (real `sh -c`)
+//   MOCK_PI_SPAWN_KIND  kind reported for it: shell (default), monitor or terminal
+//   MOCK_PI_SPAWN_PID_FILE path that receives its pid before the process is announced
+//   MOCK_PI_NO_PROCESS_EXTENSION "1" to answer the omo-webchat.processes.* extension
+//                      requests like an engine without that extension
 //   MOCK_PI_IMAGE_REF  "1" to emit the call_mock tool result with an image_ref
 //                      placeholder instead of an inline image block (the
 //                      media_placeholders client contract)
+//
+// Process control (the omo-webchat engine extension contract, internal/engineext):
+// with MOCK_PI_SPAWN_PROCESS set, each prompt starts a REAL `sh -c command` in
+// its own process group; the omo-webchat.processes.list/peek/terminate
+// extension_request names then list, read and kill it, and every change emits
+// the omo-webchat.processes extension event. Any other extension_request name
+// fails like an engine with no handler.
 //
 // Media fetching (get_media): the ref (toolCallId "call_mock", contentIndex 0)
 // is always armed and answers with a tiny valid PNG image block; every other
@@ -50,6 +62,7 @@
 //   node mock-pi.mjs                          # behaves like `pi --mode rpc`
 //   ln -s mock-pi.mjs pi && ./pi --mode rpc   # argv-compatible
 
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 
@@ -70,6 +83,10 @@ const DO_EXT_EVENT = process.env.MOCK_PI_EXT_EVENT === '1';
 const TOOL_COMMAND = process.env.MOCK_PI_TOOL_COMMAND || 'echo hi';
 const TOOL_TEXT = process.env.MOCK_PI_TOOL_TEXT ?? 'hi\n';
 const DO_IMAGE_REF = process.env.MOCK_PI_IMAGE_REF === '1';
+const NO_PROCESS_EXTENSION = process.env.MOCK_PI_NO_PROCESS_EXTENSION === '1';
+const SPAWN_PROCESS = process.env.MOCK_PI_SPAWN_PROCESS || '';
+const SPAWN_KIND = ['monitor', 'terminal'].includes(process.env.MOCK_PI_SPAWN_KIND) ? process.env.MOCK_PI_SPAWN_KIND : 'shell';
+const SPAWN_PID_FILE = process.env.MOCK_PI_SPAWN_PID_FILE || '';
 // A 69-byte 1x1 red PNG: the block get_media returns for the armed ref.
 const MOCK_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC';
 const IMAGE_REF_TOOL_CALL_ID = 'call_mock';
@@ -157,6 +174,7 @@ function createSessionState() {
     delayedCompactResponse: undefined,
     contractHistory: [],
     activeResumeIdentity: RESUME_IDENTITY,
+    processes: new Map(),   // mock_spawn_process id -> live or ended process record
   };
   for (let i = 0; i < HISTORY_SIZE; i++) {
     state.contractHistory.push({ role: 'user', content: [{ type: 'text', text: `history user turn ${i}` }] });
@@ -394,9 +412,101 @@ function wakeTurn(S) {
   streamTurn(S, 'Omo wake turn', { customType: 'omo-wake-turn', content: 'provider initiated wake turn' });
 }
 
+// ---- Process control (omo-webchat engine extension contract) ----
+const PROCESS_EVENT = 'omo-webchat.processes';
+const PROCESS_OUTPUT_LIMIT = 16 * 1024;
+let nextProcessNumber = 0;
+const liveChildren = new Set();
+
+function processSnapshot(S) {
+  const processes = [...S.processes.values()].map((p) => ({
+    id: p.id, kind: p.kind, status: p.status, command: p.command, startedAtMs: p.startedAtMs,
+    ...(p.endedAtMs === undefined ? {} : { endedAtMs: p.endedAtMs }),
+    ...(p.exitCode === undefined ? {} : { exitCode: p.exitCode }),
+  }));
+  return { v: 1, sessionId: S.durableSessionId || 'mock-session', at: Date.now(), owners: [{ sessionId: S.durableSessionId || 'mock-session', depth: 0, processes }] };
+}
+
+function emitProcesses(S) {
+  emit(S, { type: 'extension_event', name: PROCESS_EVENT, data: processSnapshot(S) });
+}
+
+function spawnProcess(S, kind, command) {
+  const id = `bash_${++nextProcessNumber}`;
+  const child = spawn('/bin/sh', ['-c', command], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  const record = { id, kind, command, status: 'running', startedAtMs: Date.now(), output: '', child, terminating: false };
+  const append = (chunk) => { record.output = (record.output + chunk.toString('utf8')).slice(-PROCESS_OUTPUT_LIMIT); };
+  child.stdout.on('data', append);
+  child.stderr.on('data', append);
+  liveChildren.add(child);
+  record.exited = new Promise((resolve) => child.once('exit', (code) => {
+    liveChildren.delete(child);
+    record.status = record.terminating ? 'terminated' : 'exited';
+    record.endedAtMs = Date.now();
+    if (Number.isInteger(code)) record.exitCode = code;
+    emitProcesses(S);
+    resolve();
+  }));
+  S.processes.set(id, record);
+  if (SPAWN_PID_FILE) fs.writeFileSync(SPAWN_PID_FILE, String(child.pid));
+  emitProcesses(S);
+  return record;
+}
+
+async function terminateProcess(record) {
+  if (record.status !== 'running') return { id: record.id, ok: false, error: 'not_running' };
+  record.terminating = true;
+  try { process.kill(-record.child.pid, 'SIGTERM'); } catch { /* already gone */ }
+  await record.exited;
+  return { id: record.id, ok: true };
+}
+
+process.on('exit', () => {
+  for (const child of liveChildren) { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } }
+});
+
+async function onProcessRequest(S, cmd) {
+  const reply = (data) => emit(S, { type: 'response', command: 'extension_request', success: true, id: cmd.id, data });
+  const fail = (error) => emit(S, { type: 'response', command: 'extension_request', success: false, id: cmd.id, error });
+  const name = typeof cmd.name === 'string' ? cmd.name : '';
+  if (NO_PROCESS_EXTENSION || !name.startsWith('omo-webchat.processes.')) {
+    fail(`No extension request handler registered for ${name}`);
+    return;
+  }
+  const data = cmd.data && typeof cmd.data === 'object' ? cmd.data : {};
+  const ownerOK = data.sessionId === (S.durableSessionId || 'mock-session');
+  switch (name) {
+    case 'omo-webchat.processes.list':
+      reply(processSnapshot(S));
+      return;
+    case 'omo-webchat.processes.peek': {
+      const record = ownerOK ? S.processes.get(data.id) : undefined;
+      if (!record) { fail('Error: process_not_found'); return; }
+      reply({ id: record.id, running: record.status === 'running', output: record.output });
+      return;
+    }
+    case 'omo-webchat.processes.terminate': {
+      if (!ownerOK) { fail('Error: owner_not_found'); return; }
+      const targets = typeof data.id === 'string'
+        ? [S.processes.get(data.id) ?? { id: data.id, status: 'missing' }]
+        : [...S.processes.values()].filter((p) => p.status === 'running');
+      const results = [];
+      for (const target of targets) results.push(await terminateProcess(target));
+      reply({ sessionId: data.sessionId, results });
+      return;
+    }
+    default:
+      fail(`No extension request handler registered for ${name}`);
+  }
+}
+
 function onCommand(S, cmd) {
   switch (cmd.type) {
+    case 'extension_request':
+      void onProcessRequest(S, cmd);
+      return;
     case 'prompt': {
+      if (SPAWN_PROCESS) spawnProcess(S, SPAWN_KIND, SPAWN_PROCESS);
       if (HOLD_PROMPT) {
         emit(S, { type: 'response', command: 'prompt', success: true, id: cmd.id });
         emit(S, { type: 'agent_start' });

@@ -6,6 +6,7 @@ import { parseChatServerFrame, type ChatServerFrame } from "../../lib/chatWs";
 import { ACTIVITY_HYDRATION_SIDE_LIMIT } from "./activityState";
 import { i18n, requireElement } from "./chatPaneTestHarness";
 import { RunSidebar } from "./RunSidebar";
+import { idleChatProcesses } from "./RunSidebar.support";
 import { useChatFrameState } from "./useChatFrameState";
 
 interface ProbeState {
@@ -36,6 +37,9 @@ function Probe() {
     <I18nContext.Provider value={i18n}>
       <RunSidebar
         activities={state.activities}
+        processes={idleChatProcesses}
+        canTerminateProcesses={false}
+        notify={() => undefined}
         dagSource={{ wsId: "workspace-1", chatId: "chat-1", connected: true }}
         width={320}
         onWidthChange={() => undefined}

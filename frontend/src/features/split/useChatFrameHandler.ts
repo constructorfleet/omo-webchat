@@ -19,6 +19,7 @@ import type { ChatSendStore, ChatSendRequest } from "./chatSendState";
 import type { QueueEngineSummary, QueueSlotItem, ToolEntry } from "./chatSessionTypes";
 import type { useEntriesPageBuffer } from "./useEntriesPageBuffer";
 import type { useStreamingBuffer } from "./useStreamingBuffer";
+import { PROCESS_EVENT_NAME, parseProcessSnapshot, type ProcessSnapshot } from "./processParse";
 
 type StateSetter<T> = (value: T | ((current: T) => T)) => void;
 type Current<T> = { current: T };
@@ -92,6 +93,7 @@ interface ChatFrameHandlerBindings {
   readonly pushNotice: (kind: string, payload: JsonObject | null, at?: number, nid?: string) => void;
   readonly setQueueItems: StateSetter<readonly QueueSlotItem[]>;
   readonly setQueueEngine: StateSetter<QueueEngineSummary>;
+  readonly setProcesses: StateSetter<ProcessSnapshot | null>;
 }
 
 /**
@@ -271,6 +273,11 @@ export function createChatFrameHandler(bindings: ChatFrameHandlerBindings): (fra
         return;
       }
       case "extensionEvent": {
+        if (frame.name === PROCESS_EVENT_NAME) {
+          const processes = parseProcessSnapshot(frame.data);
+          if (processes !== null) bindings.setProcesses(processes);
+          return;
+        }
         const activityEvent = validatedActivityEvent(frame.name, frame.data);
         const before = bindings.activitiesRef.current;
         let next = applyActivityEvent(before, frame.name, frame.data);
