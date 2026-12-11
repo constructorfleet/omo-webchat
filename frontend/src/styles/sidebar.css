@@ -44,6 +44,33 @@ html[data-th-standalone]:not([data-th-keyboard-open]) .th-sidebar-inner::after {
   width: var(--th-space-11);
 }
 
+.th-sidebar-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 5px;
+  margin-right: calc(-1 * var(--th-space-0-5));
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  z-index: 41;
+  transition: background var(--th-dur-fast) var(--th-ease);
+}
+
+.th-sidebar-resize:hover,
+.th-sidebar-resize:focus-visible {
+  background: var(--th-hover);
+}
+
+.th-sidebar-resize:active {
+  background: var(--th-active);
+}
+
+.th-sidebar-resize:focus-visible {
+  outline: none;
+}
+
 .th-sidebar-inner {
   width: var(--th-sidebar-w);
   min-width: 0;
@@ -231,6 +258,10 @@ html[data-th-standalone]:not([data-th-keyboard-open]) .th-sidebar-inner::after {
 
   .th-sidebar-inner {
     width: 100%;
+  }
+
+  .th-sidebar-resize {
+    display: none;
   }
 
   .th-sidebar--collapsed {

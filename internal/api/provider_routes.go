@@ -139,7 +139,17 @@ func (s *Server) handleStartProviderLogin(w http.ResponseWriter, r *http.Request
 	switch {
 	case errors.Is(err, ErrProviderLoginConflict):
 		writeJSON(w, http.StatusConflict, providerRouteError{Error: "provider login already in progress", Code: "login_in_progress"})
+	case errors.Is(err, ErrProviderLoginBusy):
+		writeJSON(w, http.StatusConflict, providerRouteError{Error: "provider login is busy", Code: "provider_login_busy"})
+	case errors.Is(err, ErrProviderCallbackBusy):
+		if s.logger != nil {
+			s.logger.Warn("provider login callback unavailable", "provider", provider, "userId", principal.UserID)
+		}
+		writeJSON(w, http.StatusConflict, providerRouteError{Error: "provider callback address is already in use", Code: "provider_callback_busy"})
 	case err != nil:
+		if s.logger != nil {
+			s.logger.Error("provider login failed", "provider", provider, "userId", principal.UserID, "error", err)
+		}
 		writeError(w, http.StatusInternalServerError, "internal server error")
 	default:
 		writeJSON(w, http.StatusOK, providerLoginStartResponse{

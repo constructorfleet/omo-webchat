@@ -1,23 +1,47 @@
 import { useEffect, useId, useRef, useState } from "react";
+import type { ReactElement } from "react";
 import { useT } from "../i18n";
 import type { AuthUser } from "../features/auth/auth";
-import { IconFile, IconGlobe, IconKey, IconLogOut, IconSettings, IconUsers } from "./icons";
+import {
+  IconFile,
+  IconGlobe,
+  IconKey,
+  IconLogOut,
+  IconPalette,
+  IconSettings,
+  IconUsers,
+  IconWrench,
+} from "./icons";
 import { ModalDialog } from "./ModalDialog";
+import type { SettingsSection } from "./SettingsDialog";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import "../styles/sidebar-user-menu.css";
 
 export interface UserMenuProps {
   readonly user: AuthUser;
   readonly onLogout: () => void;
-  readonly onOpenTeams?: () => void;
-  readonly onOpenProviders?: () => void;
-  readonly onOpenResources?: () => void;
-  readonly onOpenSshKeys?: () => void;
-  readonly onOpenOmoConfig?: () => void;
+  readonly onOpenSettings?: (section: SettingsSection) => void;
+  readonly teamName?: string;
+  readonly teamMemberCount?: number;
+  readonly pendingInvites?: number;
+  readonly canManageTeams?: boolean;
+}
+
+interface AccountMenuAction {
+  readonly section: SettingsSection;
+  readonly label: string;
+  readonly icon: ReactElement;
+  readonly trailing?: ReactElement | undefined;
 }
 
 export function UserMenu({
-  user, onLogout, onOpenTeams, onOpenProviders, onOpenResources, onOpenSshKeys, onOpenOmoConfig,
+  user,
+  onLogout,
+  onOpenSettings,
+  teamName,
+  teamMemberCount = 0,
+  pendingInvites = 0,
+  canManageTeams = false,
 }: UserMenuProps) {
   const { t } = useT();
   const compact = useMediaQuery("(max-width: 768px)");
@@ -29,18 +53,7 @@ export function UserMenu({
   const dialogLabelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const firstMenuItemRef = useRef<HTMLButtonElement>(null);
-  const showProviders = user.mode === "multi-user" && onOpenProviders !== undefined;
-  const showResources = user.mode === "multi-user" && onOpenResources !== undefined;
-  const showSshKeys = user.mode === "multi-user" && onOpenSshKeys !== undefined;
-  const firstAction = showProviders
-    ? "providers"
-    : showSshKeys
-      ? "sshKeys"
-      : onOpenOmoConfig !== undefined
-        ? "omoConfig"
-        : showResources
-          ? "resources"
-          : onOpenTeams !== undefined ? "teams" : "logout";
+  const showMultiUserSections = user.mode === "multi-user" && onOpenSettings !== undefined;
 
   const closeMenu = (): void => {
     if (!open) return;
@@ -51,7 +64,7 @@ export function UserMenu({
 
   useEffect(() => {
     if (!open || compact) return;
-    firstMenuItemRef.current?.focus();
+    firstMenuItemRef.current?.focus({ preventScroll: true });
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target;
       if (target instanceof Node && !toggleRef.current?.parentElement?.contains(target)) {
@@ -71,105 +84,74 @@ export function UserMenu({
     };
   }, [compact, open]);
 
+  const actions: readonly AccountMenuAction[] = onOpenSettings === undefined
+    ? []
+    : [
+      { section: "general", label: t("settings.section.general"), icon: <IconSettings size={15} /> },
+      ...(showMultiUserSections
+        ? [
+          { section: "providers" as const, label: t("providers.menu"), icon: <IconGlobe size={15} /> },
+          { section: "sshKeys" as const, label: t("sshKeys.menu"), icon: <IconKey size={15} /> },
+          { section: "plugins" as const, label: t("resources.menu"), icon: <IconFile size={15} /> },
+          { section: "tooling" as const, label: t("settings.section.tooling"), icon: <IconWrench size={15} /> },
+        ]
+        : []),
+      { section: "theming", label: t("settings.section.theming"), icon: <IconPalette size={15} /> },
+      {
+        section: "teams",
+        label: t("teams.title"),
+        icon: <IconUsers size={15} />,
+        trailing: pendingInvites > 0 ? (
+          <span className="th-user-menu-badge">{t("account.pendingInvites", { count: pendingInvites })}</span>
+        ) : !canManageTeams && teamName !== undefined ? (
+          <span className="th-user-menu-item-trailing">{t("account.view")}</span>
+        ) : undefined,
+      },
+    ];
+
   const initials = user.displayName.trim().split(/\s+/).slice(0, 2)
     .map((part) => part.charAt(0)).join("").toLocaleUpperCase();
+  const subtitle = teamName !== undefined
+    ? t("account.teamSubtitle", { name: teamName, count: teamMemberCount })
+    : t(`account.mode.${user.mode}`);
+
+  const openSection = (section: SettingsSection): void => {
+    onOpenSettings?.(section);
+    closeMenu();
+  };
+
   const menuContent = (
     <>
       <div className="th-user-menu-identity" role="group" aria-label={user.displayName}>
         <span className="th-user-menu-avatar" aria-hidden="true">{initials}</span>
-        <span className="th-user-menu-name">{user.displayName}</span>
+        <span className="th-user-menu-identity-text">
+          <span className="th-user-menu-identity-name">{user.displayName}</span>
+          <span className="th-user-menu-subtitle">{subtitle}</span>
+        </span>
+        <span className={`th-account-role${user.admin ? " th-account-role--admin" : ""}`}>
+          {user.admin ? t("account.roleAdmin") : t("account.roleMember")}
+        </span>
       </div>
+      {actions.length > 0 ? <div className="th-user-menu-divider" role="separator" /> : null}
+      {actions.map((action, index) => (
+        <button
+          key={action.section}
+          ref={index === 0 ? firstMenuItemRef : undefined}
+          className="th-user-menu-item"
+          type="button"
+          role="menuitem"
+          tabIndex={open ? 0 : -1}
+          data-section={action.section}
+          onClick={() => openSection(action.section)}
+        >
+          {action.icon}
+          <span>{action.label}</span>
+          {action.trailing}
+        </button>
+      ))}
       <div className="th-user-menu-divider" role="separator" />
-      {showProviders ? (
-        <button
-          ref={firstAction === "providers" ? firstMenuItemRef : undefined}
-          className="th-user-menu-item"
-          type="button"
-          role="menuitem"
-          tabIndex={open ? 0 : -1}
-          aria-haspopup="dialog"
-          aria-controls="th-providers-dialog"
-          onClick={() => {
-            onOpenProviders?.();
-            closeMenu();
-          }}
-        >
-          <IconGlobe size={15} />
-          <span>{t("providers.menu")}</span>
-        </button>
-      ) : null}
-      {showSshKeys ? (
-        <button
-          ref={firstAction === "sshKeys" ? firstMenuItemRef : undefined}
-          className="th-user-menu-item"
-          type="button"
-          role="menuitem"
-          tabIndex={open ? 0 : -1}
-          aria-haspopup="dialog"
-          aria-controls="th-ssh-keys-dialog"
-          onClick={() => {
-            onOpenSshKeys?.();
-            closeMenu();
-          }}
-        >
-          <IconKey size={15} />
-          <span>{t("sshKeys.menu")}</span>
-        </button>
-      ) : null}
-      {onOpenOmoConfig ? (
-        <button
-          ref={firstAction === "omoConfig" ? firstMenuItemRef : undefined}
-          className="th-user-menu-item"
-          type="button"
-          role="menuitem"
-          tabIndex={open ? 0 : -1}
-          aria-haspopup="dialog"
-          aria-controls="th-omo-config-dialog"
-          onClick={() => {
-            onOpenOmoConfig();
-            closeMenu();
-          }}
-        >
-          <IconSettings size={15} />
-          <span>{t("omoConfig.menu")}</span>
-        </button>
-      ) : null}
-      {showResources ? (
-        <button
-          ref={firstAction === "resources" ? firstMenuItemRef : undefined}
-          className="th-user-menu-item"
-          type="button"
-          role="menuitem"
-          tabIndex={open ? 0 : -1}
-          aria-haspopup="dialog"
-          aria-controls="th-resources-dialog"
-          onClick={() => {
-            onOpenResources?.();
-            closeMenu();
-          }}
-        >
-          <IconFile size={15} />
-          <span>{t("resources.menu")}</span>
-        </button>
-      ) : null}
-      {onOpenTeams ? (
-        <button
-          ref={firstAction === "teams" ? firstMenuItemRef : undefined}
-          className="th-user-menu-item"
-          type="button"
-          role="menuitem"
-          tabIndex={open ? 0 : -1}
-          onClick={() => {
-            onOpenTeams();
-            closeMenu();
-          }}
-        >
-          <IconUsers size={15} />
-          <span>{t("teams.menu")}</span>
-        </button>
-      ) : null}
       <button
-        ref={firstAction === "logout" ? firstMenuItemRef : undefined}
+        ref={actions.length === 0 ? firstMenuItemRef : undefined}
         className="th-user-menu-item"
         type="button"
         role="menuitem"

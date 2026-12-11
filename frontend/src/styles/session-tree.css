@@ -495,6 +495,14 @@
   animation: th-tree-overflow-in var(--th-dur) var(--th-ease-out);
 }
 
+/* The anchored menu otherwise shrink-wraps to the More button's narrow
+   containing block. Use the widest action's natural width, bounded by the
+   viewport so long localized labels can still wrap when needed. */
+.th-tree-overflow:not(.th-tree-overflow-sheet) {
+  width: max-content;
+  max-width: calc(100vw - var(--th-space-4) - var(--th-space-4));
+}
+
 @keyframes th-tree-overflow-in {
   from {
     opacity: 0;

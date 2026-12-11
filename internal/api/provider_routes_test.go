@@ -30,6 +30,7 @@ type providerRouteFixture struct {
 	commands  chan omorpc.Command
 	events    map[string]chan *omorpc.Event
 	acquired  chan string
+	released  chan string
 	failKey   chan struct{}
 	logOutput *bytes.Buffer
 	data      *json.RawMessage
@@ -41,6 +42,7 @@ func newProviderRouteFixture(t *testing.T, cfg *config.Config) providerRouteFixt
 	logOutput := new(bytes.Buffer)
 	logger := slog.New(slog.NewTextHandler(logOutput, nil))
 	commands, acquired := make(chan omorpc.Command, 16), make(chan string, 16)
+	released := make(chan string, 16)
 	events := make(map[string]chan *omorpc.Event)
 	failKey := make(chan struct{}, 1)
 	data := json.RawMessage(`{"origin":"omo","providers":[{"id":"openai","authenticated":true}]}`)
@@ -72,7 +74,7 @@ func newProviderRouteFixture(t *testing.T, cfg *config.Config) providerRouteFixt
 			return ProviderLoginEngine{
 				Client: client, DialAttach: func(context.Context) (ProviderRPCClient, error) { return client, nil },
 				Done: make(chan struct{}),
-			}, func() {}, nil
+			}, func() { released <- userID }, nil
 		},
 	})
 	base.server = New(t.Context(), cfg, nil, base.server.sessions, nil, http.NotFoundHandler(), logger,
@@ -83,7 +85,7 @@ func newProviderRouteFixture(t *testing.T, cfg *config.Config) providerRouteFixt
 		}
 	})
 	return providerRouteFixture{
-		authzFixture: base, commands: commands, events: events, acquired: acquired,
+		authzFixture: base, commands: commands, events: events, acquired: acquired, released: released,
 		failKey: failKey, logOutput: logOutput, data: &data,
 	}
 }
@@ -288,6 +290,61 @@ func TestProviderLoginRouteMapsURLLocalCallbackAndConflict(t *testing.T) {
 		URL: "http://127.0.0.1:4312/callback", APIKeyEndpoint: "/api/me/providers/anthropic/api-key", LocalCallback: true,
 	}) {
 		t.Fatalf("local callback response = %d %s", response.Code, response.Body.String())
+	}
+}
+
+func TestProviderLoginRouteSerializesDevinAndReportsCallbackPort(t *testing.T) {
+	f := newProviderRouteFixture(t, &config.Config{MultiUser: true})
+	first := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		first <- f.request(providerRouteRequest{http.MethodPost, "/api/me/providers/devin/login", "owner", ""})
+	}()
+	if user := <-f.acquired; user != "owner" {
+		t.Fatalf("first Devin engine user = %q", user)
+	}
+	if command := <-f.commands; command != (omorpc.LoginStart{SessionID: "rpc-test", Provider: "devin"}) {
+		t.Fatalf("first Devin command = %#v", command)
+	}
+	f.events["owner"] <- providerEvent("auth_login_url", `{"provider":"devin","url":"https://auth.example/devin"}`)
+	if response := <-first; response.Code != http.StatusOK {
+		t.Fatalf("first Devin login = %d %s", response.Code, response.Body.String())
+	}
+
+	response := f.request(providerRouteRequest{http.MethodPost, "/api/me/providers/devin/login", "editor", ""})
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), `"code":"provider_login_busy"`) {
+		t.Fatalf("competing Devin login = %d %s", response.Code, response.Body.String())
+	}
+	select {
+	case user := <-f.acquired:
+		t.Fatalf("competing Devin login acquired engine for %q", user)
+	default:
+	}
+
+	f.events["owner"] <- providerEvent("auth_login_end", `{"provider":"devin","success":false}`)
+	if user := <-f.released; user != "owner" {
+		t.Fatalf("released Devin engine user = %q", user)
+	}
+	second := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		second <- f.request(providerRouteRequest{http.MethodPost, "/api/me/providers/devin/login", "editor", ""})
+	}()
+	if user := <-f.acquired; user != "editor" {
+		t.Fatalf("second Devin engine user = %q", user)
+	}
+	if command := <-f.commands; command != (omorpc.LoginStart{SessionID: "rpc-test", Provider: "devin"}) {
+		t.Fatalf("second Devin command = %#v", command)
+	}
+	f.events["editor"] <- providerEvent(
+		"auth_login_end",
+		`{"provider":"devin","success":false,"error":"listen EADDRINUSE: address already in use 127.0.0.1:59653"}`,
+	)
+	response = <-second
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), `"code":"provider_callback_busy"`) {
+		t.Fatalf("occupied Devin callback = %d %s", response.Code, response.Body.String())
+	}
+	if !strings.Contains(f.logOutput.String(), "provider login callback unavailable") ||
+		!strings.Contains(f.logOutput.String(), "provider=devin") {
+		t.Fatalf("missing safe Devin diagnostic: %s", f.logOutput.String())
 	}
 }
 

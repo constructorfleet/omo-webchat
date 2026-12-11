@@ -16,6 +16,15 @@ import (
 
 func TestToolAuthStoresAndRemovesGitHubCredentialInPrivateUserConfig(t *testing.T) {
 	manager, home, account := newSSHKeyFixture(t)
+	const otherUserID = "u-ssh-other"
+	putUser(t, manager.identities, otherUserID)
+	otherAccount, err := manager.Provision(context.Background(), otherUserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	home.mu.Lock()
+	home.dirs[otherAccount.Home] = 0o700
+	home.mu.Unlock()
 
 	before, err := manager.ToolAuthStatus(context.Background(), account.userID, ToolAuthGitHub)
 	if err != nil {
@@ -37,6 +46,13 @@ func TestToolAuthStoresAndRemovesGitHubCredentialInPrivateUserConfig(t *testing.
 	if !status.Configured || status.Tool != ToolAuthGitHub {
 		t.Fatalf("status = %+v, want configured GitHub", status)
 	}
+	otherStatus, err := manager.ToolAuthStatus(context.Background(), otherUserID, ToolAuthGitHub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if otherStatus.Configured {
+		t.Fatal("GitHub credential was visible to another user")
+	}
 	encoded, err := json.Marshal(status)
 	if err != nil {
 		t.Fatal(err)
@@ -56,6 +72,10 @@ func TestToolAuthStoresAndRemovesGitHubCredentialInPrivateUserConfig(t *testing.
 	credentialPath := path.Join(account.home, ".config", "omo-webchat", "tool-auth", "github.token")
 	if got := string(home.file(t, credentialPath, 0o600)); got != token+"\n" {
 		t.Fatalf("credential content = %q, want token with one trailing newline", got)
+	}
+	otherCredentialPath := path.Join(otherAccount.Home, ".config", "omo-webchat", "tool-auth", "github.token")
+	if home.exists(otherCredentialPath) {
+		t.Fatal("GitHub credential was written to another user's home")
 	}
 
 	if err := manager.DeleteToolAuth(context.Background(), account.userID, ToolAuthGitHub); err != nil {
@@ -91,6 +111,88 @@ func TestToolAuthRejectsUnsupportedToolsAndUnsafeCredentials(t *testing.T) {
 	}
 	if err := manager.DeleteToolAuth(context.Background(), account.userID, "aws"); !errors.Is(err, ErrToolAuthUnsupported) {
 		t.Fatalf("unsupported delete error = %v, want unsupported", err)
+	}
+}
+
+func TestGitHubDeviceLoginUsesUserSupervisorAndReplacesLegacyToken(t *testing.T) {
+	manager, home, account := newSSHKeyFixture(t)
+	fake, ok := home.Client.(*privhelper.Fake)
+	if !ok {
+		t.Fatal("memory home does not embed the fake supervisor")
+	}
+	if err := manager.SetToolAuth(t.Context(), account.userID, ToolAuthGitHub, "legacy_pat_marker"); err != nil {
+		t.Fatal(err)
+	}
+	session := privproto.GitHubAuthResult{
+		SessionID: "0123456789abcdef0123456789abcdef",
+		URL:       "https://github.com/login/device?user_code=ABCD-1234",
+		UserCode:  "ABCD-1234",
+	}
+	if err := fake.SetResult(privproto.OpGitHubAuthAs, session); err != nil {
+		t.Fatal(err)
+	}
+	started, err := manager.BeginGitHubLogin(t.Context(), account.userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.SessionID != session.SessionID || started.URL != session.URL ||
+		started.UserCode != session.UserCode {
+		t.Fatalf("device session = %+v", started)
+	}
+	if err := fake.SetResult(privproto.OpGitHubAuthAs, privproto.GitHubAuthResult{
+		Done: true, Authenticated: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	state, err := manager.PollGitHubLogin(t.Context(), account.userID, started.SessionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !state.Done || !state.Authenticated {
+		t.Fatalf("login state = %+v", state)
+	}
+	legacyPath := path.Join(account.home, ".config", "omo-webchat", "tool-auth", "github.token")
+	if home.exists(legacyPath) {
+		t.Fatal("native GitHub login left a legacy GH_TOKEN override in place")
+	}
+
+	status, err := manager.ToolAuthStatus(t.Context(), account.userID, ToolAuthGitHub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Configured || status.Method != "device" {
+		t.Fatalf("native login status = %+v", status)
+	}
+	encoded, err := json.Marshal(status)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "legacy_pat_marker") {
+		t.Fatal("GitHub status exposed a credential")
+	}
+	calls := fake.Calls()
+	if len(calls) < 4 {
+		t.Fatalf("supervisor calls = %d, want login, write, poll, and status calls", len(calls))
+	}
+	for _, call := range calls {
+		if call.Op != privproto.OpGitHubAuthAs {
+			continue
+		}
+		if strings.Contains(string(call.Args), "legacy_pat_marker") {
+			t.Fatal("supervisor auth request exposed the legacy credential")
+		}
+	}
+}
+
+func TestGitHubStatusClassifiesSupervisorFailureAsExternal(t *testing.T) {
+	manager, home, account := newSSHKeyFixture(t)
+	fake, ok := home.Client.(*privhelper.Fake)
+	if !ok {
+		t.Fatal("memory home does not embed the fake supervisor")
+	}
+	fake.Fail(privproto.OpGitHubAuthAs, errors.New("supervisor unavailable"))
+	if _, err := manager.ToolAuthStatus(t.Context(), account.userID, ToolAuthGitHub); !errors.Is(err, ErrToolAuthExternal) {
+		t.Fatalf("GitHub status error = %v, want external auth error", err)
 	}
 }
 

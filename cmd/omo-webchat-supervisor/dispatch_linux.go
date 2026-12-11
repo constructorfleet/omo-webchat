@@ -33,6 +33,7 @@ var handlers = map[privproto.Op]handler{
 		return map[string]bool{"pong": true}, nil
 	}),
 	privproto.OpGCloudAuthAs:      op((*Server).gcloudAuthAs),
+	privproto.OpGitHubAuthAs:      op((*Server).githubAuthAs),
 	privproto.OpEnsureGroup:       op((*Server).ensureGroup),
 	privproto.OpDeleteGroup:       op((*Server).deleteGroup),
 	privproto.OpEnsureUser:        op((*Server).ensureUser),

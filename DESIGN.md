@@ -627,7 +627,46 @@ implicitly because an ancestor does.
 | DAG graph | graph reel | the graph reel owns horizontal scroll only over one left-to-right flow and never scrolls vertically; at phone width the compact flow shows far more than before, at least three whole mixed-stage nodes on first paint at 390, and a taller graph scrolls inside the Run preview or expanded dialog with every card and word reachable; transcript scroll never moves the graph |
 | Palettes, menus, modals, docks | imposter | overlay surfaces render above the region that summoned them, trap their own internal scroll, and never propagate wheel events into the transcript beneath |
 
+Layout: Chat with Run sidebar - keep the conversation centered in the visible primary pane beside its utility panel -> panel-layout (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/panel-layout.md); scroll owner: each pane's `.th-chat-scrollport` and `.th-run-body`; anti-patterns: conversation centered behind the Run panel, left navigation or split panes resized by the overlay, transcript scroll transferred to Run.
+
 Layout: Project roles and shared-chat access - project navigation beside one focused conversation -> fixed-sidenav-shell (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/fixed-sidenav-shell.md); scroll owner: `.th-sidebar-body` and each pane's `.th-chat-scrollport` (the existing `.th-chat-main-content` deficit fallback remains); anti-patterns: no document overflow, no duplicate role panel, no hidden scroll owner.
+
+## Account menu and settings
+
+The sidebar footer exposes one account menu (`UserMenu`) anchored to the user
+trigger, plus a settings gear button that opens the same settings surface.
+
+- **Account menu:** the identity block pairs the avatar and display name with
+  a team-or-mode subtitle and a role chip (`.th-account-role`: neutral
+  `--th-active` fill for members, `--th-warning-bg` / `--th-warning` for
+  admins). Destination rows pair a 15px leading icon with a secondary-size
+  label; Team management carries a trailing pending-invite pill
+  (`.th-user-menu-badge`) or a muted read-only `View` label for plain members.
+  Log out sits below a hairline divider. Desktop opens an upward popover on
+  `--th-surface-overlay` with the shared glass filter, a width bounded to the
+  sidebar track so it never clips inside the overflow-hidden sidebar, and an
+  opacity-only reduced-motion exit; compact viewports open the unfiltered
+  `.th-user-menu-sheet` inside `ModalDialog`.
+- **Settings surface:** `SettingsDialog` (`#th-settings-dialog`,
+  `min(1040px, …)` × `min(760px, …)`) pairs a 224px navigation rail
+  (`.th-settings-rail` on `--th-surface`) with a content pane on `--th-bg`.
+  Selected rail items use a neutral `--th-active` wash and emphasize weight —
+  never a coloured accent border. Below 768px the modal fills the visual
+  viewport and the rail becomes a horizontal scrolling tab strip.
+- **Setting cards:** preferences and theming place a section header
+  (`.th-settings-group-header`) above a `.th-settings-card`
+  (`--th-surface`, `--th-border-surface` hairline, `--th-radius-lg`). Each row
+  places a `--th-text` emphasize label and `--th-muted` hint beside its
+  segmented control, select, or stepper, and stacks vertically below 768px.
+- **Capabilities and scroll ownership:** the rail surfaces only real server
+  features (language, admin actions, appearance, providers, SSH keys,
+  skills/plugins, tooling, teams); hypothetical team-enforced settings are
+  intentionally omitted. Unsaved tooling, provider-key, or plugin drafts
+  prompt before section changes or dialog close. The fixed pane header never
+  scrolls; `.th-settings-pane-body` owns ordinary section scroll, while
+  embedded feature panels (`ProvidersDialog`, `SshKeysDialog`,
+  `SkillsPluginsDialog`, `TeamsDialog` with `embedded`) retain their internal
+  body scroller.
 
 ## Invites and teams
 
@@ -815,6 +854,12 @@ existing tokens.
 
 The column is the fixed Surface shell in Geometry. Its chrome:
 
+- On desktop, the expanded column has a keyboard- and pointer-operable
+  vertical separator on its trailing edge. It resizes from 220px to 480px in
+  24px keyboard steps, resets to the 264px token default on double-click, and
+  never reduces the main pane below 320px. The chosen width survives
+  collapse/reopen for the mounted shell. The 44px collapsed rail and the
+  mobile drawer at 768px and below remain fixed and expose no resize grip.
 - The brand (`.th-sidebar-logo`) is Body at announce weight on the sans stack. It is never mono.
 - Section captions (`.th-sidebar-section-label` and live-session captions)
   are sentence-case at emphasize weight in `--th-muted` or stronger, with

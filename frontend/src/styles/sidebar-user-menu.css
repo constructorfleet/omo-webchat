@@ -63,7 +63,7 @@
   right: 0;
   bottom: calc(100% + var(--th-space-2));
   z-index: 60;
-  width: min(calc(var(--th-sidebar-w) - var(--th-space-6)), calc(100vw - var(--th-space-8)));
+  width: min(calc(var(--th-sidebar-w) - var(--th-space-4)), calc(100vw - var(--th-space-8)));
   padding: var(--th-space-2);
   background: var(--th-surface-overlay);
   border: 1px solid var(--th-border-overlay);
@@ -98,7 +98,51 @@
   align-items: center;
   gap: var(--th-space-2);
   min-width: 0;
-  padding: var(--th-space-1) var(--th-space-1) var(--th-space-2);
+  padding: var(--th-space-2);
+}
+
+.th-user-menu-identity-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--th-space-0-5);
+}
+
+.th-user-menu-identity-name {
+  overflow: hidden;
+  color: var(--th-text);
+  font-size: var(--th-type-secondary-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-secondary-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-user-menu-subtitle {
+  overflow: hidden;
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-account-role {
+  flex: none;
+  margin-left: auto;
+  padding: 0 var(--th-space-2);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-active);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-micro-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-space-5);
+  white-space: nowrap;
+}
+
+.th-account-role--admin {
+  background: var(--th-warning-bg);
+  color: var(--th-warning);
 }
 
 .th-user-menu-divider {
@@ -132,6 +176,27 @@
 .th-user-menu-item:active {
   background: var(--th-active);
   color: var(--th-text);
+}
+
+.th-user-menu-item-trailing {
+  margin-left: auto;
+  color: var(--th-muted);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  white-space: nowrap;
+}
+
+.th-user-menu-badge {
+  margin-left: auto;
+  padding: 0 var(--th-space-2);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-warning-bg);
+  color: var(--th-warning);
+  font-size: var(--th-type-micro-size);
+  font-weight: var(--th-weight-emphasize);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--th-space-5);
+  white-space: nowrap;
 }
 
 .th-user-menu-sheet {

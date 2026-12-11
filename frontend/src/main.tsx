@@ -17,7 +17,7 @@ import "./styles/file-editor.css";
 import "./styles/split-view.css";
 import "./styles/system-stats.css";
 import "./styles/sidebar.css";
-import "./styles/settings-menu.css";
+import "./styles/settings-dialog.css";
 import "./styles/sidebar-footer.css";
 import "./styles/icon-button.css";
 import "./styles/sidebar-toggle.css";

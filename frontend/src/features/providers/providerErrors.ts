@@ -6,6 +6,10 @@ export function providerErrorMessage(error: unknown, t: Translate): string {
   switch (apiErrorCode(error)) {
     case "login_in_progress":
       return t("providers.loginInProgress");
+    case "provider_login_busy":
+      return t("providers.loginBusy");
+    case "provider_callback_busy":
+      return t("providers.callbackBusy");
     default:
       return t("providers.error.generic");
   }

@@ -35,7 +35,7 @@ describe("narrow-screen visual contracts", () => {
   const login = readStyles("login");
   const userMenu = readStyles("sidebar-user-menu");
 
-  it("keeps visible sidebar and picker copy above mobile type floors", () => {
+  it("keeps visible sidebar, project sheet and picker copy above mobile type floors", () => {
     for (const selector of [
       ".th-sidebar .th-sidebar-logo",
       ".th-sidebar .th-tree-count",
@@ -50,6 +50,11 @@ describe("narrow-screen visual contracts", () => {
     }
     expect(declaration(mobileType, {
       selector: ".th-user-menu-sheet",
+      property: "--sidebar-mobile-secondary-size",
+      media: "(max-width: 480px)",
+    })).toBe("max(15px, var(--th-type-secondary-size))");
+    expect(declaration(mobileType, {
+      selector: ".th-tree-overflow-sheet",
       property: "--sidebar-mobile-secondary-size",
       media: "(max-width: 480px)",
     })).toBe("max(15px, var(--th-type-secondary-size))");

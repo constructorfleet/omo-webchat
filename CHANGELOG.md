@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0](https://github.com/constructorfleet/omo-webchat/compare/v0.5.0...v0.6.0) (2026-12-11)
+
+
+### Features
+
+* add native GitHub device authorization ([#53](https://github.com/constructorfleet/omo-webchat/issues/53)) ([f5ed74b](https://github.com/constructorfleet/omo-webchat/commit/f5ed74b1bdd08372e5f490d5f44694df879b15b4)), closes [#42](https://github.com/constructorfleet/omo-webchat/issues/42)
+* add resizable sidebar and harden Devin OAuth ([#49](https://github.com/constructorfleet/omo-webchat/issues/49)) ([ee8518f](https://github.com/constructorfleet/omo-webchat/commit/ee8518fb681eac25a2700a9f44f579ab2d462bed))
+* **frontend:** redesign account menu and settings ([#50](https://github.com/constructorfleet/omo-webchat/issues/50)) ([ef24709](https://github.com/constructorfleet/omo-webchat/commit/ef2470924e14de5858838c8a5b1b6264db46ca64))
+* persistent turn display settings and copy actions ([#43](https://github.com/constructorfleet/omo-webchat/issues/43)) ([04d98a7](https://github.com/constructorfleet/omo-webchat/commit/04d98a7fcb07c67cfe27fd6b4fceaa109886d512))
+
+
+### Bug Fixes
+
+* **api:** discover persisted subagent transcripts ([#54](https://github.com/constructorfleet/omo-webchat/issues/54)) ([74bfe39](https://github.com/constructorfleet/omo-webchat/commit/74bfe390abda2a4e8019a0a32b1b22d5cb7240ee))
+* center chat with Run sidebar ([#48](https://github.com/constructorfleet/omo-webchat/issues/48)) ([17e13b6](https://github.com/constructorfleet/omo-webchat/commit/17e13b614572b081ef6f2f1c88d1c9812d94d0db)), closes [#37](https://github.com/constructorfleet/omo-webchat/issues/37)
+* clarify Claude subscription and API provider labels ([#47](https://github.com/constructorfleet/omo-webchat/issues/47)) ([d732252](https://github.com/constructorfleet/omo-webchat/commit/d732252bc3a06a609faf4b9b2b0f43068ad16851))
+* widen project overflow menu ([#52](https://github.com/constructorfleet/omo-webchat/issues/52)) ([ed626e2](https://github.com/constructorfleet/omo-webchat/commit/ed626e2d8e81cd9f5f878409a836feb759fb4ce1)), closes [#38](https://github.com/constructorfleet/omo-webchat/issues/38)
+
 ## [0.5.0](https://github.com/constructorfleet/omo-webchat/compare/v0.4.0...v0.5.0) (2026-12-11)
 
 
