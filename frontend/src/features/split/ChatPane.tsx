@@ -1,7 +1,7 @@
 // allow: SIZE_OK — one pane composition owns the session hook and its composer, transcript, approval, and activity surfaces.
 import type { ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { IconActivity, IconFolder, IconFolderOpen, IconMenu, IconPower, IconSplitH, IconSplitV, IconX } from "../../components/icons";
+import { IconActivity, IconFolder, IconFolderOpen, IconMenu, IconPower, IconSettings, IconSplitH, IconSplitV, IconX } from "../../components/icons";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { ModalDialog } from "../../components/ModalDialog";
 import type { ToastKind } from "../../components/SessionTree";
@@ -37,6 +37,8 @@ import { useChatSession } from "./useChatSession";
 import { useChatProcesses } from "./useChatProcesses";
 import { useProjectAccess } from "./useProjectAccess";
 import { useUpdateDialog } from "./useUpdateDialog";
+import { TurnDisplaySettingsEditor } from "../turnDisplay/TurnDisplaySettingsEditor";
+import { useTurnDisplaySettings } from "../turnDisplay/useTurnDisplaySettings";
 
 /** Every thinking level; an authoritative unknown value is still listed. */
 const THINKING_LEVELS: readonly string[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
@@ -195,6 +197,7 @@ function ChatPaneContent({
 }: ChatPaneProps) {
   const { t } = useT();
   const [pane, setPane] = useState<HTMLElement | null>(null);
+  const [showTurnDisplay, setShowTurnDisplay] = useState(false);
   const [narrow, setNarrow] = useState(() => window.innerWidth <= NARROW_PANE_MAX_WIDTH);
   useLayoutEffect(() => {
     if (!pane || typeof ResizeObserver === "undefined") return;
@@ -217,8 +220,14 @@ function ChatPaneContent({
   const [showDisconnect, setShowDisconnect] = useState(false);
   const disconnectTitleId = useId();
   const originalTitleId = useId();
+  const turnDisplayTitleId = useId();
   const [inspectedOriginal, setInspectedOriginal] = useState<{ text: string; trigger: HTMLButtonElement } | null>(null);
   const access = useProjectAccess(chatSession, connect);
+  const turnDisplay = useTurnDisplaySettings({
+    kind: "conversation",
+    wsId: chatSession.wsId,
+    chatId: chatSession.id,
+  });
   const chat = useChatSession(chatSession, access.connect, onChatName);
   const processSource = { wsId: chatSession.wsId, chatId: chatSession.id, connected: chat.connected };
   const processes = useChatProcesses(processSource, chat.processes);
@@ -497,6 +506,18 @@ function ChatPaneContent({
           </button>
           <button
             type="button"
+            className={`th-btn-icon th-turn-display-toggle${showTurnDisplay ? " th-btn-icon--on" : ""}`}
+            title={t("turnDisplay.title")}
+            aria-label={t("turnDisplay.title")}
+            aria-haspopup="dialog"
+            aria-expanded={showTurnDisplay}
+            disabled={access.removed}
+            onClick={() => setShowTurnDisplay(true)}
+          >
+            <IconSettings size={16} />
+          </button>
+          <button
+            type="button"
             className="th-btn th-btn--ghost th-btn-icon th-chat-resync-btn"
             title={resyncLabel}
             aria-label={resyncLabel}
@@ -574,6 +595,7 @@ function ChatPaneContent({
           doneReason={chat.doneReason}
           error={chat.missingOriginal ? "" : chat.error}
           restoreVersion={chat.restoreVersion}
+          turnDisplay={turnDisplay.data?.resolved}
           focused={focused}
           olderHistory={chat.olderHistory}
           historyFailedEmpty={chat.historyFailedEmpty}
@@ -800,6 +822,25 @@ function ChatPaneContent({
       ) : null}
       {update.dialog}
       {ownerSendGuard.dialog}
+      {showTurnDisplay && (
+        <ModalDialog
+          open
+          onClose={() => setShowTurnDisplay(false)}
+          closeLabel={t("common.close")}
+          labelledBy={turnDisplayTitleId}
+        >
+          <TurnDisplaySettingsEditor
+            scope={{
+              kind: "conversation",
+              wsId: chatSession.wsId,
+              chatId: chatSession.id,
+            }}
+            state={turnDisplay}
+            headingId={turnDisplayTitleId}
+            readOnly={access.role === "follower" || access.removed}
+          />
+        </ModalDialog>
+      )}
       {inspectedOriginal && (
         <ModalDialog open labelledBy={originalTitleId} closeLabel={t("common.close")}
           onClose={() => {

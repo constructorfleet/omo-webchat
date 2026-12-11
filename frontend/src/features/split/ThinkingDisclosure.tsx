@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { useT } from "../../i18n";
 import { IconChevron } from "../../components/icons";
+import type { TurnDisplayMode } from "../../lib/turnDisplaySettings";
 
 export interface ThinkingDisclosureProps {
   /** The reasoning text, verbatim. */
@@ -11,6 +12,9 @@ export interface ThinkingDisclosureProps {
   readonly continuesRail?: boolean | undefined;
   /** Extra classes for the record root (the transcript's one-shot row entrance). */
   readonly className?: string | undefined;
+  readonly displayMode?: TurnDisplayMode | undefined;
+  readonly open?: boolean | undefined;
+  readonly onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -27,10 +31,29 @@ export interface ThinkingDisclosureProps {
  * 0fr to 1fr. The reasoning text stays on the reading
  * tier (>= 4.5:1), never the metadata-only faint tier.
  */
-export function ThinkingDisclosure({ text, running = false, continuesRail = false, className = "" }: ThinkingDisclosureProps) {
+export function ThinkingDisclosure({
+  text,
+  running = false,
+  continuesRail = false,
+  className = "",
+  displayMode,
+  open: controlledOpen,
+  onOpenChange,
+}: ThinkingDisclosureProps) {
   const { t } = useT();
   const regionId = useId();
-  const [open, setOpen] = useState(false);
+  const [userChoice, setUserChoice] = useState<boolean | null>(null);
+  const open = controlledOpen ?? userChoice ?? displayMode === "expanded";
+  if (displayMode === "hide") return null;
+  if (displayMode === "minimal") {
+    return (
+      <div className={`th-chat-thinking th-chat-record th-chat-thinking--minimal${continuesRail ? " th-chat-record--continue" : ""}${className}`}>
+        <span className="th-chat-record-rail" aria-hidden="true" />
+        <span className="th-chat-thinking-dot" aria-hidden="true" />
+        <span className="th-chat-thinking-label">{t("turnDisplay.thought")}</span>
+      </div>
+    );
+  }
   return (
     <div
       className={
@@ -47,7 +70,11 @@ export function ThinkingDisclosure({ text, running = false, continuesRail = fals
         className="th-chat-thinking-head"
         aria-expanded={open}
         aria-controls={regionId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          const next = !open;
+          onOpenChange?.(next);
+          if (!onOpenChange) setUserChoice(next);
+        }}
       >
         <span className="th-chat-thinking-dot" aria-hidden="true" />
         <span className="th-chat-thinking-label">{t("chat.thinking")}</span>

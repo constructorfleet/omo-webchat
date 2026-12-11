@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useT } from "../../i18n";
 import { IconCheck, IconChevron } from "../../components/icons";
 import type { JsonValue } from "../../lib/chatWs";
+import type { TurnDisplayMode } from "../../lib/turnDisplaySettings";
 import { subagentTaskIds, useOpenSubagent } from "./subagentNavigation";
+import { ToolCardBody } from "./ToolCardBody";
 
 export interface ToolCardProps {
   readonly toolCallId: string;
@@ -16,6 +18,7 @@ export interface ToolCardProps {
   readonly args?: unknown;
   readonly open?: boolean | undefined;
   readonly onOpenChange?: (open: boolean) => void;
+  readonly displayMode?: TurnDisplayMode | undefined;
   /** The previous transcript record is also a record: extend the rail up. */
   readonly continuesRail?: boolean | undefined;
   /** Extra root classes (the transcript's one-shot row entrance). */
@@ -150,37 +153,9 @@ export function ToolCard(props: ToolCardProps) {
   // controlled `open` prop (user choice recorded by the transcript) takes
   // precedence over both.
   const [userChoice, setUserChoice] = useState<boolean | null>(null);
-  const open = props.open ?? (userChoice ?? status === "error");
-  // The output well reports a real overflow state so the bottom fade only
-  // paints when content genuinely exceeds the cap (and clears once the
-  // reader scrolls to the bottom). ResizeObserver and the scroll event are
-  // layout signals, never timers.
-  const outputRef = useRef<HTMLPreElement | null>(null);
-  const [outputClipped, setOutputClipped] = useState(false);
-  useLayoutEffect(() => {
-    const element = outputRef.current;
-    if (element === null) {
-      setOutputClipped(false);
-      return;
-    }
-    const measure = (): void => {
-      const clipped = element.scrollHeight > element.clientHeight + 1;
-      const atBottom = element.scrollTop + element.clientHeight >= element.scrollHeight - 2;
-      setOutputClipped(clipped && !atBottom);
-    };
-    measure();
-    element.addEventListener("scroll", measure, { passive: true });
-    let observer: ResizeObserver | undefined;
-    if (typeof ResizeObserver === "function") {
-      observer = new ResizeObserver(measure);
-      observer.observe(element);
-    }
-    return () => {
-      element.removeEventListener("scroll", measure);
-      observer?.disconnect();
-    };
-  }, [open, text]);
-
+  const open = props.open ?? userChoice ?? (props.displayMode === "expanded" || (
+    props.displayMode === undefined && status === "error"
+  ));
   const record = argsRecord(props.args);
   const command = record ? nonEmptyString(record["command"]) : undefined;
   const askUser = askUserToolSummary(toolName, props.args, props.details);
@@ -210,6 +185,32 @@ export function ToolCard(props: ToolCardProps) {
   const subagentIds = subagent !== undefined && openSubagent !== null
     ? subagentTaskIds(props.details ?? props.resultDetails)
     : [];
+  const subagentLinks = openSubagent !== null && subagentIds.length > 0
+    ? (
+        <div className="th-tool-subagent-links">
+          {subagentIds.map((taskId) => (
+            <button key={taskId} type="button" className="th-btn th-btn--ghost th-tool-subagent-open"
+              data-subagent-open={taskId}
+              aria-label={t("subagent.openNamed", { name: subagentIds.length > 1 ? taskId : name })}
+              onClick={() => openSubagent(taskId)}>
+              {subagentIds.length > 1 ? t("subagent.openTask", { id: taskId }) : t("subagent.open")}
+            </button>
+          ))}
+        </div>
+      )
+    : null;
+  if (props.displayMode === "hide") return null;
+  if (props.displayMode === "minimal") {
+    return (
+      <div className={`th-tool th-chat-record th-tool--${status} th-tool--minimal${props.continuesRail ? " th-chat-record--continue" : ""}${props.className ?? ""}`}
+        data-tool-call-id={toolCallId}>
+        <span className="th-chat-record-rail" aria-hidden="true" />
+        <span className="th-tool-name">{name}</span>
+        <span className={`th-tool-status th-tool-status--${status}`}>{label}</span>
+        {subagentLinks}
+      </div>
+    );
+  }
   return (
     <div
       className={
@@ -257,44 +258,8 @@ export function ToolCard(props: ToolCardProps) {
           </span>
         )}
       </button>
-      {openSubagent !== null && subagentIds.length > 0 && (
-        <div className="th-tool-subagent-links">
-          {subagentIds.map(taskId => (
-            <button key={taskId} type="button" className="th-btn th-btn--ghost th-tool-subagent-open"
-              data-subagent-open={taskId}
-              aria-label={t("subagent.openNamed", { name: subagentIds.length > 1 ? taskId : name })}
-              onClick={() => openSubagent(taskId)}>
-              {subagentIds.length > 1 ? t("subagent.openTask", { id: taskId }) : t("subagent.open")}
-            </button>
-          ))}
-        </div>
-      )}
-      {open && hasBody && (
-        <div className="th-tool-body">
-          {command !== undefined && (
-            <section className="th-tool-section">
-              <span className="th-tool-caption">{t("tool.command")}</span>
-              <pre className="th-tool-io">{command}</pre>
-            </section>
-          )}
-          {inputJson !== undefined && (
-            <section className="th-tool-section">
-              <span className="th-tool-caption">{t("tool.input")}</span>
-              <pre className="th-tool-io">{inputJson}</pre>
-            </section>
-          )}
-          {text.length > 0 && (
-            <section className="th-tool-section">
-              <span className="th-tool-caption">{t("tool.output")}</span>
-              <pre
-                ref={outputRef}
-                className="th-tool-io th-tool-output"
-                data-clipped={outputClipped ? "true" : undefined}
-              >{text}</pre>
-            </section>
-          )}
-        </div>
-      )}
+      {subagentLinks}
+      {open && hasBody && <ToolCardBody command={command} inputJson={inputJson} text={text} />}
     </div>
   );
 }

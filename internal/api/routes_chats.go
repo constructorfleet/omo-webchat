@@ -26,5 +26,7 @@ func (s *Server) chatRoutes() []route {
 		{method: http.MethodPost, pattern: chat + "/processes/terminate", policy: chatPolicy(identity.RoleEditor), handler: s.handleTerminateChatProcesses},
 		{method: http.MethodGet, pattern: chat + "/media", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatMedia},
 		{method: http.MethodPost, pattern: chat + "/upload", policy: chatPolicy(identity.RoleEditor), handler: s.handleUpload},
+		{method: http.MethodGet, pattern: chat + "/turn-display", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatTurnDisplay},
+		{method: http.MethodPatch, pattern: chat + "/turn-display", policy: chatPolicy(identity.RoleEditor), handler: s.handlePatchChatTurnDisplay},
 	}
 }

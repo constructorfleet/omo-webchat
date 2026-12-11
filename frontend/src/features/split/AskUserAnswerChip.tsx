@@ -2,10 +2,14 @@ import { useState } from "react";
 import { useT } from "../../i18n";
 import { IconChevron } from "../../components/icons";
 import { askUserAnswerRows, type AskUserAnswerFrame } from "./askUserAnswer";
+import type { TurnDisplayMode } from "../../lib/turnDisplaySettings";
 
 export interface AskUserAnswerChipProps {
   readonly frame: AskUserAnswerFrame;
   readonly headers: readonly string[];
+  readonly displayMode?: TurnDisplayMode | undefined;
+  readonly open?: boolean | undefined;
+  readonly onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -16,10 +20,27 @@ export interface AskUserAnswerChipProps {
  * verbatim body. Never a user bubble — the text is the engine's answer
  * frame, not the user's own words.
  */
-export function AskUserAnswerChip({ frame, headers }: AskUserAnswerChipProps) {
+export function AskUserAnswerChip({
+  frame,
+  headers,
+  displayMode,
+  open: controlledOpen,
+  onOpenChange,
+}: AskUserAnswerChipProps) {
   const { t } = useT();
-  const [expanded, setExpanded] = useState(false);
+  const [userChoice, setUserChoice] = useState<boolean | null>(null);
+  const expanded = controlledOpen ?? userChoice ?? displayMode === "expanded";
   const rows = askUserAnswerRows(frame, headers);
+  if (displayMode === "hide") return null;
+  if (displayMode === "minimal") {
+    return (
+      <div className="th-ask-answer th-ask-answer--minimal" role="note" aria-label={t("question.answerChip.label")}>
+        <span className="th-ask-answer-rows">
+          {rows.map((row) => `${row.header}: ${row.value ?? t("question.answerChip.noAnswer")}`).join(" · ")}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="th-ask-answer" role="note" aria-label={t("question.answerChip.label")}>
       <button
@@ -27,7 +48,11 @@ export function AskUserAnswerChip({ frame, headers }: AskUserAnswerChipProps) {
         className="th-ask-answer-toggle"
         aria-expanded={expanded}
         aria-label={expanded ? t("question.answerChip.collapse") : t("question.answerChip.expand")}
-        onClick={() => setExpanded((value) => !value)}
+        onClick={() => {
+          const next = !expanded;
+          onOpenChange?.(next);
+          if (!onOpenChange) setUserChoice(next);
+        }}
       >
         <span className={`th-ask-answer-chevron${expanded ? " th-ask-answer-chevron--open" : ""}`} aria-hidden="true">
           <IconChevron size={12} />
