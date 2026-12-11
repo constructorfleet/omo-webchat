@@ -121,6 +121,7 @@ describe("Sidebar pinned running sessions", () => {
     readonly chats?: readonly Terminal[];
     readonly sessions?: readonly WorkspaceSession[];
     readonly onOpenSession?: (ws: Workspace, session: WorkspaceSession) => Promise<"opened" | "session-active" | void>;
+    readonly onAddWorkspace?: () => void;
   }
 
   function renderSidebar(
@@ -147,7 +148,7 @@ describe("Sidebar pinned running sessions", () => {
           onLoadMoreSessions={() => undefined}
           onSelectTerminal={onSelect}
           onOpenSession={options.onOpenSession ?? (async () => undefined)}
-          onAddWorkspace={() => undefined}
+          onAddWorkspace={options.onAddWorkspace ?? (() => undefined)}
           onAddTerminal={() => undefined}
           onDeleteWorkspace={() => undefined}
           onDeleteTerminal={() => undefined}
@@ -164,18 +165,21 @@ describe("Sidebar pinned running sessions", () => {
     const fetchMock = vi.fn(async () => okResponse(LIVE_RESPONSE));
     vi.stubGlobal("fetch", fetchMock);
     const onSelect = vi.fn();
+    const onAddWorkspace = vi.fn();
 
-    renderSidebar(onSelect);
+    renderSidebar(onSelect, { onAddWorkspace });
 
     // The modal trigger is gone: the pinned section is the only overview
     // surface, and no dialog exists anywhere in the tree.
     expect(container.querySelector('[role="dialog"]')).toBeNull();
-    // Structural header-action set: exactly the add-workspace and collapse
-    // controls, in that order. Without an I18n provider the titles are the
-    // keys themselves, so this pins no translated prose - but any restored
-    // overview trigger adds a third action and fails here.
+    // Workspace creation moved into the Workspaces heading; the toolbar only
+    // keeps the collapse control.
     const headerActions = [...container.querySelectorAll<HTMLButtonElement>(".th-sidebar-nav-actions button")];
-    expect(headerActions.map((button) => button.title)).toEqual(["sidebar.addWorkspace", "sidebar.collapse"]);
+    expect(headerActions.map((button) => button.title)).toEqual(["sidebar.collapse"]);
+    expect(container.querySelector(".th-sidebar-section-heading button")?.getAttribute("aria-label"))
+      .toBe("sidebar.addWorkspace");
+    act(() => container.querySelector<HTMLButtonElement>(".th-sidebar-section-heading button")?.click());
+    expect(onAddWorkspace).toHaveBeenCalledOnce();
     // Poll result has not landed yet; nothing is pinned while nothing runs.
     expect(container.querySelector(".th-sidebar-live")).toBeNull();
 

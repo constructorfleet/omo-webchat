@@ -56,20 +56,23 @@ describe("SessionTree project row actions", () => {
     Array.from(container.querySelectorAll(".th-tree-workspace > .th-tree-node > .th-tree-actions > button"))
       .map((button) => button.getAttribute("aria-label"));
 
-  it("keeps New session, Files and Share inline and moves the rest behind More", () => {
+  it("keeps Add conversation inline and moves project actions behind More", () => {
     const onDeleteWorkspace = vi.fn();
     render(owned, { onDeleteWorkspace });
 
     expect(inlineLabels()).toEqual([
       "sidebar.ws.addTerminal",
-      "sidebar.ws.files",
-      "sidebar.ws.share",
       "sidebar.ws.moreActions",
     ]);
+    const add = container.querySelector<HTMLButtonElement>("button[aria-label='sidebar.ws.addTerminal']")!;
+    expect(add.querySelectorAll("path")).toHaveLength(2);
     const more = container.querySelector<HTMLButtonElement>("button[aria-controls='th-tree-overflow-ws-1']")!;
+    expect(more.getAttribute("aria-haspopup")).toBe("menu");
     act(() => more.click());
     const items = Array.from(container.querySelectorAll<HTMLButtonElement>("#th-tree-overflow-ws-1 button"));
     expect(items.map((button) => button.textContent)).toEqual([
+      "sidebar.ws.files",
+      "sidebar.ws.share",
       "sidebar.ws.rename",
       "omoConfig.projectMenu",
       "sidebar.ws.delete",
@@ -91,7 +94,10 @@ describe("SessionTree project row actions", () => {
   it("opens project files through the Files action", () => {
     const onOpenProjectFiles = vi.fn();
     render(owned, { onOpenProjectFiles });
-    act(() => container.querySelector<HTMLButtonElement>("button[aria-label='sidebar.ws.files']")?.click());
+    act(() => container.querySelector<HTMLButtonElement>("button[aria-controls='th-tree-overflow-ws-1']")?.click());
+    const files = Array.from(container.querySelectorAll<HTMLButtonElement>("#th-tree-overflow-ws-1 [role='menuitem']"))
+      .find((button) => button.textContent === "sidebar.ws.files");
+    act(() => files?.click());
     expect(onOpenProjectFiles).toHaveBeenCalledWith(owned);
   });
 
@@ -121,15 +127,15 @@ describe("SessionTree project row actions", () => {
 
   it("gives editors New session, Files and a More menu with only omo config", () => {
     render({ ...owned, role: "editor" });
-    expect(inlineLabels()).toEqual(["sidebar.ws.addTerminal", "sidebar.ws.files", "sidebar.ws.moreActions"]);
+    expect(inlineLabels()).toEqual(["sidebar.ws.addTerminal", "sidebar.ws.moreActions"]);
     act(() => container.querySelector<HTMLButtonElement>("button[aria-controls='th-tree-overflow-ws-1']")?.click());
     expect(Array.from(container.querySelectorAll("#th-tree-overflow-ws-1 button")).map((b) => b.textContent))
-      .toEqual(["omoConfig.projectMenu"]);
+      .toEqual(["sidebar.ws.files", "omoConfig.projectMenu"]);
   });
 
   it.each([
     { followersCanReadFiles: false, expected: [] },
-    { followersCanReadFiles: true, expected: ["sidebar.ws.files"] },
+    { followersCanReadFiles: true, expected: ["sidebar.ws.moreActions"] },
   ])("shows followers Files only when file reading is shared ($followersCanReadFiles)", ({ followersCanReadFiles, expected }) => {
     render({ ...owned, role: "follower", followersCanReadFiles });
     expect(inlineLabels()).toEqual(expected);

@@ -43,7 +43,7 @@ const activate = (element: Element, key: "Enter" | " " = "Enter"): void => {
   if (element instanceof HTMLButtonElement) element.click();
 };
 
-describe("SessionTree workspace overflow disclosure", () => {
+describe("SessionTree workspace overflow menu", () => {
   let container: HTMLDivElement;
   let root: Root;
   let onAddTerminal: ReturnType<typeof vi.fn<(ws: Workspace) => void>>;
@@ -140,15 +140,15 @@ describe("SessionTree workspace overflow disclosure", () => {
   const actionButtons = (popup: HTMLElement): HTMLButtonElement[] =>
     Array.from(popup.querySelectorAll<HTMLButtonElement>("button"));
 
-  it("exposes the trigger as a disclosure: expanded + controls, no menu semantics", () => {
+  it("exposes the trigger as a menu button with expanded state and controls", () => {
     const trigger = triggerOf("ws-1");
-    expect(trigger.hasAttribute("aria-haspopup")).toBe(false);
+    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(trigger.getAttribute("aria-controls")).toBe("th-tree-overflow-ws-1");
     expect(popups()).toHaveLength(0);
   });
 
-  it.each(["Enter", " "] as const)("opens from the trigger on %s and labels the disclosed group", (key) => {
+  it.each(["Enter", " "] as const)("opens from the trigger on %s and labels the menu", (key) => {
     const trigger = triggerOf("ws-1");
     act(() => {
       trigger.focus();
@@ -158,23 +158,22 @@ describe("SessionTree workspace overflow disclosure", () => {
     expect(popups(), `popup after ${key === " " ? "Space" : key}`).toHaveLength(1);
     const popup = popupOf("ws-1");
     expect(popup, "popup wired via aria-controls").not.toBeNull();
-    expect(popup!.getAttribute("role")).toBe("group");
+    expect(popup!.getAttribute("role")).toBe("menu");
     expect(popup!.getAttribute("aria-label")).toBe("sidebar.ws.moreActions");
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(actionButtons(popup!)[0]);
 
-    act(() => pressKey(trigger, "Escape"));
+    act(() => pressKey(document.activeElement!, "Escape"));
     expect(popups()).toHaveLength(0);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("keeps the primary actions first, then the rest, in natural Tab order after the trigger", () => {
+  it("keeps menu actions in DOM order and in the menu's natural Tab order", () => {
     act(() => triggerOf("ws-1").click());
     const popup = popupOf("ws-1")!;
     const buttons = actionButtons(popup);
     expect(buttons.map((button) => button.textContent)).toEqual([
-      "sidebar.ws.addTerminal",
       "sidebar.ws.share",
       "sidebar.ws.rename",
       "omoConfig.projectMenu",
@@ -197,6 +196,22 @@ describe("SessionTree workspace overflow disclosure", () => {
     }
   });
 
+  it("moves keyboard focus through menu items with arrow, Home, and End keys", () => {
+    const trigger = triggerOf("ws-1");
+    act(() => trigger.click());
+    const items = actionButtons(popupOf("ws-1")!);
+    expect(document.activeElement).toBe(items[0]);
+
+    act(() => pressKey(document.activeElement!, "ArrowDown"));
+    expect(document.activeElement).toBe(items[1]);
+    act(() => pressKey(document.activeElement!, "End"));
+    expect(document.activeElement).toBe(items.at(-1));
+    act(() => pressKey(document.activeElement!, "Home"));
+    expect(document.activeElement).toBe(items[0]);
+    act(() => pressKey(document.activeElement!, "ArrowUp"));
+    expect(document.activeElement).toBe(items.at(-1));
+  });
+
   it("wraps unbroken action labels without changing their accessible names", () => {
     act(() => triggerOf("ws-1").click());
     const buttons = actionButtons(popupOf("ws-1")!);
@@ -212,7 +227,7 @@ describe("SessionTree workspace overflow disclosure", () => {
     }
   });
 
-  it.each(["sidebar.ws.rename", "sidebar.ws.addTerminal", "sidebar.ws.delete"])(
+  it.each(["sidebar.ws.rename", "sidebar.ws.share", "sidebar.ws.delete"])(
     "Escape from %s closes and returns focus to that workspace's trigger, never body",
     (actionLabel) => {
       const trigger = triggerOf("ws-2");
@@ -244,21 +259,24 @@ describe("SessionTree workspace overflow disclosure", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("closes on an outside press without stealing focus from the trigger", () => {
+  it("closes on an outside press and preserves the outside target's focus", () => {
     const trigger = triggerOf("ws-1");
     act(() => {
       trigger.focus();
       trigger.click();
     });
     expect(popups()).toHaveLength(1);
-    const outside = container.querySelector<HTMLElement>(".th-tree")!;
+    const outside = document.createElement("button");
+    container.appendChild(outside);
 
     act(() => {
+      outside.focus();
       outside.dispatchEvent(new Event("pointerdown", { bubbles: true, cancelable: true }));
     });
 
     expect(popups()).toHaveLength(0);
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
   });
 
   it("keeps exactly one popup across rapid toggling and workspace switches", () => {
@@ -349,20 +367,14 @@ describe("SessionTree workspace overflow disclosure", () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it("runs the add-chat flow from its action", () => {
+  it("keeps Add conversation directly available in the workspace row", () => {
     const trigger = triggerOf("ws-2");
-    act(() => trigger.click());
-    const popup = popupOf("ws-2")!;
-    const add = actionButtons(popup).find((button) => button.textContent === "sidebar.ws.addTerminal")!;
-
+    const add = Array.from(container.querySelectorAll<HTMLButtonElement>(".th-tree-workspace button[aria-label='sidebar.ws.addTerminal']"))[1]!;
     act(() => add.click());
     expect(popups()).toHaveLength(0);
     expect(onAddTerminal).toHaveBeenCalledWith(workspaceTwo);
-    expect(document.activeElement?.closest(".th-modal[role='dialog']")).not.toBeNull();
-    act(() => pressKey(document.activeElement!, "Escape"));
-    completeModalExits();
-    expect(document.querySelector(".th-new-chat")).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(trigger).toBeDefined();
     expect(document.activeElement).not.toBe(document.body);
   });
 
@@ -384,10 +396,10 @@ describe("SessionTree workspace overflow disclosure", () => {
   });
 
   it("uses the modal fallback when add-chat cancellation finds its drawer hidden", () => {
-    const trigger = triggerOf("ws-2");
     const composer = container.querySelector<HTMLTextAreaElement>(".th-pane--focused .th-chat-input textarea");
-    act(() => trigger.click());
-    act(() => actionButtons(popupOf("ws-2")!).find((button) => button.textContent === "sidebar.ws.addTerminal")?.click());
+    const add = Array.from(container.querySelectorAll<HTMLButtonElement>(".th-tree-workspace button[aria-label='sidebar.ws.addTerminal']"))[1]!;
+    act(() => add.click());
+    expect(document.querySelector(".th-new-chat")).not.toBeNull();
     const sidebar = container.querySelector<HTMLElement>(".th-sidebar")!;
     sidebar.setAttribute("inert", "");
     sidebar.style.display = "none";

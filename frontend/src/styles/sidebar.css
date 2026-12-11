@@ -122,7 +122,8 @@ html[data-th-standalone]:not([data-th-keyboard-open]) .th-sidebar-inner::after {
 }
 
 .th-sidebar-section-label {
-  padding: var(--th-space-2) var(--th-space-2) var(--th-space-2);
+  margin: 0;
+  padding: var(--th-space-2) 0;
   font-size: var(--th-type-secondary-size);
   font-weight: var(--th-weight-emphasize);
   line-height: var(--th-type-label-line);
@@ -131,6 +132,18 @@ html[data-th-standalone]:not([data-th-keyboard-open]) .th-sidebar-inner::after {
   min-width: 0;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.th-sidebar-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--th-space-2);
+  padding-inline: var(--th-space-2);
+}
+
+.th-sidebar-section-heading .th-btn-icon {
+  flex: none;
 }
 
 .th-sidebar-empty {

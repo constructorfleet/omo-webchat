@@ -282,7 +282,7 @@
    target. The row box reaches into the shell gutter on both sides so the
    folder glyph and the trailing count pill keep equal edge insets. */
 .th-tree-workspace > .th-tree-node {
-  margin-inline: calc(-1 * var(--th-space-3));
+  margin-inline: 0;
   padding-inline-start: var(--th-space-2);
 }
 
@@ -316,7 +316,7 @@
 }
 
 .th-tree--touch .th-tree-workspace > .th-tree-node {
-  margin-inline: calc(-1 * var(--th-space-2));
+  margin-inline: 0;
 }
 
 .th-tree-source {
@@ -608,7 +608,7 @@
 }
 
 /* Pagination affordance at the end of an expanded workspace's session list:
-   a ghost row button like .th-btn-add. The transparent border keeps the measured
+   a ghost row button. The transparent border keeps the measured
    27.5px visual box that the coarse 44px minimum below grows from. */
 .th-tree-more {
   margin: var(--th-space-0-5);
