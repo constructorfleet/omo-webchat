@@ -362,10 +362,12 @@ func (f *providerLoginFlow) releaseBeforeStart(result error) error {
 	if err := f.attached.Close(); err != nil {
 		result = errors.Join(result, providerRPCFailure("close provider connection", err, nil, ""))
 	}
-	f.release()
+	// Free the provider before the engine lease: a lease release is what lets
+	// the next login proceed, so it must find the provider available.
 	if f.exclusive {
 		f.manager.releaseProvider(f.userID, f.provider)
 	}
+	f.release()
 	return result
 }
 
@@ -649,13 +651,15 @@ func (f *providerLoginFlow) finish(success bool) {
 		cleanupErr := cleanupProviderSession(f.ctx, f.cleanup)
 		f.cancel()
 		closeErr := f.attached.Close()
-		f.release()
+		// Retire the flow and its provider reservation before the engine lease,
+		// so a login that starts once the lease is released is not refused.
 		f.manager.mu.Lock()
 		delete(f.manager.flows, f.userID)
 		if f.exclusive && f.manager.exclusive[strings.ToLower(f.provider)] == f.userID {
 			delete(f.manager.exclusive, strings.ToLower(f.provider))
 		}
 		f.manager.mu.Unlock()
+		f.release()
 		if success && f.manager.recompose != nil {
 			if f.manager.recompose(f.manager.ctx, f.userID) != nil {
 				success = false
