@@ -87,17 +87,26 @@ func PickFileName(exists func(name string) bool) string {
 	return FileName
 }
 
-// Validate rejects content omo would fail to parse.
-func Validate(content []byte) error {
+// NormalizeJSONC removes comments and trailing commas for JSON consumers.
+func NormalizeJSONC(content []byte) ([]byte, error) {
 	if len(content) > MaxBytes {
-		return ErrTooLarge
+		return nil, ErrTooLarge
 	}
 	if !utf8.Valid(content) {
-		return ErrInvalid
+		return nil, ErrInvalid
 	}
 	stripped, ok := stripJSONC(content)
 	if !ok || !json.Valid(stripped) {
-		return ErrInvalid
+		return nil, ErrInvalid
+	}
+	return stripped, nil
+}
+
+// Validate rejects content omo would fail to parse.
+func Validate(content []byte) error {
+	stripped, err := NormalizeJSONC(content)
+	if err != nil {
+		return err
 	}
 	var top any
 	if err := json.Unmarshal(stripped, &top); err != nil {
