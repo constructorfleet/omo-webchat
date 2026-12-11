@@ -16,9 +16,10 @@ export interface TeamsDialogProps {
   readonly onClose: () => void;
   readonly user: AuthUser;
   readonly teams: TeamsManagementState;
+  readonly embedded?: boolean;
 }
 
-export function TeamsDialog({ open, onClose, user, teams }: TeamsDialogProps) {
+export function TeamsDialog({ open, onClose, user, teams, embedded = false }: TeamsDialogProps) {
   const { t } = useT();
   const { confirm, dialog: confirmDialog } = useConfirm(t);
   const [createName, setCreateName] = useState("");
@@ -75,20 +76,14 @@ export function TeamsDialog({ open, onClose, user, teams }: TeamsDialogProps) {
     if (accepted) await teams.leaveTeam(team.id, isOwner ? transferTo : undefined);
   };
 
-  return (
-    <>
-      <ModalDialog
-        open={open}
-        onClose={onClose}
-        labelledBy={titleId}
-        id="th-teams-dialog"
-        closeLabel={t("common.close")}
-      >
-        <div className="th-teams">
-          <header className="th-teams-header">
-            <h2 id={titleId}>{t("teams.title")}</h2>
-          </header>
-          <div className="th-teams-body" aria-busy={teams.loading || teams.busy}>
+  const content = (
+    <div className="th-teams">
+      {embedded ? null : (
+        <header className="th-teams-header">
+          <h2 id={titleId}>{t("teams.title")}</h2>
+        </header>
+      )}
+      <div className="th-teams-body" aria-busy={teams.loading || teams.busy}>
             {teams.error !== null ? (
               <div className="th-alert th-alert--error" role="alert">
                 <span>{teams.error}</span>
@@ -223,9 +218,23 @@ export function TeamsDialog({ open, onClose, user, teams }: TeamsDialogProps) {
                 </section>
               </>
             ) : null}
-          </div>
-        </div>
-      </ModalDialog>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {embedded ? content : (
+        <ModalDialog
+          open={open}
+          onClose={onClose}
+          labelledBy={titleId}
+          id="th-teams-dialog"
+          closeLabel={t("common.close")}
+        >
+          {content}
+        </ModalDialog>
+      )}
       {confirmDialog}
     </>
   );
