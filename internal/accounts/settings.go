@@ -12,10 +12,14 @@ import (
 	"sort"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
+	"github.com/DevNewbie1826/omo-webchat/internal/omoconfig"
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
 
 func (m *Manager) ComposeSettings(ctx context.Context, userID string) error {
+	m.agentSettingsMu.Lock()
+	defer m.agentSettingsMu.Unlock()
+
 	account, ok := m.identities.Account(userID)
 	if !ok || !account.Provisioned || account.Deleted {
 		return fmt.Errorf("%w: user %q has no provisioned account", ErrProvisioning, userID)
@@ -25,7 +29,11 @@ func (m *Manager) ComposeSettings(ctx context.Context, userID string) error {
 	if err != nil {
 		return fmt.Errorf("list agent settings: %w", err)
 	}
-	settingsPath := filepath.Join(agentDir, "settings.json")
+	settingsName, err := agentSettingsFileName(listing.Entries)
+	if err != nil {
+		return fmt.Errorf("select agent settings file: %w", err)
+	}
+	settingsPath := filepath.Join(agentDir, settingsName)
 	modelsPath := filepath.Join(agentDir, "models.json")
 	authPath := filepath.Join(agentDir, "auth.json")
 	settings, err := m.readAgentFile(ctx, agentFileRead{username: account.Username, path: settingsPath, entries: listing.Entries})
@@ -52,14 +60,18 @@ func (m *Manager) ComposeSettings(ctx context.Context, userID string) error {
 	if err != nil {
 		return fmt.Errorf("compose shared provider settings: %w", err)
 	}
-	composed, err := composeSettings(settings, desired)
+	settingsJSON, err := omoconfig.NormalizeJSONC(settings)
+	if err != nil {
+		return fmt.Errorf("parse agent settings: %w", err)
+	}
+	composed, err := composeSettings(settingsJSON, desired)
 	if err != nil {
 		return fmt.Errorf("compose user settings: %w", err)
 	}
 	// The running engine watches these files and re-serializes them itself:
 	// rewriting equivalent JSON on every membership sync would reload its
 	// sessions mid-turn.
-	if !agentFileExists(listing.Entries, settingsPath) || !sameJSON(composed, settings) {
+	if !agentFileExists(listing.Entries, settingsPath) || !sameJSON(composed, settingsJSON) {
 		if err := m.supervisor.WriteFileAs(ctx, privproto.WriteFileAsArgs{
 			Username: account.Username, Path: settingsPath, ContentBase64: base64.StdEncoding.EncodeToString(composed), Mode: 0o600,
 		}); err != nil {

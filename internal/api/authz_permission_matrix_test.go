@@ -106,6 +106,8 @@ func TestPermissionMatrix(t *testing.T) {
 		"GET /api/omo-config/schema":                                          everyone,
 		"GET /api/me/omo-config":                                              everyone,
 		"PUT /api/me/omo-config":                                              everyone,
+		"GET /api/me/agent-settings":                                          everyone,
+		"PUT /api/me/agent-settings":                                          everyone,
 		"GET /api/workspaces/{wsId}/omo-config":                               editors,
 		"PUT /api/workspaces/{wsId}/omo-config":                               editors,
 		"GET /api/me/tools":                                                   everyone,

@@ -16,6 +16,7 @@ import { ToolsSection } from "../features/resources/ToolsSection";
 import { OmoConfigDialog } from "../features/omoConfig/OmoConfigDialog";
 import { TurnDisplaySettingsEditor } from "../features/turnDisplay/TurnDisplaySettingsEditor";
 import { useTurnDisplaySettings } from "../features/turnDisplay/useTurnDisplaySettings";
+import { AgentSettingsDialog } from "../features/agentSettings/AgentSettingsDialog";
 import type { TeamsManagementState } from "../features/teams/useTeamsManagement";
 import { TeamsDialog } from "./TeamsDialog";
 import {
@@ -94,6 +95,7 @@ export function SettingsDialog({
   const [engineRestartOpen, setEngineRestartOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [omoConfigOpen, setOmoConfigOpen] = useState(false);
+  const [agentSettingsOpen, setAgentSettingsOpen] = useState(false);
   const tabRefs = useRef<Partial<Record<SettingsSection, HTMLButtonElement>>>({});
 
   useEffect(() => {
@@ -376,6 +378,22 @@ export function SettingsDialog({
                         </button>
                       </div>
                     ) : null}
+                    {isMultiUser || isAdmin ? (
+                      <div className="th-settings-row">
+                        <div className="th-settings-row-copy">
+                          <span className="th-settings-row-label">{t("agentSettings.title")}</span>
+                          <span className="th-settings-row-hint">{t("agentSettings.menuHint")}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="th-btn th-btn--ghost th-settings-item"
+                          onClick={() => setAgentSettingsOpen(true)}
+                        >
+                          <IconFile size={14} />
+                          <span>{t("agentSettings.menu")}</span>
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 </section>
 
@@ -612,6 +630,7 @@ export function SettingsDialog({
         scope={omoConfigOpen ? { kind: "user" } : null}
         onClose={() => setOmoConfigOpen(false)}
       />
+      <AgentSettingsDialog open={agentSettingsOpen} onClose={() => setAgentSettingsOpen(false)} />
     </>
   );
 }
