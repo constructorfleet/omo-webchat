@@ -631,6 +631,43 @@ Layout: Chat with Run sidebar - keep the conversation centered in the visible pr
 
 Layout: Project roles and shared-chat access - project navigation beside one focused conversation -> fixed-sidenav-shell (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/fixed-sidenav-shell.md); scroll owner: `.th-sidebar-body` and each pane's `.th-chat-scrollport` (the existing `.th-chat-main-content` deficit fallback remains); anti-patterns: no document overflow, no duplicate role panel, no hidden scroll owner.
 
+## Account menu and settings
+
+The sidebar footer exposes one account menu (`UserMenu`) anchored to the user
+trigger, plus a settings gear button that opens the same settings surface.
+
+- **Account menu:** the identity block pairs the avatar and display name with
+  a team-or-mode subtitle and a role chip (`.th-account-role`: neutral
+  `--th-active` fill for members, `--th-warning-bg` / `--th-warning` for
+  admins). Destination rows pair a 15px leading icon with a secondary-size
+  label; Team management carries a trailing pending-invite pill
+  (`.th-user-menu-badge`) or a muted read-only `View` label for plain members.
+  Log out sits below a hairline divider. Desktop opens an upward popover on
+  `--th-surface-overlay` with the shared glass filter, a width bounded to the
+  sidebar track so it never clips inside the overflow-hidden sidebar, and an
+  opacity-only reduced-motion exit; compact viewports open the unfiltered
+  `.th-user-menu-sheet` inside `ModalDialog`.
+- **Settings surface:** `SettingsDialog` (`#th-settings-dialog`,
+  `min(1040px, …)` × `min(760px, …)`) pairs a 224px navigation rail
+  (`.th-settings-rail` on `--th-surface`) with a content pane on `--th-bg`.
+  Selected rail items use a neutral `--th-active` wash and emphasize weight —
+  never a coloured accent border. Below 768px the modal fills the visual
+  viewport and the rail becomes a horizontal scrolling tab strip.
+- **Setting cards:** preferences and theming place a section header
+  (`.th-settings-group-header`) above a `.th-settings-card`
+  (`--th-surface`, `--th-border-surface` hairline, `--th-radius-lg`). Each row
+  places a `--th-text` emphasize label and `--th-muted` hint beside its
+  segmented control, select, or stepper, and stacks vertically below 768px.
+- **Capabilities and scroll ownership:** the rail surfaces only real server
+  features (language, admin actions, appearance, providers, SSH keys,
+  skills/plugins, tooling, teams); hypothetical team-enforced settings are
+  intentionally omitted. Unsaved tooling, provider-key, or plugin drafts
+  prompt before section changes or dialog close. The fixed pane header never
+  scrolls; `.th-settings-pane-body` owns ordinary section scroll, while
+  embedded feature panels (`ProvidersDialog`, `SshKeysDialog`,
+  `SkillsPluginsDialog`, `TeamsDialog` with `embedded`) retain their internal
+  body scroller.
+
 ## Invites and teams
 
 ### Screen brief

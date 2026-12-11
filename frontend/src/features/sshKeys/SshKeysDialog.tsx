@@ -13,6 +13,7 @@ import "../../styles/ssh-keys.css";
 export interface SshKeysDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  readonly embedded?: boolean;
 }
 
 type AddMode = "none" | "generate" | "import";
@@ -34,7 +35,7 @@ function sshKeyErrorMessage(error: unknown, t: Translate): string {
   }
 }
 
-export function SshKeysDialog({ open, onClose }: SshKeysDialogProps) {
+export function SshKeysDialog({ open, onClose, embedded = false }: SshKeysDialogProps) {
   const { t } = useT();
   const { confirm, dialog: confirmDialog } = useConfirm(t);
   const [keys, setKeys] = useState<readonly SshKey[]>([]);
@@ -139,14 +140,14 @@ export function SshKeysDialog({ open, onClose }: SshKeysDialogProps) {
     }
   };
 
-  return (
-    <>
-      <ModalDialog open={open} onClose={close} labelledBy={titleId} id="th-ssh-keys-dialog" closeLabel={t("common.close")}>
-        <div className="th-providers" aria-busy={loading || busy}>
-          <header className="th-providers-header">
-            <h2 id={titleId}>{t("sshKeys.title")}</h2>
-          </header>
-          <div className="th-provider-body">
+  const content = (
+    <div className="th-providers" aria-busy={loading || busy}>
+      {embedded ? null : (
+        <header className="th-providers-header">
+          <h2 id={titleId}>{t("sshKeys.title")}</h2>
+        </header>
+      )}
+      <div className="th-provider-body">
             <p className="th-provider-status-note">{t("sshKeys.intro")}</p>
             {loadError ? (
               <div className="th-alert th-alert--error" role="alert">
@@ -270,9 +271,17 @@ export function SshKeysDialog({ open, onClose }: SshKeysDialogProps) {
                 ))}
               </ul>
             ) : null}
-          </div>
-        </div>
-      </ModalDialog>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {embedded ? content : (
+        <ModalDialog open={open} onClose={close} labelledBy={titleId} id="th-ssh-keys-dialog" closeLabel={t("common.close")}>
+          {content}
+        </ModalDialog>
+      )}
       {confirmDialog}
     </>
   );

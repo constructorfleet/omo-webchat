@@ -17,7 +17,7 @@ src/
 ├── features/resources/   # skills and packages by scope (user, team, global)
 ├── features/omoConfig/   # omo.jsonc editor dialog; Monaco loads lazily, editor regions set data-th-own-keys
 ├── lib/                  # transport (api/ws/chatWs) + browser utils (own AGENTS.md)
-├── components/           # standalone dialogs, Sidebar, SessionTree, SettingsMenu, icons
+├── components/           # standalone dialogs, Sidebar, SessionTree, SettingsDialog, icons
 ├── i18n/                 # index.ts barrel; locales/en.json + ko.json
 └── styles/               # one concern per CSS file; shared tokens in tokens.css
 ```

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
@@ -12,9 +12,11 @@ import "../../styles/providers.css";
 export interface ProvidersDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  readonly embedded?: boolean;
+  readonly onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function ProvidersDialog({ open, onClose }: ProvidersDialogProps) {
+export function ProvidersDialog({ open, onClose, embedded = false, onDirtyChange }: ProvidersDialogProps) {
   const { t } = useT();
   const { confirm, dialog: confirmDialog } = useConfirm(t);
   const catalog = useProviderCatalog(open);
@@ -24,6 +26,10 @@ export function ProvidersDialog({ open, onClose }: ProvidersDialogProps) {
   const [region, setRegion] = useState("");
   const titleId = "th-providers-title";
   const keyDraftDirty = apiKey.trim() !== "" || region.trim() !== "";
+
+  useEffect(() => {
+    onDirtyChange?.(keyDraftDirty);
+  }, [keyDraftDirty, onDirtyChange]);
 
   const askDiscardKey = useCallback(async (): Promise<boolean> => {
     if (!keyDraftDirty) return true;
@@ -89,20 +95,14 @@ export function ProvidersDialog({ open, onClose }: ProvidersDialogProps) {
     }
   })();
 
-  return (
-    <>
-      <ModalDialog
-        open={open}
-        onClose={() => void requestClose()}
-        labelledBy={titleId}
-        id="th-providers-dialog"
-        closeLabel={t("common.close")}
-      >
-        <div className="th-providers" aria-busy={catalog.loading || catalog.busy || login.startingProvider !== null}>
-          <header className="th-providers-header">
-            <h2 id={titleId}>{t("providers.title")}</h2>
-          </header>
-          <div className="th-provider-body">
+  const content = (
+    <div className="th-providers" aria-busy={catalog.loading || catalog.busy || login.startingProvider !== null}>
+      {embedded ? null : (
+        <header className="th-providers-header">
+          <h2 id={titleId}>{t("providers.title")}</h2>
+        </header>
+      )}
+      <div className="th-provider-body">
             {!login.socketReady ? (
               <p className="th-provider-status-note" role="status">{t("providers.socketConnecting")}</p>
             ) : null}
@@ -175,9 +175,23 @@ export function ProvidersDialog({ open, onClose }: ProvidersDialogProps) {
                 ))}
               </ul>
             ) : null}
-          </div>
-        </div>
-      </ModalDialog>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {embedded ? content : (
+        <ModalDialog
+          open={open}
+          onClose={() => void requestClose()}
+          labelledBy={titleId}
+          id="th-providers-dialog"
+          closeLabel={t("common.close")}
+        >
+          {content}
+        </ModalDialog>
+      )}
       {confirmDialog}
     </>
   );
