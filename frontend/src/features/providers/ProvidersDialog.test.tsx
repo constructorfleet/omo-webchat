@@ -166,6 +166,12 @@ describe("ProvidersDialog", () => {
           { id: "openrouter", name: "OpenRouter", authType: "api_key", status: { configured: false } },
           { id: "anthropic", name: "Anthropic", authType: "oauth", status: { configured: false } },
           { id: "anthropic", name: "Anthropic", authType: "api_key", status: { configured: false } },
+          {
+            id: "anthropic-subscription",
+            name: "Claude Subscription (claude.ai)",
+            authType: "api_key",
+            status: { configured: false },
+          },
         ],
       });
     });
@@ -178,7 +184,8 @@ describe("ProvidersDialog", () => {
     expect(actions).toEqual([
       ["GitHub Copilot", ["Connect"]],
       ["OpenRouter", ["Add API key"]],
-      ["Anthropic", ["Connect", "Add API key"]],
+      ["Anthropic", ["Add API key"]],
+      ["Anthropic Subscription", ["Connect", "Add API key"]],
     ]);
   });
 

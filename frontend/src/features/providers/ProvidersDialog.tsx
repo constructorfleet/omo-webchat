@@ -73,10 +73,16 @@ export function ProvidersDialog({ open, onClose, embedded = false, onDirtyChange
     if (await catalog.saveKey(provider, apiKey, region)) clearKeyDraft();
   };
 
+  const providerName = (providerId: string): string => {
+    const provider = catalog.providers.find((candidate) => candidate.id === providerId);
+    return provider?.displayNameKey === undefined
+      ? provider?.name ?? providerId
+      : t(provider.displayNameKey);
+  };
+
   const loginResultMessage = (() => {
     if (login.result === null) return null;
-    const name = catalog.providers.find((provider) => provider.id === login.result?.provider)?.name ??
-      login.result.provider;
+    const name = providerName(login.result.provider);
     switch (login.result.state) {
       case "success":
         return t("providers.loginSucceeded", { provider: name });
