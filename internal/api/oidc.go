@@ -231,7 +231,7 @@ func (s *Server) signInOIDCUser(claims oidc.Claims, inviteToken string) (identit
 	}, s.now())
 	return s.identities.SignIn(identity.SignIn{
 		Issuer: s.oidc.rp.Issuer(), Subject: claims.Subject, Email: claims.Email, EmailVerified: claims.EmailVerified,
-		DisplayName: claims.DisplayName, Admin: adminEmail,
+		DisplayName: claims.DisplayName, AvatarURL: claims.AvatarURL, Admin: adminEmail,
 		Admit: s.cfg.Registration == config.RegistrationOpen || adminEmail || admitByInvite, Now: s.oidc.now(),
 	})
 }

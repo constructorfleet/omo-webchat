@@ -17,24 +17,26 @@ func TestSignInLinksByIssuerAndSubject(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
-	in := SignIn{Issuer: "https://idp.example", Subject: "alice-sub", Email: "alice@example.com", EmailVerified: true, DisplayName: "Alice", Admit: true, Now: first}
+	in := SignIn{Issuer: "https://idp.example", Subject: "alice-sub", Email: "alice@example.com", EmailVerified: true, DisplayName: "Alice", AvatarURL: "https://avatars.example/alice.png", Admit: true, Now: first}
 
 	created, err := store.SignIn(in)
 	if err != nil {
 		t.Fatalf("first SignIn: %v", err)
 	}
 	if created.ID == "" || created.Email != "alice@example.com" || !created.EmailVerified || created.DisplayName != "Alice" ||
+		created.AvatarURL != "https://avatars.example/alice.png" ||
 		created.Admin || !created.CreatedAt.Equal(first) || !created.LastLoginAt.Equal(first) {
 		t.Fatalf("created user = %+v", created)
 	}
 
 	later := first.Add(time.Hour)
-	in.Email, in.DisplayName, in.Admit, in.Admin, in.Now = "alice@new.example", "Alice B", false, true, later
+	in.Email, in.DisplayName, in.AvatarURL, in.Admit, in.Admin, in.Now = "alice@new.example", "Alice B", "https://avatars.example/alice-b.png", false, true, later
 	again, err := store.SignIn(in)
 	if err != nil {
 		t.Fatalf("returning SignIn without admission: %v", err)
 	}
-	if again.ID != created.ID || again.Email != "alice@new.example" || again.DisplayName != "Alice B" || !again.Admin ||
+	if again.ID != created.ID || again.Email != "alice@new.example" || again.DisplayName != "Alice B" ||
+		again.AvatarURL != "https://avatars.example/alice-b.png" || !again.Admin ||
 		!again.CreatedAt.Equal(first) || !again.LastLoginAt.Equal(later) {
 		t.Fatalf("returning user = %+v, want same ID with refreshed profile and admin promotion", again)
 	}
@@ -51,7 +53,8 @@ func TestSignInLinksByIssuerAndSubject(t *testing.T) {
 	if !ok || link.UserID != created.ID {
 		t.Fatalf("persisted identity = (%+v, %v), want link to %s", link, ok, created.ID)
 	}
-	if user, ok := reopened.User(created.ID); !ok || user.Email != "alice@new.example" {
+	if user, ok := reopened.User(created.ID); !ok || user.Email != "alice@new.example" ||
+		user.AvatarURL != "https://avatars.example/alice-b.png" {
 		t.Fatalf("persisted user = (%+v, %v)", user, ok)
 	}
 }

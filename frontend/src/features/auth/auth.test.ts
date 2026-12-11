@@ -22,6 +22,7 @@ describe("frontend auth state", () => {
       status: "ok",
       userId: "u-ada",
       displayName: "Ada Lovelace",
+      avatarUrl: "https://avatars.example/ada.png",
       admin: false,
       mode: "sso-dev",
       passwordLogin: false,
@@ -30,6 +31,7 @@ describe("frontend auth state", () => {
     await expect(checkAuth()).resolves.toEqual({
       userId: "u-ada",
       displayName: "Ada Lovelace",
+      avatarUrl: "https://avatars.example/ada.png",
       admin: false,
       mode: "sso-dev",
     });

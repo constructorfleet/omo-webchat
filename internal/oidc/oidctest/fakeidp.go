@@ -28,6 +28,8 @@ type User struct {
 	Email         string
 	EmailVerified bool
 	Name          string
+	Picture       string
+	Avatar        string
 }
 
 // Config describes the fake provider. Issuer must be the URL it is served at.

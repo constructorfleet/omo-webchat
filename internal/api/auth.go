@@ -106,10 +106,16 @@ func (s *Server) handleAuthCheck(w http.ResponseWriter, r *http.Request) {
 			mode = "sso-dev"
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	response := map[string]any{
 		"status": "ok", "userId": principal.UserID, "displayName": displayName,
 		"admin": principal.Admin, "mode": mode, "passwordLogin": passwordLogin,
-	})
+	}
+	if s.identities != nil {
+		if user, ok := s.identities.User(principal.UserID); ok && user.AvatarURL != "" {
+			response["avatarUrl"] = user.AvatarURL
+		}
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 func (s *Server) handleAuthMethods(w http.ResponseWriter, r *http.Request) {
