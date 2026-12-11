@@ -88,7 +88,11 @@ func buildEngineEnv(spec engineEnvSpec) []string {
 }
 
 // engineArgv is the fixed omo invocation; nothing in it comes from a request
-// beyond the validated agent dir.
-func engineArgv(omoBinary, agentDir string) []string {
-	return []string{omoBinary, "--mode", "rpc", "--multi-session", "--listen", "unix://" + strings.TrimSuffix(agentDir, "/") + "/rpc/rpc.sock"}
+// beyond the validated agent dir. Extensions come from the root-owned config.
+func engineArgv(omoBinary, agentDir string, extensions []string) []string {
+	argv := []string{omoBinary, "--mode", "rpc", "--multi-session", "--listen", "unix://" + strings.TrimSuffix(agentDir, "/") + "/rpc/rpc.sock"}
+	for _, extension := range extensions {
+		argv = append(argv, "--extension", extension)
+	}
+	return argv
 }

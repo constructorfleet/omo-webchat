@@ -225,6 +225,7 @@ COPY --from=go-build /out/omo-webchat /usr/local/bin/omo-webchat
 COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supervisor
 COPY --from=go-build /out/omo-tool-auth-helper /usr/local/bin/omo-tool-auth-helper
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
+COPY internal/engineext/omo-webchat-processes.js /usr/local/lib/omo-webchat/omo-webchat-processes.js
 COPY docker/gh-wrapper.sh /usr/local/bin/gh
 COPY docker/glab-wrapper.sh /usr/local/bin/glab
 COPY docker/aws-wrapper.sh /usr/local/bin/aws
@@ -234,6 +235,8 @@ COPY docker/podman-socket /usr/local/share/omo-webchat/podman-socket
 COPY docker/with-display /usr/local/share/omo-webchat/with-display
 RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-tool-auth-helper /usr/local/bin/omo-webchat-entrypoint \
  /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/aws /usr/local/bin/gcloud \
+ && chown -R root:root /usr/local/lib/omo-webchat && chmod 0755 /usr/local/lib/omo-webchat \
+ && chmod 0644 /usr/local/lib/omo-webchat/omo-webchat-processes.js \
  && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig \
  && if command -v podman >/dev/null; then \
       install -D -m 0644 /usr/local/share/omo-webchat/containers.conf /etc/containers/containers.conf \

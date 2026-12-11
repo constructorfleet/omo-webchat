@@ -30,6 +30,10 @@ type Config struct {
 	UIDMax         int      `json:"uidMax"`
 	OmoBinary      string   `json:"omoBinary"`
 	EnvPassthrough []string `json:"envPassthrough"`
+	// EngineExtensions are loaded into every engine with --extension. Each
+	// must stay a root-owned file nobody else can write: it runs inside every
+	// user's engine.
+	EngineExtensions []string `json:"engineExtensions,omitempty"`
 }
 
 var allowedPassthrough = []string{"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"}
@@ -78,6 +82,9 @@ func (c Config) validate() error {
 	paths := map[string]string{"socketPath": c.SocketPath, "homesDir": c.HomesDir, "rootDir": c.RootDir, "stateDir": c.StateDir, "omoBinary": c.OmoBinary}
 	if c.LegacyAgentDir != "" {
 		paths["legacyAgentDir"] = c.LegacyAgentDir
+	}
+	for i, path := range c.EngineExtensions {
+		paths[fmt.Sprintf("engineExtensions[%d]", i)] = path
 	}
 	for name, path := range paths {
 		if path == "" || !filepath.IsAbs(path) || filepath.Clean(path) != path || path == "/" {

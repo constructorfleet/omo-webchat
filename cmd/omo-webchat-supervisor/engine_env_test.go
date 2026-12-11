@@ -7,6 +7,14 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
 
+func Test_engineArgv_appends_configured_extensions(t *testing.T) {
+	got := strings.Join(engineArgv("/usr/local/bin/omo", "/homes/u/.omo/agent/", []string{"/usr/local/lib/omo-webchat/omo-webchat-processes.js"}), " ")
+	want := "/usr/local/bin/omo --mode rpc --multi-session --listen unix:///homes/u/.omo/agent/rpc/rpc.sock --extension /usr/local/lib/omo-webchat/omo-webchat-processes.js"
+	if got != want {
+		t.Fatalf("engineArgv = %q, want %q", got, want)
+	}
+}
+
 func Test_buildEngineEnv_replaces_provider_placeholders_and_preserves_allowlisted_values(t *testing.T) {
 	spec := engineEnvSpec{
 		Username: "omo-u-abcdefghij",
