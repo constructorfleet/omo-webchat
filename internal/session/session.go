@@ -1302,39 +1302,6 @@ func (s *Session) ClearQueue(ctx context.Context) error {
 	return nil
 }
 
-func (s *Session) Models(ctx context.Context) ([]Model, error) {
-	s.lifecycleMu.Lock()
-	route, err := s.routeLocked()
-	s.lifecycleMu.Unlock()
-	if err != nil {
-		return nil, err
-	}
-	resp, err := s.client.Call(ctx, omorpc.GetAvailableModels{SessionID: route})
-	if err != nil {
-		err = s.classifyRouteError(err)
-		return nil, err
-	}
-	var wire struct {
-		Models []struct {
-			Provider string `json:"provider"`
-			ModelID  string `json:"modelId"`
-			ID       string `json:"id"`
-			Name     string `json:"name"`
-		} `json:"models"`
-	}
-	if err := json.Unmarshal(resp.Data, &wire); err != nil {
-		return nil, err
-	}
-	out := make([]Model, len(wire.Models))
-	for i, x := range wire.Models {
-		if x.ModelID == "" {
-			x.ModelID = x.ID
-		}
-		out[i] = Model{x.Provider, x.ModelID, x.Name}
-	}
-	return out, nil
-}
-
 func (s *Session) Commands(ctx context.Context) ([]CommandInfo, error) {
 	s.lifecycleMu.Lock()
 	route, err := s.routeLocked()

@@ -8,7 +8,15 @@ describe("OmoConfigDialog", () => {
     expect(h.configFetches()).toBe(1);
     await h.openCodeMode();
     expect(h.editor().value).toBe("{\n}\n");
-    expect(h.getSchema()).toEqual(TEST_SCHEMA);
+    expect(h.getSchema()).toMatchObject({
+      properties: {
+        models: {
+          additionalProperties: {
+            properties: { model: { type: "string" } },
+          },
+        },
+      },
+    });
     expect(document.body.textContent).toContain("/p/.omo/omo.jsonc");
     expect(h.button("Save").disabled).toBe(true);
 
@@ -19,6 +27,56 @@ describe("OmoConfigDialog", () => {
     expect(document.querySelector(".th-provider-notice")?.textContent).toBe("Saved.");
     expect(h.button("Save").disabled).toBe(true);
     expect(h.configFetches()).toBe(2);
+  });
+
+  it("passes authenticated model and alias choices into Monaco schema diagnostics", async () => {
+    h.setModelCatalog([
+      {
+        provider: "openai",
+        modelId: "gpt-5",
+        name: "GPT-5",
+        reasoning: true,
+        thinkingLevels: ["low", "medium", "high"],
+      },
+      {
+        provider: "anthropic",
+        modelId: "claude-3-5-sonnet",
+        name: "Claude 3.5 Sonnet",
+        reasoning: false,
+      },
+    ]);
+    h.setContent(`{
+      "models": { "review": { "model": "openai/gpt-5" } },
+      "categories": { "deep": { "model": "review" } }
+    }`);
+    await h.mount();
+    await h.openCodeMode();
+
+    expect(h.getSchema()).toMatchObject({
+      properties: {
+        models: {
+          additionalProperties: {
+            properties: {
+              model: {
+                oneOf: [
+                  { const: "openai/gpt-5", title: "GPT-5 (openai/gpt-5)" },
+                  { const: "anthropic/claude-3-5-sonnet", title: "Claude 3.5 Sonnet (anthropic/claude-3-5-sonnet)" },
+                ],
+              },
+            },
+          },
+        },
+        categories: {
+          additionalProperties: {
+            properties: {
+              model: {
+                oneOf: [{ const: "review", title: "review" }],
+              },
+            },
+          },
+        },
+      },
+    });
   });
 
   it("starts a missing file from the schema template", async () => {

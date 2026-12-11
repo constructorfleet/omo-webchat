@@ -5,9 +5,13 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 import { useAppConfig } from "../../app-config";
 import { I18nContext } from "../../i18n";
+import { publishChatModelCatalog, removeChatModelCatalog } from "../../lib/chatModelCatalog";
+import type { ModelInfo } from "../../lib/contract/types_gen";
 import { OmoConfigDialog } from "./OmoConfigDialog";
 import type { OmoConfigScope } from "./omoConfig";
 import type { OmoConfigEditorProps } from "./OmoConfigEditor";
+
+const TEST_MODEL_SESSION = "omo-config-test-models";
 
 const editorDouble = vi.hoisted(() => {
   const state: {
@@ -23,12 +27,24 @@ export const TEST_SCHEMA = {
   type: "object",
   title: "OmO Configuration",
   properties: {
+    models: {
+      type: "object",
+      additionalProperties: {
+        type: "object",
+        properties: {
+          model: { type: "string" },
+          reasoning: { type: "string" },
+          reasoningEffort: { type: "string" },
+        },
+      },
+    },
     categories: {
       type: "object",
       additionalProperties: {
         type: "object",
         properties: {
           model: { type: "string" },
+          models: { type: "array", items: { type: "string" } },
           variant: { type: "string" },
           fallback_models: { type: "array", items: { type: "string" } },
         },
@@ -41,6 +57,7 @@ export const TEST_SCHEMA = {
         properties: {
           description: { type: "string" },
           model: { type: "string" },
+          models: { type: "array", items: { type: "string" } },
           temperature: { type: "number" },
           variant: { type: "string" },
         },
@@ -125,6 +142,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  removeChatModelCatalog(TEST_MODEL_SESSION);
   container.remove();
   document.body.style.overflow = "";
   window.localStorage.clear();
@@ -212,5 +230,6 @@ export const configDialogHarness = {
     editorDouble.warnings = warnings;
   },
   savedContent: () => fileContent,
+  setModelCatalog: (models: readonly ModelInfo[]) => publishChatModelCatalog(TEST_MODEL_SESSION, models),
   type,
 };

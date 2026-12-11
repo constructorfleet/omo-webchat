@@ -336,7 +336,9 @@ export function parseModelEntry(record: Record<string, unknown>): ModelInfo | nu
   const modelId = reqString(record, "modelId");
   if (provider === null || modelId === null) return null;
   const name = optString(record, "name");
-  if (name === null) return null;
+  const reasoning = optBoolean(record, "reasoning");
+  const thinkingLevels = optStringArray(record, "thinkingLevels");
+  if (name === null || reasoning === null || thinkingLevels === null) return null;
   const rawInput = record["input"];
   const input = Array.isArray(rawInput) ? rawInput.filter((value): value is string => typeof value === "string") : undefined;
   return {
@@ -344,5 +346,7 @@ export function parseModelEntry(record: Record<string, unknown>): ModelInfo | nu
     modelId,
     ...(name !== undefined ? { name } : {}),
     ...(input && input.length > 0 ? { input } : {}),
+    ...(reasoning !== undefined ? { reasoning } : {}),
+    ...(thinkingLevels !== undefined ? { thinkingLevels } : {}),
   };
 }

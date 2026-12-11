@@ -318,7 +318,6 @@ type EngineQueueSnapshot struct {
 	Ordered             []omorpc.QueuedMessage
 }
 
-type Model struct{ Provider, ModelID, Name string }
 type CommandSourceInfo struct {
 	Path, BaseDir, Source, Scope, Origin string
 }

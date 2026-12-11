@@ -102,10 +102,12 @@ type ContextUsage struct {
 }
 
 type ModelInfo struct {
-	Input    []string `json:"input,omitempty"`
-	ModelID  string   `json:"modelId"`
-	Name     *string  `json:"name,omitempty"`
-	Provider string   `json:"provider"`
+	Input          []string `json:"input,omitempty"`
+	ModelID        string   `json:"modelId"`
+	Name           *string  `json:"name,omitempty"`
+	Provider       string   `json:"provider"`
+	Reasoning      *bool    `json:"reasoning,omitempty"`
+	ThinkingLevels []string `json:"thinkingLevels,omitempty"`
 	// ExtraFields preserves unknown properties for forward-compatible round trips.
 	ExtraFields map[string]json.RawMessage `json:"-"`
 }
@@ -1085,7 +1087,7 @@ func (v *ModelInfo) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, (*plain)(v)); err != nil {
 		return err
 	}
-	extra, err := captureExtraFields(data, []string{"input", "modelId", "name", "provider"}, []string{}, []string{"input"})
+	extra, err := captureExtraFields(data, []string{"input", "modelId", "name", "provider", "reasoning", "thinkingLevels"}, []string{}, []string{"input", "thinkingLevels"})
 	if err != nil {
 		return err
 	}
@@ -3020,7 +3022,7 @@ func ParseServerFrame(data []byte) (ServerFrame, error) {
 				return nil, err
 			}
 		case "models":
-			if err := validateFrameJSON(data, validationSchema{Type: "object", Properties: map[string]validationSchema{"models": validationSchema{Type: "array", Items: &validationSchema{Type: "object", Properties: map[string]validationSchema{"input": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}, "modelId": validationSchema{Type: "string"}, "name": validationSchema{Type: "string"}, "provider": validationSchema{Type: "string"}}, Required: []string{"provider", "modelId"}}}, "sessionId": validationSchema{Type: "string"}, "type": validationSchema{Const: "models"}}, Required: []string{"type", "sessionId", "models"}}); err != nil {
+			if err := validateFrameJSON(data, validationSchema{Type: "object", Properties: map[string]validationSchema{"models": validationSchema{Type: "array", Items: &validationSchema{Type: "object", Properties: map[string]validationSchema{"input": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}, "modelId": validationSchema{Type: "string"}, "name": validationSchema{Type: "string"}, "provider": validationSchema{Type: "string"}, "reasoning": validationSchema{Type: "boolean"}, "thinkingLevels": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}}, Required: []string{"provider", "modelId"}}}, "sessionId": validationSchema{Type: "string"}, "type": validationSchema{Const: "models"}}, Required: []string{"type", "sessionId", "models"}}); err != nil {
 				return nil, err
 			}
 		case "entries":

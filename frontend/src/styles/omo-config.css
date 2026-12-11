@@ -125,6 +125,7 @@
 
 .th-omo-config-rjsf .btn {
   min-height: var(--th-space-11);
+  white-space: nowrap;
 }
 
 .th-omo-config-rjsf .text-danger,

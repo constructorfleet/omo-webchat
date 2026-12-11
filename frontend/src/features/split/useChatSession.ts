@@ -7,6 +7,7 @@ import { isFallbackApprovalFrame } from "../../lib/chatWsParseFallback";
 import type { ChatDraft } from "./chatSessionTypes";
 import type { ApprovalResponse } from "./QuestionWindow";
 import type { ApprovalProgressFrame } from "../../lib/contract/types_gen";
+import { removeChatModelCatalog } from "../../lib/chatModelCatalog";
 import { getChatActivity } from "./activityHistory";
 import { getChatGoal, type ChatGoal } from "./goalState";
 import { COMPACT_COMMAND, isCuratedCompact, isCuratedReload, RELOAD_COMMAND } from "./curatedCommands";
@@ -192,6 +193,7 @@ export function useChatSession(
     clientRef.current = client;
     if (opened) sendInitialFrames(client);
     return () => {
+      removeChatModelCatalog(session.id);
       releaseBadgeSourceRef.current();
       socketConnection += 1;
       socketInstanceId = undefined;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { ChatClient, ChatServerFrame, CommandEntry, ContextUsage, JsonObject, ResumeCandidate } from "../../lib/chatWs";
 import type { ApprovalRequest } from "./QuestionWindow";
-import type { ApprovalFrame } from "../../lib/contract/types_gen";
+import type { ApprovalFrame, ModelInfo } from "../../lib/contract/types_gen";
 import { useConfirmedControls } from "./chatConfirmedControls";
 import { concatEntries, messageText, parseEntries, type UiMessage } from "./chatEntries";
 import type { HistoryResumeCursor } from "../../lib/contract/types_gen";
@@ -275,7 +275,7 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
   const historyLoaded = historyStatus === "loaded";
   const [connected, setConnected] = useState(false);
   const [commands, setCommands] = useState<readonly CommandEntry[]>([]);
-  const [models, setModels] = useState<readonly { readonly provider: string; readonly modelId: string; readonly name?: string; readonly input?: readonly string[] }[]>([]);
+  const [models, setModels] = useState<readonly ModelInfo[]>([]);
   const [pendingApproval, setPendingApproval] = useState<ApprovalRequest | null>(null);
   const [pendingQuestions, updatePendingQuestions] = useState<readonly ApprovalFrame[]>([]);
   const pendingQuestionsRef = useRef<readonly ApprovalFrame[]>([]);
