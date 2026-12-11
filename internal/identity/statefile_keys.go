@@ -83,7 +83,7 @@ func jsonObjectFields(shape string) map[string]string {
 		}
 	case "user":
 		return map[string]string{
-			"id": "", "displayName": "", "email": "", "emailVerified": "", "admin": "",
+			"id": "", "displayName": "", "email": "", "avatarUrl": "", "emailVerified": "", "admin": "",
 			"disabled": "", "createdAt": "", "lastLoginAt": "",
 		}
 	case "identity":

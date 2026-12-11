@@ -46,6 +46,12 @@
   overflow-wrap: anywhere;
 }
 
+.th-user-menu-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .th-user-menu-name {
   min-width: 0;
   overflow: hidden;

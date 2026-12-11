@@ -5,6 +5,7 @@ import { ModalDialog } from "./ModalDialog";
 import { useT } from "../i18n";
 import { useTheme } from "../app-config";
 import type { AuthUser } from "../features/auth/auth";
+import { UserAvatar } from "./UserAvatar";
 import { AdminConsoleDialog } from "../features/admin/AdminConsoleDialog";
 import { EngineRestartDialog } from "../features/system/EngineRestartDialog";
 import { SystemStatsModal } from "../features/system/SystemStatsModal";
@@ -154,9 +155,6 @@ export function SettingsDialog({
 
   const activeItem = items.find((item) => item.id === section) ?? items[0];
   if (activeItem === undefined) throw new Error("Settings navigation requires at least one section");
-  const initials = user.displayName.trim().split(/\s+/).slice(0, 2)
-    .map((part) => part.charAt(0)).join("").toLocaleUpperCase();
-
   const activate = (next: SettingsSection): void => {
     setSection(next);
     setVisited((current) => {
@@ -295,7 +293,7 @@ export function SettingsDialog({
                 <span className="th-settings-nav-label">{t("sidebar.logout")}</span>
               </button>
               <div className="th-settings-rail-user">
-                <span className="th-user-menu-avatar" aria-hidden="true">{initials}</span>
+                <UserAvatar displayName={user.displayName} avatarUrl={user.avatarUrl} />
                 <span className="th-settings-rail-user-name">{user.displayName}</span>
                 <span className={`th-account-role${isAdmin ? " th-account-role--admin" : ""}`}>
                   {isAdmin ? t("account.roleAdmin") : t("account.roleMember")}

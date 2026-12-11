@@ -71,6 +71,12 @@ func (p *IdP) token(w http.ResponseWriter, r *http.Request) {
 		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(), "nonce": g.nonce,
 		"email": g.user.Email, "email_verified": g.user.EmailVerified, "name": g.user.Name,
 	}
+	if g.user.Picture != "" {
+		claims["picture"] = g.user.Picture
+	}
+	if g.user.Avatar != "" {
+		claims["avatar"] = g.user.Avatar
+	}
 	if hook != nil {
 		hook(claims)
 	}
