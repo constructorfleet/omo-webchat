@@ -30,11 +30,27 @@ func (s *Server) validCloneRequest(w http.ResponseWriter, userID, cloneURL strin
 
 // validCloneTarget requires a new or empty folder below the projects root.
 func (s *Server) validCloneTarget(w http.ResponseWriter, path string) bool {
-	if filepath.Clean(path) == filepath.Clean(s.cfg.Root) {
+	rootPath, err := filepath.EvalSymlinks(s.cfg.Root)
+	if err != nil {
+		s.writeStoreError(w, err)
+		return false
+	}
+	relative, err := relativeProjectPath(rootPath, filepath.Clean(path))
+	if err == nil && relative == "." {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "choose a folder for the cloned project", "code": "clone_target_root"})
 		return false
 	}
-	dir, err := os.Open(path)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": errOutsideRoot.Error(), "code": "path_outside_root"})
+		return false
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		s.writeStoreError(w, err)
+		return false
+	}
+	defer root.Close()
+	dir, err := root.Open(relative)
 	if errors.Is(err, os.ErrNotExist) {
 		return true
 	}
