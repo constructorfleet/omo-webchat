@@ -5,7 +5,9 @@ import "./monacoContributions";
 import { jsonDefaults } from "monaco-editor/languages/features/json/register";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import JsonWorker from "monaco-editor/language/json/json.worker?worker";
+import "monaco-editor/languages/definitions/yaml/register";
 import { OMO_SCHEMA_ID } from "./omoConfig";
+import type { OmoConfigFormat } from "./omoConfigFormat";
 
 export interface OmoConfigDiagnostics {
   readonly errors: number;
@@ -16,6 +18,7 @@ export interface OmoConfigEditorProps {
   readonly value: string;
   readonly schema: unknown;
   readonly ariaLabel: string;
+  readonly format: OmoConfigFormat;
   readonly onChange: (value: string) => void;
   readonly onDiagnostics: (diagnostics: OmoConfigDiagnostics) => void;
 }
@@ -42,7 +45,7 @@ function useDocumentTheme(): string {
   return theme;
 }
 
-export function OmoConfigEditor({ value, schema, ariaLabel, onChange, onDiagnostics }: OmoConfigEditorProps) {
+export function OmoConfigEditor({ value, schema, ariaLabel, format, onChange, onDiagnostics }: OmoConfigEditorProps) {
   const theme = useDocumentTheme();
 
   useEffect(() => {
@@ -64,7 +67,7 @@ export function OmoConfigEditor({ value, schema, ariaLabel, onChange, onDiagnost
   return (
     <Editor
       path={MODEL_PATH}
-      language="json"
+      language={format === "json" ? "json" : "yaml"}
       theme={theme}
       value={value}
       onChange={(next) => onChange(next ?? "")}

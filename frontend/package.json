@@ -12,6 +12,9 @@
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
+    "@rjsf/core": "^6.11.1",
+    "@rjsf/utils": "^6.11.1",
+    "@rjsf/validator-ajv8": "^6.11.1",
     "@tanstack/react-virtual": "3.14.13",
     "katex": "^0.18.2",
     "monaco-editor": "^0.58.0",

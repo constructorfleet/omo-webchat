@@ -629,6 +629,20 @@ implicitly because an ancestor does.
 
 Layout: Chat with Run sidebar - keep the conversation centered in the visible primary pane beside its utility panel -> panel-layout (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/panel-layout.md); scroll owner: each pane's `.th-chat-scrollport` and `.th-run-body`; anti-patterns: conversation centered behind the Run panel, left navigation or split panes resized by the overlay, transcript scroll transferred to Run.
 
+## OmO configuration
+
+### Screen brief
+
+- **Primary action:** save the user or project configuration. Priorities:
+  switch between form and code; edit schema-defined values; see the config
+  path and validation status.
+- **Unknown keys:** values passed through by RJSF remain in form data; the
+  editor adds no separate preservation layer.
+- **Required content:** scope-specific config path, Form/Code switch, JSON/YAML
+  choice in code mode, schema-backed fields, syntax feedback, Revert, and Save.
+
+Layout: OmO configuration dialog - edit one user or project config -> overlay-stack composed with the existing ModalDialog; scroll owner: `.th-provider-body`; the form uses RJSF core fields within that scroller; anti-patterns: no document or transcript scroll, no clipped fields or footer.
+
 Layout: Project roles and shared-chat access - project navigation beside one focused conversation -> fixed-sidenav-shell (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/fixed-sidenav-shell.md); scroll owner: `.th-sidebar-body` and each pane's `.th-chat-scrollport` (the existing `.th-chat-main-content` deficit fallback remains); anti-patterns: no document overflow, no duplicate role panel, no hidden scroll owner.
 
 ## Account menu and settings
