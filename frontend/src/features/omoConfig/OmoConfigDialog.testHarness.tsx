@@ -83,6 +83,8 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const PROJECT: OmoConfigScope = { kind: "project", workspaceId: "ws-1", name: "Demo" };
+const USER: OmoConfigScope = { kind: "user" };
+let scope: OmoConfigScope = PROJECT;
 let root: Root;
 let container: HTMLDivElement;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -90,6 +92,7 @@ let fileContent: string | null;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  scope = PROJECT;
   editorDouble.errors = 0;
   editorDouble.warnings = 0;
   editorDouble.schema = undefined;
@@ -98,17 +101,22 @@ beforeEach(() => {
   fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), window.location.origin);
     if (url.pathname === "/api/omo-config/schema") return jsonResponse(TEST_SCHEMA);
-    if (url.pathname === "/api/workspaces/ws-1/omo-config") {
+    if (url.pathname === "/api/workspaces/ws-1/omo-config" || url.pathname === "/api/me/omo-config") {
       if (init?.method === "PUT") {
         const body = JSON.parse(String(init.body)) as { content: string; revision: string };
         if (body.revision !== (fileContent === null ? "" : "rev-1")) {
           return jsonResponse({ error: "config_changed", code: "config_changed" }, 409);
         }
         fileContent = body.content;
-        return jsonResponse({ path: "/p/.omo/omo.jsonc", exists: true, content: body.content, revision: "rev-2" });
+        return jsonResponse({
+          path: url.pathname === "/api/me/omo-config" ? "/home/member/.omo/omo.jsonc" : "/p/.omo/omo.jsonc",
+          exists: true,
+          content: body.content,
+          revision: "rev-2",
+        });
       }
       return jsonResponse({
-        path: "/p/.omo/omo.jsonc",
+        path: url.pathname === "/api/me/omo-config" ? "/home/member/.omo/omo.jsonc" : "/p/.omo/omo.jsonc",
         exists: fileContent !== null,
         content: fileContent ?? "",
         revision: fileContent === null ? "" : "rev-1",
@@ -137,7 +145,7 @@ function Harness(): ReactElement {
   const [open, setOpen] = useState(true);
   return (
     <I18nContext.Provider value={config}>
-      <OmoConfigDialog scope={open ? { ...PROJECT } : null} onClose={() => setOpen(false)} />
+      <OmoConfigDialog scope={open ? { ...scope } : null} onClose={() => setOpen(false)} />
     </I18nContext.Provider>
   );
 }
@@ -192,7 +200,8 @@ function type(value: string): void {
 }
 
 function configFetches(): number {
-  return fetchMock.mock.calls.filter((call) => String(call[0]) === "/api/workspaces/ws-1/omo-config").length;
+  const endpoint = scope.kind === "user" ? "/api/me/omo-config" : "/api/workspaces/ws-1/omo-config";
+  return fetchMock.mock.calls.filter((call) => String(call[0]) === endpoint).length;
 }
 
 export const configDialogHarness = {
@@ -202,6 +211,10 @@ export const configDialogHarness = {
   getFormat: () => editorDouble.format,
   getSchema: () => editorDouble.schema,
   mount,
+  mountUser: async () => {
+    scope = USER;
+    await mount();
+  },
   openCodeMode,
   selectCodeFormat,
   setContent: (content: string | null) => {

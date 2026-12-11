@@ -3,6 +3,30 @@ import { describe, expect, it } from "vitest";
 import { configDialogHarness as h, TEST_SCHEMA } from "./OmoConfigDialog.testHarness";
 
 describe("OmoConfigDialog", () => {
+  it("loads and saves the signed-in user's config through the user endpoint", async () => {
+    h.setContent(`{
+  "categories": {
+    "quick": { "model": "anthropic/claude-sonnet-4-5", "variant": "high" },
+    "deep": { "model": "openai/gpt-5.1", "fallback_models": ["anthropic/claude-sonnet-4-5"] }
+  },
+  "agents": {
+    "reviewer": { "model": "openai/gpt-5.1", "temperature": 0.2 }
+  },
+  "disabled_skills": ["experimental-tool"]
+}`);
+    await h.mountUser();
+    expect(h.configFetches()).toBe(1);
+    expect(document.body.textContent).toContain("Personal omo config");
+    expect(document.body.textContent).toContain("/home/member/.omo/omo.jsonc");
+
+    await h.openCodeMode();
+    h.type(`${h.editor().value}\n`);
+    await act(async () => h.button("Save").click());
+
+    expect(h.savedContent()).toContain('"anthropic/claude-sonnet-4-5"');
+    expect(h.configFetches()).toBe(2);
+  });
+
   it("loads once despite a fresh scope object each render, then saves with the read revision", async () => {
     await h.mount();
     expect(h.configFetches()).toBe(1);

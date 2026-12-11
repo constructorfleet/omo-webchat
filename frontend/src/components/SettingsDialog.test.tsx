@@ -53,6 +53,7 @@ function jsonResponse(body: unknown): Response {
 describe("SettingsDialog", () => {
   let container: HTMLDivElement;
   let root: Root;
+  let requests: string[];
 
   function Harness({
     user,
@@ -95,9 +96,25 @@ describe("SettingsDialog", () => {
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    requests = [];
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const path = new URL(String(input), window.location.origin).pathname;
+      requests.push(path);
       if (path === "/api/me/tools") return jsonResponse({ tools: [] });
+      if (path === "/api/omo-config/schema") {
+        return jsonResponse({ type: "object", properties: { categories: { type: "object" } } });
+      }
+      if (path === "/api/me/omo-config") {
+        return jsonResponse({
+          path: "/home/member/.omo/omo.jsonc",
+          exists: true,
+          content: `{
+  "categories": { "quick": { "model": "anthropic/claude-sonnet-4-5" } },
+  "agents": { "reviewer": { "model": "openai/gpt-5.1", "temperature": 0.2 } }
+}`,
+          revision: "user-revision",
+        });
+      }
       return jsonResponse([]);
     }));
     window.localStorage.setItem("th-lang", "en");
@@ -130,6 +147,20 @@ describe("SettingsDialog", () => {
         .find((button) => button.textContent?.trim() === label);
       expect(found, `Missing admin action ${label}`).toBeDefined();
     }
+  });
+
+  it("opens the signed-in user's omo config from general settings", async () => {
+    await mount(<Harness user={member} />);
+    const configButton = [...document.querySelectorAll<HTMLButtonElement>("#th-settings-panel-general button")]
+      .find((button) => button.textContent?.trim() === "omo config");
+    if (configButton === undefined) throw new Error("Missing personal omo config action");
+
+    await act(async () => { configButton.click(); });
+
+    expect(requests).toContain("/api/me/omo-config");
+    expect(document.querySelector("#th-omo-config-dialog")?.textContent).toContain("Personal omo config");
+    expect(document.querySelector("#th-omo-config-dialog")?.textContent)
+      .toContain("/home/member/.omo/omo.jsonc");
   });
 
   it("moves between rail sections with arrow keys and persists theme changes", async () => {
