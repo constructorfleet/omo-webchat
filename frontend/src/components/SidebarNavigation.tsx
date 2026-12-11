@@ -1,6 +1,6 @@
 import type { MouseEvent, RefObject } from "react";
 import { useT } from "../i18n";
-import { IconChevron, IconPlus, IconX } from "./icons";
+import { IconChevron, IconX } from "./icons";
 import { SidebarInviteButton } from "./SidebarAccess";
 
 export interface SidebarNavigationProps {
@@ -8,7 +8,6 @@ export interface SidebarNavigationProps {
   readonly mobile: boolean;
   readonly toggleRef: RefObject<HTMLButtonElement>;
   readonly onToggleCollapse: (event: MouseEvent<HTMLButtonElement>) => void;
-  readonly onAddWorkspace: () => void;
 }
 
 export function SidebarNavigation({
@@ -16,7 +15,6 @@ export function SidebarNavigation({
   mobile,
   toggleRef,
   onToggleCollapse,
-  onAddWorkspace,
 }: SidebarNavigationProps) {
   const { t } = useT();
 
@@ -28,15 +26,6 @@ export function SidebarNavigation({
       </span>
       <div className="th-sidebar-nav-actions">
         <SidebarInviteButton />
-        <button
-          type="button"
-          className="th-btn-icon"
-          title={t("sidebar.addWorkspace")}
-          aria-label={t("sidebar.addWorkspace")}
-          onClick={onAddWorkspace}
-        >
-          <IconPlus size={15} />
-        </button>
         {mobile ? (
           <button
             type="button"

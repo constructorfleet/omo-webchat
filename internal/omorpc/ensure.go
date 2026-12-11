@@ -65,12 +65,15 @@ func (e *ErrIncompatibleDaemon) Error() string {
 // {child-command}, and {child-args}; nil selects the native omo supervisor
 // invocation documented on EnsureDaemon.
 type EnsureConfig struct {
-	AgentDir        string
-	SocketPath      string
-	BinaryPath      string
-	ArgsTemplate    []string
-	ChildCommand    string
-	ChildArgs       []string
+	AgentDir     string
+	SocketPath   string
+	BinaryPath   string
+	ArgsTemplate []string
+	ChildCommand string
+	ChildArgs    []string
+	// Extensions are extension paths every engine host this config starts
+	// loads with --extension, on top of the launcher's own.
+	Extensions      []string
 	ExpectedVersion string
 	WorkingDir      string
 	StateDir        string
@@ -1208,7 +1211,11 @@ func supervisorCommand(cfg EnsureConfig) (string, []string, error) {
 			return "", nil, fmt.Errorf("omorpc: resolve child command %q: %w", cfg.ChildCommand, err)
 		}
 	}
-	childJSON, err := json.Marshal(cfg.ChildArgs)
+	childArgs := cfg.ChildArgs
+	if cfg.ChildCommand != "" {
+		childArgs = withExtensions(childArgs, cfg.Extensions)
+	}
+	childJSON, err := json.Marshal(childArgs)
 	if err != nil {
 		return "", nil, fmt.Errorf("omorpc: encode child args: %w", err)
 	}
@@ -1237,7 +1244,23 @@ func supervisorCommand(cfg EnsureConfig) (string, []string, error) {
 			args[i] = strings.ReplaceAll(args[i], token, value)
 		}
 	}
+	if cfg.ArgsTemplate == nil && cfg.ChildCommand == "" {
+		// The native supervisor forwards every argument it does not own to the
+		// host child it launches.
+		args = withExtensions(args, cfg.Extensions)
+	}
 	return binary, args, nil
+}
+
+func withExtensions(args, extensions []string) []string {
+	if len(extensions) == 0 {
+		return args
+	}
+	out := slices.Clone(args)
+	for _, extension := range extensions {
+		out = append(out, "--extension", extension)
+	}
+	return out
 }
 
 func stopOwnedSupervisor(ctx context.Context, supervisor *supervisorHandle, waitCh <-chan error) (resultErr error) {

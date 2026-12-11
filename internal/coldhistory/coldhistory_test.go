@@ -50,6 +50,24 @@ func TestStreamActiveBranch(t *testing.T) {
 	}
 }
 
+func TestStreamRootConfinesSessionPath(t *testing.T) {
+	path := writeFixture(t, testHeader+"\n"+`{"type":"message","id":"only","parentId":null,"message":{"role":"user","content":"x"}}`+"\n")
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+
+	metadata, err := Stream(context.Background(), filepath.Base(path), Options{Root: root}, func(Metadata, Page) error { return nil })
+	if err != nil || metadata.LeafID != "only" {
+		t.Fatalf("rooted read = %+v, %v", metadata, err)
+	}
+	escape := filepath.Join("..", filepath.Base(filepath.Dir(path)), filepath.Base(path))
+	if _, err := Stream(context.Background(), escape, Options{Root: root}, func(Metadata, Page) error { return nil }); err == nil {
+		t.Fatalf("a name climbing out of Root must be refused")
+	}
+}
+
 func TestStreamFormatEdges(t *testing.T) {
 	tests := []struct {
 		name        string

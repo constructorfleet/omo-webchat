@@ -28,13 +28,27 @@ ARG GLAB_VERSION=1.136.0
 ARG GT_VERSION=2.1.0
 ARG AWS_SIGNING_HELPER_VERSION=1.8.6
 ARG EXTRA_TOOLS=""
+ARG LANGUAGES="go rust python playwright"
+ARG GO_VERSION=1.27.5
+ARG GOLANGCI_LINT_VERSION=2.16.0
+ARG RUST_VERSION=1.100.1
+ARG UV_VERSION=0.13.14
+ARG PYTEST_VERSION=9.0.2
+ARG RUFF_VERSION=0.14.8
+ARG MYPY_VERSION=1.19.1
+ARG PLAYWRIGHT_VERSION=1.66.0
+ARG PNPM_VERSION=12.28.0
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
+ENV PLAYWRIGHT_BROWSERS_PATH=/usr/local/share/ms-playwright
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-runtime /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN set -eu; \
  for extra_tool in $EXTRA_TOOLS; do \
    case "$extra_tool" in gcloud|aws|podman|display) ;; *) echo "Unknown EXTRA_TOOLS token: $extra_tool (supported: gcloud aws podman display)" >&2; exit 1 ;; esac; \
+ done; \
+ for language in $LANGUAGES; do \
+   case "$language" in go|rust|python|playwright) ;; *) echo "Unknown LANGUAGES token: $language (supported: go rust python playwright)" >&2; exit 1 ;; esac; \
  done; \
  apt-get update \
  && apt-get install -y --no-install-recommends tini acl passwd git bash util-linux procps ca-certificates libstdc++6 openssh-client curl jq ripgrep unzip make xz-utils \
@@ -139,11 +153,79 @@ RUN set -eu; \
  && sed -i -E '/^#?[[:space:]]*SUB_[UG]ID_COUNT/d' /etc/login.defs \
  && printf 'SUB_UID_COUNT 0\nSUB_GID_COUNT 0\n' >> /etc/login.defs \
  && chmod 0755 /tmp /var/tmp /run/lock
+RUN set -eu; \
+ chmod 1777 /tmp; \
+ languages=" $LANGUAGES "; \
+ case "$languages" in *" go "*|*" rust "*|*" python "*) \
+   apt-get update \
+   && apt-get install -y --no-install-recommends build-essential pkg-config libc6-dev ;; \
+ esac; \
+ case "$languages" in *" python "*) \
+   apt-get install -y --no-install-recommends python3 python3-venv python3-pip ;; \
+ esac; \
+ case "$languages" in *" go "*) \
+   case "$TARGETARCH" in amd64) go_arch=amd64; cli_arch=amd64 ;; arm64) go_arch=arm64; cli_arch=arm64 ;; *) echo "Unsupported TARGETARCH for Go tooling: $TARGETARCH" >&2; exit 1 ;; esac; \
+   language_dir="$(mktemp -d)"; \
+   go_archive="go${GO_VERSION}.linux-${go_arch}.tar.gz"; \
+   curl -fsSL "https://go.dev/dl/${go_archive}" -o "$language_dir/$go_archive"; \
+   curl -fsSL "https://go.dev/dl/?mode=json&include=all" -o "$language_dir/go-releases.json"; \
+   go_sha="$(jq -r --arg filename "$go_archive" '.[] | .files[] | select(.filename == $filename) | .sha256' "$language_dir/go-releases.json")"; \
+   (cd "$language_dir" && printf '%s  %s\n' "$go_sha" "$go_archive" | sha256sum -c -); \
+   tar -xzf "$language_dir/$go_archive" -C /usr/local; \
+   golangci_archive="golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${cli_arch}.tar.gz"; \
+   curl -fsSL "https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}/golangci-lint-${GOLANGCI_LINT_VERSION}-checksums.txt" -o "$language_dir/golangci-checksums.txt"; \
+   curl -fsSL "https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_LINT_VERSION}/${golangci_archive}" -o "$language_dir/$golangci_archive"; \
+   grep -E "^[[:xdigit:]]{64}  ${golangci_archive}$" "$language_dir/golangci-checksums.txt" > "$language_dir/golangci.sha256"; \
+   (cd "$language_dir" && sha256sum -c golangci.sha256); \
+   tar -xzf "$language_dir/$golangci_archive" -C "$language_dir"; \
+   install -m 0755 "$language_dir/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${cli_arch}/golangci-lint" /usr/local/bin/golangci-lint; \
+   rm -rf "$language_dir"; \
+ esac; \
+ case "$languages" in *" rust "*) \
+   case "$TARGETARCH" in amd64) rust_triple=x86_64-unknown-linux-gnu ;; arm64) rust_triple=aarch64-unknown-linux-gnu ;; *) echo "Unsupported TARGETARCH for Rust tooling: $TARGETARCH" >&2; exit 1 ;; esac; \
+   language_dir="$(mktemp -d)"; \
+   curl -fsSL "https://static.rust-lang.org/rustup/dist/${rust_triple}/rustup-init" -o "$language_dir/rustup-init"; \
+   curl -fsSL "https://static.rust-lang.org/rustup/dist/${rust_triple}/rustup-init.sha256" -o "$language_dir/rustup-init.sha256"; \
+   (cd "$language_dir" && sha256sum -c rustup-init.sha256); \
+   chmod 0755 "$language_dir/rustup-init"; \
+   RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo "$language_dir/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" --component rustfmt --component clippy; \
+   for rust_tool in cargo cargo-clippy cargo-fmt rustc rustdoc rustup; do ln -s "/usr/local/cargo/bin/$rust_tool" "/usr/local/bin/$rust_tool"; done; \
+   rm -rf "$language_dir"; \
+ esac; \
+ case "$languages" in *" python "*) \
+   case "$TARGETARCH" in amd64) uv_triple=x86_64-unknown-linux-gnu ;; arm64) uv_triple=aarch64-unknown-linux-gnu ;; *) echo "Unsupported TARGETARCH for uv: $TARGETARCH" >&2; exit 1 ;; esac; \
+   language_dir="$(mktemp -d)"; \
+   uv_archive="uv-${uv_triple}.tar.gz"; \
+   curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${uv_archive}" -o "$language_dir/$uv_archive"; \
+   curl -fsSL "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${uv_archive}.sha256" -o "$language_dir/uv.sha256"; \
+   (cd "$language_dir" && sha256sum -c uv.sha256); \
+   tar -xzf "$language_dir/$uv_archive" -C "$language_dir"; \
+   install -m 0755 "$language_dir/uv-${uv_triple}/uv" /usr/local/bin/uv; \
+   install -m 0755 "$language_dir/uv-${uv_triple}/uvx" /usr/local/bin/uvx; \
+   case "$languages" in *" python "*) \
+     UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "pytest==${PYTEST_VERSION}"; \
+     UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "ruff==${RUFF_VERSION}"; \
+     UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "mypy==${MYPY_VERSION}" ;; \
+   esac; \
+   rm -rf "$language_dir"; \
+ esac; \
+ case "$languages" in *" playwright "*) \
+   apt-get update; \
+   npm install --global --no-audit --no-fund --allow-scripts=esbuild "playwright@${PLAYWRIGHT_VERSION}" "@playwright/test@${PLAYWRIGHT_VERSION}"; \
+   install -d -m 0755 "$PLAYWRIGHT_BROWSERS_PATH"; \
+   PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" /usr/local/bin/playwright install-deps chromium; \
+   PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" /usr/local/bin/playwright install chromium; \
+   chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"; \
+ esac; \
+ npm install --global --no-audit --no-fund "pnpm@${PNPM_VERSION}"; \
+ rm -rf /var/lib/apt/lists/*; \
+ chmod 0755 /tmp
 COPY docker/ssh_known_hosts /etc/ssh/ssh_known_hosts
 COPY --from=go-build /out/omo-webchat /usr/local/bin/omo-webchat
 COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supervisor
 COPY --from=go-build /out/omo-tool-auth-helper /usr/local/bin/omo-tool-auth-helper
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
+COPY internal/engineext/omo-webchat-processes.js /usr/local/lib/omo-webchat/omo-webchat-processes.js
 COPY docker/gh-wrapper.sh /usr/local/bin/gh
 COPY docker/glab-wrapper.sh /usr/local/bin/glab
 COPY docker/aws-wrapper.sh /usr/local/bin/aws
@@ -153,6 +235,8 @@ COPY docker/podman-socket /usr/local/share/omo-webchat/podman-socket
 COPY docker/with-display /usr/local/share/omo-webchat/with-display
 RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-tool-auth-helper /usr/local/bin/omo-webchat-entrypoint \
  /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/aws /usr/local/bin/gcloud \
+ && chown -R root:root /usr/local/lib/omo-webchat && chmod 0755 /usr/local/lib/omo-webchat \
+ && chmod 0644 /usr/local/lib/omo-webchat/omo-webchat-processes.js \
  && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig \
  && if command -v podman >/dev/null; then \
       install -D -m 0644 /usr/local/share/omo-webchat/containers.conf /etc/containers/containers.conf \

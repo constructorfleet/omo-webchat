@@ -83,7 +83,10 @@ func Test_spawnEngine_runs_omo_as_the_user_with_rlimits_session_and_allowlisted_
 		}
 	}
 	slices.Sort(keys)
-	want := []string{"HOME", "HTTPS_PROXY", "LANG", "LOGNAME", "OMO_CODING_AGENT_DIR", "OMO_TEST_ENGINE", "OMO_TEST_REPORT", "PATH", "SENPI_FLAG", "SHELL", "TMPDIR", "USER", "XDG_RUNTIME_DIR"}
+	want := []string{"CARGO_HOME", "GOCACHE", "GOMODCACHE", "GOPATH", "HOME", "HTTPS_PROXY", "LANG", "LOGNAME",
+		"NODE_PATH", "NPM_CONFIG_CACHE", "NPM_CONFIG_PREFIX", "OMO_CODING_AGENT_DIR", "OMO_TEST_ENGINE", "OMO_TEST_REPORT",
+		"PATH", "PIP_CACHE_DIR", "PLAYWRIGHT_BROWSERS_PATH", "PNPM_HOME", "PYTHONUSERBASE", "RUSTUP_HOME", "SENPI_FLAG",
+		"SHELL", "TMPDIR", "USER", "UV_CACHE_DIR", "XDG_RUNTIME_DIR"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("engine env keys = %q, want %q", keys, want)
 	}

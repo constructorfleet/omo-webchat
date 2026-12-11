@@ -27,6 +27,7 @@ import { useEntriesPageBuffer } from "./useEntriesPageBuffer";
 import { useStreamingBuffer } from "./useStreamingBuffer";
 import { recordSteerMark, forgetSteerMark } from "./chatSteerMarks";
 import * as chatState from "./chatSessionState";
+import type { ProcessSnapshot } from "./processParse";
 import { useSessionDraft, useSessionSends } from "./sessionDraft";
 import type { ChatSendRequest } from "./chatSendState";
 import type { ChatSessionRef } from "../workspace/workspace";
@@ -322,6 +323,7 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
   const [recovery, setRecovery] = useState<RecoveryState | null>(null);
   const [queueItems, setQueueItems] = useState<readonly QueueSlotItem[]>([]);
   const [queueEngine, setQueueEngine] = useState<QueueEngineSummary>({ pendingMessageCount: 0, ordered: [] });
+  const [processes, setProcesses] = useState<ProcessSnapshot | null>(null);
   const failedDrafts: readonly FailedDraft[] = sendRequests.filter(request => request.phase === "failed" && !request.queueOwned)
     .map(request => ({ ...request.draft, requestId: request.requestId }));
   const queuePlaceholders = sendRequests.filter(request => request.kind === "queued" && !request.queueOwned && (request.phase === "sending" || request.phase === "admitted"))
@@ -797,6 +799,7 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
     pushNotice,
     setQueueItems,
     setQueueEngine,
+    setProcesses,
   });
 
   // Recovery observation wraps the frame handler: the ready replay and the
@@ -1076,6 +1079,7 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
     steerPending,
     activities,
     activitiesVersion,
+    processes,
     notices,
     recovery,
     handleFrame,

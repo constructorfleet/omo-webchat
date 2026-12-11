@@ -178,3 +178,50 @@ export async function fetchOlderHistory(
     return { kind: "error" };
   }
 }
+
+export type TaskTranscriptResult =
+  | { readonly kind: "page"; readonly body: unknown }
+  | { readonly kind: "stale" }
+  | { readonly kind: "gone" }
+  | { readonly kind: "busy" }
+  | { readonly kind: "error"; readonly status?: number }
+  | { readonly kind: "aborted" };
+
+/** One read of a subagent transcript: a tail, a delta after first..last, or a page before an entry. */
+export async function fetchTaskTranscript(
+  wsId: string,
+  chatId: string,
+  taskId: string,
+  params: { readonly first?: string; readonly last?: string; readonly complete?: boolean; readonly before?: string },
+  signal?: AbortSignal,
+): Promise<TaskTranscriptResult> {
+  const query = qs({
+    first: params.first,
+    last: params.last,
+    complete: params.complete === true ? "1" : undefined,
+    before: params.before,
+  });
+  if (signal?.aborted) return { kind: "aborted" };
+  try {
+    const response = await fetch(
+      `/api/workspaces/${encodeURIComponent(wsId)}/chats/${encodeURIComponent(chatId)}/tasks/${encodeURIComponent(taskId)}/transcript${query}`,
+      buildInit(signal ? { signal } : {}),
+    );
+    if (response.status === 401) {
+      onUnauthorized?.();
+      return { kind: "error", status: 401 };
+    }
+    if (response.status === 409) return { kind: "stale" };
+    if (response.status === 404) return { kind: "gone" };
+    if (response.status === 503) return { kind: "busy" };
+    if (!response.ok) return { kind: "error", status: response.status };
+    try {
+      return { kind: "page", body: await response.json() };
+    } catch {
+      return { kind: "error", status: response.status };
+    }
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") return { kind: "aborted" };
+    return { kind: "error" };
+  }
+}

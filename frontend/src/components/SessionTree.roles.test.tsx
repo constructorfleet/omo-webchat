@@ -61,9 +61,9 @@ describe("SessionTree project roles", () => {
   });
 
   it.each([
-    // Inline: New session, Files, Share (owner), then the More trigger.
-    { role: "owner" as const, projectActions: 4, chatDeletes: 2 },
-    { role: "editor" as const, projectActions: 3, chatDeletes: 1 },
+    // Add conversation stays inline; other project actions are permission-gated in More.
+    { role: "owner" as const, projectActions: 2, chatDeletes: 2 },
+    { role: "editor" as const, projectActions: 2, chatDeletes: 1 },
     { role: "follower" as const, projectActions: 0, chatDeletes: 0 },
   ])("shows the $role badge and only permitted actions", ({ role, projectActions, chatDeletes }) => {
     const ws = workspace(role);
@@ -95,7 +95,14 @@ describe("SessionTree project roles", () => {
 
     const workspaceRow = container.querySelector(".th-tree-workspace");
     expect(workspaceRow?.querySelectorAll(":scope > .th-tree-node > .th-tree-actions > button")).toHaveLength(projectActions);
-    expect(workspaceRow?.querySelector('button[aria-label="Share"]') !== null).toBe(role === "owner");
+    expect(workspaceRow?.querySelector('button[aria-label="sidebar.ws.addTerminal"]') !== null).toBe(role !== "follower");
+    const menuTrigger = workspaceRow?.querySelector<HTMLButtonElement>('button[aria-label="sidebar.ws.moreActions"]');
+    expect(menuTrigger !== null).toBe(role !== "follower");
+    if (menuTrigger) {
+      act(() => menuTrigger.click());
+      const menuItems = Array.from(workspaceRow?.querySelectorAll('[role="menuitem"]') ?? []);
+      expect(menuItems.some((item) => item.textContent === "Share")).toBe(role === "owner");
+    }
     expect(container.querySelectorAll(".th-tree-children > .th-tree-node button[title='sidebar.tm.delete']")).toHaveLength(chatDeletes);
     expect(container.querySelectorAll(".th-tree-children > .th-tree-node button[title='sidebar.tm.rename']")).toHaveLength(
       role === "follower" ? 0 : 2,

@@ -113,8 +113,11 @@ describe("SessionTree project provisioning", () => {
     act(() => newSession().click());
     expect(onAddTerminal).not.toHaveBeenCalled();
 
-    expect(overflowItems()[0]).toBe("sidebar.ws.retrySetup");
-    act(() => container.querySelector<HTMLButtonElement>("#th-tree-overflow-ws-1 button")?.click());
+    overflowItems();
+    const retry = Array.from(container.querySelectorAll<HTMLButtonElement>("#th-tree-overflow-ws-1 button"))
+      .find((button) => button.textContent === "sidebar.ws.retrySetup");
+    expect(retry).toBeDefined();
+    act(() => retry?.click());
     expect(onRetryProvisioning).toHaveBeenCalledWith(ws);
     expect(container.querySelector("#th-tree-overflow-ws-1")).toBeNull();
   });
@@ -130,13 +133,12 @@ describe("SessionTree project provisioning", () => {
     expect(overflowItems()).not.toContain("sidebar.ws.retrySetup");
   });
 
-  it("blocks New session in the touch overflow while provisioning", () => {
+  it("blocks Add conversation in the workspace row while provisioning on touch", () => {
     const onAddTerminal = vi.fn();
     render({ ...base, status: "provisioning" }, { onAddTerminal, touchActions: true });
-    act(() => container.querySelector<HTMLButtonElement>("button[aria-controls='th-tree-overflow-ws-1']")?.click());
-    const add = Array.from(document.querySelectorAll<HTMLButtonElement>(".th-tree-overflow-item"))
-      .find((button) => button.textContent === "sidebar.ws.addTerminal");
+    const add = newSession();
     expect(add?.getAttribute("aria-disabled")).toBe("true");
+    expect(add.closest(".th-tree-overflow")).toBeNull();
     act(() => add?.click());
     expect(onAddTerminal).not.toHaveBeenCalled();
   });

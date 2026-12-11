@@ -98,6 +98,26 @@
   color: var(--th-text);
 }
 
+.th-run-toggle {
+  position: relative;
+}
+
+.th-run-toggle-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 14px;
+  padding: 0 var(--th-space-0-5);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-accent-solid);
+  color: var(--th-accent-fg);
+  font-size: var(--th-type-micro-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
 /* Coarse pointers grow the pane-header icon buttons to the 44px touch
    target (icon-button primitive: 32px, 44px coarse); fine pointers keep the
    primitive 32px box from icon-button.css. */

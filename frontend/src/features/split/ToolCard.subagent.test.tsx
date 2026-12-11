@@ -1,0 +1,91 @@
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nContext } from "../../i18n";
+import { parseEntries } from "./chatEntries";
+import { i18n } from "./chatPaneTestHarness";
+import { SubagentNavigationContext, subagentTaskIds } from "./subagentNavigation";
+import { ToolCard, type ToolCardProps } from "./ToolCard";
+
+const launch: ToolCardProps = {
+  toolCallId: "call-1",
+  toolName: "task",
+  phase: "end",
+  text: "launched",
+  isError: false,
+  details: { task_id: "st_1", status: "running", task_summary: "Inspect frontend" },
+};
+
+describe("subagent task ids", () => {
+  it("reads a single launch and a batch launch, and ignores anything else", () => {
+    expect(subagentTaskIds({ task_id: "st_1" })).toEqual(["st_1"]);
+    expect(subagentTaskIds({ task_id: "st_b", items: [{ task_id: "st_x" }] })).toEqual(["st_b"]);
+    expect(subagentTaskIds({ items: [{ task_id: "st_2" }, { task_id: "st_3" }, { task_id: "st_2" }, { name: "x" }] })).toEqual(["st_2", "st_3"]);
+    expect(subagentTaskIds({ task_id: "../etc" })).toEqual([]);
+    expect(subagentTaskIds("st_1")).toEqual([]);
+  });
+
+  it("folds a restored task result's details onto its call block", () => {
+    const [message] = parseEntries([
+      { type: "message", id: "a", message: { role: "assistant", content: [{ type: "toolCall", id: "call-1", name: "task", arguments: {} }] } },
+      { type: "message", id: "r", message: { role: "toolResult", toolCallId: "call-1", toolName: "task", content: [{ type: "text", text: "ok" }], details: { task_id: "st_9" } } },
+    ]);
+    expect(subagentTaskIds(message?.blocks?.[0]?.details)).toEqual(["st_9"]);
+  });
+});
+
+describe("ToolCard subagent links", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+    vi.unstubAllGlobals();
+  });
+
+  function render(props: ToolCardProps, open: ((taskId: string) => void) | null): void {
+    act(() => {
+      root.render(
+        <I18nContext.Provider value={i18n}>
+          <SubagentNavigationContext.Provider value={open}>
+            <ToolCard {...props} />
+          </SubagentNavigationContext.Provider>
+        </I18nContext.Provider>,
+      );
+    });
+  }
+
+  it("opens the launched subagent's transcript from its card", () => {
+    const opened: string[] = [];
+    render(launch, taskId => opened.push(taskId));
+    const button = container.querySelector<HTMLButtonElement>('[data-subagent-open="st_1"]');
+    expect(button?.textContent).toBe(i18n.t("subagent.open"));
+    act(() => button?.click());
+    expect(opened).toEqual(["st_1"]);
+  });
+
+  it("finds a restored card's task id in its persisted result details", () => {
+    const opened: string[] = [];
+    const { details: _live, ...restored } = launch;
+    render({ ...restored, resultDetails: { task_id: "st_7" } }, taskId => opened.push(taskId));
+    act(() => container.querySelector<HTMLButtonElement>('[data-subagent-open="st_7"]')?.click());
+    expect(opened).toEqual(["st_7"]);
+  });
+
+  it("offers no link outside a chat pane or for other tools", () => {
+    render(launch, null);
+    expect(container.querySelector("[data-subagent-open]")).toBeNull();
+    render({ ...launch, toolName: "bash" }, () => undefined);
+    expect(container.querySelector("[data-subagent-open]")).toBeNull();
+  });
+});

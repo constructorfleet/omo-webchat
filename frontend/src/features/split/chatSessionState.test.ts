@@ -276,6 +276,16 @@ describe("materializeFinalTools", () => {
     expect(result[1]?.blocks).toHaveLength(2);
   });
 
+  it("keeps a finalized call's result details on its block", () => {
+    const messages: readonly UiMessage[] = [
+      { role: "assistant", blocks: [{ kind: "toolCall", id: "t9", name: "task", arguments: {} }] },
+    ];
+    const result = materializeFinalTools(messages, {
+      t9: { toolName: "task", phase: "end", text: "started", isError: false, details: { task_id: "st_9", status: "running" } },
+    });
+    expect(result[0]?.blocks?.[0]?.details).toEqual({ task_id: "st_9", status: "running" });
+  });
+
   it("returns the same array when no tools finalized", () => {
     const messages: readonly UiMessage[] = [{ role: "assistant", blocks: [{ kind: "text", text: "r" }] }];
     expect(materializeFinalTools(messages, {})).toBe(messages);

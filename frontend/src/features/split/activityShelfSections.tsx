@@ -32,11 +32,13 @@ function StatusGlyph({ kind, live = false }: {
   );
 }
 
-function AgentRow({ task, nowMs, freshnessCtx, t }: {
+function AgentRow({ task, nowMs, freshnessCtx, t, onOpen, active }: {
   readonly task: ActivityTask;
   readonly nowMs: number;
   readonly freshnessCtx: AgentFreshnessContext;
   readonly t: Translate;
+  readonly onOpen: ((taskId: string) => void) | undefined;
+  readonly active: boolean;
 }) {
   const freshness = agentFreshness(task, nowMs, freshnessCtx);
   const time = agentTimeMs(task);
@@ -55,14 +57,22 @@ function AgentRow({ task, nowMs, freshnessCtx, t }: {
     || toolCalls !== undefined || tokensPerSecond !== undefined;
   return (
     <li
-      className={`th-activity-agent th-activity-agent--${glyph}${freshness === "severed" ? " th-activity-severed" : ""}`}
+      className={`th-activity-agent th-activity-agent--${glyph}${freshness === "severed" ? " th-activity-severed" : ""}${active ? " th-activity-agent--active" : ""}`}
     >
       <StatusGlyph kind={glyph} live={glyph === "running"} />
       <div className="th-activity-agent-body">
         <div className="th-activity-agent-head">
-          <span className="th-activity-agent-name">
-            {route !== undefined ? `(${route}) - ${title}` : title}
-          </span>
+          {onOpen !== undefined ? (
+            <button type="button" className="th-activity-agent-name th-activity-agent-open"
+              title={t("subagent.open")} aria-current={active ? "page" : undefined}
+              data-subagent-open={task.taskId} onClick={() => onOpen(task.taskId)}>
+              {route !== undefined ? `(${route}) - ${title}` : title}
+            </button>
+          ) : (
+            <span className="th-activity-agent-name">
+              {route !== undefined ? `(${route}) - ${title}` : title}
+            </span>
+          )}
           <ActivityChip kind={statusKind(task.status)} label={statusLabel(t, task.status)} />
           <span className="th-activity-agent-trail">
             {time !== null && (
@@ -118,11 +128,13 @@ function AgentRow({ task, nowMs, freshnessCtx, t }: {
   );
 }
 
-export function AgentSection({ tasks, nowMs, freshnessCtx, t }: {
+export function AgentSection({ tasks, nowMs, freshnessCtx, t, onOpenTask, activeTaskId }: {
   readonly tasks: readonly ActivityTask[];
   readonly nowMs: number;
   readonly freshnessCtx: AgentFreshnessContext;
   readonly t: Translate;
+  readonly onOpenTask?: ((taskId: string) => void) | undefined;
+  readonly activeTaskId?: string | null | undefined;
 }) {
   // The tab carries the section title and compact counts; the panel body
   // stays pure rows.
@@ -130,7 +142,8 @@ export function AgentSection({ tasks, nowMs, freshnessCtx, t }: {
     <section className="th-activity-section">
       <ul className="th-activity-agents th-activity-timeline">
         {tasks.map((task) => (
-          <AgentRow key={task.taskId} task={task} nowMs={nowMs} freshnessCtx={freshnessCtx} t={t} />
+          <AgentRow key={task.taskId} task={task} nowMs={nowMs} freshnessCtx={freshnessCtx} t={t}
+            onOpen={onOpenTask} active={task.taskId === activeTaskId} />
         ))}
       </ul>
     </section>

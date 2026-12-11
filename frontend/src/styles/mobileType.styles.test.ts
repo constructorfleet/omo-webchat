@@ -38,7 +38,6 @@ describe("narrow-screen visual contracts", () => {
   it("keeps visible sidebar and picker copy above mobile type floors", () => {
     for (const selector of [
       ".th-sidebar .th-sidebar-logo",
-      ".th-sidebar .th-btn-add",
       ".th-sidebar .th-tree-count",
       ".th-sidebar .th-user-menu-item",
       ".th-user-menu-sheet .th-user-menu-item",

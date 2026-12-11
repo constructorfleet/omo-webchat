@@ -27,11 +27,14 @@ import { SendErrorBanner } from "./SendErrorBanner";
 import { ModelPicker } from "./ModelPicker";
 import { QueuePanel } from "./QueuePanel";
 import { ChatTranscript } from "./ChatTranscript";
+import { SubagentNavigationContext } from "./subagentNavigation";
+import { SubagentTranscript } from "./SubagentTranscript";
 import { useChatOwnerSendGuard } from "./useChatOwnerSendGuard";
 import type { SplitDir } from "./paneTree";
 import { mergeTranscriptItems } from "./useChatFrameState";
 import { sendErrorDetail } from "./useChatFrameHandler";
 import { useChatSession } from "./useChatSession";
+import { useChatProcesses } from "./useChatProcesses";
 import { useProjectAccess } from "./useProjectAccess";
 import { useUpdateDialog } from "./useUpdateDialog";
 import { TurnDisplaySettingsEditor } from "../turnDisplay/TurnDisplaySettingsEditor";
@@ -210,6 +213,10 @@ function ChatPaneContent({
   // DAG: open by default on roomy panes, opt-in on narrow ones.
   const [showRun, setShowRun] = useState(() => window.innerWidth > NARROW_PANE_MAX_WIDTH);
   const [runPanelWidth, setRunPanelWidth] = useState(320);
+  // The subagent whose transcript replaces the chat column; null shows the
+  // conversation. The conversation column stays mounted underneath so its
+  // scroll position and composer draft survive the visit.
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [showDisconnect, setShowDisconnect] = useState(false);
   const disconnectTitleId = useId();
   const originalTitleId = useId();
@@ -222,6 +229,9 @@ function ChatPaneContent({
     chatId: chatSession.id,
   });
   const chat = useChatSession(chatSession, access.connect, onChatName);
+  const processSource = { wsId: chatSession.wsId, chatId: chatSession.id, connected: chat.connected };
+  const processes = useChatProcesses(processSource, chat.processes);
+  const runToggleLabel = processes.runningCount > 0 ? t("run.titleWithProcesses", { count: processes.runningCount }) : t("run.title");
   const ownerSendGuard = useChatOwnerSendGuard({
     user: authUser,
     session: chatSession,
@@ -445,6 +455,7 @@ function ChatPaneContent({
   const resyncLabel = chat.resyncBusy ? t("chat.header.resyncBusy") : t("chat.header.resync");
 
   return (
+    <SubagentNavigationContext.Provider value={setOpenTaskId}>
     <section
       ref={setPane}
       className={`th-stage th-pane th-chat-pane${focused ? " th-pane--focused" : ""}`}
@@ -482,13 +493,16 @@ function ChatPaneContent({
           <button
             type="button"
             className={`th-btn-icon th-run-toggle${showRun ? " th-run-toggle--on" : ""}`}
-            title={t("run.title")}
-            aria-label={t("run.title")}
+            title={runToggleLabel}
+            aria-label={runToggleLabel}
             aria-pressed={showRun}
             data-run-toggle
             onClick={() => setShowRun((visible) => !visible)}
           >
             <IconActivity size={16} />
+            {processes.runningCount > 0 ? (
+              <span className="th-run-toggle-badge" aria-hidden="true" data-run-toggle-badge>{processes.runningCount}</span>
+            ) : null}
           </button>
           <button
             type="button"
@@ -549,7 +563,18 @@ function ChatPaneContent({
           )}
         </div>
       </header>
-      <div className="th-chat-main">
+      {openTaskId !== null && (
+        <SubagentTranscript
+          key={openTaskId}
+          wsId={chatSession.wsId}
+          chatId={chatSession.id}
+          chatName={chatSession.name}
+          taskId={openTaskId}
+          focused={focused}
+          onNavigate={setOpenTaskId}
+        />
+      )}
+      <div className={`th-chat-main${openTaskId !== null ? " th-chat-main--behind" : ""}`}>
         <div className="th-chat-main-content">
         {chat.missingOriginal && <MissingOriginalBanner candidates={chat.missingOriginal.candidates} />}
         {chat.externalWriteDetected && <ExternalWriteBanner onReload={chat.reloadExternalWrite} />}
@@ -780,10 +805,19 @@ function ChatPaneContent({
       {showRun ? (
         <RunSidebar
           activities={chat.activities}
-          dagSource={{ wsId: chatSession.wsId, chatId: chatSession.id, connected: chat.connected }}
+          dagSource={processSource}
+          processes={processes}
+          canTerminateProcesses={access.canSendMessages}
+          notify={notify}
           width={runPanelWidth}
           onWidthChange={setRunPanelWidth}
           onClose={() => setShowRun(false)}
+          onOpenTask={(taskId) => {
+            setOpenTaskId(taskId);
+            // A narrow pane's run panel covers the column the transcript opens in.
+            if (narrow) setShowRun(false);
+          }}
+          activeTaskId={openTaskId}
         />
       ) : null}
       {update.dialog}
@@ -852,5 +886,6 @@ function ChatPaneContent({
         </ModalDialog>
       )}
     </section>
+    </SubagentNavigationContext.Provider>
   );
 }

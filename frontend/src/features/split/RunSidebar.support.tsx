@@ -5,6 +5,18 @@ import { I18nContext } from "../../i18n";
 import type { ActivityDagRun, ActivityState, ActivityTask, TodoPhase } from "./activityTypes";
 import { i18n, requireElement } from "./chatPaneTestHarness";
 import { RunSidebar, type RunSidebarProps } from "./RunSidebar";
+import type { ChatProcesses } from "./useChatProcesses";
+
+export const idleChatProcesses: ChatProcesses = {
+  status: "ready",
+  snapshot: { at: 0, owners: [] },
+  live: true,
+  available: true,
+  runningCount: 0,
+  retry: () => undefined,
+  terminate: async () => undefined,
+  peek: async () => null,
+};
 
 const now = Date.now();
 export const iso = (msAgo: number): string => new Date(now - msAgo).toISOString();
@@ -111,17 +123,22 @@ export async function unmountRunSidebar(harness: RunSidebarHarness): Promise<voi
 export function renderSidebar(
   harness: RunSidebarHarness,
   activities: ActivityState,
-  props: Partial<Pick<RunSidebarProps, "dagSource" | "width" | "onWidthChange" | "onClose">> = {},
+  props: Partial<Pick<RunSidebarProps, "dagSource" | "width" | "onWidthChange" | "onClose" | "processes" | "canTerminateProcesses" | "notify" | "onOpenTask" | "activeTaskId">> = {},
 ): void {
   act(() => {
     harness.root.render(
       <I18nContext.Provider value={i18n}>
         <RunSidebar
           activities={activities}
+          processes={props.processes ?? idleChatProcesses}
+          canTerminateProcesses={props.canTerminateProcesses ?? false}
+          notify={props.notify ?? (() => undefined)}
           width={props.width ?? 320}
           onWidthChange={props.onWidthChange ?? (() => undefined)}
           onClose={props.onClose ?? (() => undefined)}
           {...(props.dagSource !== undefined ? { dagSource: props.dagSource } : {})}
+          {...(props.onOpenTask !== undefined ? { onOpenTask: props.onOpenTask } : {})}
+          {...(props.activeTaskId !== undefined ? { activeTaskId: props.activeTaskId } : {})}
         />
       </I18nContext.Provider>,
     );

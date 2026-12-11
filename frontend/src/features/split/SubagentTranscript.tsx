@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useState } from "react";
+import { IconChevron, IconX } from "../../components/icons";
+import { useT } from "../../i18n";
+import { ActivityChip } from "./activityShelfSections";
+import { agoText, statusKind, statusLabel, TERMINAL_TASK_STATUSES } from "./activityShelfModel";
+import { parseEntries } from "./chatEntries";
+import { ChatTranscript } from "./ChatTranscript";
+import type { SubagentTask } from "./subagentTranscriptParse";
+import { mergeTranscriptItems } from "./useChatFrameState";
+import { useSubagentTranscript } from "./useSubagentTranscript";
+
+export interface SubagentTranscriptProps {
+  readonly wsId: string;
+  readonly chatId: string;
+  readonly chatName: string;
+  readonly taskId: string;
+  readonly focused: boolean;
+  /** Opens another task's transcript, or returns to the conversation with null. */
+  readonly onNavigate: (taskId: string | null) => void;
+}
+
+const NO_TOOL_CALLS = {};
+
+function taskTitle(task: { readonly name: string; readonly taskSummary?: string }): string {
+  return task.taskSummary ?? task.name;
+}
+
+function elapsedMs(task: SubagentTask, nowMs: number, finished: boolean): number | null {
+  const start = Date.parse(task.startedAt ?? task.createdAt ?? "");
+  if (!Number.isFinite(start)) return null;
+  const end = finished ? Date.parse(task.updatedAt ?? "") : nowMs;
+  return Number.isFinite(end) ? Math.max(0, end - start) : null;
+}
+
+export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, onNavigate }: SubagentTranscriptProps) {
+  const { t } = useT();
+  const view = useSubagentTranscript(wsId, chatId, taskId);
+  const task = view.task;
+  const finished = task !== null && TERMINAL_TASK_STATUSES.has(task.status);
+  const [nowMs, setNowMs] = useState(Date.now);
+  useEffect(() => {
+    if (task === null || finished) return undefined;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [task, finished]);
+
+  const items = useMemo(() => mergeTranscriptItems(parseEntries(view.entries), []), [view.entries]);
+  const parent = view.lineage[view.lineage.length - 1];
+  const parentName = parent !== undefined ? taskTitle(parent) : chatName;
+  const route = task?.agentType ?? task?.category;
+  const elapsed = task === null ? null : elapsedMs(task, nowMs, finished);
+
+  return (
+    <div className="th-chat-main th-subagent" data-subagent-task={taskId}>
+      <div className="th-chat-main-content">
+        <div className="th-subagent-head">
+          <nav className="th-subagent-crumbs" aria-label={t("subagent.breadcrumbs")}>
+            <ol>
+              <li>
+                <button type="button" className="th-subagent-crumb" onClick={() => onNavigate(null)}>{chatName}</button>
+              </li>
+              {view.lineage.map(item => (
+                <li key={item.taskId}>
+                  <IconChevron size={10} />
+                  <button type="button" className="th-subagent-crumb" onClick={() => onNavigate(item.taskId)}>{taskTitle(item)}</button>
+                </li>
+              ))}
+              <li aria-current="page">
+                <IconChevron size={10} />
+                <span className="th-subagent-crumb th-subagent-crumb--current">{task !== null ? taskTitle(task) : taskId}</span>
+                {task !== null && <ActivityChip kind={statusKind(task.status)} label={statusLabel(t, task.status)} />}
+              </li>
+            </ol>
+          </nav>
+          <button type="button" className="th-btn-icon th-subagent-close" title={t("subagent.close")}
+            aria-label={t("subagent.close")} onClick={() => onNavigate(null)}>
+            <IconX size={14} />
+          </button>
+        </div>
+        <div className="th-subagent-banner" role="note">
+          <span className="th-subagent-banner-text">
+            {t(finished ? "subagent.bannerFinal" : "subagent.bannerLive", { parent: parentName })}
+          </span>
+          <button type="button" className="th-btn th-btn--ghost th-subagent-parent"
+            onClick={() => onNavigate(parent?.taskId ?? null)}>
+            {t("subagent.parent", { name: parentName })}
+          </button>
+        </div>
+        {task !== null && (
+          <dl className="th-subagent-meta">
+            {route !== undefined && <><dt>{t("subagent.route")}</dt><dd>{route}</dd></>}
+            {task.model !== undefined && <><dt>{t("subagent.model")}</dt><dd>{task.model}</dd></>}
+            <dt>{t("subagent.status")}</dt><dd>{statusLabel(t, task.status)}</dd>
+            {elapsed !== null && <><dt>{t("subagent.elapsed")}</dt><dd>{agoText(elapsed)}</dd></>}
+          </dl>
+        )}
+        {view.load === "loading" && <p className="th-subagent-state" role="status">{t("subagent.loading")}</p>}
+        {view.load === "gone" && <p className="th-subagent-state" role="alert">{t("subagent.unavailable")}</p>}
+        {view.load === "error" && (
+          <p className="th-subagent-state" role="alert">
+            {t("subagent.error")}
+            {" "}
+            <button type="button" className="th-btn th-btn--ghost" onClick={view.retry}>{t("common.retry")}</button>
+          </p>
+        )}
+        {view.load === "ready" && (
+          <ChatTranscript
+            items={items}
+            historyLoaded
+            streaming=""
+            thinking=""
+            toolCalls={NO_TOOL_CALLS}
+            doneReason={null}
+            error={task?.errorMessage ?? ""}
+            restoreVersion={view.restoreVersion}
+            focused={focused}
+            olderHistory={view.older}
+          />
+        )}
+        {view.load === "ready" && items.length === 0 && (
+          <p className="th-subagent-state" role="status">{t("subagent.empty")}</p>
+        )}
+        {view.load === "ready" && task !== null && !finished && (
+          <p className="th-subagent-live" role="status">
+            <span className="th-chat-status-spinner" aria-hidden="true" />
+            {t("subagent.working", { name: taskTitle(task) })}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

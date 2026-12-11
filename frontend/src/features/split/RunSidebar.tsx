@@ -15,20 +15,40 @@ import {
   mergeRosterTasks,
 } from "./runSidebarModel";
 import type { ActivityState } from "./activityTypes";
+import { ProcessSection } from "./ProcessSection";
+import type { ChatProcesses } from "./useChatProcesses";
+import type { ToastKind } from "../../components/SessionTree";
 
 export interface RunSidebarProps {
   readonly activities: ActivityState;
   readonly dagSource?: DagSource;
+  readonly processes: ChatProcesses;
+  readonly canTerminateProcesses: boolean;
+  readonly notify: (message: string, kind?: ToastKind) => void;
   readonly width: number;
   readonly onWidthChange: (px: number) => void;
   readonly onClose: () => void;
+  /** Opens a subagent's transcript from its row; rows are plain text without it. */
+  readonly onOpenTask?: (taskId: string) => void;
+  readonly activeTaskId?: string | null;
 }
 
 export const RUN_PANEL_MIN = 240;
 export const RUN_PANEL_MAX = 560;
 const RUN_PANEL_KEY_STEP = 24;
 
-export function RunSidebar({ activities, dagSource, width, onWidthChange, onClose }: RunSidebarProps) {
+export function RunSidebar({
+  activities,
+  dagSource,
+  processes,
+  canTerminateProcesses,
+  notify,
+  width,
+  onWidthChange,
+  onClose,
+  onOpenTask,
+  activeTaskId,
+}: RunSidebarProps) {
   const { t } = useT();
   const asideRef = useRef<HTMLElement | null>(null);
   const [nowMs, setNowMs] = useState(Date.now);
@@ -57,7 +77,9 @@ export function RunSidebar({ activities, dagSource, width, onWidthChange, onClos
     return () => window.clearInterval(timer);
   }, [hasLiveActivity]);
 
-  if (!hasActivity) return null;
+  const processTotal = processes.snapshot?.owners.reduce((sum, owner) => sum + owner.processes.length, 0) ?? 0;
+  if (!hasActivity && processTotal === 0) return null;
+  const taskLabels = new Map(agentTasks.map((task) => [task.taskId, task.name]));
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
     event.preventDefault();
@@ -143,8 +165,15 @@ export function RunSidebar({ activities, dagSource, width, onWidthChange, onClos
             <span className="th-run-chip-count">{dagChip}</span>
           </span>
         )}
+        {processTotal > 0 && (
+          <span className="th-run-chip" data-run-chip="processes">
+            <span className="th-run-chip-label">{t("run.chipProcesses")}</span>
+            <span className="th-run-chip-count">{processes.runningCount}</span>
+          </span>
+        )}
       </div>
       <div className="th-run-body">
+        {hasActivity ? <>
         <details className="th-run-section" data-run-section="todo" open>
           <summary className="th-run-section-head">
             <span className="th-run-section-title">{t("run.thisChat")}</span>
@@ -175,8 +204,18 @@ export function RunSidebar({ activities, dagSource, width, onWidthChange, onClos
                     runActivityMsByTask,
                   }}
                   t={t}
+                  onOpenTask={onOpenTask}
+                  activeTaskId={activeTaskId}
                 />
               : <p className="th-activity-empty">{t("activity.emptyAgents")}</p>}
+        </details>
+        </> : null}
+        <details className="th-run-section" data-run-section="processes" open>
+          <summary className="th-run-section-head">
+            <span className="th-run-section-title">{t("run.processes")}</span>
+            {processTotal > 0 && <span className="th-run-section-count">{t("processes.runningCount", { count: processes.runningCount })}</span>}
+          </summary>
+          <ProcessSection processes={processes} taskLabels={taskLabels} canTerminate={canTerminateProcesses} notify={notify} t={t} />
         </details>
       </div>
       <RunSidebarDag

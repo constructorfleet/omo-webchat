@@ -780,6 +780,7 @@ export function ChatTranscript({
           text: live ? live.text : block.text ?? "",
           isError,
           details: live?.details,
+          resultDetails: block.details,
           args: live?.args ?? block.arguments,
           continuesRail: continuesRailAt(blockIndex),
         }, blockType);

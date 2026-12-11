@@ -70,12 +70,12 @@ describe("SessionTree compact workspace actions", () => {
     expect(dialog).not.toBeNull();
     expect(container.querySelector(".th-tree-overflow")).toBeNull();
     expect(dialog?.textContent).toContain("sidebar.ws.rename");
-    expect(dialog?.textContent).toContain("sidebar.ws.addTerminal");
+    expect(container.querySelector(".th-tree-workspace > .th-tree-node button[aria-label='sidebar.ws.addTerminal']"))
+      .not.toBeNull();
     expect(dialog?.textContent).toContain("sidebar.ws.delete");
     expect(dialog?.textContent).toContain("omoConfig.projectMenu");
     expect(dialog?.textContent).toContain("sidebar.ws.files");
     expect([...(dialog?.querySelectorAll("button.th-tree-overflow-item") ?? [])].map((button) => button.textContent)).toEqual([
-      "sidebar.ws.addTerminal",
       "sidebar.ws.files",
       "sidebar.ws.share",
       "sidebar.ws.rename",

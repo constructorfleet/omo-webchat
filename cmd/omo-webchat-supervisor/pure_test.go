@@ -19,9 +19,32 @@ func Test_buildEngineEnv_is_exactly_the_allowlist(t *testing.T) {
 		Provided: map[string]string{"OMO_KEY": "v"}, Passthrough: []string{"HTTPS_PROXY"},
 		Lookup: func(key string) (string, bool) { value, ok := supervisorEnv[key]; return value, ok },
 	})
-	want := []string{"HOME=/homes/omo-u-aaaaaaaaaa", "HTTPS_PROXY=http://p:1", "LANG=C.UTF-8", "LOGNAME=omo-u-aaaaaaaaaa",
-		"OMO_CODING_AGENT_DIR=/homes/omo-u-aaaaaaaaaa/.omo/agent", "OMO_KEY=v", "PATH=/homes/omo-u-aaaaaaaaaa/.local/bin:/opt/bin", "SHELL=/bin/bash",
-		"TMPDIR=/homes/omo-u-aaaaaaaaaa/.tmp", "TZ=UTC", "USER=omo-u-aaaaaaaaaa"}
+	want := []string{
+		"CARGO_HOME=/homes/omo-u-aaaaaaaaaa/.cargo",
+		"GOCACHE=/homes/omo-u-aaaaaaaaaa/.cache/go-build",
+		"GOMODCACHE=/homes/omo-u-aaaaaaaaaa/go/pkg/mod",
+		"GOPATH=/homes/omo-u-aaaaaaaaaa/go",
+		"HOME=/homes/omo-u-aaaaaaaaaa",
+		"HTTPS_PROXY=http://p:1",
+		"LANG=C.UTF-8",
+		"LOGNAME=omo-u-aaaaaaaaaa",
+		"NODE_PATH=/usr/local/lib/node_modules",
+		"NPM_CONFIG_CACHE=/homes/omo-u-aaaaaaaaaa/.npm",
+		"NPM_CONFIG_PREFIX=/homes/omo-u-aaaaaaaaaa/.npm-global",
+		"OMO_CODING_AGENT_DIR=/homes/omo-u-aaaaaaaaaa/.omo/agent",
+		"OMO_KEY=v",
+		"PATH=/homes/omo-u-aaaaaaaaaa/.local/bin:/homes/omo-u-aaaaaaaaaa/go/bin:/homes/omo-u-aaaaaaaaaa/.cargo/bin:/homes/omo-u-aaaaaaaaaa/.npm-global/bin:/homes/omo-u-aaaaaaaaaa/.local/share/pnpm:/usr/local/go/bin:/opt/bin",
+		"PIP_CACHE_DIR=/homes/omo-u-aaaaaaaaaa/.cache/pip",
+		"PLAYWRIGHT_BROWSERS_PATH=/usr/local/share/ms-playwright",
+		"PNPM_HOME=/homes/omo-u-aaaaaaaaaa/.local/share/pnpm",
+		"PYTHONUSERBASE=/homes/omo-u-aaaaaaaaaa/.local",
+		"RUSTUP_HOME=/usr/local/rustup",
+		"SHELL=/bin/bash",
+		"TMPDIR=/homes/omo-u-aaaaaaaaaa/.tmp",
+		"TZ=UTC",
+		"USER=omo-u-aaaaaaaaaa",
+		"UV_CACHE_DIR=/homes/omo-u-aaaaaaaaaa/.cache/uv",
+	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("env = %q\nwant  %q", got, want)
 	}

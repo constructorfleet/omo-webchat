@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.0](https://github.com/constructorfleet/omo-webchat/compare/v0.4.0...v0.5.0) (2026-12-11)
+
+
+### Features
+
+* authenticate baked-in developer tools ([#29](https://github.com/constructorfleet/omo-webchat/issues/29)) ([902037d](https://github.com/constructorfleet/omo-webchat/commit/902037db7dd729430da2d535fa220d7c531af309))
+* **container:** rootless podman and virtual display per user ([#21](https://github.com/constructorfleet/omo-webchat/issues/21)) ([34b9ab8](https://github.com/constructorfleet/omo-webchat/commit/34b9ab8228c9e28f8ab244808a4341502eb26169))
+* **docker:** ship language toolchains and Playwright in the image ([#33](https://github.com/constructorfleet/omo-webchat/issues/33)) ([ec3dd5c](https://github.com/constructorfleet/omo-webchat/commit/ec3dd5ca78002c34a82fa1922e0e6bae8bc43419))
+* **frontend:** add run activity sidebar ([#31](https://github.com/constructorfleet/omo-webchat/issues/31)) ([7b34b23](https://github.com/constructorfleet/omo-webchat/commit/7b34b23c5abc6599d188333953e684bf1ca7dd00)), closes [#23](https://github.com/constructorfleet/omo-webchat/issues/23)
+* **frontend:** expose native skill commands ([#22](https://github.com/constructorfleet/omo-webchat/issues/22)) ([54b2e6d](https://github.com/constructorfleet/omo-webchat/commit/54b2e6dd02f5df87610b2faa286654827fd52792))
+* **frontend:** tidy sidebar workspace header and project actions ([#36](https://github.com/constructorfleet/omo-webchat/issues/36)) ([9980983](https://github.com/constructorfleet/omo-webchat/commit/99809831c87c58f6791375ca9e413c04fc179132)), closes [#24](https://github.com/constructorfleet/omo-webchat/issues/24)
+* live subagent transcript viewer with breadcrumbs ([#35](https://github.com/constructorfleet/omo-webchat/issues/35)) ([a1e3be3](https://github.com/constructorfleet/omo-webchat/commit/a1e3be368045b37c09dc6a3bb0d69087f10bb769))
+* observe and terminate conversation processes ([#34](https://github.com/constructorfleet/omo-webchat/issues/34)) ([b0c3584](https://github.com/constructorfleet/omo-webchat/commit/b0c3584f5ce4510a55d7c9db9daecac5fadce745)), closes [#27](https://github.com/constructorfleet/omo-webchat/issues/27)
+* **omo-config:** edit user and project omo.jsonc in a Monaco editor ([#19](https://github.com/constructorfleet/omo-webchat/issues/19)) ([112aab0](https://github.com/constructorfleet/omo-webchat/commit/112aab0941a6043ea8b132c37dc30baf81921b42))
+
+
+### Bug Fixes
+
+* keep session access and ready projects across restarts ([#32](https://github.com/constructorfleet/omo-webchat/issues/32)) ([e7d0a1d](https://github.com/constructorfleet/omo-webchat/commit/e7d0a1d0bd626405a9ee4252d1d87d848185b281))
+* **providers:** open the sign-in tab only once its URL is known ([#16](https://github.com/constructorfleet/omo-webchat/issues/16)) ([f1aead5](https://github.com/constructorfleet/omo-webchat/commit/f1aead5f650194621f87d28b52b9332a2c51cb2e))
+* **release:** wait for npm tarball propagation instead of failing on 404 ([#17](https://github.com/constructorfleet/omo-webchat/issues/17)) ([0ff9e90](https://github.com/constructorfleet/omo-webchat/commit/0ff9e9097df69ee438f52d406c8c9b5cdf54bda3))
+
 ## [0.4.0](https://github.com/constructorfleet/omo-webchat/compare/v0.3.0...v0.4.0) (2026-12-10)
 
 

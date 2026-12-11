@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useT } from "../../i18n";
 import { IconCheck, IconChevron } from "../../components/icons";
 import type { JsonValue } from "../../lib/chatWs";
 import type { TurnDisplayMode } from "../../lib/turnDisplaySettings";
+import { subagentTaskIds, useOpenSubagent } from "./subagentNavigation";
+import { ToolCardBody } from "./ToolCardBody";
 
 export interface ToolCardProps {
   readonly toolCallId: string;
@@ -11,6 +13,8 @@ export interface ToolCardProps {
   readonly text: string;
   readonly isError: boolean;
   readonly details?: JsonValue | undefined;
+  /** A restored call's persisted result details; only consulted for the subagent task ids it names. */
+  readonly resultDetails?: unknown;
   readonly args?: unknown;
   readonly open?: boolean | undefined;
   readonly onOpenChange?: (open: boolean) => void;
@@ -152,36 +156,6 @@ export function ToolCard(props: ToolCardProps) {
   const open = props.open ?? userChoice ?? (props.displayMode === "expanded" || (
     props.displayMode === undefined && status === "error"
   ));
-  // The output well reports a real overflow state so the bottom fade only
-  // paints when content genuinely exceeds the cap (and clears once the
-  // reader scrolls to the bottom). ResizeObserver and the scroll event are
-  // layout signals, never timers.
-  const outputRef = useRef<HTMLPreElement | null>(null);
-  const [outputClipped, setOutputClipped] = useState(false);
-  useLayoutEffect(() => {
-    const element = outputRef.current;
-    if (element === null) {
-      setOutputClipped(false);
-      return;
-    }
-    const measure = (): void => {
-      const clipped = element.scrollHeight > element.clientHeight + 1;
-      const atBottom = element.scrollTop + element.clientHeight >= element.scrollHeight - 2;
-      setOutputClipped(clipped && !atBottom);
-    };
-    measure();
-    element.addEventListener("scroll", measure, { passive: true });
-    let observer: ResizeObserver | undefined;
-    if (typeof ResizeObserver === "function") {
-      observer = new ResizeObserver(measure);
-      observer.observe(element);
-    }
-    return () => {
-      element.removeEventListener("scroll", measure);
-      observer?.disconnect();
-    };
-  }, [open, text]);
-
   const record = argsRecord(props.args);
   const command = record ? nonEmptyString(record["command"]) : undefined;
   const askUser = askUserToolSummary(toolName, props.args, props.details);
@@ -207,6 +181,24 @@ export function ToolCard(props: ToolCardProps) {
       ? t("tool.skillRead", { name: skillName })
       : subagent?.title ?? toolName;
   const label = status === "running" ? t("tool.running") : status === "error" ? t("tool.error") : t("tool.done");
+  const openSubagent = useOpenSubagent();
+  const subagentIds = subagent !== undefined && openSubagent !== null
+    ? subagentTaskIds(props.details ?? props.resultDetails)
+    : [];
+  const subagentLinks = openSubagent !== null && subagentIds.length > 0
+    ? (
+        <div className="th-tool-subagent-links">
+          {subagentIds.map((taskId) => (
+            <button key={taskId} type="button" className="th-btn th-btn--ghost th-tool-subagent-open"
+              data-subagent-open={taskId}
+              aria-label={t("subagent.openNamed", { name: subagentIds.length > 1 ? taskId : name })}
+              onClick={() => openSubagent(taskId)}>
+              {subagentIds.length > 1 ? t("subagent.openTask", { id: taskId }) : t("subagent.open")}
+            </button>
+          ))}
+        </div>
+      )
+    : null;
   if (props.displayMode === "hide") return null;
   if (props.displayMode === "minimal") {
     return (
@@ -215,6 +207,7 @@ export function ToolCard(props: ToolCardProps) {
         <span className="th-chat-record-rail" aria-hidden="true" />
         <span className="th-tool-name">{name}</span>
         <span className={`th-tool-status th-tool-status--${status}`}>{label}</span>
+        {subagentLinks}
       </div>
     );
   }
@@ -265,32 +258,8 @@ export function ToolCard(props: ToolCardProps) {
           </span>
         )}
       </button>
-      {open && hasBody && (
-        <div className="th-tool-body">
-          {command !== undefined && (
-            <section className="th-tool-section">
-              <span className="th-tool-caption">{t("tool.command")}</span>
-              <pre className="th-tool-io">{command}</pre>
-            </section>
-          )}
-          {inputJson !== undefined && (
-            <section className="th-tool-section">
-              <span className="th-tool-caption">{t("tool.input")}</span>
-              <pre className="th-tool-io">{inputJson}</pre>
-            </section>
-          )}
-          {text.length > 0 && (
-            <section className="th-tool-section">
-              <span className="th-tool-caption">{t("tool.output")}</span>
-              <pre
-                ref={outputRef}
-                className="th-tool-io th-tool-output"
-                data-clipped={outputClipped ? "true" : undefined}
-              >{text}</pre>
-            </section>
-          )}
-        </div>
-      )}
+      {subagentLinks}
+      {open && hasBody && <ToolCardBody command={command} inputJson={inputJson} text={text} />}
     </div>
   );
 }
