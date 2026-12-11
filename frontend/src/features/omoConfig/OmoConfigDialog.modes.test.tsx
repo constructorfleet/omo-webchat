@@ -35,6 +35,20 @@ const POPULATED_CONFIG = `{
 }
 `;
 
+const MODEL_OPTIONS_CONFIG = `{
+  "models": {
+    "deep": { "model": "openai/gpt-5", "reasoning": "high" },
+    "quick": { "model": "anthropic/claude-3-5-sonnet" }
+  },
+  "categories": {
+    "review": {
+      "model": "deep",
+      "models": ["deep", "quick"],
+      "fallback_models": ["quick"]
+    }
+  }
+}`;
+
 function inputWithValue(value: string): HTMLInputElement {
   const inputs = [...document.querySelectorAll<HTMLInputElement>(".th-omo-config-rjsf input")];
   const input = inputs
@@ -56,7 +70,42 @@ async function editInput(input: HTMLInputElement, value: string): Promise<void> 
   });
 }
 
+function selectOptions(): readonly (readonly string[])[] {
+  return [...document.querySelectorAll<HTMLSelectElement>(".th-omo-config-rjsf select")]
+    .map((select) => [...select.options]
+      .map((option) => option.textContent ?? "")
+      .filter((label) => label !== ""));
+}
+
 describe("OmoConfigDialog editor modes", () => {
+  it("offers authenticated provider models and configured aliases in form controls", async () => {
+    h.setContent(MODEL_OPTIONS_CONFIG);
+    h.setModelCatalog([
+      {
+        provider: "openai",
+        modelId: "gpt-5",
+        name: "GPT-5",
+        reasoning: true,
+        thinkingLevels: ["low", "medium", "high"],
+      },
+      {
+        provider: "anthropic",
+        modelId: "claude-3-5-sonnet",
+        name: "Claude 3.5 Sonnet",
+        reasoning: false,
+      },
+    ]);
+    await h.mount();
+
+    const choices = selectOptions();
+    expect(choices).toContainEqual([
+      "GPT-5 (openai/gpt-5)",
+      "Claude 3.5 Sonnet (anthropic/claude-3-5-sonnet)",
+    ]);
+    expect(choices).toContainEqual(["deep", "quick"]);
+    expect(choices).toContainEqual(["low", "medium", "high"]);
+  });
+
   it("renders realistic category and agent values in form inputs", async () => {
     h.setContent(POPULATED_CONFIG);
     await h.mount();

@@ -164,7 +164,9 @@
         "provider": { "type": "string" },
         "modelId": { "type": "string" },
         "name": { "type": "string" },
-        "input": { "type": "array", "items": { "type": "string" } }
+        "input": { "type": "array", "items": { "type": "string" } },
+        "reasoning": { "type": "boolean" },
+        "thinkingLevels": { "type": "array", "items": { "type": "string" } }
       }
     },
     "ResumeCandidate": {
