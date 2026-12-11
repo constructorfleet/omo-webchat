@@ -74,6 +74,16 @@ describe("ToolCard subagent links", () => {
     expect(opened).toEqual(["st_1"]);
   });
 
+  it("keeps transcript navigation available when the card is minimal", () => {
+    const opened: string[] = [];
+    render({ ...launch, displayMode: "minimal" }, taskId => opened.push(taskId));
+    expect(container.querySelector("[aria-expanded]")).toBeNull();
+    const button = container.querySelector<HTMLButtonElement>('[data-subagent-open="st_1"]');
+    expect(button?.textContent).toBe(i18n.t("subagent.open"));
+    act(() => button?.click());
+    expect(opened).toEqual(["st_1"]);
+  });
+
   it("finds a restored card's task id in its persisted result details", () => {
     const opened: string[] = [];
     const { details: _live, ...restored } = launch;
