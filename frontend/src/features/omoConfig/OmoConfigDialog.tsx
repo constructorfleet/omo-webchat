@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
@@ -6,12 +6,11 @@ import type { Translate } from "../../i18n";
 import { apiErrorCode } from "../../lib/api";
 import { loadOmoConfig, loadOmoSchema, OMO_CONFIG_TEMPLATE, saveOmoConfig } from "./omoConfig";
 import type { OmoConfig, OmoConfigScope } from "./omoConfig";
-import type { OmoConfigDiagnostics } from "./OmoConfigEditor";
+import { OmoConfigEditorPanel } from "./OmoConfigEditorPanel";
+import { parseOmoConfig } from "./omoConfigFormat";
+import { useOmoConfigDraft } from "./useOmoConfigDraft";
 import "../../styles/providers.css";
 import "../../styles/omo-config.css";
-
-// Monaco is large; load it only when a config dialog opens.
-const OmoConfigEditor = lazy(async () => ({ default: (await import("./OmoConfigEditor")).OmoConfigEditor }));
 
 export interface OmoConfigDialogProps {
   readonly scope: OmoConfigScope | null;
@@ -55,7 +54,7 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
   const [config, setConfig] = useState<OmoConfig | null>(null);
-  const [draft, setDraft] = useState("");
+  const draft = useOmoConfigDraft();
   const [schema, setSchema] = useState<unknown>(null);
   const [schemaMissing, setSchemaMissing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -63,9 +62,8 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [diagnostics, setDiagnostics] = useState<OmoConfigDiagnostics>({ errors: 0, warnings: 0 });
   const titleId = "th-omo-config-title";
-  const dirty = config !== null && draft !== baselineOf(config);
+  const dirty = config !== null && draft.dirty(baselineOf(config));
 
   const load = useCallback(async (target: OmoConfigScope, signal?: AbortSignal): Promise<void> => {
     setLoadError(null);
@@ -75,14 +73,15 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
     try {
       const next = await loadOmoConfig(target, signal);
       if (signal?.aborted) return;
+      const content = baselineOf(next);
       setConfig(next);
-      setDraft(baselineOf(next));
+      draft.reset(content);
     } catch (failure) {
       if (signal?.aborted || !(failure instanceof Error)) return;
       setConfig(null);
       setLoadError(saveErrorMessage(failure, t));
     }
-  }, [t]);
+  }, [draft.reset, t]);
 
   useEffect(() => {
     const target = scopeRef.current;
@@ -112,7 +111,7 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
   const close = async (): Promise<void> => {
     if (saving || !(await discardOk())) return;
     setConfig(null);
-    setDraft("");
+    draft.clear();
     onClose();
   };
 
@@ -122,14 +121,21 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
   };
 
   const save = async (): Promise<void> => {
-    if (scope === null || config === null || saving || !dirty || diagnostics.errors > 0) return;
+    if (scope === null || config === null || saving || !dirty || draft.diagnostics.errors > 0) return;
+    if (draft.codeFormat === "yaml") {
+      const parsed = parseOmoConfig(draft.yamlValue ?? "", "yaml");
+      if (parsed.value === null) {
+        draft.setDiagnostics({ errors: Math.max(1, parsed.errors.length), warnings: 0 });
+        return;
+      }
+    }
     setSaving(true);
     setError(null);
     setSaved(false);
     try {
-      const next = await saveOmoConfig(scope, draft, config.revision);
+      const next = await saveOmoConfig(scope, draft.value, config.revision);
       setConfig(next);
-      setDraft(next.content);
+      draft.acceptSaved(next.content);
       setConflict(false);
       setSaved(true);
     } catch (failure) {
@@ -190,25 +196,15 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
             ) : null}
             {saved && !dirty ? <p className="th-provider-notice" role="status">{t("omoConfig.saved")}</p> : null}
             {config !== null ? (
-              <div className="th-omo-config-editor" data-th-own-keys="">
-                <Suspense fallback={<p className="th-provider-status-note" role="status">{t("omoConfig.loadingEditor")}</p>}>
-                  <OmoConfigEditor
-                    value={draft}
-                    schema={schema}
-                    ariaLabel={title}
-                    onChange={setDraft}
-                    onDiagnostics={setDiagnostics}
-                  />
-                </Suspense>
-              </div>
+              <OmoConfigEditorPanel draft={draft} schema={schema} ariaLabel={title} />
             ) : null}
             {config !== null ? (
               <div className="th-omo-config-footer">
                 <p className="th-provider-status-note" role="status">
-                  {diagnostics.errors > 0
-                    ? t("omoConfig.syntaxErrors", { count: diagnostics.errors })
-                    : diagnostics.warnings > 0
-                      ? t("omoConfig.schemaWarnings", { count: diagnostics.warnings })
+                  {draft.diagnostics.errors > 0
+                    ? t("omoConfig.syntaxErrors", { count: draft.diagnostics.errors })
+                    : draft.diagnostics.warnings > 0
+                      ? t("omoConfig.schemaWarnings", { count: draft.diagnostics.warnings })
                       : t("omoConfig.hotReload")}
                 </p>
                 <div className="th-provider-actions">
@@ -216,14 +212,14 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
                     className="th-btn th-btn--ghost"
                     type="button"
                     disabled={!dirty || saving}
-                    onClick={() => setDraft(baselineOf(config))}
+                    onClick={() => config !== null && draft.revert(baselineOf(config))}
                   >
                     {t("omoConfig.revert")}
                   </button>
                   <button
                     className="th-btn th-btn--primary"
                     type="button"
-                    disabled={!dirty || saving || diagnostics.errors > 0}
+                    disabled={!dirty || saving || draft.diagnostics.errors > 0}
                     onClick={() => void save()}
                   >
                     {saving ? t("omoConfig.saving") : t("omoConfig.save")}

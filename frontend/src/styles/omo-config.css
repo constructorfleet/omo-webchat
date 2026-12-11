@@ -1,5 +1,6 @@
 .th-modal--media:has(.th-omo-config) {
   width: min(96vw, 1100px);
+  height: min(760px, calc(var(--th-vh-unit, 1dvh) * 100 - var(--th-space-6) - var(--th-space-6)));
 }
 
 .th-omo-config-path {
@@ -10,6 +11,125 @@
 
 .th-omo-config-path code {
   color: var(--th-text);
+}
+
+.th-omo-config-content {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-3);
+}
+
+.th-omo-config-toolbar,
+.th-omo-config-mode,
+.th-omo-config-code-format {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--th-space-2);
+}
+
+.th-omo-config-toolbar {
+  justify-content: space-between;
+}
+
+.th-omo-config-mode .th-btn {
+  min-height: var(--th-space-11);
+}
+
+.th-omo-config-code-format {
+  flex-wrap: nowrap;
+}
+
+.th-omo-config-code-format .th-input {
+  width: auto;
+  min-width: 96px;
+}
+
+.th-omo-config-rjsf {
+  display: block;
+  min-width: 0;
+  color: var(--th-text);
+}
+
+.th-omo-config-rjsf fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--th-space-2) 0;
+  border: 0;
+  border-block-start: 1px solid var(--th-border);
+}
+
+.th-omo-config-rjsf legend,
+.th-omo-config-rjsf .control-label {
+  color: var(--th-text);
+  font-size: var(--th-type-secondary-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-omo-config-rjsf .rjsf-field {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-2);
+  margin-block-end: var(--th-space-3);
+}
+
+.th-omo-config-rjsf .field-description,
+.th-omo-config-rjsf .help-block {
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-omo-config-rjsf input.form-control,
+.th-omo-config-rjsf select.form-control,
+.th-omo-config-rjsf textarea.form-control {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--th-space-11);
+  padding: var(--th-space-2) var(--th-space-3);
+  border: 1px solid var(--th-border-strong);
+  border-radius: var(--th-radius-sm);
+  background: transparent;
+  color: var(--th-text);
+  font: inherit;
+}
+
+.th-omo-config-rjsf input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--th-accent);
+}
+
+.th-omo-config-rjsf .checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-height: var(--th-space-11);
+}
+
+.th-omo-config-rjsf .checkbox label {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  margin: 0;
+}
+
+.th-omo-config-rjsf .array-item,
+.th-omo-config-rjsf .row {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-2);
+}
+
+.th-omo-config-rjsf .btn {
+  min-height: var(--th-space-11);
+}
+
+.th-omo-config-rjsf .text-danger,
+.th-omo-config-rjsf .error-detail {
+  color: var(--th-error);
 }
 
 .th-omo-config-editor {
@@ -26,4 +146,19 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--th-space-3);
+}
+
+@media (max-width: 600px) {
+  .th-omo-config-toolbar {
+    align-items: flex-start;
+  }
+
+  .th-omo-config-code-format {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .th-omo-config-code-format .th-input {
+    flex: 1;
+  }
 }
