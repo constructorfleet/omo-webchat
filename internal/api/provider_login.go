@@ -19,6 +19,8 @@ import (
 
 var (
 	ErrProviderLoginConflict = errors.New("provider login already active for user")
+	ErrProviderLoginBusy     = errors.New("provider login already active for another user")
+	ErrProviderCallbackBusy  = errors.New("provider callback address is already in use")
 	ErrProviderPromptRefused = errors.New("provider prompt answer refused")
 	ErrProviderLoginClosed   = errors.New("provider login manager is closed")
 	ErrProviderLogin         = errors.New("provider login failed")
@@ -88,6 +90,7 @@ type ProviderLoginManager struct {
 	mu        sync.Mutex
 	wg        sync.WaitGroup
 	flows     map[string]*providerLoginFlow
+	exclusive map[string]string
 	closed    bool
 }
 
@@ -106,6 +109,7 @@ type providerLoginFlow struct {
 	mu        sync.Mutex
 	prompts   map[string]providerPrompt
 	manager   *ProviderLoginManager
+	exclusive bool
 	// localCallback is only touched by readEvents' goroutine.
 	localCallback bool
 }
@@ -196,6 +200,39 @@ func NewProviderLoginManager(ctx context.Context, config ProviderLoginManagerCon
 	return &ProviderLoginManager{
 		acquire: config.Acquire, broadcast: config.Broadcast, recompose: config.Recompose,
 		ctx: ctx, cancel: cancel, flows: make(map[string]*providerLoginFlow),
+		exclusive: make(map[string]string),
+	}
+}
+
+func exclusiveProvider(provider string) bool {
+	return strings.EqualFold(provider, "devin")
+}
+
+func (m *ProviderLoginManager) reserveProvider(userID, provider string) error {
+	if !exclusiveProvider(provider) {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if owner := m.exclusive[strings.ToLower(provider)]; owner != "" {
+		if owner == userID {
+			return ErrProviderLoginConflict
+		}
+		return ErrProviderLoginBusy
+	}
+	m.exclusive[strings.ToLower(provider)] = userID
+	return nil
+}
+
+func (m *ProviderLoginManager) releaseProvider(userID, provider string) {
+	if !exclusiveProvider(provider) {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := strings.ToLower(provider)
+	if m.exclusive[key] == userID {
+		delete(m.exclusive, key)
 	}
 }
 
@@ -238,6 +275,16 @@ func (m *ProviderLoginManager) List(ctx context.Context, principal auth.Principa
 // provider raises before that URL (an account name, a login method) reach the
 // user over the provider socket while this call waits.
 func (m *ProviderLoginManager) LoginStart(ctx context.Context, principal auth.Principal, provider string) (ProviderLoginStarted, error) {
+	if err := m.reserveProvider(principal.UserID, provider); err != nil {
+		return ProviderLoginStarted{}, err
+	}
+	reserved := exclusiveProvider(provider)
+	releaseReservation := true
+	defer func() {
+		if releaseReservation && reserved {
+			m.releaseProvider(principal.UserID, provider)
+		}
+	}()
 	engine, release, err := m.acquireForUser(ctx, principal.UserID)
 	if err != nil {
 		return ProviderLoginStarted{}, err
@@ -260,6 +307,7 @@ func (m *ProviderLoginManager) LoginStart(ctx context.Context, principal auth.Pr
 		release: release, ctx: flowCtx, cancel: cancel,
 		started: make(chan providerLoginResult, 1), done: make(chan struct{}),
 		prompts: make(map[string]providerPrompt), manager: m,
+		exclusive: reserved,
 	}
 	m.mu.Lock()
 	if m.closed {
@@ -273,6 +321,7 @@ func (m *ProviderLoginManager) LoginStart(ctx context.Context, principal auth.Pr
 	m.flows[principal.UserID] = flow
 	m.wg.Add(1)
 	m.mu.Unlock()
+	releaseReservation = false
 
 	go func() {
 		defer m.wg.Done()
@@ -310,6 +359,9 @@ func (f *providerLoginFlow) releaseBeforeStart(result error) error {
 		result = errors.Join(result, ErrProviderLogin)
 	}
 	f.release()
+	if f.exclusive {
+		f.manager.releaseProvider(f.userID, f.provider)
+	}
 	return result
 }
 
@@ -505,8 +557,19 @@ func (f *providerLoginFlow) handleEvent(event *omorpc.Event) {
 		var payload struct {
 			Provider string `json:"provider"`
 			Success  bool   `json:"success"`
+			Error    string `json:"error"`
 		}
 		if json.Unmarshal(event.Raw, &payload) == nil && payload.Provider == f.provider {
+			if !payload.Success {
+				loginErr := error(ErrProviderLogin)
+				if strings.Contains(payload.Error, "EADDRINUSE") || strings.Contains(payload.Error, "59653") {
+					loginErr = ErrProviderCallbackBusy
+				}
+				select {
+				case f.started <- providerLoginResult{err: loginErr}:
+				default:
+				}
+			}
 			f.finish(payload.Success)
 		}
 	}
@@ -562,6 +625,9 @@ func (f *providerLoginFlow) finish(success bool) {
 		f.release()
 		f.manager.mu.Lock()
 		delete(f.manager.flows, f.userID)
+		if f.exclusive && f.manager.exclusive[strings.ToLower(f.provider)] == f.userID {
+			delete(f.manager.exclusive, strings.ToLower(f.provider))
+		}
 		f.manager.mu.Unlock()
 		if success && f.manager.recompose != nil {
 			if f.manager.recompose(f.manager.ctx, f.userID) != nil {

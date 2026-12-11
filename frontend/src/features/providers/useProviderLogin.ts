@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { assertNever } from "../../lib/assertNever";
+import { apiErrorCode } from "../../lib/api";
 import { connectChat } from "../../lib/chatWs";
 import type { ChatClient, ProviderServerFrame } from "../../lib/chatWs";
 import type { ProviderPromptFrame } from "../../lib/contract/types_gen";
@@ -186,7 +187,12 @@ export function useProviderLogin(
       if (!(error instanceof Error)) throw error;
       closePopup();
       // A cancel or the login's own result frame already settled this login.
-      if (activeProviderRef.current !== provider.id) return;
+      if (activeProviderRef.current !== provider.id) {
+        if (apiErrorCode(error) === "provider_callback_busy") {
+          setError(providerErrorMessage(error, t));
+        }
+        return;
+      }
       clearActiveLogin();
       if (!closeRequestedRef.current) {
         setError(providerErrorMessage(error, t));
