@@ -3,6 +3,8 @@ name: windows-npm
 on:
   pull_request:
   push:
+    branches:
+      - main
 
 jobs:
   windows-npm-package-contract:
