@@ -174,7 +174,7 @@ export function ToolCard(props: ToolCardProps) {
     : status === "running"
       ? t(askUser.wait ? "question.tool.wait" : "question.tool.later")
       : askUser.statusLine;
-  const invocation = askUser === undefined
+  const invocation = askUser === undefined && toolName !== "eval"
     ? command ?? nonEmptyString(record?.["path"]) ?? nonEmptyString(record?.["pattern"]) ?? (record ? JSON.stringify(record) : undefined)
     : undefined;
   const inputJson = record && command === undefined && toolName !== "eval" ? JSON.stringify(record, null, 2) : undefined;

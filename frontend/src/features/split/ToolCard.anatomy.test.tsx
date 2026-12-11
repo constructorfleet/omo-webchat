@@ -199,6 +199,7 @@ describe("ToolCard block anatomy", () => {
 		const card = renderCard(baseProps({ toolName: "eval", args: { summary: "Compute answer", code, language: "ts;onclick=alert(1)" } }));
 		const head = headOf(card);
 		expect(card.querySelector(".th-tool-name")?.textContent).toBe("Compute answer");
+		expect(card.querySelector(".th-tool-summary")).toBeNull();
 		expect(head.getAttribute("aria-expanded")).toBe("false");
 		click(head);
 		const codeElement = card.querySelector("pre code");
