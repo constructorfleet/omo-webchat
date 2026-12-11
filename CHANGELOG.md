@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.7.0](https://github.com/constructorfleet/omo-webchat/compare/v0.6.0...v0.7.0) (2026-12-11)
+
+
+### Features
+
+* add RJSF-powered omo config form ([#56](https://github.com/constructorfleet/omo-webchat/issues/56)) ([1bd1455](https://github.com/constructorfleet/omo-webchat/commit/1bd145521705dd1aaa61de5d2287e3cd957b1500)), closes [#39](https://github.com/constructorfleet/omo-webchat/issues/39)
+* **auth:** display OIDC avatar claims ([#64](https://github.com/constructorfleet/omo-webchat/issues/64)) ([0de7301](https://github.com/constructorfleet/omo-webchat/commit/0de73017470f550c0801f56895cb24c8eb1315c3)), closes [#59](https://github.com/constructorfleet/omo-webchat/issues/59)
+* browse session and agent worktrees ([#78](https://github.com/constructorfleet/omo-webchat/issues/78)) ([acd2617](https://github.com/constructorfleet/omo-webchat/commit/acd26174174d2f56c8eb0fd966753bd609491d54)), closes [#72](https://github.com/constructorfleet/omo-webchat/issues/72)
+* **frontend:** align chat UI with issue 60 ([#73](https://github.com/constructorfleet/omo-webchat/issues/73)) ([8172cf9](https://github.com/constructorfleet/omo-webchat/commit/8172cf9b2d9cfa13549dcb72041834291b644761))
+* **omo-config:** add dynamic model values ([#77](https://github.com/constructorfleet/omo-webchat/issues/77)) ([1f6979e](https://github.com/constructorfleet/omo-webchat/commit/1f6979e2a488eddad31de88950bc857be82b8e70)), closes [#58](https://github.com/constructorfleet/omo-webchat/issues/58)
+* **settings:** add user-level omo config editor ([#71](https://github.com/constructorfleet/omo-webchat/issues/71)) ([cb89f42](https://github.com/constructorfleet/omo-webchat/commit/cb89f42a391ab8e2916355edcc8e26310c171b00)), closes [#65](https://github.com/constructorfleet/omo-webchat/issues/65)
+* **settings:** edit agent settings, including retry fallback chains ([#80](https://github.com/constructorfleet/omo-webchat/issues/80)) ([6cedb70](https://github.com/constructorfleet/omo-webchat/commit/6cedb70108c14ac8ce34c53270d429bb2085a336))
+* **settings:** expose user turn display preferences ([#76](https://github.com/constructorfleet/omo-webchat/issues/76)) ([84cb0cb](https://github.com/constructorfleet/omo-webchat/commit/84cb0cb8078ba601b3663b8202d718dc11c28755)), closes [#66](https://github.com/constructorfleet/omo-webchat/issues/66)
+
+
+### Bug Fixes
+
+* **api:** free provider reservation before the engine lease ([#81](https://github.com/constructorfleet/omo-webchat/issues/81)) ([3cd4b5d](https://github.com/constructorfleet/omo-webchat/commit/3cd4b5dc7afdb35c0ab3709624184e670776a0fc))
+* **auth:** use omo provider methods and retain login errors ([#74](https://github.com/constructorfleet/omo-webchat/issues/74)) ([9b1135f](https://github.com/constructorfleet/omo-webchat/commit/9b1135f0c6894d6322eef13c2225185d673bc9c2)), closes [#62](https://github.com/constructorfleet/omo-webchat/issues/62)
+* **frontend:** keep run panel inline with chat pane ([#57](https://github.com/constructorfleet/omo-webchat/issues/57)) ([f554953](https://github.com/constructorfleet/omo-webchat/commit/f554953fb97200e00b429fd4ec3293103eadeb90))
+* **split:** render live DAGs and keep popup controls inside the dialog ([#79](https://github.com/constructorfleet/omo-webchat/issues/79)) ([a95db05](https://github.com/constructorfleet/omo-webchat/commit/a95db053029f1e50003828b8b600aeee217994e6))
+
 ## [0.6.0](https://github.com/constructorfleet/omo-webchat/compare/v0.5.0...v0.6.0) (2026-12-11)
 
 
