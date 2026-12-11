@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
@@ -125,7 +126,27 @@ func (m *Manager) DeleteProject(ctx context.Context, workspace cursorstore.Works
 	if afterMembersRemoved != nil {
 		restartErr = afterMembersRemoved()
 	}
-	if _, err := os.Lstat(workspace.Path); err == nil {
+	rootPath, err := filepath.Abs(filepath.Clean(m.rootDir))
+	if err != nil {
+		return errors.Join(restartErr, err)
+	}
+	target, err := filepath.Abs(filepath.Clean(workspace.Path))
+	if err != nil {
+		return errors.Join(restartErr, err)
+	}
+	relative, err := filepath.Rel(rootPath, target)
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return errors.Join(restartErr, fmt.Errorf("%w: project is outside the configured root", ErrProjectPathOverlap))
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return errors.Join(restartErr, err)
+	}
+	defer root.Close()
+	if info, err := root.Lstat(relative); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return errors.Join(restartErr, fmt.Errorf("%w: project folder is a symlink", ErrProjectPathOverlap))
+		}
 		if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
 			Path: workspace.Path, Entries: retainedProjectACLEntries(), Default: true, Recursive: true,
 		}); err != nil {

@@ -39,6 +39,35 @@ func cloneCalls(t *testing.T, fixture projectFixture) []privproto.CloneProjectAs
 	return clones
 }
 
+func TestProjectClone_rejectsEscapingDestinationsBeforeProvisioning(t *testing.T) {
+	for name, destination := range map[string]func(projectFixture) string{
+		"traversal": func(fixture projectFixture) string {
+			return filepath.Join(fixture.manager.rootDir, "..", "outside")
+		},
+		"absolute outside": func(projectFixture) string {
+			return filepath.Join(t.TempDir(), "outside")
+		},
+		"symlink escape": func(fixture projectFixture) string {
+			link := filepath.Join(fixture.manager.rootDir, "escape")
+			if err := os.Symlink(t.TempDir(), link); err != nil {
+				t.Fatal(err)
+			}
+			return filepath.Join(link, "project")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fixture := newCloneFixture(t)
+			fixture.workspace.Path = destination(fixture)
+			if err := fixture.manager.CloneProject(fixture.ctx, fixture.workspace); !errors.Is(err, ErrProjectPathOverlap) {
+				t.Fatalf("clone error = %v, want path overlap", err)
+			}
+			if clones := cloneCalls(t, fixture); len(clones) != 0 {
+				t.Fatalf("escaping destination reached clone supervisor: %+v", clones)
+			}
+		})
+	}
+}
+
 func TestProjectClone_runsAsCreatorThenReappliesProjectACL(t *testing.T) {
 	fixture := newCloneFixture(t)
 	awaitProjectState(t, fixture, identity.ProjectProvisioningReady, func() error {

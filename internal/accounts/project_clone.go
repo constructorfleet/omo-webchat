@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -27,7 +28,27 @@ func (m *Manager) CloneProject(ctx context.Context, workspace cursorstore.Worksp
 	if clone.URL == "" {
 		return nil
 	}
-	empty, err := folderEmpty(workspace.Path)
+	if err := m.validateProjectFolder(workspace, nil); err != nil {
+		return err
+	}
+	rootPath, err := filepath.Abs(filepath.Clean(m.rootDir))
+	if err != nil {
+		return err
+	}
+	target, err := filepath.Abs(filepath.Clean(workspace.Path))
+	if err != nil {
+		return err
+	}
+	relative, err := filepath.Rel(rootPath, target)
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("%w: project is outside the configured root", ErrProjectPathOverlap)
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return fmt.Errorf("open project root: %w", err)
+	}
+	defer root.Close()
+	empty, err := folderEmpty(root, relative)
 	if err != nil {
 		return fmt.Errorf("inspect project folder before clone: %w", err)
 	}
@@ -42,7 +63,7 @@ func (m *Manager) CloneProject(ctx context.Context, workspace cursorstore.Worksp
 	cloneCtx, cancel := context.WithTimeout(ctx, projectCloneTimeout)
 	defer cancel()
 	if err := m.supervisor.CloneProjectAs(cloneCtx, privproto.CloneProjectAsArgs{
-		Username: account.Username, URL: clone.URL, Dst: workspace.Path,
+		Username: account.Username, URL: clone.URL, Dst: filepath.Join(rootPath, relative),
 	}); err != nil {
 		return fmt.Errorf("%w: clone %s: %s", ErrProvisioning, clone.URL, cloneFailureDetail(err))
 	}
@@ -59,8 +80,8 @@ func (m *Manager) clonePending(workspaceID string) bool {
 	return settings.PendingClone.URL != ""
 }
 
-func folderEmpty(path string) (bool, error) {
-	dir, err := os.Open(path)
+func folderEmpty(root *os.Root, path string) (bool, error) {
+	dir, err := root.Open(path)
 	if err != nil {
 		return false, err
 	}

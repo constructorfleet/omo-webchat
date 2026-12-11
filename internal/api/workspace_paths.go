@@ -11,12 +11,15 @@ func (s *Server) strictProjectPaths() bool {
 }
 
 func (s *Server) projectPathOverlaps(path string) (bool, error) {
-	candidate, err := filepath.Abs(filepath.Clean(path))
+	candidate, err := s.resolveProjectFolderPath(path)
+	if err == errOutsideRoot {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
 	for _, workspace := range s.cursors.ListWorkspaces() {
-		existing, err := filepath.Abs(filepath.Clean(workspace.Path))
+		existing, err := s.resolveProjectFolderPath(workspace.Path)
 		if err != nil {
 			return false, err
 		}
@@ -67,21 +70,15 @@ func pathHasFileIdentity(path string, target os.FileInfo) (bool, error) {
 }
 
 func (s *Server) resolvePath(p string) (string, error) {
-	if strings.TrimSpace(p) == "" {
-		return s.cfg.Root, nil
-	}
-	cleaned := filepath.Clean(p)
-	if !filepath.IsAbs(cleaned) {
-		cleaned = filepath.Join(s.cfg.Root, cleaned)
-	}
-	resolved, err := filepath.EvalSymlinks(cleaned)
+	root, err := filepath.EvalSymlinks(s.cfg.Root)
 	if err != nil {
 		return "", err
 	}
-	if resolved != s.cfg.Root && !strings.HasPrefix(resolved, s.cfg.Root+string(filepath.Separator)) {
-		return "", errOutsideRoot
+	relative, err := resolvePathWithin(root, p)
+	if err != nil {
+		return "", err
 	}
-	return resolved, nil
+	return filepath.Join(root, relative), nil
 }
 
 func (s *Server) projectPathIsSymlink(path string) (bool, error) {
@@ -89,6 +86,22 @@ func (s *Server) projectPathIsSymlink(path string) (bool, error) {
 	if !filepath.IsAbs(candidate) {
 		candidate = filepath.Join(s.cfg.Root, candidate)
 	}
+	root, err := filepath.EvalSymlinks(s.cfg.Root)
+	if err != nil {
+		return false, err
+	}
+	relative, err := filepath.Rel(root, candidate)
+	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return false, nil
+	}
+	parent, err := s.resolvePath(filepath.Dir(candidate))
+	if err == errOutsideRoot {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	candidate = filepath.Join(parent, filepath.Base(candidate))
 	info, err := os.Lstat(candidate)
 	if os.IsNotExist(err) {
 		return false, nil
@@ -114,22 +127,9 @@ func (s *Server) pathUsesProjectACL(path string) bool {
 
 func (s *Server) resolveProjectFolderPath(path string) (string, error) {
 	if strings.TrimSpace(path) == "" {
-		return s.cfg.Root, nil
+		return s.resolvePath("")
 	}
-	candidate := filepath.Clean(path)
-	if !filepath.IsAbs(candidate) {
-		candidate = filepath.Join(s.cfg.Root, candidate)
-	}
-	if _, err := os.Lstat(candidate); err == nil {
-		return s.resolvePath(candidate)
-	} else if !os.IsNotExist(err) {
-		return "", err
-	}
-	parent, err := s.resolvePath(filepath.Dir(candidate))
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(parent, filepath.Base(candidate)), nil
+	return s.resolvePath(path)
 }
 
 var errOutsideRoot = &pathError{msg: "path is outside the allowed root"}

@@ -38,24 +38,8 @@ func (m *Manager) ensureProjectFolder(workspace cursorstore.Workspace, projects 
 		return fmt.Errorf("%w: open project parent: %w", ErrProjectPathOverlap, err)
 	}
 	defer parent.Close()
-	expectedParent, err := os.Stat(filepath.Dir(target))
-	if err != nil {
-		return fmt.Errorf("inspect project parent: %w", err)
-	}
-	openedParent, err := parent.Open(".")
-	if err != nil {
-		return fmt.Errorf("inspect pinned project parent: %w", err)
-	}
-	actualParent, statErr := openedParent.Stat()
-	closeErr := openedParent.Close()
-	if statErr != nil || closeErr != nil {
-		return errors.Join(statErr, closeErr)
-	}
-	if !os.SameFile(expectedParent, actualParent) {
-		return fmt.Errorf("%w: project parent changed during setup", ErrProjectPathOverlap)
-	}
 	leaf := filepath.Base(relative)
-	info, err := os.Lstat(target)
+	info, err := parent.Lstat(leaf)
 	if errors.Is(err, os.ErrNotExist) {
 		if err := parent.Mkdir(leaf, 0o775); err != nil {
 			return fmt.Errorf("create project folder: %w", err)
@@ -84,8 +68,17 @@ func (m *Manager) validateProjectFolder(workspace cursorstore.Workspace, project
 	if err != nil || relative == "." || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return fmt.Errorf("%w: project is outside the configured root", ErrProjectPathOverlap)
 	}
-	parent, err := filepath.EvalSymlinks(filepath.Dir(target))
-	if err != nil || parent != filepath.Dir(target) {
+	rootHandle, err := os.OpenRoot(root)
+	if err != nil {
+		return fmt.Errorf("open project root: %w", err)
+	}
+	defer rootHandle.Close()
+	parent, err := rootHandle.OpenRoot(filepath.Dir(relative))
+	if err != nil {
+		return fmt.Errorf("%w: open project parent: %w", ErrProjectPathOverlap, err)
+	}
+	defer parent.Close()
+	if resolved, err := filepath.EvalSymlinks(filepath.Dir(target)); err != nil || resolved != filepath.Dir(target) {
 		return fmt.Errorf("%w: project parent is missing or symlinked", ErrProjectPathOverlap)
 	}
 	for _, other := range projects {
@@ -96,7 +89,7 @@ func (m *Manager) validateProjectFolder(workspace cursorstore.Workspace, project
 			return fmt.Errorf("%w: %s and %s", ErrProjectPathOverlap, workspace.ID, other.ID)
 		}
 	}
-	info, err := os.Lstat(target)
+	info, err := parent.Lstat(filepath.Base(relative))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("inspect project folder: %w", err)
 	}
@@ -117,7 +110,13 @@ func pathsOverlap(left, right string) bool {
 	if rightErr == nil && (rightRel == "." || rightRel != ".." && !strings.HasPrefix(rightRel, ".."+string(filepath.Separator))) {
 		return true
 	}
-	leftInfo, leftStatErr := os.Stat(left)
-	rightInfo, rightStatErr := os.Stat(right)
-	return leftStatErr == nil && rightStatErr == nil && os.SameFile(leftInfo, rightInfo)
+	resolvedLeft, leftErr := filepath.EvalSymlinks(left)
+	resolvedRight, rightErr := filepath.EvalSymlinks(right)
+	if leftErr != nil || rightErr != nil {
+		return false
+	}
+	leftRel, leftErr = filepath.Rel(resolvedLeft, resolvedRight)
+	rightRel, rightErr = filepath.Rel(resolvedRight, resolvedLeft)
+	return leftErr == nil && (leftRel == "." || leftRel != ".." && !strings.HasPrefix(leftRel, ".."+string(filepath.Separator))) ||
+		rightErr == nil && (rightRel == "." || rightRel != ".." && !strings.HasPrefix(rightRel, ".."+string(filepath.Separator)))
 }

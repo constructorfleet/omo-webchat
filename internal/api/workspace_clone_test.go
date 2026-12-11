@@ -34,6 +34,30 @@ func errorCode(t *testing.T, response *httptest.ResponseRecorder) string {
 	return body.Code
 }
 
+func TestCreateWorkspaceClone_rejectsEscapingDestinations(t *testing.T) {
+	f := newWorkspaceCreationFixture(t, &config.Config{MultiUser: true})
+	outside := t.TempDir()
+	link := filepath.Join(f.root, "escape")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	for name, path := range map[string]string{
+		"traversal":        filepath.Join("..", filepath.Base(outside), "project"),
+		"absolute outside": filepath.Join(outside, "project"),
+		"symlink escape":   filepath.Join(link, "project"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			response := f.createClone("owner", path, "https://example.com/r.git")
+			if response.Code < http.StatusBadRequest || response.Code >= http.StatusInternalServerError {
+				t.Fatalf("clone destination %q = %d %s, want rejection", path, response.Code, response.Body.String())
+			}
+			if _, err := os.Stat(filepath.Join(outside, "project")); !os.IsNotExist(err) {
+				t.Fatalf("escaping clone created destination: %v", err)
+			}
+		})
+	}
+}
+
 func TestCreateWorkspaceClone_recordsPendingCloneForTheCreator(t *testing.T) {
 	f := newWorkspaceCreationFixture(t, &config.Config{MultiUser: true})
 	emptyDir := filepath.Join(f.root, "empty")
