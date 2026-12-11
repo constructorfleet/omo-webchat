@@ -57,8 +57,14 @@ it("mounts the notice band inline as the band directly above the composer", () =
 
 it("provides a shrinkable scroll shell and a column-local editor ceiling for a 320x300 pane", () => {
   const pane = readFileSync("src/styles/chat-pane.css", "utf8");
+  const run = readFileSync("src/styles/run-sidebar.css", "utf8");
   const composer = readFileSync("src/styles/chat-composer.css", "utf8");
   const body = (css: string, selector: string): string => css.match(new RegExp(selector.replaceAll(".", "\\.") + "\\s*\\{([^}]*)\\}"))?.[1] ?? "";
+  expect(body(pane, ".th-chat-pane")).toMatch(/flex-direction:\s*row/);
+  expect(body(pane, ".th-chat-column")).toMatch(/flex:\s*1 1 auto/);
+  expect(body(pane, ".th-chat-column")).toMatch(/min-width:\s*0/);
+  expect(body(run, ".th-run")).toMatch(/position:\s*relative/);
+  expect(body(run, ".th-run")).toMatch(/flex:\s*none/);
   expect(body(pane, ".th-chat-main-content")).toMatch(/min-height:\s*0/);
   expect(body(pane, ".th-chat-main-content")).toMatch(/overflow-y:\s*auto/);
   expect(body(pane, ".th-chat-main")).toMatch(/container:\s*chat-column\s*\/\s*size/);
