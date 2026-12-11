@@ -547,6 +547,7 @@
   "tool.error": "실패",
   "tool.done": "완료",
   "tool.command": "명령",
+  "tool.code": "코드",
   "tool.input": "입력",
   "tool.output": "출력",
   "tool.skillRead": "스킬 읽음: {name}",

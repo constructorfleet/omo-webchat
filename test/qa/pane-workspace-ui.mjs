@@ -123,7 +123,21 @@ export function startFixture(options = {}) {
       const request = { method: req.method, path: path + url.search, body }; requests.push(request);
       events.emit("request", request); record("http", request);
       if (path === "/api/v2/ws" && server.upgrade(req)) return;
-      if (path === "/api/auth/check") return new Response(null, { status: 204 });
+      if (path === "/api/auth/check") return Response.json({
+        status: "ok", userId: "qa-user", displayName: "QA User", admin: true, mode: "password",
+      });
+      if (path === "/api/auth/methods") return Response.json({ oidc: false, password: true });
+      if (path === "/api/invites" || path === "/api/teams") return Response.json([]);
+      if (path.endsWith("/turn-display")) {
+        const resolved = Object.fromEntries(
+          ["thinking", "tools", "subagents", "summaries", "hooks", "answers"]
+            .map(block => [block, { mode: "collapsed", source: "default" }]),
+        );
+        return Response.json({ conversation: {}, modes: {}, resolved, inheritedResolved: resolved });
+      }
+      if (path.endsWith("/processes")) {
+        return Response.json({ at: 0, owners: [], live: false, available: false });
+      }
       if (path === "/api/providers") return Response.json([{ id: "omo", label: "omo", available: true }]);
       if (path === "/api/workspaces") return Response.json([workspace]);
       if (path === "/api/layout") {
