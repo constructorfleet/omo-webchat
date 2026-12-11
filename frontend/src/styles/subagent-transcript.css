@@ -1,0 +1,142 @@
+/* A subagent transcript takes the chat column's slot (it is itself a
+   .th-chat-main); the conversation column stays mounted but out of layout. */
+.th-chat-main--behind {
+  display: none;
+}
+
+.th-subagent-head {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  padding: var(--th-space-2) var(--th-space-2) var(--th-space-2) var(--th-space-5);
+  border-bottom: 1px solid var(--th-border);
+}
+
+.th-subagent-crumbs {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.th-subagent-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--th-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-subagent-crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--th-space-1);
+  min-width: 0;
+  color: var(--th-text-dim);
+}
+
+.th-subagent-crumb {
+  max-width: 28ch;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.th-subagent-crumb {
+  cursor: pointer;
+}
+
+button.th-subagent-crumb:hover,
+button.th-subagent-crumb:focus-visible {
+  color: var(--th-text);
+  text-decoration: underline;
+}
+
+.th-subagent-crumb--current {
+  color: var(--th-text);
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-subagent-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-3);
+  padding: var(--th-space-2) var(--th-space-2) var(--th-space-2) var(--th-space-5);
+  background: var(--th-accent-soft);
+  color: var(--th-text);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-subagent-banner-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.th-subagent-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--th-space-0-5) var(--th-space-3);
+  margin: 0;
+  padding: var(--th-space-2) var(--th-space-5);
+  border-bottom: 1px solid var(--th-border);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-subagent-meta dt {
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-subagent-meta dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--th-text);
+}
+
+.th-subagent-state,
+.th-subagent-live {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  margin: 0;
+  padding: var(--th-space-3) var(--th-space-5);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-tool-subagent-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--th-space-1);
+  padding: 0 0 var(--th-space-2) var(--th-space-6);
+}
+
+.th-activity-agent-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.th-activity-agent-open:hover,
+.th-activity-agent-open:focus-visible {
+  text-decoration: underline;
+}
+
+.th-activity-agent--active {
+  border-radius: var(--th-radius-sm);
+  background: var(--th-accent-soft);
+}

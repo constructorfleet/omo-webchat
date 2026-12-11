@@ -27,6 +27,8 @@ import { SendErrorBanner } from "./SendErrorBanner";
 import { ModelPicker } from "./ModelPicker";
 import { QueuePanel } from "./QueuePanel";
 import { ChatTranscript } from "./ChatTranscript";
+import { SubagentNavigationContext } from "./subagentNavigation";
+import { SubagentTranscript } from "./SubagentTranscript";
 import { useChatOwnerSendGuard } from "./useChatOwnerSendGuard";
 import type { SplitDir } from "./paneTree";
 import { mergeTranscriptItems } from "./useChatFrameState";
@@ -207,6 +209,10 @@ function ChatPaneContent({
   // DAG: open by default on roomy panes, opt-in on narrow ones.
   const [showRun, setShowRun] = useState(() => window.innerWidth > NARROW_PANE_MAX_WIDTH);
   const [runPanelWidth, setRunPanelWidth] = useState(320);
+  // The subagent whose transcript replaces the chat column; null shows the
+  // conversation. The conversation column stays mounted underneath so its
+  // scroll position and composer draft survive the visit.
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [showDisconnect, setShowDisconnect] = useState(false);
   const disconnectTitleId = useId();
   const originalTitleId = useId();
@@ -436,6 +442,7 @@ function ChatPaneContent({
   const resyncLabel = chat.resyncBusy ? t("chat.header.resyncBusy") : t("chat.header.resync");
 
   return (
+    <SubagentNavigationContext.Provider value={setOpenTaskId}>
     <section
       ref={setPane}
       className={`th-stage th-pane th-chat-pane${focused ? " th-pane--focused" : ""}`}
@@ -528,7 +535,18 @@ function ChatPaneContent({
           )}
         </div>
       </header>
-      <div className="th-chat-main">
+      {openTaskId !== null && (
+        <SubagentTranscript
+          key={openTaskId}
+          wsId={chatSession.wsId}
+          chatId={chatSession.id}
+          chatName={chatSession.name}
+          taskId={openTaskId}
+          focused={focused}
+          onNavigate={setOpenTaskId}
+        />
+      )}
+      <div className={`th-chat-main${openTaskId !== null ? " th-chat-main--behind" : ""}`}>
         <div className="th-chat-main-content">
         {chat.missingOriginal && <MissingOriginalBanner candidates={chat.missingOriginal.candidates} />}
         {chat.externalWriteDetected && <ExternalWriteBanner onReload={chat.reloadExternalWrite} />}
@@ -762,6 +780,12 @@ function ChatPaneContent({
           width={runPanelWidth}
           onWidthChange={setRunPanelWidth}
           onClose={() => setShowRun(false)}
+          onOpenTask={(taskId) => {
+            setOpenTaskId(taskId);
+            // A narrow pane's run panel covers the column the transcript opens in.
+            if (narrow) setShowRun(false);
+          }}
+          activeTaskId={openTaskId}
         />
       ) : null}
       {update.dialog}
@@ -811,5 +835,6 @@ function ChatPaneContent({
         </ModalDialog>
       )}
     </section>
+    </SubagentNavigationContext.Provider>
   );
 }

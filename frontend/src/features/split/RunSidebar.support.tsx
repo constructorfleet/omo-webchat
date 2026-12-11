@@ -111,7 +111,7 @@ export async function unmountRunSidebar(harness: RunSidebarHarness): Promise<voi
 export function renderSidebar(
   harness: RunSidebarHarness,
   activities: ActivityState,
-  props: Partial<Pick<RunSidebarProps, "dagSource" | "width" | "onWidthChange" | "onClose">> = {},
+  props: Partial<Pick<RunSidebarProps, "dagSource" | "width" | "onWidthChange" | "onClose" | "onOpenTask" | "activeTaskId">> = {},
 ): void {
   act(() => {
     harness.root.render(
@@ -122,6 +122,8 @@ export function renderSidebar(
           onWidthChange={props.onWidthChange ?? (() => undefined)}
           onClose={props.onClose ?? (() => undefined)}
           {...(props.dagSource !== undefined ? { dagSource: props.dagSource } : {})}
+          {...(props.onOpenTask !== undefined ? { onOpenTask: props.onOpenTask } : {})}
+          {...(props.activeTaskId !== undefined ? { activeTaskId: props.activeTaskId } : {})}
         />
       </I18nContext.Provider>,
     );

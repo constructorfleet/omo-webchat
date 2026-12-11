@@ -51,6 +51,23 @@ describe("RunSidebar", () => {
     expect(harness.container.querySelector('[data-run-chip="agents"] .th-run-chip-count')?.textContent).toBe("1/2");
   });
 
+  it("opens a subagent transcript from its row and marks the open one", () => {
+    const opened: string[] = [];
+    renderSidebar(harness, activityState({
+      tasks: [makeTask({ taskId: "st_live", name: "Live agent" }), makeTask({ taskId: "st_done", name: "Done agent", status: "completed" })],
+    }), { onOpenTask: (taskId) => opened.push(taskId), activeTaskId: "st_done" });
+    click(requireElement(harness.container.querySelector('[data-subagent-open="st_live"]'), "live row"));
+    expect(opened).toEqual(["st_live"]);
+    const active = requireElement(harness.container.querySelector('[data-subagent-open="st_done"]'), "done row");
+    expect(active.getAttribute("aria-current")).toBe("page");
+    expect(active.closest(".th-activity-agent")?.classList.contains("th-activity-agent--active")).toBe(true);
+  });
+
+  it("keeps subagent rows as plain text without an open handler", () => {
+    renderSidebar(harness, activityState({ tasks: [makeTask({ taskId: "st_live" })] }));
+    expect(harness.container.querySelector("[data-subagent-open]")).toBeNull();
+  });
+
   it("shows the DAG dock with the run name and expands it into a dialog", () => {
     renderSidebar(harness, activityState({ dags: [makeDag()] }));
     const dock = requireElement(harness.container.querySelector('[data-run-section="dag"]'), "dag dock");

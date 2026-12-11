@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { IconCheck, IconChevron } from "../../components/icons";
 import type { JsonValue } from "../../lib/chatWs";
+import { subagentTaskIds, useOpenSubagent } from "./subagentNavigation";
 
 export interface ToolCardProps {
   readonly toolCallId: string;
@@ -10,6 +11,8 @@ export interface ToolCardProps {
   readonly text: string;
   readonly isError: boolean;
   readonly details?: JsonValue | undefined;
+  /** A restored call's persisted result details; only consulted for the subagent task ids it names. */
+  readonly resultDetails?: unknown;
   readonly args?: unknown;
   readonly open?: boolean | undefined;
   readonly onOpenChange?: (open: boolean) => void;
@@ -203,6 +206,10 @@ export function ToolCard(props: ToolCardProps) {
       ? t("tool.skillRead", { name: skillName })
       : subagent?.title ?? toolName;
   const label = status === "running" ? t("tool.running") : status === "error" ? t("tool.error") : t("tool.done");
+  const openSubagent = useOpenSubagent();
+  const subagentIds = subagent !== undefined && openSubagent !== null
+    ? subagentTaskIds(props.details ?? props.resultDetails)
+    : [];
   return (
     <div
       className={
@@ -250,6 +257,18 @@ export function ToolCard(props: ToolCardProps) {
           </span>
         )}
       </button>
+      {openSubagent !== null && subagentIds.length > 0 && (
+        <div className="th-tool-subagent-links">
+          {subagentIds.map(taskId => (
+            <button key={taskId} type="button" className="th-btn th-btn--ghost th-tool-subagent-open"
+              data-subagent-open={taskId}
+              aria-label={t("subagent.openNamed", { name: subagentIds.length > 1 ? taskId : name })}
+              onClick={() => openSubagent(taskId)}>
+              {subagentIds.length > 1 ? t("subagent.openTask", { id: taskId }) : t("subagent.open")}
+            </button>
+          ))}
+        </div>
+      )}
       {open && hasBody && (
         <div className="th-tool-body">
           {command !== undefined && (

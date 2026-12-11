@@ -11,6 +11,7 @@ The main chat surface: pane tree layout, session orchestration, activity feed, c
 | Chat composition | ChatPane.tsx | composes ApprovalDock, RunSidebar, ChatComposer, ModelPicker, ChatTranscript |
 | Input | ChatComposer.tsx, CommandPalette, FilePalette, curatedCommands | command + file trigger matching |
 | Transcript | ChatTranscript.tsx | @tanstack/react-virtual + react-markdown + remark-gfm |
+| Subagent transcript | SubagentTranscript.tsx, useSubagentTranscript.ts, subagentNavigation.ts | Read-only view in place of the chat column, opened from task tool cards and Run sidebar rows; polls the transcript route while the task runs |
 | UI tests | chatPaneTestHarness, *.support.tsx | the integration entry point for component tests |
 
 ## CONVENTIONS

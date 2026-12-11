@@ -182,6 +182,7 @@ function toolEffect(message: RawEntry, entryId: unknown): ToolEffect {
   const toolCallId = message["toolCallId"];
   const toolName = message["toolName"];
   const isError = message["isError"];
+  const details = message["details"];
   const blocks = parseBlocks(message["content"]);
   const text = toolResultText(blocks);
   // The ContentBlock shape carries one image slot, so the first image's fields
@@ -194,6 +195,7 @@ function toolEffect(message: RawEntry, entryId: unknown): ToolEffect {
     ...(typeof toolName === "string" ? { name: toolName } : {}),
     text,
     ...(typeof isError === "boolean" ? { isError } : {}),
+    ...(isRecord(details) ? { details } : {}),
     ...(image?.data !== undefined ? { data: image.data } : {}),
     ...(image?.mimeType !== undefined ? { mimeType: image.mimeType } : {}),
     ...(image?.byteLength !== undefined ? { byteLength: image.byteLength } : {}),
@@ -229,6 +231,7 @@ function mergedToolMessage(
     text: result.text ?? "",
     ...(existing.name === undefined && result.name !== undefined ? { name: result.name } : {}),
     ...(result.isError !== undefined ? { isError: result.isError } : {}),
+    ...(result.details !== undefined ? { details: result.details } : {}),
     ...(result.data !== undefined ? { data: result.data } : {}),
     ...(result.mimeType !== undefined ? { mimeType: result.mimeType } : {}),
     ...(result.byteLength !== undefined ? { byteLength: result.byteLength } : {}),

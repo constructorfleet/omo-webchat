@@ -41,6 +41,7 @@ export function materializeFinalTools(
       ...(entry?.args !== undefined ? { arguments: entry.args } : {}),
       text: entry?.text ?? "",
       isError: entry?.isError ?? false,
+      ...(entry?.details !== undefined ? { details: entry.details } : {}),
       ...(image?.data !== undefined ? { data: image.data } : {}),
       ...(image?.mimeType !== undefined ? { mimeType: image.mimeType } : {}),
       ...(image?.byteLength !== undefined ? { byteLength: image.byteLength } : {}),
