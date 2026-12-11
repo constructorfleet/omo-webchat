@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -56,6 +57,7 @@ type Claims struct {
 	Email         string
 	EmailVerified bool
 	DisplayName   string
+	AvatarURL     string
 }
 
 type discovery struct {
@@ -169,6 +171,8 @@ func (rp *RelyingParty) Authenticate(ctx context.Context, code string, txn Txn) 
 		EmailVerified     flexibleBool `json:"email_verified"`
 		Name              string       `json:"name"`
 		PreferredUsername string       `json:"preferred_username"`
+		Picture           string       `json:"picture"`
+		Avatar            string       `json:"avatar"`
 	}
 	if err := idToken.Claims(&extra); err != nil {
 		return Claims{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
@@ -188,6 +192,7 @@ func (rp *RelyingParty) Authenticate(ctx context.Context, code string, txn Txn) 
 		Email:         strings.ToLower(strings.TrimSpace(extra.Email)),
 		EmailVerified: bool(extra.EmailVerified),
 		DisplayName:   firstNonEmpty(extra.Name, extra.PreferredUsername, extra.Email, idToken.Subject),
+		AvatarURL:     firstValidAvatar(extra.Picture, extra.Avatar),
 	}, nil
 }
 
@@ -213,6 +218,28 @@ func firstNonEmpty(values ...string) string {
 	for _, value := range values {
 		if trimmed := strings.TrimSpace(value); trimmed != "" {
 			return trimmed
+		}
+	}
+	return ""
+}
+
+func firstValidAvatar(values ...string) string {
+	for _, value := range values {
+		parsed, err := url.Parse(strings.TrimSpace(value))
+		if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil {
+			continue
+		}
+		switch strings.ToLower(parsed.Scheme) {
+		case "https":
+			return parsed.String()
+		case "http":
+			host := strings.TrimSuffix(strings.ToLower(parsed.Hostname()), ".")
+			if host == "localhost" {
+				return parsed.String()
+			}
+			if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+				return parsed.String()
+			}
 		}
 	}
 	return ""

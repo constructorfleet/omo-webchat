@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { useT } from "../i18n";
 import type { AuthUser } from "../features/auth/auth";
+import { UserAvatar } from "./UserAvatar";
 import {
   IconFile,
   IconGlobe,
@@ -109,8 +110,6 @@ export function UserMenu({
       },
     ];
 
-  const initials = user.displayName.trim().split(/\s+/).slice(0, 2)
-    .map((part) => part.charAt(0)).join("").toLocaleUpperCase();
   const subtitle = teamName !== undefined
     ? t("account.teamSubtitle", { name: teamName, count: teamMemberCount })
     : t(`account.mode.${user.mode}`);
@@ -123,7 +122,7 @@ export function UserMenu({
   const menuContent = (
     <>
       <div className="th-user-menu-identity" role="group" aria-label={user.displayName}>
-        <span className="th-user-menu-avatar" aria-hidden="true">{initials}</span>
+        <UserAvatar displayName={user.displayName} avatarUrl={user.avatarUrl} />
         <span className="th-user-menu-identity-text">
           <span className="th-user-menu-identity-name">{user.displayName}</span>
           <span className="th-user-menu-subtitle">{subtitle}</span>
@@ -186,7 +185,7 @@ export function UserMenu({
           }
         }}
       >
-        <span className="th-user-menu-avatar" aria-hidden="true">{initials}</span>
+        <UserAvatar displayName={user.displayName} avatarUrl={user.avatarUrl} />
         <span className="th-user-menu-name">{user.displayName}</span>
       </button>
 

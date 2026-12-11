@@ -7,6 +7,7 @@ export type AuthMode = typeof authModes[number];
 export interface AuthUser {
   readonly userId: string;
   readonly displayName: string;
+  readonly avatarUrl?: string;
   readonly admin: boolean;
   readonly mode: AuthMode;
 }
@@ -27,14 +28,19 @@ function parseAuthUser(value: unknown): AuthUser | null {
     || !("status" in value) || value.status !== "ok"
     || !("userId" in value) || typeof value.userId !== "string"
     || !("displayName" in value) || typeof value.displayName !== "string"
+    || ("avatarUrl" in value && typeof value.avatarUrl !== "string")
     || !("admin" in value) || typeof value.admin !== "boolean"
     || !("mode" in value) || typeof value.mode !== "string"
     || !isAuthMode(value.mode)) {
     return null;
   }
+  const avatarUrl = "avatarUrl" in value && typeof value.avatarUrl === "string" && value.avatarUrl !== ""
+    ? value.avatarUrl
+    : undefined;
   return {
     userId: value.userId,
     displayName: value.displayName,
+    ...(avatarUrl === undefined ? {} : { avatarUrl }),
     admin: value.admin,
     mode: value.mode,
   };

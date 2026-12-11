@@ -19,6 +19,7 @@ type SignIn struct {
 	Email         string
 	EmailVerified bool
 	DisplayName   string
+	AvatarURL     string
 	Admin         bool
 	Admit         bool
 	Now           time.Time
@@ -27,7 +28,7 @@ type SignIn struct {
 // SignIn atomically loads or creates the user linked to (Issuer, Subject) and
 // refreshes its profile, so concurrent first sign-ins link exactly one user.
 func (s *Store) SignIn(in SignIn) (User, error) {
-	if in.Issuer == "" || in.Subject == "" || !validUTF8(in.Issuer, in.Subject, in.Email, in.DisplayName) {
+	if in.Issuer == "" || in.Subject == "" || !validUTF8(in.Issuer, in.Subject, in.Email, in.DisplayName, in.AvatarURL) {
 		return User{}, fmt.Errorf("%w: invalid sign-in", ErrInvalid)
 	}
 	key := identityKey(in.Issuer, in.Subject)
@@ -54,7 +55,7 @@ func (s *Store) SignIn(in SignIn) (User, error) {
 			user = User{ID: id, CreatedAt: in.Now}
 			state.Identities[key] = Identity{Issuer: in.Issuer, Subject: in.Subject, UserID: id}
 		}
-		user.DisplayName, user.Email, user.EmailVerified, user.LastLoginAt = in.DisplayName, normalizeEmail(in.Email), in.EmailVerified, in.Now
+		user.DisplayName, user.Email, user.AvatarURL, user.EmailVerified, user.LastLoginAt = in.DisplayName, normalizeEmail(in.Email), in.AvatarURL, in.EmailVerified, in.Now
 		user.Admin = user.Admin || in.Admin
 		state.Users[user.ID] = user
 		change.UserIDs = []string{user.ID}

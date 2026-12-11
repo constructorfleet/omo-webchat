@@ -29,8 +29,8 @@ const (
 )
 
 var oidcTestUsers = []oidctest.User{
-	{Subject: "alice-sub", Email: "Alice@Example.com", EmailVerified: true, Name: "Alice"},
-	{Subject: "bob-sub", Email: "bob@example.com", EmailVerified: true, Name: "Bob"},
+	{Subject: "alice-sub", Email: "Alice@Example.com", EmailVerified: true, Name: "Alice", Picture: "https://avatars.example/alice.png"},
+	{Subject: "bob-sub", Email: "bob@example.com", EmailVerified: true, Name: "Bob", Avatar: "https://avatars.example/bob.png"},
 	{Subject: "unverified-sub", Email: "root@example.com", EmailVerified: false, Name: "Mallory"},
 }
 
@@ -308,12 +308,14 @@ func TestOIDCSignInCreatesUserSessionAndRedirects(t *testing.T) {
 		t.Fatal("no identity linked for (issuer, alice-sub)")
 	}
 	user, _ := h.identities.User(link.UserID)
-	if user.Email != "alice@example.com" || !user.EmailVerified || user.DisplayName != "Alice" || user.Admin ||
+	if user.Email != "alice@example.com" || !user.EmailVerified || user.DisplayName != "Alice" ||
+		user.AvatarURL != "https://avatars.example/alice.png" || user.Admin ||
 		!user.LastLoginAt.Equal(h.clock.Now()) {
 		t.Fatalf("signed-in user = %+v", user)
 	}
 	if status, body := h.authCheck(session); status != http.StatusOK || body["userId"] != link.UserID ||
-		body["displayName"] != "Alice" || body["admin"] != false || body["mode"] != "sso-dev" {
+		body["displayName"] != "Alice" || body["avatarUrl"] != "https://avatars.example/alice.png" ||
+		body["admin"] != false || body["mode"] != "sso-dev" {
 		t.Fatalf("auth/check = %d %v", status, body)
 	}
 
@@ -325,6 +327,18 @@ func TestOIDCSignInCreatesUserSessionAndRedirects(t *testing.T) {
 	}
 	if refreshed, _ := h.identities.User(link.UserID); refreshed.Email != "alice@new.example" || !refreshed.LastLoginAt.Equal(h.clock.Now()) {
 		t.Fatalf("returning user = %+v, want refreshed email and last login", refreshed)
+	}
+}
+
+func TestOIDCAvatarClaimValidationAndAlias(t *testing.T) {
+	h := newOIDCHarness(t, oidcHarnessOptions{})
+	h.idp.SetTokenHook(func(claims map[string]any) {
+		claims["picture"] = "http://remote.example/avatar.png"
+		claims["avatar"] = "http://127.0.0.1:8080/avatar.png"
+	})
+	_, session := h.signIn("bob-sub", "")
+	if status, body := h.authCheck(session); status != http.StatusOK || body["avatarUrl"] != "http://127.0.0.1:8080/avatar.png" {
+		t.Fatalf("auth/check = %d %v, want validated loopback avatar alias", status, body)
 	}
 }
 

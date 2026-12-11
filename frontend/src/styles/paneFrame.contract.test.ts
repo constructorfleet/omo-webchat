@@ -17,13 +17,19 @@ function declaration(css: string, selector: string, property: string): string | 
 }
 
 describe("issue #60 pane frame: Run and Files never cover the pane header", () => {
-  it("anchors both body regions below the header band instead of at the pane top", () => {
-    for (const [file, selector] of [["run-sidebar", ".th-run"], ["file-browser", ".th-files"]] as const) {
-      const top = declaration(read(file), selector, "top");
-      expect(top, `${selector} top`).toBe("var(--th-topbar-h)");
-      const coarse = read(file).match(/@media \(pointer: coarse\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-      expect(coarse).toMatch(new RegExp(`\\${selector}\\s*\\{[^}]*top:\\s*calc\\(var\\(--th-topbar-h\\) \\+ 1px\\)`));
-    }
+  it("anchors both body regions below the header without overlaying the wide chat column", () => {
+    const run = read("run-sidebar");
+    expect(declaration(run, ".th-run", "position")).toBe("relative");
+    expect(declaration(run, ".th-run", "flex")).toBe("none");
+    expect(declaration(run, ".th-run", "align-self")).toBe("flex-end");
+    expect(declaration(run, ".th-run", "height")).toBe("calc(100% - var(--th-topbar-h))");
+    const runCoarse = run.match(/@media \(pointer: coarse\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(runCoarse).toMatch(/\.th-run\s*\{[^}]*height:\s*calc\(100% - var\(--th-topbar-h\) - 1px\)/);
+
+    const files = read("file-browser");
+    expect(declaration(files, ".th-files", "top")).toBe("var(--th-topbar-h)");
+    const filesCoarse = files.match(/@media \(pointer: coarse\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(filesCoarse).toMatch(/\.th-files\s*\{[^}]*top:\s*calc\(var\(--th-topbar-h\) \+ 1px\)/);
   });
 
   it("sizes the header band from the topbar token and reserves the coarse 1px on both header and regions", () => {
@@ -34,19 +40,24 @@ describe("issue #60 pane frame: Run and Files never cover the pane header", () =
   });
 
   it("keeps the narrow Run and Files regions full-width replacements of the body, not the pane", () => {
-    for (const [file, selector] of [["run-sidebar", ".th-run"], ["file-browser", ".th-files"]] as const) {
+    for (const [file, selector, expectedTop] of [
+      ["run-sidebar", ".th-run", "var(--th-topbar-h)"],
+      ["file-browser", ".th-files", undefined],
+    ] as const) {
       let width: string | undefined;
       postcss.parse(read(file)).walkAtRules("container", (atRule) => {
+        if (atRule.parent?.type !== "root") return;
         if (atRule.params !== "chat-pane (max-width: 494px)") return;
         atRule.walkRules(selector, (rule) => rule.walkDecls("width", (decl) => { width = decl.value; }));
       });
       expect(width, `${selector} narrow width`).toBe("100%");
-      // The region's anchor is not overridden at narrow width: it still starts under the header.
       let narrowTop: string | undefined;
       postcss.parse(read(file)).walkAtRules("container", (atRule) => {
+        if (atRule.parent?.type !== "root") return;
+        if (atRule.params !== "chat-pane (max-width: 494px)") return;
         atRule.walkRules(selector, (rule) => rule.walkDecls("top", (decl) => { narrowTop = decl.value; }));
       });
-      expect(narrowTop).toBeUndefined();
+      expect(narrowTop).toBe(expectedTop);
     }
   });
 });
