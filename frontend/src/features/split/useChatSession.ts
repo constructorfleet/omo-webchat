@@ -570,6 +570,7 @@ export function useChatSession(
     queueClear,
     activities: frameState.activities,
     activitiesVersion: frameState.activitiesVersion,
+    processes: frameState.processes,
     goal,
     notices: frameState.notices,
     submit,

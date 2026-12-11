@@ -24,6 +24,15 @@ import (
 // of assuming one of them.
 func newAnswerDeliveryHarness(t *testing.T) *inPlaceBridgeHarness {
 	t.Helper()
+	return newMockPiHarness(t, "answer-delivery", func(dir string) []string {
+		return []string{"MOCK_PI_APPROVE=1", "MOCK_PI_QUESTION=1", "MOCK_PI_HISTORY_SIZE=1", "MOCK_PI_RESUME_IDENTITY=" + filepath.Join(dir, "engine.jsonl")}
+	})
+}
+
+// newMockPiHarness serves chatID through the bridge, backed by the mock-pi
+// fixture whose environment env derives from the harness directory.
+func newMockPiHarness(t *testing.T, chatID string, env func(dir string) []string) *inPlaceBridgeHarness {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "answer-rpc-")
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +58,7 @@ func newAnswerDeliveryHarness(t *testing.T) *inPlaceBridgeHarness {
 		}
 		accepted <- conn
 		cmd := exec.CommandContext(ctx, "node", fixture, "--multi-session")
-		cmd.Env = append(os.Environ(), "MOCK_PI_APPROVE=1", "MOCK_PI_QUESTION=1", "MOCK_PI_HISTORY_SIZE=1", "MOCK_PI_RESUME_IDENTITY="+filepath.Join(dir, "engine.jsonl"))
+		cmd.Env = append(os.Environ(), env(dir)...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = conn, conn, os.Stderr
 		done <- cmd.Run()
 	}()
@@ -78,7 +87,7 @@ func newAnswerDeliveryHarness(t *testing.T) *inPlaceBridgeHarness {
 	if err := store.SaveWorkspace(cursorstore.Workspace{ID: "ws-1", Name: "work", Path: dir}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SaveChat(cursorstore.Chat{ID: "answer-delivery", WorkspaceID: "ws-1", CWD: dir, Name: "answer"}); err != nil {
+	if err := store.SaveChat(cursorstore.Chat{ID: chatID, WorkspaceID: "ws-1", CWD: dir, Name: "answer"}); err != nil {
 		t.Fatal(err)
 	}
 	manager := session.NewManager(session.Config{Client: client, Store: (*CursorStore)(store)})

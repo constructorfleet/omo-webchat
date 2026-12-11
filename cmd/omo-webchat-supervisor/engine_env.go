@@ -34,13 +34,32 @@ func buildEngineEnv(spec engineEnvSpec) []string {
 		"HOME": spec.Home, "USER": spec.Username, "LOGNAME": spec.Username, "SHELL": "/bin/bash",
 		"PATH": defaultEnginePath, "LANG": "C.UTF-8", "OMO_CODING_AGENT_DIR": spec.AgentDir,
 		"TMPDIR": path.Join(spec.Home, ".tmp"),
+		"GOPATH": path.Join(spec.Home, "go"), "GOMODCACHE": path.Join(spec.Home, "go", "pkg", "mod"),
+		"GOCACHE":    path.Join(spec.Home, ".cache", "go-build"),
+		"CARGO_HOME": path.Join(spec.Home, ".cargo"), "RUSTUP_HOME": "/usr/local/rustup",
+		"PLAYWRIGHT_BROWSERS_PATH": "/usr/local/share/ms-playwright",
+		"NPM_CONFIG_PREFIX":        path.Join(spec.Home, ".npm-global"),
+		"NPM_CONFIG_CACHE":         path.Join(spec.Home, ".npm"),
+		"PNPM_HOME":                path.Join(spec.Home, ".local", "share", "pnpm"),
+		"NODE_PATH":                "/usr/local/lib/node_modules",
+		"PYTHONUSERBASE":           path.Join(spec.Home, ".local"),
+		"PIP_CACHE_DIR":            path.Join(spec.Home, ".cache", "pip"),
+		"UV_CACHE_DIR":             path.Join(spec.Home, ".cache", "uv"),
 	}
 	for _, key := range []string{"LANG", "PATH", "TZ"} {
 		if value, ok := spec.Lookup(key); ok && value != "" {
 			env[key] = value
 		}
 	}
-	env["PATH"] = path.Join(spec.Home, ".local", "bin") + ":" + env["PATH"]
+	env["PATH"] = strings.Join([]string{
+		path.Join(spec.Home, ".local", "bin"),
+		path.Join(spec.Home, "go", "bin"),
+		path.Join(spec.Home, ".cargo", "bin"),
+		path.Join(spec.Home, ".npm-global", "bin"),
+		path.Join(spec.Home, ".local", "share", "pnpm"),
+		"/usr/local/go/bin",
+		env["PATH"],
+	}, ":")
 	if spec.RuntimeDir != "" {
 		env["XDG_RUNTIME_DIR"] = spec.RuntimeDir
 		if spec.Podman {
@@ -69,7 +88,11 @@ func buildEngineEnv(spec engineEnvSpec) []string {
 }
 
 // engineArgv is the fixed omo invocation; nothing in it comes from a request
-// beyond the validated agent dir.
-func engineArgv(omoBinary, agentDir string) []string {
-	return []string{omoBinary, "--mode", "rpc", "--multi-session", "--listen", "unix://" + strings.TrimSuffix(agentDir, "/") + "/rpc/rpc.sock"}
+// beyond the validated agent dir. Extensions come from the root-owned config.
+func engineArgv(omoBinary, agentDir string, extensions []string) []string {
+	argv := []string{omoBinary, "--mode", "rpc", "--multi-session", "--listen", "unix://" + strings.TrimSuffix(agentDir, "/") + "/rpc/rpc.sock"}
+	for _, extension := range extensions {
+		argv = append(argv, "--extension", extension)
+	}
+	return argv
 }

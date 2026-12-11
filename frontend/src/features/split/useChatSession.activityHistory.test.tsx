@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatConnector, ChatServerFrame, JsonObject } from "../../lib/chatWs";
 import { RunSidebar } from "./RunSidebar";
+import { idleChatProcesses } from "./RunSidebar.support";
 import { orderingDagRun, UNKNOWN_DAG_TIMESTAMPS } from "./activityState.support";
 import { useChatSession } from "./useChatSession";
 
@@ -89,7 +90,7 @@ describe("useChatSession historical activity hydration", () => {
     function Probe() {
       const chat = useChatSession(session, connect);
       current = chat;
-      return <RunSidebar activities={chat.activities} width={320} onWidthChange={() => undefined} onClose={() => undefined} />;
+      return <RunSidebar activities={chat.activities} processes={idleChatProcesses} canTerminateProcesses={false} notify={() => undefined} width={320} onWidthChange={() => undefined} onClose={() => undefined} />;
     }
     act(() => root.render(<Probe />));
   };

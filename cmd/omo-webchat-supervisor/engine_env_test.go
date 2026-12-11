@@ -7,6 +7,14 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
 
+func Test_engineArgv_appends_configured_extensions(t *testing.T) {
+	got := strings.Join(engineArgv("/usr/local/bin/omo", "/homes/u/.omo/agent/", []string{"/usr/local/lib/omo-webchat/omo-webchat-processes.js"}), " ")
+	want := "/usr/local/bin/omo --mode rpc --multi-session --listen unix:///homes/u/.omo/agent/rpc/rpc.sock --extension /usr/local/lib/omo-webchat/omo-webchat-processes.js"
+	if got != want {
+		t.Fatalf("engineArgv = %q, want %q", got, want)
+	}
+}
+
 func Test_buildEngineEnv_replaces_provider_placeholders_and_preserves_allowlisted_values(t *testing.T) {
 	spec := engineEnvSpec{
 		Username: "omo-u-abcdefghij",
@@ -46,8 +54,8 @@ func Test_buildEngineEnv_prefixes_home_local_bin_to_system_path(t *testing.T) {
 		override string
 		want     string
 	}{
-		{name: "default", want: "/homes/omo-u-abcdefghij/.local/bin:" + defaultEnginePath},
-		{name: "supervisor override", override: "/opt/tools:/usr/bin", want: "/homes/omo-u-abcdefghij/.local/bin:/opt/tools:/usr/bin"},
+		{name: "default", want: "/homes/omo-u-abcdefghij/.local/bin:/homes/omo-u-abcdefghij/go/bin:/homes/omo-u-abcdefghij/.cargo/bin:/homes/omo-u-abcdefghij/.npm-global/bin:/homes/omo-u-abcdefghij/.local/share/pnpm:/usr/local/go/bin:" + defaultEnginePath},
+		{name: "supervisor override", override: "/opt/tools:/usr/bin", want: "/homes/omo-u-abcdefghij/.local/bin:/homes/omo-u-abcdefghij/go/bin:/homes/omo-u-abcdefghij/.cargo/bin:/homes/omo-u-abcdefghij/.npm-global/bin:/homes/omo-u-abcdefghij/.local/share/pnpm:/usr/local/go/bin:/opt/tools:/usr/bin"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := buildEngineEnv(engineEnvSpec{

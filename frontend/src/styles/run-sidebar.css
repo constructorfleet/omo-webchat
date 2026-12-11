@@ -260,3 +260,211 @@
     margin-bottom: 0;
   }
 }
+
+.th-processes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-2);
+  padding-bottom: var(--th-space-2);
+}
+
+.th-processes-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--th-space-1);
+}
+
+.th-processes-filter {
+  padding: var(--th-space-0-5) var(--th-space-2);
+  border: 1px solid var(--th-border-raised);
+  border-radius: var(--th-radius);
+  background: transparent;
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  cursor: pointer;
+}
+
+.th-processes-filter--on {
+  background: var(--th-active);
+  color: var(--th-text);
+}
+
+.th-processes-filter-count {
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-processes-owner[data-process-depth="1"] {
+  padding-left: var(--th-space-3);
+}
+
+.th-processes-owner[data-process-depth="2"] {
+  padding-left: var(--th-space-6);
+}
+
+.th-processes-owner[data-process-depth="3"] {
+  padding-left: var(--th-space-9);
+}
+
+.th-processes-owner-head {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  padding: var(--th-space-1) 0;
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+}
+
+.th-processes-owner-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--th-weight-emphasize);
+  color: var(--th-text);
+}
+
+.th-processes-owner-count {
+  font-size: var(--th-type-micro-size);
+  color: var(--th-muted);
+}
+
+.th-processes-kill-all {
+  padding: var(--th-space-0-5) var(--th-space-2);
+  border: 1px solid var(--th-error);
+  border-radius: var(--th-radius);
+  background: transparent;
+  color: var(--th-error);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  cursor: pointer;
+}
+
+.th-processes-kill-all:hover {
+  background: var(--th-error-bg);
+}
+
+.th-processes-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.th-process {
+  border: 1px solid var(--th-border-raised);
+  border-radius: var(--th-radius);
+}
+
+.th-process[data-process-status="exited"],
+.th-process[data-process-status="terminated"] {
+  opacity: 0.7;
+}
+
+.th-process-row {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-1);
+  padding-right: var(--th-space-1);
+}
+
+.th-process-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--th-space-0-5) var(--th-space-2);
+  padding: var(--th-space-1) var(--th-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--th-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.th-process-kind {
+  align-self: center;
+  padding: 0 var(--th-space-1);
+  border-radius: var(--th-radius);
+  background: var(--th-hover);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+}
+
+.th-process-kind--monitor {
+  background: var(--th-accent-bg);
+  color: var(--th-accent-ink);
+}
+
+.th-process-command {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-process-meta {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--th-space-2);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  color: var(--th-muted);
+}
+
+.th-process-status--running {
+  color: var(--th-success);
+}
+
+.th-process-status--terminating,
+.th-process-status--terminated {
+  color: var(--th-warning);
+}
+
+.th-process-elapsed {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.th-process-kill {
+  flex: none;
+  color: var(--th-error);
+}
+
+.th-process-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--th-space-1);
+  padding: 0 var(--th-space-2) var(--th-space-2);
+}
+
+.th-process-description {
+  margin: 0;
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+}
+
+.th-process-output {
+  align-self: stretch;
+  max-height: 200px;
+  margin: 0;
+  padding: var(--th-space-2);
+  overflow: auto;
+  border-radius: var(--th-radius);
+  background: var(--th-surface);
+  color: var(--th-text);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  white-space: pre-wrap;
+  word-break: break-all;
+}

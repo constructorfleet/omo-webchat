@@ -1890,6 +1890,38 @@ func TestSupervisorCommandDefaultUsesNativeHostChild(t *testing.T) {
 	}
 }
 
+func TestSupervisorCommandLoadsExtensionsInEveryHostChild(t *testing.T) {
+	script := writeFakeSupervisor(t, "exit 0")
+	base := EnsureConfig{
+		AgentDir:   t.TempDir(),
+		SocketPath: filepath.Join(t.TempDir(), "rpc.sock"),
+		BinaryPath: script,
+		Extensions: []string{"/state/engine-extensions/omo-webchat-processes.js"},
+	}
+	_, native, err := supervisorCommand(base)
+	if err != nil {
+		t.Fatalf("supervisorCommand: %v", err)
+	}
+	if got := native[len(native)-2:]; !slices.Equal(got, []string{"--extension", base.Extensions[0]}) {
+		t.Fatalf("native host args = %v, want a forwarded --extension", native)
+	}
+
+	wrapped := base
+	wrapped.ChildCommand = script
+	wrapped.ChildArgs = []string{"--mode", "rpc", "--multi-session"}
+	_, args, err := supervisorCommand(wrapped)
+	if err != nil {
+		t.Fatalf("supervisorCommand: %v", err)
+	}
+	childArgs := args[slices.Index(args, "--child-args")+1]
+	if want := `["--mode","rpc","--multi-session","--extension","/state/engine-extensions/omo-webchat-processes.js"]`; childArgs != want {
+		t.Fatalf("child args = %s, want %s", childArgs, want)
+	}
+	if slices.Contains(args[:slices.Index(args, "--child-args")], "--extension") {
+		t.Fatalf("extension passed twice: %v", args)
+	}
+}
+
 func writeRecognizedLauncherInstall(t *testing.T, version string) (launcher, root, native string) {
 	t.Helper()
 	root = filepath.Join(t.TempDir(), "lib", "node_modules", "omo-ai")

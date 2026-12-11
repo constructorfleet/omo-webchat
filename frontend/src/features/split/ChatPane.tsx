@@ -34,6 +34,7 @@ import type { SplitDir } from "./paneTree";
 import { mergeTranscriptItems } from "./useChatFrameState";
 import { sendErrorDetail } from "./useChatFrameHandler";
 import { useChatSession } from "./useChatSession";
+import { useChatProcesses } from "./useChatProcesses";
 import { useProjectAccess } from "./useProjectAccess";
 import { useUpdateDialog } from "./useUpdateDialog";
 
@@ -219,6 +220,9 @@ function ChatPaneContent({
   const [inspectedOriginal, setInspectedOriginal] = useState<{ text: string; trigger: HTMLButtonElement } | null>(null);
   const access = useProjectAccess(chatSession, connect);
   const chat = useChatSession(chatSession, access.connect, onChatName);
+  const processSource = { wsId: chatSession.wsId, chatId: chatSession.id, connected: chat.connected };
+  const processes = useChatProcesses(processSource, chat.processes);
+  const runToggleLabel = processes.runningCount > 0 ? t("run.titleWithProcesses", { count: processes.runningCount }) : t("run.title");
   const ownerSendGuard = useChatOwnerSendGuard({
     user: authUser,
     session: chatSession,
@@ -480,13 +484,16 @@ function ChatPaneContent({
           <button
             type="button"
             className={`th-btn-icon th-run-toggle${showRun ? " th-run-toggle--on" : ""}`}
-            title={t("run.title")}
-            aria-label={t("run.title")}
+            title={runToggleLabel}
+            aria-label={runToggleLabel}
             aria-pressed={showRun}
             data-run-toggle
             onClick={() => setShowRun((visible) => !visible)}
           >
             <IconActivity size={16} />
+            {processes.runningCount > 0 ? (
+              <span className="th-run-toggle-badge" aria-hidden="true" data-run-toggle-badge>{processes.runningCount}</span>
+            ) : null}
           </button>
           <button
             type="button"
@@ -776,7 +783,10 @@ function ChatPaneContent({
       {showRun ? (
         <RunSidebar
           activities={chat.activities}
-          dagSource={{ wsId: chatSession.wsId, chatId: chatSession.id, connected: chat.connected }}
+          dagSource={processSource}
+          processes={processes}
+          canTerminateProcesses={access.canSendMessages}
+          notify={notify}
           width={runPanelWidth}
           onWidthChange={setRunPanelWidth}
           onClose={() => setShowRun(false)}

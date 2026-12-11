@@ -19,6 +19,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
 	"github.com/DevNewbie1826/omo-webchat/internal/config"
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
+	"github.com/DevNewbie1826/omo-webchat/internal/engineext"
 	"github.com/DevNewbie1826/omo-webchat/internal/engines"
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
 	"github.com/DevNewbie1826/omo-webchat/internal/oidc"
@@ -299,6 +300,11 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	}
 	recoveryDaemons := recoveryDaemonLifecycle{logger: logger}
 	ensureCfg := runEnsureConfig(cfg, stateDir)
+	processExtension, err := engineext.Install(filepath.Join(stateDir, "engine-extensions"))
+	if err != nil {
+		return err
+	}
+	ensureCfg.Extensions = []string{processExtension}
 	restartBudget, err := omorpc.RestartBudget(ensureCfg)
 	if err != nil {
 		return fmt.Errorf("calculating engine restart budget: %w", err)

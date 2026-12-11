@@ -53,6 +53,7 @@ process.stdout.write(JSON.stringify({
   uidMin,
   uidMax,
   omoBinary: "/usr/local/bin/omo",
+  engineExtensions: ["/usr/local/lib/omo-webchat/omo-webchat-processes.js"],
   envPassthrough: ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"]
 }, null, 2) + "\n");
 ' > /etc/omo-webchat/supervisor.json

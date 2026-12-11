@@ -131,6 +131,9 @@ func TestPermissionMatrix(t *testing.T) {
 		"POST /api/system/update":                                             admins,
 		"POST /api/system/engine/restart":                                     admins,
 		"GET /api/system/engine/restart/{jobId}":                              admins,
+		"GET /api/workspaces/{wsId}/chats/{chatId}/processes":                 followers,
+		"GET /api/workspaces/{wsId}/chats/{chatId}/processes/output":          followers,
+		"POST /api/workspaces/{wsId}/chats/{chatId}/processes/terminate":      editors,
 	}
 
 	f := newAuthzFixture(t)
