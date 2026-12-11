@@ -144,7 +144,8 @@ describe("App pane routing with real layout, sidebar, picker and chat", () => {
   async function focusPane(index: number) { await act(async () => button(pane(index), "button").focus()); }
   function row(scope: ParentNode, name: string) { return button(scope, `[aria-label="Workspace / ${name}"]`); }
   function sidebar(name: string) {
-    const result = [...container.querySelectorAll<HTMLButtonElement>(".th-tree-children .th-tree-activation")].find(e => e.textContent === name);
+    const result = [...container.querySelectorAll<HTMLButtonElement>(".th-tree-children .th-tree-activation")]
+      .find((element) => element.querySelector(".th-tree-label")?.textContent === name);
     if (!result) throw new Error(`Missing sidebar row ${name}`);
     return result;
   }
@@ -193,13 +194,14 @@ describe("App pane routing with real layout, sidebar, picker and chat", () => {
       { method: "POST", path: "/api/workspaces/ws/chats/stored-a/touch", body: "" },
     ]);
     expect(outstandingTouches).toBe(1);
-    expect(container.querySelector(".th-tree-children .th-tree-activation")?.textContent).toBe("Stored A");
+    expect(container.querySelector(".th-tree-children .th-tree-label")?.textContent).toBe("Stored A");
     await act(async () => {
       pendingTouch.resolve({ recencyMs: 25 });
       await pendingTouch.promise;
     });
     expect([...container.querySelectorAll(".th-tree-children .th-tree-activation")]
-      .slice(0, 2).map(element => element.textContent)).toEqual(["Stored A", "Union row"]);
+      .slice(0, 2).map((element) => element.querySelector(".th-tree-label")?.textContent))
+      .toEqual(["Stored A", "Union row"]);
     expect([title(0), title(1)]).toEqual([null, "Stored A"]);
   });
 
@@ -212,7 +214,7 @@ describe("App pane routing with real layout, sidebar, picker and chat", () => {
     expect(pane(1).querySelector(".th-pane--focused") ?? pane(1).matches(".th-pane--focused")).toBeTruthy();
     expect(requests.filter(r => r.path.endsWith("/sessions/open"))).toHaveLength(0);
     expect(sidebar("Stored A").getAttribute("aria-current")).toBe("true");
-    expect(container.querySelector(".th-tree-children .th-tree-activation")?.textContent).toBe("Stored A");
+    expect(container.querySelector(".th-tree-children .th-tree-label")?.textContent).toBe("Stored A");
     assertNoDestructiveCalls();
   });
   it("replaces an occupied pane without aborting or disconnecting its session", async () => {
@@ -333,7 +335,7 @@ describe("App pane routing with real layout, sidebar, picker and chat", () => {
     else await click(button(pane(1), '[aria-label="Close pane"]'));
     await act(async () => opening.resolve({ id: "created", name: "Created", provider: "omo" }));
     expect([...container.querySelectorAll(".th-termhead-name")].map(e => e.textContent)).toEqual(mode === "newer" ? ["Stored A", "Newer"] : ["Stored A"]);
-    expect(container.querySelector(".th-tree-children .th-tree-activation")?.textContent).toBe("Created");
+    expect(container.querySelector(".th-tree-children .th-tree-label")?.textContent).toBe("Created");
     continuation = { items: [
       { id: "activity", name: "Recent activity", source: "stored", recencyMs: 950 },
       { id: "created", name: "Created", source: "stored", recencyMs: 900 },
@@ -342,7 +344,8 @@ describe("App pane routing with real layout, sidebar, picker and chat", () => {
     await click(button(container, ".th-tree-more"));
     // Then: created900 sorts below activity950, not at browser1000, without activation.
     expect([...container.querySelectorAll(".th-tree-children .th-tree-activation")]
-      .slice(0, 2).map(element => element.textContent)).toEqual(["Recent activity", "Created"]);
+      .slice(0, 2).map((element) => element.querySelector(".th-tree-label")?.textContent))
+      .toEqual(["Recent activity", "Created"]);
     expect(requests.filter(r => r.path.endsWith("/touch")).map(r => r.path)).toEqual(mode === "newer"
       ? ["/api/workspaces/ws/chats/stored-new/touch"]
       : []);

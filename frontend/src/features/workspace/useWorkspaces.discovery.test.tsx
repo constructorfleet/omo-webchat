@@ -180,7 +180,8 @@ describe("useWorkspaces event-driven discovery", () => {
     });
     expect(catalogCalls()).toBe(3);
     expect(latest?.workspaces.map((workspace) => workspace.id)).toEqual(["ws-enrolled"]);
-    expect(chatRows().map((row) => row.textContent)).toEqual(["Enrolled chat"]);
+    expect(chatRows().map((row) => row.querySelector(".th-tree-label")?.textContent))
+      .toEqual(["Enrolled chat"]);
 
     // And the ladder is bounded: with every later fetch failing, exactly the
     // remaining rungs fire and then the hook stays silent - never a poll.
@@ -225,7 +226,8 @@ describe("useWorkspaces event-driven discovery", () => {
     expect(catalogCalls()).toBe(2);
     expect(latest?.workspaces.map((workspace) => workspace.id)).toEqual(["ws-enrolled"]);
     expect(latest?.expanded.has("ws-enrolled")).toBe(true);
-    expect(chatRows().map((row) => row.textContent)).toEqual(["Enrolled chat"]);
+    expect(chatRows().map((row) => row.querySelector(".th-tree-label")?.textContent))
+      .toEqual(["Enrolled chat"]);
   });
 
   it("issues no catalog fetch while idle: no live change and no visibility event", async () => {

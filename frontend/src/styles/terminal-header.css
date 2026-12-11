@@ -60,6 +60,132 @@
   gap: var(--th-space-1);
 }
 
+/* Breadcrumb (issue #60 board S): muted workspace crumb, a plain separator,
+   and the emphasized current session name that truncates first. */
+.th-termhead-crumbs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-width: 0;
+}
+
+.th-termhead-crumb {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  letter-spacing: var(--th-type-secondary-tracking);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-termhead-crumb-sep {
+  flex: none;
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+/* Engine-state chip: glyph dot plus word on the matching status tint,
+   never colour alone (DESIGN.md State encoding). */
+.th-termhead-engine {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--th-space-1);
+  min-height: 24px;
+  padding: 0 var(--th-space-2);
+  border-radius: var(--th-radius-pill);
+  font-size: var(--th-type-micro-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-micro-line);
+  letter-spacing: var(--th-type-micro-tracking);
+  white-space: nowrap;
+}
+
+.th-termhead-engine--on {
+  background: var(--th-success-bg);
+  color: var(--th-success);
+}
+
+.th-termhead-engine--off {
+  background: var(--th-warning-bg);
+  color: var(--th-warning);
+}
+
+.th-termhead-engine-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* More menu: the floating overlay level anchored under its trigger. */
+.th-termhead-actions {
+  position: relative;
+}
+
+.th-termhead-menu {
+  position: absolute;
+  top: calc(100% + var(--th-space-1));
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-0-5);
+  min-width: 200px;
+  padding: var(--th-space-1);
+  border: 1px solid var(--th-border-overlay);
+  border-radius: var(--th-radius-lg);
+  background: var(--th-surface-overlay);
+  box-shadow: var(--th-shadow-overlay), var(--th-highlight);
+}
+
+.th-termhead-menu[hidden] {
+  display: none;
+}
+
+.th-termhead-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-height: var(--th-space-8);
+  padding: 0 var(--th-space-2);
+  border: 0;
+  border-radius: var(--th-radius);
+  background: transparent;
+  color: var(--th-text);
+  font-family: var(--th-font-sans);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.th-termhead-menu-item:hover,
+.th-termhead-menu-item:focus-visible {
+  background: var(--th-hover);
+}
+
+.th-termhead-menu-item--danger:hover,
+.th-termhead-menu-item--danger:focus-visible {
+  background: var(--th-error-bg);
+  color: var(--th-error);
+}
+
+.th-termhead-menu-item:disabled {
+  color: var(--th-disabled-fg);
+  cursor: not-allowed;
+}
+
 .th-termhead-divider {
   flex: none;
   width: 1px;
@@ -84,5 +210,12 @@
   .th-chat-pane .th-termhead.th-termhead {
     height: calc(var(--th-header-h) + 1px);
     flex-basis: calc(var(--th-header-h) + 1px);
+  }
+
+  /* The pane topbar keeps its own 52px band plus the same 1px reserve, and
+     the body regions below it (Run, Files) start under that band. */
+  .th-chat-pane .th-termhead.th-termhead.th-termhead {
+    height: calc(var(--th-topbar-h) + 1px);
+    flex-basis: calc(var(--th-topbar-h) + 1px);
   }
 }

@@ -59,6 +59,12 @@ button.th-subagent-crumb:focus-visible {
   text-decoration: underline;
 }
 
+@media (pointer: coarse) {
+  button.th-subagent-crumb {
+    min-height: var(--th-space-11);
+  }
+}
+
 .th-subagent-crumb--current {
   color: var(--th-text);
   font-weight: var(--th-weight-emphasize);

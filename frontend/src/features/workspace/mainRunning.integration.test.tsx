@@ -214,8 +214,9 @@ describe("main running transport and sidebar", () => {
     expect(infos).toMatchObject([{ id: "durable", active: value }]);
     push({ sessionId: "s1", durableSessionId: "durable" });
     expect(infos).toMatchObject([{ id: "s1", active: value }]);
-    // Trigger the poller's scheduled request, then settle it deterministically.
-    await act(async () => { await vi.advanceTimersToNextTimerAsync(); });
+    // Trigger the poller's exact 4s cadence rather than whichever unrelated
+    // sidebar timer happens to be next, then settle it deterministically.
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
     expect(liveCalls).toBe(2);
     await act(async () => {
       next.resolve(response([{ ...base }, { ...base, id: "durable" }]));

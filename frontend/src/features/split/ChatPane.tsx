@@ -1,7 +1,7 @@
 // allow: SIZE_OK — one pane composition owns the session hook and its composer, transcript, approval, and activity surfaces.
 import type { ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { IconActivity, IconFolder, IconFolderOpen, IconMenu, IconPower, IconSettings, IconSplitH, IconSplitV, IconX } from "../../components/icons";
+import { IconFolder, IconFolderOpen, IconMenu, IconMore, IconPanel, IconPower, IconRefresh, IconSettings, IconSplitH, IconSplitV, IconX } from "../../components/icons";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { ModalDialog } from "../../components/ModalDialog";
 import type { ToastKind } from "../../components/SessionTree";
@@ -18,6 +18,8 @@ import { QuestionDraftProvider, questionDraftResponse, useApprovalQuestionDraft 
 import { approvalRequestOf } from "./chatSessionState";
 import { questionKey } from "../../lib/chatWsParseApproval";
 import { RunSidebar } from "./RunSidebar";
+import { todoCounts } from "./activityShelfModel";
+import { basename } from "../../lib/path";
 import { ChatComposer } from "./ChatComposer";
 import { ExternalWriteBanner } from "./ExternalWriteBanner";
 import { SessionActiveBanner } from "./SessionActiveBanner";
@@ -27,7 +29,7 @@ import { SendErrorBanner } from "./SendErrorBanner";
 import { ModelPicker } from "./ModelPicker";
 import { QueuePanel } from "./QueuePanel";
 import { ChatTranscript } from "./ChatTranscript";
-import { SubagentNavigationContext } from "./subagentNavigation";
+import { SubagentNavigationContext, SubagentTasksContext } from "./subagentNavigation";
 import { SubagentTranscript } from "./SubagentTranscript";
 import { useChatOwnerSendGuard } from "./useChatOwnerSendGuard";
 import type { SplitDir } from "./paneTree";
@@ -43,6 +45,7 @@ import { useTurnDisplaySettings } from "../turnDisplay/useTurnDisplaySettings";
 /** Every thinking level; an authoritative unknown value is still listed. */
 const THINKING_LEVELS: readonly string[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 const NARROW_PANE_MAX_WIDTH = 600;
+const RUN_PANEL_DEFAULT = 360;
 const RECOVERY_LABEL_KEYS = {
   reconnecting: "chat.reconnecting",
   resuming: "chat.recoveryResuming",
@@ -212,7 +215,40 @@ function ChatPaneContent({
   // The Run sidebar is the discoverable home for todos, subagents and the
   // DAG: open by default on roomy panes, opt-in on narrow ones.
   const [showRun, setShowRun] = useState(() => window.innerWidth > NARROW_PANE_MAX_WIDTH);
-  const [runPanelWidth, setRunPanelWidth] = useState(320);
+  const [runPanelWidth, setRunPanelWidth] = useState(RUN_PANEL_DEFAULT);
+  // Secondary lifecycle and split actions live behind one More menu so the
+  // topbar keeps breadcrumb, engine state, Files and Run readable at every
+  // width (DESIGN.md issue #60 supplement, P0 pane header).
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    // Opened from its trigger: focus moves to the first item. Opened by a
+    // menu item that summons a dialog, focus stays where the dialog put it.
+    if (document.activeElement?.classList.contains("th-termhead-more")) {
+      moreRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    }
+    // A modal opened from a menu item (disconnect, turn display) owns Escape
+    // and the pointer while it is up; the menu stays so the dialog's focus
+    // restoration lands back on the item that opened it.
+    const modalUp = (): boolean => document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+    const onPointerDown = (event: PointerEvent): void => {
+      if (modalUp()) return;
+      if (event.target instanceof Node && moreRef.current?.contains(event.target)) return;
+      setMoreOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || modalUp()) return;
+      setMoreOpen(false);
+      moreRef.current?.querySelector<HTMLButtonElement>(".th-termhead-more")?.focus();
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [moreOpen]);
   // The subagent whose transcript replaces the chat column; null shows the
   // conversation. The conversation column stays mounted underneath so its
   // scroll position and composer draft survive the visit.
@@ -221,6 +257,7 @@ function ChatPaneContent({
   const disconnectTitleId = useId();
   const originalTitleId = useId();
   const turnDisplayTitleId = useId();
+  const moreMenuId = useId();
   const [inspectedOriginal, setInspectedOriginal] = useState<{ text: string; trigger: HTMLButtonElement } | null>(null);
   const access = useProjectAccess(chatSession, connect);
   const turnDisplay = useTurnDisplaySettings({
@@ -232,6 +269,12 @@ function ChatPaneContent({
   const processSource = { wsId: chatSession.wsId, chatId: chatSession.id, connected: chat.connected };
   const processes = useChatProcesses(processSource, chat.processes);
   const runToggleLabel = processes.runningCount > 0 ? t("run.titleWithProcesses", { count: processes.runningCount }) : t("run.title");
+  const todoProgress = chat.activities.todo === null ? null : todoCounts(chat.activities.todo);
+  const runProgress = todoProgress !== null && todoProgress.total > 0
+    ? `${todoProgress.done}/${todoProgress.total}`
+    : processes.runningCount > 0 ? String(processes.runningCount) : null;
+  const workspaceCrumb = chatSession.wsName ?? basename(chatSession.cwd);
+  const engineLabel = t(chat.connected ? "chat.header.engineConnected" : "chat.header.engineDisconnected");
   const ownerSendGuard = useChatOwnerSendGuard({
     user: authUser,
     session: chatSession,
@@ -456,6 +499,7 @@ function ChatPaneContent({
 
   return (
     <SubagentNavigationContext.Provider value={setOpenTaskId}>
+    <SubagentTasksContext.Provider value={chat.activities.tasks}>
     <section
       ref={setPane}
       className={`th-stage th-pane th-chat-pane${focused ? " th-pane--focused" : ""}`}
@@ -476,92 +520,110 @@ function ChatPaneContent({
         >
           <IconMenu size={16} />
         </button>
-        <span className="th-termhead-name" title={chatSession.cwd}>{chatSession.name}</span>
+        <nav className="th-termhead-crumbs" aria-label={t("chat.header.breadcrumb")}>
+          <span className="th-termhead-crumb" title={chatSession.cwd}>{workspaceCrumb}</span>
+          <span className="th-termhead-crumb-sep" aria-hidden="true">/</span>
+          <span className="th-termhead-name" title={chatSession.cwd} aria-current="page">{chatSession.name}</span>
+        </nav>
         <span className="th-provider-badge" data-provider={chatSession.provider}>{chatSession.provider}</span>
+        <span
+          className={`th-termhead-engine${chat.connected ? " th-termhead-engine--on" : " th-termhead-engine--off"}`}
+          data-engine-state={chat.connected ? "connected" : "disconnected"}
+          role="status"
+          title={engineLabel}
+        >
+          <span className="th-termhead-engine-dot" aria-hidden="true" />
+          <span className="th-visually-hidden">{engineLabel}</span>
+          <span className="th-termhead-engine-label" aria-hidden="true">{engineLabel}</span>
+        </span>
         <div className="th-termhead-group">
           {access.canReadFiles ? (
             <button
               type="button"
-              className={`th-btn-icon th-files-toggle${showFiles ? " th-files-toggle--on" : ""}`}
+              className={`th-btn th-btn--ghost th-termhead-action th-files-toggle${showFiles ? " th-files-toggle--on" : ""}`}
               title={t("chat.header.files")}
               aria-label={t("chat.header.files")}
               aria-pressed={showFiles}
               onClick={() => setShowFiles((visible) => !visible)}
             >
-              {showFiles ? <IconFolderOpen size={16} /> : <IconFolder size={16} />}
+              {showFiles ? <IconFolderOpen size={14} /> : <IconFolder size={14} />}
+              <span className="th-termhead-action-label">{t("chat.header.files")}</span>
             </button>
           ) : null}
           <button
             type="button"
-            className={`th-btn-icon th-run-toggle${showRun ? " th-run-toggle--on" : ""}`}
+            className={`th-btn th-btn--ghost th-termhead-action th-run-toggle${showRun ? " th-run-toggle--on" : ""}`}
             title={runToggleLabel}
-            aria-label={runToggleLabel}
+            aria-label={runProgress === null ? runToggleLabel : `${runToggleLabel} ${runProgress}`}
             aria-pressed={showRun}
             data-run-toggle
             onClick={() => setShowRun((visible) => !visible)}
           >
-            <IconActivity size={16} />
-            {processes.runningCount > 0 ? (
-              <span className="th-run-toggle-badge" aria-hidden="true" data-run-toggle-badge>{processes.runningCount}</span>
+            <IconPanel size={14} />
+            <span className="th-termhead-action-label">{t("run.title")}</span>
+            {runProgress !== null ? (
+              <span className="th-run-toggle-badge" aria-hidden="true" data-run-toggle-badge>{runProgress}</span>
             ) : null}
-          </button>
-          <button
-            type="button"
-            className={`th-btn-icon th-turn-display-toggle${showTurnDisplay ? " th-btn-icon--on" : ""}`}
-            title={t("turnDisplay.title")}
-            aria-label={t("turnDisplay.title")}
-            aria-haspopup="dialog"
-            aria-expanded={showTurnDisplay}
-            disabled={access.removed}
-            onClick={() => setShowTurnDisplay(true)}
-          >
-            <IconSettings size={16} />
-          </button>
-          <button
-            type="button"
-            className="th-btn th-btn--ghost th-btn-icon th-chat-resync-btn"
-            title={resyncLabel}
-            aria-label={resyncLabel}
-            aria-busy={chat.resyncBusy}
-            disabled={access.removed || chat.resyncDisabled || chat.running || chat.isCompacting}
-            onClick={() => chat.resync()}
-          >
-            <svg
-              className="th-chat-resync-icon"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M20 11a8 8 0 0 0-14.9-4M4 4v5h5M4 13a8 8 0 0 0 14.9 4M20 20v-5h-5" />
-            </svg>
           </button>
         </div>
         <span className="th-termhead-divider" aria-hidden="true" />
-        <div className="th-termhead-actions">
+        <div className="th-termhead-actions" ref={moreRef}>
           <button
             type="button"
-            className="th-btn-icon th-btn-icon--danger th-disconnect-btn"
-            title={t("chat.header.disconnect")}
-            aria-label={t("chat.header.disconnect")}
-            disabled={access.removed}
-            onClick={() => setShowDisconnect(true)}
+            className={`th-btn-icon th-termhead-more${moreOpen ? " th-btn-icon--on" : ""}`}
+            title={t("chat.header.more")}
+            aria-label={t("chat.header.more")}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            aria-controls={moreMenuId}
+            onClick={() => setMoreOpen((open) => !open)}
           >
-            <IconPower size={14} />
+            <IconMore size={16} />
           </button>
-          {splitEnabled && (
-            <>
-              <button type="button" className="th-btn-icon th-termhead-split-btn" title={t("chat.header.splitRight")} aria-label={t("chat.header.splitRight")} onClick={() => onSplit("h")}><IconSplitH size={14} /></button>
-              <button type="button" className="th-btn-icon th-termhead-split-btn" title={t("chat.header.splitDown")} aria-label={t("chat.header.splitDown")} onClick={() => onSplit("v")}><IconSplitV size={14} /></button>
-              <button type="button" className="th-btn-icon th-btn-icon--danger th-termhead-close-btn" title={t("chat.header.closePane")} aria-label={t("chat.header.closePane")} onClick={onClose}><IconX size={14} /></button>
-            </>
-          )}
+          <div id={moreMenuId} className="th-termhead-menu" role="menu" aria-label={t("chat.header.more")} hidden={!moreOpen}>
+            <button
+              type="button"
+              role="menuitem"
+              className={`th-termhead-menu-item th-turn-display-toggle${showTurnDisplay ? " th-btn-icon--on" : ""}`}
+              aria-haspopup="dialog"
+              disabled={access.removed}
+              onClick={() => { setMoreOpen(true); setShowTurnDisplay(true); }}
+            >
+              <IconSettings size={14} />
+              {t("turnDisplay.title")}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="th-termhead-menu-item th-chat-resync-btn"
+              title={resyncLabel}
+              aria-label={resyncLabel}
+              aria-busy={chat.resyncBusy}
+              disabled={access.removed || chat.resyncDisabled || chat.running || chat.isCompacting}
+              onClick={() => { setMoreOpen(false); chat.resync(); }}
+            >
+              <IconRefresh className="th-chat-resync-icon" size={14} />
+              {resyncLabel}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="th-termhead-menu-item th-termhead-menu-item--danger th-disconnect-btn"
+              aria-haspopup="dialog"
+              disabled={access.removed}
+              onClick={() => { setMoreOpen(true); setShowDisconnect(true); }}
+            >
+              <IconPower size={14} />
+              {t("chat.header.disconnect")}
+            </button>
+            {splitEnabled && (
+              <>
+                <button type="button" role="menuitem" className="th-termhead-menu-item th-termhead-split-btn" onClick={() => { setMoreOpen(false); onSplit("h"); }}><IconSplitH size={14} />{t("chat.header.splitRight")}</button>
+                <button type="button" role="menuitem" className="th-termhead-menu-item th-termhead-split-btn" onClick={() => { setMoreOpen(false); onSplit("v"); }}><IconSplitV size={14} />{t("chat.header.splitDown")}</button>
+                <button type="button" role="menuitem" className="th-termhead-menu-item th-termhead-menu-item--danger th-termhead-close-btn" onClick={() => { setMoreOpen(false); onClose(); }}><IconX size={14} />{t("chat.header.closePane")}</button>
+              </>
+            )}
+          </div>
         </div>
       </header>
       {openTaskId !== null && (
@@ -818,6 +880,8 @@ function ChatPaneContent({
             // A narrow pane's run panel covers the column the transcript opens in.
             if (narrow) setShowRun(false);
           }}
+          onScopeChat={() => setOpenTaskId(null)}
+          chatName={chatSession.name}
           activeTaskId={openTaskId}
         />
       ) : null}
@@ -887,6 +951,7 @@ function ChatPaneContent({
         </ModalDialog>
       )}
     </section>
+    </SubagentTasksContext.Provider>
     </SubagentNavigationContext.Provider>
   );
 }

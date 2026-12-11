@@ -44,6 +44,134 @@ Earlier calibration against a captured native desktop chat app is
 superseded: the palette in this document now comes from the token contract v2
 (`.omo/plans/visual-redesign-tokens.md`) and the visual references above.
 
+## Issue #60 parity supplement
+
+Issue #60 adds one concrete product reference: the `omo-ui-2.zip` React
+component package reconstructed from boards S through V. The archive contains
+no screenshots; its source, Storybook stories, and assembled `examples/App.tsx`
+are the reference packet. Boards S and T define the desktop shell and chat
+surface. Board U defines the subagent surface. Other boards are fallback-only,
+and the package README explicitly excludes the DAG graph, process manager,
+settings, and account menu from this parity pass.
+
+The reference package has no responsive rules and its 375px, 390px, 768px, and
+1024px renders overflow. Its desktop anatomy is therefore adapted through this
+document's existing responsive, contrast, typography, focus, scroll-ownership,
+and state-encoding contracts. Product rules win where the reference conflicts:
+
+- Keep Pretendard and the `--th-*` token contract; do not copy Inter,
+  JetBrains Mono, raw `--omo-*` colours, or sub-4.5:1 text colours.
+- Keep selected-state washes and glyphs; do not copy the reference's coloured
+  active-session edge or selected-tab underline.
+- Keep the mobile drawer, full-width narrow Run view, model sheet, goal shelf,
+  queue slot, tool-output scroll bound, Run resize, Escape handling, and
+  failure auto-open behavior.
+- Keep the model control in the status row above the composer. The reference's
+  model-in-capsule placement does not override that product decision.
+- Keep product process-management and DAG behavior. Their visual details are
+  outside the issue #60 reference scope.
+
+### Priority and acceptance matrix
+
+P0 items are structural and ship first:
+
+1. **Pane frame:** Files and Run are sibling regions inside a
+   header-plus-body shell. Opening either region never covers the pane header,
+   and every header action remains reachable. At narrow widths the region
+   replaces the reading column below the header rather than the entire pane.
+2. **Pane header:** desktop uses a 52px topbar with a truncating breadcrumb,
+   engine-state chip, labelled Files action, Run action with exact progress,
+   and one More menu for secondary lifecycle and split actions. Narrow layouts
+   collapse secondary actions into More while retaining 44px targets.
+3. **Sidebar sessions:** each session is a compact two-line row with a
+   one-line title, visible glyph-plus-word state and elapsed metadata, nested
+   running-agent rows, and hover/focus actions on fine pointers. Coarse
+   pointers keep actions reachable without stealing label width. New session
+   and search controls sit below the brand row.
+4. **Run shell:** the 360px desktop pane has a scope selector, DAG popout,
+   close action, Overview/To-dos/Agents/Processes tabs, summary and segmented
+   progress, a scroll-owning body, and a pinned engine/runtime footer. Narrow
+   layouts keep the same anatomy in a full-width replacement.
+
+P1 items complete the primary S/T/U surfaces:
+
+5. Consecutive tool calls have a shared group summary while each invocation
+   remains a live disclosure with glyph, verb, target, duration, and bounded
+   details. Product timeline indentation and failure auto-open remain binding.
+6. Command, Input, and Output sections expose their own copy controls. The
+   copied value is the complete underlying string, never the clipped viewport
+   or preview. Missing sections expose no control.
+7. Assistant turns use a hover/focus toolbar on fine pointers and a persistent
+   Turn footer containing response-copy actions plus available time, model,
+   usage, and link metadata. Touch layouts keep actions in the footer rather
+   than in a floating overlay. Code-block copy stays in the code header.
+8. While a turn runs the composer shows Stop as the sole primary execution
+   action. Queueing remains available through Enter and the existing product
+   flow, but a second send/steer circle is not shown beside Stop. The running
+   and idle hints explain the current Enter behavior.
+9. A parent transcript renders a subagent call as a dedicated subagent card
+   with status, task summary, elapsed time, and an explicit transcript action,
+   not as raw task JSON.
+10. A subagent transcript uses an Agent meta strip, a collapsed-by-default
+    parent Task brief, and an agent-scoped Run pane with Parent context,
+    To-dos, Child agents, and Processes. The parent breadcrumb and in-place
+    transcript navigation remain.
+11. Run body rows use the reference hierarchy: phase-grouped to-dos, a raised
+    running row, agent cards with progress and Open, process cards with
+    terminate controls and output tails, and dashed empty states.
+
+P2 items polish secondary parity without weakening the product:
+
+12. Short conversations settle toward the composer while existing virtualized
+    history anchoring, follow intent, pagination, and scroll restoration remain
+    correct.
+13. User bubbles remain right-aligned and width-limited, with an accessible
+    copy action.
+14. Sidebar brand/footer geometry follows the reference ordering while keeping
+    the existing account menu and safe-area behavior.
+15. Every coarse-pointer action in touched header, Run, copy, and subagent
+    surfaces is at least 44px.
+
+### Implementation boundaries
+
+The scoped Run view never relabels the parent's to-dos as the agent's. The
+current engine exposes task facts, child membership through process-owner
+sessions, and process output/termination; it does not expose agent to-do
+lists or agent pin/stop operations. Those unavailable capabilities are named
+in the scoped empty state, not simulated with invented APIs. Parent context
+labels the current parent to-do as context, never as a claimed task assignment.
+Subagent elapsed time comes from reported task timestamps. Turn metadata uses
+only reported time/model/usage; copy links address mounted message anchors.
+The running Enter queue path applies to touch keyboards as well; idle touch
+Enter remains a newline, with a matching hint. Blocking-question controls keep
+their distinct answer/send-as-message behavior. The supplement's Stop-only
+rule supersedes the earlier adjacent runtime steer-circle rule.
+
+Reusable parity primitives are the Run chrome (scope, tabs, summary,
+segments, footer), ToolGroupSummary, dedicated SubagentCard, Agent meta strip,
+Task brief disclosure, persistent turn footer, and two-line session row.
+They compose existing scroll owners and use the existing type/spacing,
+surface, status, neutral-edge, and focus tokens. Native disclosures and
+keyboard tab navigation remain usable without hover; coarse-pointer actions
+use the existing 44px token. No new decorative motion is introduced.
+
+### Evidence baseline
+
+The pre-change audit is reproducible from:
+
+- `/tmp/issue60/REPORT.md` and `/tmp/issue60/shots/` for the reconstructed
+  reference package and 42 reference captures;
+- `.omo/worktrees/issue-60-desktop/.omo/evidence/issue-60-desktop/` for 23
+  current desktop captures, 19 independent reference captures, measurements,
+  and the desktop gap report;
+- `.omo/worktrees/issue-60-mobile/.omo/evidence/issue-60-mobile/` for 68
+  current captures, 20 reference captures, geometry/occlusion metrics, and the
+  responsive gap report.
+
+Final acceptance requires fresh desktop and mobile captures after the last
+source edit, clean focused tests and build, direct interaction checks for every
+new control, and independent reference-fidelity review on the same revision.
+
 ## Colour reference
 
 Surface, text, and border colours come from the token contract v2

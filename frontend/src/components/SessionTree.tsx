@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import {
@@ -24,10 +24,14 @@ import type { AuthUser } from "../features/auth/auth";
 import { ModalDialog } from "./ModalDialog";
 import { ProjectShareDialog } from "./ProjectShareDialog";
 import { OmoConfigDialog } from "../features/omoConfig/OmoConfigDialog";
+import type { LiveSessionSummary } from "../features/workspace/useLiveSessionSummaries";
+import { parseTaskUpdated } from "../features/split/activityParseTask";
+import { agoText, agentTimeMs } from "../features/split/activityShelfModel";
 
 export type ToastKind = "info" | "success" | "error";
 
 export interface SessionTreeProps {
+  readonly liveSummaries?: readonly LiveSessionSummary[];
   readonly workspaces: readonly Workspace[];
   readonly touchActions?: boolean;
   readonly activeTerminalId: string | null;
@@ -118,6 +122,7 @@ function placeSelectionIndicator(
 }
 
 export function SessionTree({
+  liveSummaries = [],
   workspaces,
   touchActions = false,
   activeTerminalId,
@@ -601,10 +606,11 @@ export function SessionTree({
                   ? t("sidebar.tm.missingOriginalHint", { name: displayName })
                   : undefined;
                 const title = danglingHint ?? (live ? t("sidebar.tm.liveProcess") : undefined);
+                const agentRows = parseTaskUpdated(liveSummaries.find((summary) => summary.id === item.id)?.task)?.tasks.filter((task) => task.status === "running") ?? [];
                 return (
+                  <Fragment key={`${item.source}:${item.id}`}>
                   <div
-                    key={`${item.source}:${item.id}`}
-                    className={`th-tree-node${active ? " th-tree-node--active" : ""}${rowDisabled ? " th-tree-node--disabled" : ""}`}
+                    className={`th-tree-node th-tree-session${active ? " th-tree-node--active" : ""}${rowDisabled ? " th-tree-node--disabled" : ""}`}
                   >
                     <span
                       className={`th-tree-placed${tm !== undefined && placedSessions.has(item.id) ? " th-tree-placed--on" : ""}`}
@@ -628,13 +634,19 @@ export function SessionTree({
                         }}
                       >
                         <span className="th-tree-label">{displayName}</span>
+                        <span className={`th-tree-session-meta${running > 0 || mainRunning ? " th-tree-session-meta--running" : ""}`}>
+                          <IconTerminal size={12} />
+                          {t(running > 0 || mainRunning ? "sidebar.stateRunning" : live ? "sidebar.stateConnected" : "sidebar.stateOffline")}
+                          {item.recencyMs > 0 && <time dateTime={new Date(item.recencyMs).toISOString()}>{agoText(Date.now() - item.recencyMs)}</time>}
+                        </span>
                         {dangling ? (
                           <span className="th-tree-source" aria-hidden="true">{t("sidebar.tm.missingOriginal")}</span>
                         ) : null}
                       </button>
                     )}
                     {tm && (canRenameChat || canDeleteThisChat || canTakeOverChat) ? (
-                      <span className="th-tree-actions">
+                      <details className="th-tree-actions th-tree-session-actions" open={!touchActions}>
+                        <summary className="th-btn-icon" aria-label={t("sidebar.sessionActions")}><IconMore size={14} /></summary>
                         {canTakeOverChat ? (
                           <button
                             type="button"
@@ -668,7 +680,7 @@ export function SessionTree({
                             <IconTrash size={12} />
                           </button>
                         ) : null}
-                      </span>
+                      </details>
                     ) : null}
                     {/* Same trailing-edge rule as the workspace row: actions
                         left of the running chip. */}
@@ -681,6 +693,13 @@ export function SessionTree({
                       />
                     )}
                   </div>
+                  {agentRows.map((task) => <div key={task.taskId} className="th-tree-agent" data-sidebar-agent={task.taskId}>
+                    <span className="th-tree-running-dot" aria-hidden="true" />
+                    <span className="th-tree-agent-name">{task.agentType ?? task.category ?? task.name}</span>
+                    <span className="th-tree-agent-task">{task.taskSummary ?? task.name}</span>
+                    {agentTimeMs(task) !== null && <span>{agoText(Date.now() - (agentTimeMs(task) ?? Date.now()))}</span>}
+                  </div>)}
+                  </Fragment>
                 );
               })}
               {paging?.hasMore ? (

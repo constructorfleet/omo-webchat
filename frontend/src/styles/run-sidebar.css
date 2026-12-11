@@ -1,12 +1,14 @@
 .th-run {
   position: absolute;
-  top: 0;
+  /* Below the pane header, never over it (issue #60 P0): the region owns
+     the body band only, so every header action stays reachable. */
+  top: var(--th-topbar-h);
   right: 0;
   bottom: 0;
   z-index: 20;
   display: flex;
   flex-direction: column;
-  width: var(--th-run-width, 320px);
+  width: var(--th-run-width, var(--th-run-w));
   max-width: 100%;
   border-left: 1px solid var(--th-border-raised);
   background: var(--th-surface-raised);
@@ -38,6 +40,14 @@
 
 .th-run-resize:focus-visible {
   outline: none;
+}
+
+/* Coarse header bands carry one extra pixel (terminal-header.css); the
+   region keeps starting exactly under the header. */
+@media (pointer: coarse) {
+  .th-run {
+    top: calc(var(--th-topbar-h) + 1px);
+  }
 }
 
 @container chat-pane (max-width: 494px) {
@@ -332,7 +342,7 @@
 
 .th-processes-kill-all {
   padding: var(--th-space-0-5) var(--th-space-2);
-  border: 1px solid var(--th-error);
+  border: 1px solid var(--th-border-raised);
   border-radius: var(--th-radius);
   background: transparent;
   color: var(--th-error);

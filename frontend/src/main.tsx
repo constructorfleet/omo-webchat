@@ -44,6 +44,9 @@ import "./styles/activity-shelf.css";
 import "./styles/run-sidebar.css";
 import "./styles/mobile-type.css";
 import "./styles/turn-display.css";
+import "./styles/run-panel-chrome.css";
+import "./styles/sidebar-session.css";
+import "./styles/transcript-parity.css";
 
 const rootEl = document.getElementById("root");
 if (rootEl) {

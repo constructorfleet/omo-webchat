@@ -49,14 +49,7 @@ describe("AssistantTurnActions", () => {
     vi.unstubAllGlobals();
   });
 
-  async function openMenu(): Promise<void> {
-    const summary = container.querySelector<HTMLElement>(".th-turn-copy-trigger");
-    if (summary === null) throw new Error("turn copy menu missing");
-    await act(async () => summary.click());
-  }
-
   it("copies an assistant turn as plain text and Markdown", async () => {
-    await openMenu();
     const plain = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
       .find((button) => button.textContent === "Copy as plain text");
     const markdown = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
@@ -70,7 +63,6 @@ describe("AssistantTurnActions", () => {
   });
 
   it("copies rendered assistant HTML with a plain-text alternative", async () => {
-    await openMenu();
     const html = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
       .find((button) => button.textContent === "Copy as HTML");
     if (html === undefined) throw new Error("HTML copy action missing");

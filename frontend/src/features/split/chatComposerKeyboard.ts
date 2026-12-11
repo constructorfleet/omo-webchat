@@ -161,7 +161,7 @@ export function handleChatComposerKeyDown(
   }
   if (
     event.key === "Enter"
-    && !context.isTouch
+    && (!context.isTouch || (context.run.running && !context.run.blockingQuestion))
     && !event.shiftKey
     && !event.metaKey
     && !event.ctrlKey
