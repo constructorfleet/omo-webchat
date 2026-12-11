@@ -121,6 +121,40 @@ describe("UserMenu", () => {
     expect(menu?.querySelectorAll(":scope > *")).toHaveLength(3);
   });
 
+  it("renders the unified account header, role chip, and destination badges", () => {
+    const multiUser: AuthUser = { ...user, admin: true, mode: "multi-user" };
+    const onOpenSettings = vi.fn();
+    act(() => {
+      root.render(
+        <I18nContext.Provider value={i18n}>
+          <UserMenu
+            user={multiUser}
+            onLogout={() => undefined}
+            onOpenSettings={onOpenSettings}
+            teamName="Platform"
+            teamMemberCount={7}
+            pendingInvites={2}
+          />
+        </I18nContext.Provider>,
+      );
+    });
+    const toggle = container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');
+    act(() => toggle?.click());
+
+    const identity = container.querySelector(".th-user-menu-identity");
+    expect(identity?.textContent).toContain("Platform · 7 members");
+    expect(identity?.querySelector(".th-account-role--admin")?.textContent).toBe("Admin");
+
+    const teamsItem = container.querySelector<HTMLButtonElement>(
+      '[role="menuitem"][data-section="teams"]',
+    );
+    expect(teamsItem?.querySelector(".th-user-menu-badge")?.textContent).toBe("2 invites");
+    expect(container.querySelector('[role="menuitem"][data-section="tooling"]')).not.toBeNull();
+
+    act(() => teamsItem?.click());
+    expect(onOpenSettings).toHaveBeenCalledWith("teams");
+  });
+
   it("keeps the exit transition mounted and can reopen it before exit completes", () => {
     renderMenu();
     const toggle = container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');

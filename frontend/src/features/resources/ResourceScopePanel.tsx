@@ -13,6 +13,7 @@ export interface ResourceScopePanelProps {
   readonly scopeLabel: string;
   readonly canManage: boolean;
   readonly active: boolean;
+  readonly hideTools?: boolean;
   readonly onDirtyChange: (dirty: boolean) => void;
 }
 
@@ -21,6 +22,7 @@ export function ResourceScopePanel({
   scopeLabel,
   canManage,
   active,
+  hideTools = false,
   onDirtyChange,
 }: ResourceScopePanelProps) {
   const { t } = useT();
@@ -131,7 +133,7 @@ export function ResourceScopePanel({
       {personal ? (
         <>
           <ToolAuthSection active={active} onDirtyChange={reportToolAuthDirty} />
-          <ToolsSection active={active} onDirtyChange={reportToolsDirty} />
+          {!hideTools ? <ToolsSection active={active} onDirtyChange={reportToolsDirty} /> : null}
         </>
       ) : null}
       {state.confirmDialog}
