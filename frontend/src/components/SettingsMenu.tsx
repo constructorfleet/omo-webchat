@@ -5,6 +5,8 @@ import { IconActivity, IconPower, IconSettings } from "./icons";
 import { FONT_PRESETS, FONT_SIZE_MAX, FONT_SIZE_MIN } from "../lib/font";
 import { THEME_OPTIONS } from "../lib/theme";
 import type { AuthUser } from "../features/auth/auth";
+import { TurnDisplaySettingsEditor } from "../features/turnDisplay/TurnDisplaySettingsEditor";
+import { useTurnDisplaySettings } from "../features/turnDisplay/useTurnDisplaySettings";
 
 export interface SettingsMenuProps {
   readonly onOpenStats: () => void;
@@ -140,6 +142,8 @@ export function SettingsMenu({
           </div>
 
           <div className="th-settings-divider" />
+          <UserTurnDisplaySettings />
+          <div className="th-settings-divider" />
 
           {canOpenAdminConsole ? (
             <button
@@ -184,4 +188,9 @@ export function SettingsMenu({
       )}
     </div>
   );
+}
+
+function UserTurnDisplaySettings() {
+  const state = useTurnDisplaySettings({ kind: "user" });
+  return <TurnDisplaySettingsEditor scope={{ kind: "user" }} state={state} />;
 }

@@ -1012,6 +1012,36 @@ The column is the fixed Surface shell in Geometry. Its chrome:
   horizontal page overflow. No node title or state word, tool status word,
   or tool-card/thinking-disclosure body is clipped or ellipsized at any width.
 
+## Turn display settings and copy
+
+### Screen brief
+
+- Primary action: choose a display mode for each transcript block type.
+- Priorities: mode and inherited source first; reset to inherit second; copy
+  actions stay beside the assistant content they affect.
+- Required content: thinking, tool calls, subagent tasks, summaries, hooks, and
+  question answers;
+  hide, minimal, collapsed, and expanded modes; inherited source and reset;
+  assistant-turn plain text, Markdown, and HTML copy; chunk and code copy;
+  rendered preview for fenced Markdown.
+- Left out on purpose: no extra transcript cards, no settings in local storage,
+  and no controls for non-collapsible images.
+
+### Layout
+
+Layout: Turn display controls stay in the existing SettingsMenu, project share
+dialog, and chat-pane header; the conversation remains the scroll owner in
+`.th-chat-scrollport`, while the existing modal owns settings overflow;
+anti-patterns: no document overflow, no nested transcript scroller, and no
+settings control that remounts transcript rows.
+
+Settings rows use the existing field and select controls, `--th-*` tokens, and
+localized labels. A minimal record is a non-interactive single line. Hide
+removes the record and its attached tool media. Collapsed and expanded records
+keep the same disclosure anatomy; a manual disclosure choice overrides the
+type mode for that record and survives new transcript content. Copy feedback
+uses an accessible status message.
+
 ## Tool-execution block anatomy
 
 A tool invocation and all of its incremental or final output form one
