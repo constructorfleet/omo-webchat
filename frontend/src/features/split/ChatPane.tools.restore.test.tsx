@@ -100,8 +100,8 @@ describe("ChatPane tool cards and approvals", () => {
 						message: {
 							role: "assistant",
 							content: [
-								{ type: "toolCall", id: "call-1", name: "bash", arguments: { command: "ls -la" } },
-								{ type: "toolResult", text: output },
+								{ type: "toolCall", id: "call-1", name: "eval", arguments: { summary: "Restored calculation", code: "\treturn 42;\n", language: "javascript" } },
+								{ type: "toolResult", text: output }
 							],
 						},
 					},
@@ -118,13 +118,14 @@ describe("ChatPane tool cards and approvals", () => {
 		expect(cards).toHaveLength(1);
 
 		const card = cards[0];
-		expect(card?.querySelector(".th-tool-name")?.textContent).toBe("bash");
+		expect(card?.querySelector(".th-tool-name")?.textContent).toBe("Restored calculation");
 
 		const head = card?.querySelector<HTMLButtonElement>(".th-tool-head");
 		act(() => {
 			head?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 		});
-		// The full result must be contained within that single frame once opened.
+		// The exact restored code and result remain inside the same addressable card.
+		expect(card?.querySelector("pre code")?.textContent).toBe("\treturn 42;\n");
 		expect(card?.querySelector(".th-tool-body")?.textContent).toContain(output);
 	});
 

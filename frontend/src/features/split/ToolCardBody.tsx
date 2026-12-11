@@ -4,11 +4,13 @@ import { CopyControl } from "./CopyControl";
 
 interface ToolCardBodyProps {
   readonly command?: string | undefined;
+  readonly code?: string | undefined;
+  readonly codeLanguage?: string | undefined;
   readonly inputJson?: string | undefined;
   readonly text: string;
 }
 
-export function ToolCardBody({ command, inputJson, text }: ToolCardBodyProps) {
+export function ToolCardBody({ command, code, codeLanguage, inputJson, text }: ToolCardBodyProps) {
   const { t } = useT();
   const outputRef = useRef<HTMLPreElement | null>(null);
   const [outputClipped, setOutputClipped] = useState(false);
@@ -44,6 +46,12 @@ export function ToolCardBody({ command, inputJson, text }: ToolCardBodyProps) {
           <div className="th-tool-caption-row"><span className="th-tool-caption">{t("tool.command")}</span>
           <CopyControl label={t("tool.copyCommand")} text={command} iconOnly /></div>
           <pre className="th-tool-io">{command}</pre>
+        </section>
+      )}
+      {code !== undefined && (
+        <section className="th-tool-section">
+          <div className="th-tool-caption-row"><span className="th-tool-caption">{t("tool.code")}</span></div>
+          <pre className="th-tool-io"><code className={codeLanguage}>{code}</code></pre>
         </section>
       )}
       {inputJson !== undefined && (
