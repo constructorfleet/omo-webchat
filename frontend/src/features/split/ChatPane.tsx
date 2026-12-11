@@ -459,6 +459,7 @@ function ChatPaneContent({
     <section
       ref={setPane}
       className={`th-stage th-pane th-chat-pane${focused ? " th-pane--focused" : ""}`}
+      style={{ "--th-run-width": `${runPanelWidth}px` } as React.CSSProperties}
       onPointerDown={event => { if (event.target instanceof Node && event.currentTarget.contains(event.target)) onFocus(); }}
       onFocus={event => { if (event.currentTarget.contains(event.target)) onFocus(); }}
     >

@@ -111,7 +111,6 @@ export function RunSidebar({
     <aside
       ref={asideRef}
       className="th-run"
-      style={{ "--th-run-width": `${width}px` } as React.CSSProperties}
       aria-label={t("run.title")}
       data-run-sidebar
       onKeyDownCapture={(event) => {

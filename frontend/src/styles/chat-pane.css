@@ -27,6 +27,13 @@
   overflow: hidden;
 }
 
+@container chat-pane (min-width: 495px) {
+  .th-chat-pane:has(> [data-run-sidebar]) > .th-chat-main {
+    width: calc(100% - var(--th-run-width));
+    margin-inline-end: auto;
+  }
+}
+
 /* Normally only the transcript scrolls. In a fixed-band deficit this shell
    scrolls the auxiliary controls instead of clipping them below the composer. */
 .th-chat-main-content {
