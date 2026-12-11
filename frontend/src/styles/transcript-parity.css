@@ -1,0 +1,43 @@
+.th-tool-caption-row { display: flex; align-items: center; justify-content: space-between; gap: var(--th-space-2); }
+.th-tool-group-summary { display: flex; align-items: center; gap: var(--th-space-2); margin: var(--th-space-2) 0 var(--th-space-2) var(--th-space-6); color: var(--th-muted); font-size: var(--th-type-label-size); line-height: var(--th-type-label-line); }
+.th-tool-group-summary strong { flex: none; color: var(--th-text-dim); font-weight: var(--th-weight-emphasize); }
+.th-tool-group-summary > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.th-subagent-card { padding: var(--th-space-3); background: var(--th-surface-raised); box-shadow: var(--th-shadow-surface), var(--th-highlight); }
+.th-subagent-card-head { display: flex; flex-direction: row; align-items: center; gap: var(--th-space-2); flex-wrap: wrap; text-align: start; }
+.th-subagent-card-head strong { flex: 1; font-weight: var(--th-weight-emphasize); }
+.th-subagent-card-summary { margin-block: var(--th-space-2); color: var(--th-text-dim); overflow-wrap: anywhere; }
+.th-subagent-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--th-space-2); min-height: var(--th-space-12); padding: var(--th-space-2) var(--th-space-4); background: var(--th-surface); }
+.th-subagent-meta strong { color: var(--th-text); }
+.th-subagent-parent { margin-left: auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.th-task-brief { flex: none; margin: var(--th-space-2) var(--th-space-4); padding: var(--th-space-3); background: var(--th-surface-raised); border: 1px solid var(--th-border-raised); border-radius: var(--th-radius); }
+.th-task-brief summary { cursor: pointer; color: var(--th-text-dim); font-weight: var(--th-weight-emphasize); }
+.th-task-brief p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.th-turn-copy-controls { position: static; margin-block: var(--th-space-1) 0; }
+.th-turn-copy-menu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--th-space-1); min-height: 24px; color: var(--th-muted); font-size: var(--th-type-micro-size); line-height: var(--th-type-micro-line); }
+.th-turn-copy-menu .th-btn { min-height: 24px; padding: 0 var(--th-space-2); font-size: var(--th-type-micro-size); line-height: var(--th-type-micro-line); }
+.th-turn-copy-menu :is(time, [data-turn-model], [data-turn-usage]) { white-space: nowrap; }
+.th-turn-hover-actions { display: none; }
+.th-chat-msg--assistant, .th-chat-msg--streaming { position: relative; }
+.th-chat-msg--assistant .th-markdown-chunk-controls,
+.th-chat-msg--streaming .th-markdown-chunk-controls { display: none; }
+.th-turn-copy-menu { max-width: none; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.th-turn-hover-actions { max-width: 100%; flex-wrap: wrap; }
+.th-chat-msg--user > .th-copy-control { display: block; text-align: right; }
+.th-chat-composer-hint { margin: var(--th-space-1) auto 0; width: min(var(--th-chat-max), calc(100% - 2 * var(--th-chat-gutter))); color: var(--th-muted); font-size: var(--th-type-micro-size); line-height: var(--th-type-micro-line); }
+/* The virtualizer's measured block remains unchanged; free space is owned by
+   this flex parent, not by rows or estimates. Long history still starts at 0. */
+.th-chat-transcript-content { display: flex; flex-direction: column; justify-content: flex-end; }
+.th-chat-history, .th-chat-live { flex: none; }
+@media (hover: hover) and (pointer: fine) {
+  .th-turn-hover-actions { display: flex; visibility: hidden; position: absolute; top: 0; right: 0; z-index: 2; gap: var(--th-space-1); padding: var(--th-space-1); border-radius: var(--th-radius-sm); background: var(--th-surface-overlay); box-shadow: var(--th-shadow-overlay); transform: translateY(-100%); }
+  .th-turn-hover-actions .th-btn { min-height: 28px; padding: 0 var(--th-space-2); font-size: var(--th-type-micro-size); line-height: var(--th-type-micro-line); }
+  .th-chat-msg:is(:hover, :focus-within) .th-turn-hover-actions { visibility: visible; }
+  .th-chat-msg--assistant:hover { background: var(--th-surface); }
+}
+@media (pointer: coarse) {
+  :is(.th-copy-control-button, .th-turn-copy-menu button, .th-tool-subagent-open, .th-subagent-parent, .th-subagent-close, .th-task-brief summary) { min-height: var(--th-space-11); }
+  .th-copy-control-button { min-width: var(--th-space-11); }
+  .th-turn-copy-menu .th-btn { min-height: var(--th-space-11); }
+  .th-subagent-close { min-width: var(--th-space-11); }
+  :is(.th-chat-send-btn, .th-chat-steer-btn, .th-chat-attach-btn) { min-width: var(--th-space-11); min-height: var(--th-space-11); }
+}

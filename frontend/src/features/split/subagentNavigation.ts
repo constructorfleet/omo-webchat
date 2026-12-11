@@ -1,10 +1,12 @@
 import { createContext, useContext } from "react";
 import { isRecord } from "../../lib/chatWsParseFields";
+import type { ActivityTask } from "./activityTypes";
 
 /** Opens a subagent's transcript by its omo task id. Absent outside a chat pane. */
 export type OpenSubagent = (taskId: string) => void;
 
 export const SubagentNavigationContext = createContext<OpenSubagent | null>(null);
+export const SubagentTasksContext = createContext<ReadonlyMap<string, ActivityTask>>(new Map());
 
 export function useOpenSubagent(): OpenSubagent | null {
   return useContext(SubagentNavigationContext);

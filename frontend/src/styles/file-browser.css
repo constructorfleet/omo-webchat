@@ -1,6 +1,8 @@
 .th-files {
   position: absolute;
-  top: 0;
+  /* Below the pane header, never over it (issue #60 P0): the region owns
+     the body band only, so every header action stays reachable. */
+  top: var(--th-topbar-h);
   right: 0;
   bottom: 0;
   z-index: 20;
@@ -42,6 +44,14 @@
 
 .th-files-resize:focus-visible {
   outline: none;
+}
+
+/* Coarse header bands carry one extra pixel (terminal-header.css); the
+   region keeps starting exactly under the header. */
+@media (pointer: coarse) {
+  .th-files {
+    top: calc(var(--th-topbar-h) + 1px);
+  }
 }
 
 @container chat-pane (max-width: 494px) {

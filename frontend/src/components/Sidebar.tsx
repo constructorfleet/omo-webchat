@@ -20,6 +20,8 @@ import type { WorkspaceSessionPaging } from "../features/workspace/useWorkspaces
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { useSidebarLiveState } from "../features/workspace/useSidebarLiveState";
 import type { LiveRecencyShare } from "../features/workspace/useSidebarLiveState";
+import { PROJECT_PERMISSIONS } from "../features/workspace/projectPermissions";
+import { projectStatus } from "../features/workspace/workspace";
 
 export { MEMBERSHIP_MAX_RETRIES, MEMBERSHIP_RETRY_DELAY_MS } from "../features/workspace/useSidebarLiveState";
 export type { LiveRecencyShare } from "../features/workspace/useSidebarLiveState";
@@ -108,6 +110,22 @@ export function Sidebar({
   const sidebarRef = useRef<HTMLElement>(null);
   const transferToggleFocus = useRef(false);
   const [width, setWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
+  const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const newWorkspace = workspaces.find((workspace) => workspace.chats.some((chat) => chat.id === activeTerminalId))
+    ?? workspaces.find((workspace) => !workspace.accessRemoved && projectStatus(workspace) === "ready" && PROJECT_PERMISSIONS[workspace.role ?? "owner"].createChat);
+  const canCreate = newWorkspace !== undefined && !newWorkspace.accessRemoved && projectStatus(newWorkspace) === "ready" && PROJECT_PERMISSIONS[newWorkspace.role ?? "owner"].createChat;
+  const filteredSessions = new Map([...sessionLists].map(([id, sessions]) => [id, sessions.filter((session) => session.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()))]));
+  useEffect(() => {
+    const onSearch = (event: KeyboardEvent): void => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !collapsed) {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onSearch);
+    return () => window.removeEventListener("keydown", onSearch);
+  }, [collapsed]);
   useEffect(() => {
     const clampToViewport = (): void => {
       if (window.matchMedia(MOBILE_QUERY).matches) return;
@@ -201,6 +219,16 @@ export function Sidebar({
           />
 
           <div className="th-sidebar-body">
+            <div className="th-sidebar-start">
+              <button type="button" className="th-btn th-sidebar-new" data-sidebar-new
+                disabled={workspaces.length > 0 && !canCreate}
+                onClick={() => { if (newWorkspace !== undefined && canCreate) onAddTerminal(newWorkspace); else if (workspaces.length === 0) onAddWorkspace(); }}>
+                <IconPlus size={16} />{t("sidebar.newSession")}
+              </button>
+              <input ref={searchRef} className="th-input th-sidebar-search" type="search" data-sidebar-search
+                aria-label={t("sidebar.searchSessions")} placeholder={t("sidebar.searchSessions")} value={search}
+                onChange={(event) => setSearch(event.target.value)} />
+            </div>
             {liveSummaries.length > 0 && (
               <div className="th-sidebar-live">
                 <div className="th-sidebar-live-label">
@@ -252,7 +280,8 @@ export function Sidebar({
                 activeSessions={activeSessions}
                 aggregateSessionIds={aggregateSessionIds}
                 expanded={expanded}
-                sessionLists={sessionLists}
+                sessionLists={search === "" ? sessionLists : filteredSessions}
+                liveSummaries={liveSummaries}
                 sessionPages={sessionPages}
                 onToggle={onToggleExpanded}
                 onLoadMoreSessions={onLoadMoreSessions}

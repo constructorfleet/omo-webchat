@@ -105,30 +105,24 @@ describe("ChatComposer mobile Enter behavior", () => {
 		expect(submitted).toBe(1);
 	});
 
-	// A soft keyboard cannot produce Cmd/Ctrl+Enter, so a run-time steer needs a
-	// tap target of its own; without it the running composer offers only Stop.
-	it("steers from a tap while the agent runs on a touch device", () => {
+	it("queues on Enter while a run is active on a touch device", () => {
 		mockMatchMedia([NARROW_QUERY, TOUCH_QUERY]);
 		render(true);
 		const textarea = container.querySelector<HTMLTextAreaElement>("textarea");
 		if (!textarea) throw new Error("missing textarea");
 		act(() => setTextareaValue(textarea, "redirect now"));
-		const steer = steerButton();
-		if (!steer) throw new Error("missing steer control");
-		expect(steer.disabled).toBe(false);
-		expect(steer.type).toBe("button");
-		act(() => steer.click());
-		expect(steered).toEqual(["redirect now"]);
-		expect(submitted).toBe(0);
+		act(() => textarea.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+		expect(steered).toEqual([]);
+		expect(submitted).toBe(1);
 		expect(textarea.value).toBe("");
 	});
 
-	it("keeps the steer control out of the idle composer and inert without a draft", () => {
+	it("keeps the secondary steer circle out of both composer states", () => {
 		mockMatchMedia([NARROW_QUERY, TOUCH_QUERY]);
 		render(false);
 		expect(steerButton()).toBeNull();
 		render(true);
-		expect(steerButton()?.disabled).toBe(true);
+		expect(steerButton()).toBeNull();
 	});
 
 	it("leaves the fixed send/stop slot last so Stop never moves", () => {
@@ -136,7 +130,8 @@ describe("ChatComposer mobile Enter behavior", () => {
 		render(true);
 		const buttons = [...container.querySelectorAll("button")];
 		expect(buttons.at(-1)?.className).toContain("th-chat-send-btn");
-		expect(buttons.at(-2)?.className).toContain("th-chat-steer-btn");
+		expect(buttons.filter((button) => button.classList.contains("th-chat-send-btn"))).toHaveLength(1);
+		expect(steerButton()).toBeNull();
 	});
 });
 

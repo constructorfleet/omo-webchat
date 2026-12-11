@@ -118,6 +118,21 @@ describe("SubagentTranscript", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("starts the parent brief collapsed and discloses it independently", async () => {
+    // Given the first user turn is the parent instruction.
+    fetchMock.mockResolvedValueOnce(respond(page()));
+    await render();
+    const brief = requireElement(container.querySelector<HTMLDetailsElement>("[data-task-brief]"), "parent brief");
+    expect(brief.open).toBe(false);
+    expect(container.querySelector("[data-agent-meta]")).not.toBeNull();
+    // When the reader opens the brief.
+    act(() => requireElement(brief.querySelector("summary"), "brief trigger").click());
+    // Then the disclosure expands without duplicating the prompt bubble.
+    expect(brief.open).toBe(true);
+    expect(container.querySelector(".th-chat-msg--user")).toBeNull();
+    expect(brief.querySelector(".th-copy-control-button")).not.toBeNull();
+  });
+
   it("reports a transcript the server will not serve", async () => {
     fetchMock.mockResolvedValueOnce(respond({ error: "not found" }, 404));
     await render();

@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ModalDialog } from "../../components/ModalDialog";
 import type { Translate } from "../../i18n";
 import { CompleteDagSection } from "./activityCompleteDag";
@@ -13,6 +13,7 @@ interface RunSidebarDagProps {
   readonly dags: readonly ActivityDagRun[];
   readonly dagChip: string | null;
   readonly previewGraph: boolean;
+  readonly expandSignal?: number;
   readonly t: Translate;
 }
 
@@ -22,6 +23,7 @@ export function RunSidebarDag({
   dags,
   dagChip,
   previewGraph,
+  expandSignal = 0,
   t,
 }: RunSidebarDagProps) {
   const [view, setView] = useState<DagView>("graph");
@@ -31,6 +33,10 @@ export function RunSidebarDag({
   const panelId = useId();
   const dialogTitleId = useId();
   const completeDag = useCompleteDag(dagSource, expanded, activities);
+
+  useEffect(() => {
+    if (expandSignal > 0) setExpanded(true);
+  }, [expandSignal]);
 
   const onNodeMotionEnd = useCallback((key: string): void => {
     const motion = nodeHistory.current.get(key);

@@ -230,6 +230,10 @@
 
   --th-sidebar-w: 264px;
   --th-header-h: 44px;
+  /* Issue #60 pane topbar: a 52px desktop breadcrumb bar; the sidebar keeps
+   * --th-header-h. The Run pane opens at 360px beside the reading column. */
+  --th-topbar-h: 52px;
+  --th-run-w: 360px;
 
   /* Motion scale (v2 contract): animate only transform, opacity, filter,
    * clip-path, stroke-dashoffset, and background-position; hover may

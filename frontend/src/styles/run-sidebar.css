@@ -1,9 +1,15 @@
 .th-run {
   position: relative;
   flex: none;
+  /* Below the pane header, never over it (issue #60 P0): the region owns
+     the body band only, so every header action stays reachable. Its inline
+     placement keeps the chat column shrinkable instead of overlaying it. */
+  align-self: flex-end;
+  height: calc(100% - var(--th-topbar-h));
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  width: var(--th-run-width, 320px);
+  width: var(--th-run-width, var(--th-run-w));
   max-width: 100%;
   border-left: 1px solid var(--th-border-raised);
   background: var(--th-surface-raised);
@@ -37,19 +43,37 @@
   outline: none;
 }
 
+/* Coarse header bands carry one extra pixel (terminal-header.css); the
+   region keeps starting exactly under the header. */
+@media (pointer: coarse) {
+  .th-run {
+    height: calc(100% - var(--th-topbar-h) - 1px);
+  }
+}
+
 @container chat-pane (max-width: 494px) {
   .th-run {
     position: absolute;
-    top: 0;
+    top: var(--th-topbar-h);
     right: 0;
     bottom: 0;
     z-index: 20;
+    align-self: auto;
+    height: auto;
     width: 100%;
     border-left: 0;
   }
 
   .th-run-resize {
     display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  @container chat-pane (max-width: 494px) {
+    .th-run {
+      top: calc(var(--th-topbar-h) + 1px);
+    }
   }
 }
 
@@ -334,7 +358,7 @@
 
 .th-processes-kill-all {
   padding: var(--th-space-0-5) var(--th-space-2);
-  border: 1px solid var(--th-error);
+  border: 1px solid var(--th-border-raised);
   border-radius: var(--th-radius);
   background: transparent;
   color: var(--th-error);
