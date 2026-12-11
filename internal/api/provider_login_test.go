@@ -359,8 +359,10 @@ func TestProviderLoginManagerRedactsAPIKeyCallErrors(t *testing.T) {
 		Provider: "provider-a", Key: key, Region: "region-a",
 	})
 
-	// Then the key is absent from the returned error and recomposition is skipped.
-	if err == nil || strings.Contains(err.Error(), key) || !released || recomposed {
+	// Then the safe command cause is retained, the key is redacted and recomposition is skipped.
+	if err == nil || !strings.Contains(err.Error(), "login_api_key") ||
+		!strings.Contains(err.Error(), "provider rejected") || strings.Contains(err.Error(), key) ||
+		!released || recomposed {
 		t.Fatalf("API key error=%v released=%v recomposed=%v", err, released, recomposed)
 	}
 }

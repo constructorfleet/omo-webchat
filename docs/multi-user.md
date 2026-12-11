@@ -85,6 +85,7 @@ Every flag below comes from `internal/config/config.go`. A flag with an environm
 | `--legacy-path-map` | none | none | Repeatable `hostPrefix=containerPrefix`. |
 | `--host` | `TH_HOST` | `127.0.0.1` | The container entrypoint passes `0.0.0.0`. |
 | `--port` | `TH_PORT` | `8080` | |
+| `--log-level` | `TH_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. |
 | `--password` | `TH_PASSWORD` | none | Optional when an OIDC issuer is set. |
 | `--root` | `TH_ROOT` | home directory | The container uses `/projects`. |
 | `--state-dir` | `TH_STATE_DIR` | per-user state directory | The container uses `/var/lib/omo-webchat`. |
