@@ -7,6 +7,7 @@ import { useAppConfig } from "../app-config";
 import { I18nContext } from "../i18n";
 import type { AuthUser } from "../features/auth/auth";
 import type { TeamsManagementState } from "../features/teams/useTeamsManagement";
+import { TURN_DISPLAY_BLOCKS } from "../lib/turnDisplaySettings";
 import { SettingsDialog } from "./SettingsDialog";
 import type { SettingsSection } from "./SettingsDialog";
 
@@ -115,6 +116,12 @@ describe("SettingsDialog", () => {
           revision: "user-revision",
         });
       }
+      if (path === "/api/me/turn-display") {
+        const resolved = Object.fromEntries(
+          TURN_DISPLAY_BLOCKS.map((block) => [block, { mode: "collapsed", source: "default" }]),
+        );
+        return jsonResponse({ modes: {}, resolved, inheritedResolved: resolved });
+      }
       return jsonResponse([]);
     }));
     window.localStorage.setItem("th-lang", "en");
@@ -163,6 +170,17 @@ describe("SettingsDialog", () => {
       .toContain("/home/member/.omo/omo.jsonc");
   });
 
+  it("opens user-level turn display controls from the Settings rail", async () => {
+    await mount(<Harness user={member} />);
+
+    await act(async () => { tab("turnDisplay").click(); });
+
+    expect(requests).toContain("/api/me/turn-display");
+    const panel = document.querySelector("#th-settings-panel-turnDisplay");
+    expect(panel?.textContent).toContain("Transcript display");
+    expect(panel?.querySelectorAll(".th-turn-display-select")).toHaveLength(TURN_DISPLAY_BLOCKS.length);
+  });
+
   it("moves between rail sections with arrow keys and persists theme changes", async () => {
     await mount(<Harness user={admin} />);
     expect(tab("general").tabIndex).toBe(0);
@@ -170,9 +188,9 @@ describe("SettingsDialog", () => {
     await act(async () => {
       tab("general").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     });
-    expect(tab("providers").getAttribute("aria-selected")).toBe("true");
-    expect(tab("providers").tabIndex).toBe(0);
-    expect(document.activeElement).toBe(tab("providers"));
+    expect(tab("turnDisplay").getAttribute("aria-selected")).toBe("true");
+    expect(tab("turnDisplay").tabIndex).toBe(0);
+    expect(document.activeElement).toBe(tab("turnDisplay"));
 
     await act(async () => { tab("theming").click(); });
     const themeGroup = document.querySelector('[role="radiogroup"][aria-label="Theme"]');

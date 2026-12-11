@@ -14,6 +14,8 @@ import { SshKeysDialog } from "../features/sshKeys/SshKeysDialog";
 import { SkillsPluginsDialog } from "../features/resources/SkillsPluginsDialog";
 import { ToolsSection } from "../features/resources/ToolsSection";
 import { OmoConfigDialog } from "../features/omoConfig/OmoConfigDialog";
+import { TurnDisplaySettingsEditor } from "../features/turnDisplay/TurnDisplaySettingsEditor";
+import { useTurnDisplaySettings } from "../features/turnDisplay/useTurnDisplaySettings";
 import type { TeamsManagementState } from "../features/teams/useTeamsManagement";
 import { TeamsDialog } from "./TeamsDialog";
 import {
@@ -36,6 +38,7 @@ import "../styles/settings-dialog.css";
 
 export type SettingsSection =
   | "general"
+  | "turnDisplay"
   | "theming"
   | "providers"
   | "sshKeys"
@@ -60,6 +63,12 @@ interface SettingsNavItem {
   readonly description: string;
   readonly icon: ReactElement;
   readonly badge: string | null;
+}
+
+function UserTurnDisplaySettings() {
+  const scope = { kind: "user" } as const;
+  const state = useTurnDisplaySettings(scope);
+  return <TurnDisplaySettingsEditor scope={scope} state={state} />;
 }
 
 export function SettingsDialog({
@@ -105,6 +114,13 @@ export function SettingsDialog({
       label: t("settings.section.general"),
       description: t("settings.section.generalDesc"),
       icon: <IconSettings size={15} />,
+      badge: null,
+    },
+    {
+      id: "turnDisplay",
+      label: t("turnDisplay.title"),
+      description: t("settings.section.turnDisplayDesc"),
+      icon: <IconActivity size={15} />,
       badge: null,
     },
     ...(isMultiUser
@@ -417,6 +433,18 @@ export function SettingsDialog({
                     </div>
                   </section>
                 ) : null}
+              </div>
+            ) : null}
+
+            {open && visited.has("turnDisplay") ? (
+              <div
+                className="th-settings-pane-body"
+                id={panelId("turnDisplay")}
+                role="tabpanel"
+                aria-labelledby={tabId("turnDisplay")}
+                hidden={section !== "turnDisplay"}
+              >
+                <UserTurnDisplaySettings />
               </div>
             ) : null}
 

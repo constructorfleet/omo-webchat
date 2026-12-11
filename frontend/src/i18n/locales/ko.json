@@ -342,6 +342,7 @@
   "settings.backToChat": "채팅으로 돌아가기",
   "settings.section.general": "일반",
   "settings.section.generalDesc": "언어, 엔진 제어 및 서버 관리",
+  "settings.section.turnDisplayDesc": "응답의 어떤 부분을 숨기거나 접거나 펼칠지 설정",
   "settings.section.theming": "테마 설정",
   "settings.section.themingDesc": "테마, 챗 세션 폰트 및 인터페이스 글자 크기",
   "settings.section.providersDesc": "에이전트가 사용할 수 있는 모델 공급자 및 자격 증명",
