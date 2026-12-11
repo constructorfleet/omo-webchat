@@ -828,6 +828,8 @@
   "sshKeys.error.generic": "SSH 키 작업에 실패했습니다. 다시 시도하세요.",
   "providers.menu": "제공자",
   "providers.title": "제공자",
+  "providers.anthropic": "Anthropic",
+  "providers.anthropicSubscription": "Anthropic 구독",
   "providers.loading": "제공자를 불러오는 중…",
   "providers.loadError": "제공자를 불러오지 못했습니다.",
   "providers.socketConnecting": "제공자 이벤트에 연결하는 중…",
