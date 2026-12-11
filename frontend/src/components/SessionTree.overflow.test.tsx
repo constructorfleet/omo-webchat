@@ -196,6 +196,24 @@ describe("SessionTree workspace overflow menu", () => {
     }
   });
 
+  it("sizes the popup to fit the longest project action", () => {
+    act(() => triggerOf("ws-1").click());
+    const popup = popupOf("ws-1");
+    if (popup === null) throw new Error("expected the open project action menu");
+    const deleteAction = actionButtons(popup).find(
+      (button) => button.textContent === "sidebar.ws.delete",
+    );
+    const deleteActionStyle = deleteAction === undefined ? undefined : getComputedStyle(deleteAction);
+
+    expect(deleteAction?.textContent).toBe("sidebar.ws.delete");
+    expect(getComputedStyle(popup).width).toBe("max-content");
+    expect(getComputedStyle(popup).maxWidth).toBe(
+      "calc(100vw - var(--th-space-4) - var(--th-space-4))",
+    );
+    expect(deleteActionStyle?.whiteSpace).toBe("normal");
+    expect(deleteActionStyle?.overflowWrap).toBe("anywhere");
+  });
+
   it("moves keyboard focus through menu items with arrow, Home, and End keys", () => {
     const trigger = triggerOf("ws-1");
     act(() => trigger.click());
