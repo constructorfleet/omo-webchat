@@ -12,6 +12,7 @@ The HTTP and WebSocket boundary: `api.New(...)` → `Server.Handler()` mux, work
 | WebSocket bridge | internal/wsbridge/bridge.go | Connection lifecycle, frame routing, and chat proxying |
 | WebSocket frame contract | internal/wscontract/types_gen.go | Parsed and validated client frames |
 | Chat and session endpoints | internal/api/chat.go, internal/api/chat_history.go, internal/api/session_adoption.go | Chat lifecycle, history, and adoption |
+| Subagent transcripts | internal/api/chat_tasks.go, internal/api/chat_task_transcript.go | Task rows and one task's transcript from the chat owner's task store; a task must descend from the chat, its file is read beneath children/<taskId> only |
 | Filesystem endpoints | internal/api/filesystem.go, internal/api/filesystem_read.go, internal/api/filesystem_write.go, internal/api/filesystem_mkdir.go, internal/api/filesystem_search.go, internal/api/filesystem_mention.go | Root-resolved paths, atomic writes, and size limits |
 | Workspace endpoints | internal/api/workspace.go | Workspace lifecycle and path resolution |
 | Platform system endpoints | internal/api/system_darwin.go, internal/api/system_linux.go, internal/api/system_other.go | Filename-based OS variants |

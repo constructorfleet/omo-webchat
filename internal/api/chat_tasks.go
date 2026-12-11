@@ -129,27 +129,25 @@ func readTaskFile(ctx context.Context, root *os.Root, name string) ([]byte, erro
 	return data, nil
 }
 
-func readChatTaskRows(ctx context.Context, scope session.AgentDirScope) ([]chatTaskRow, error) {
-	rows := make([]chatTaskRow, 0)
-	if scope.DurableSessionID == "" {
-		return rows, nil
-	}
+// forEachTaskFile hands every regular *.json record of the scope's task store
+// to visit. An absent store visits nothing.
+func forEachTaskFile(ctx context.Context, scope session.AgentDirScope, visit func(data []byte)) error {
 	root, err := openTaskStore(scope)
 	if errors.Is(err, errTaskStoreAbsent) {
-		return rows, nil
+		return nil
 	}
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer root.Close()
 	dir, err := root.Open(".")
 	if err != nil {
-		return nil, errTaskStoreInaccessible
+		return errTaskStoreInaccessible
 	}
 	defer dir.Close()
 	for {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return err
 		}
 		entries, readErr := dir.ReadDir(128)
 		for _, entry := range entries {
@@ -158,20 +156,34 @@ func readChatTaskRows(ctx context.Context, scope session.AgentDirScope) ([]chatT
 			}
 			data, err := readTaskFile(ctx, root, entry.Name())
 			if err != nil {
-				return nil, err
+				return err
 			}
-			row, owner, ok := projectLiveTaskRow(data)
-			if !ok || owner != scope.DurableSessionID {
-				continue
+			if data != nil {
+				visit(data)
 			}
-			rows = append(rows, row)
 		}
 		if errors.Is(readErr, io.EOF) {
-			break
+			return nil
 		}
 		if readErr != nil {
-			return nil, errTaskStoreInaccessible
+			return errTaskStoreInaccessible
 		}
+	}
+}
+
+func readChatTaskRows(ctx context.Context, scope session.AgentDirScope) ([]chatTaskRow, error) {
+	rows := make([]chatTaskRow, 0)
+	if scope.DurableSessionID == "" {
+		return rows, nil
+	}
+	err := forEachTaskFile(ctx, scope, func(data []byte) {
+		row, owner, ok := projectLiveTaskRow(data)
+		if ok && owner == scope.DurableSessionID {
+			rows = append(rows, row)
+		}
+	})
+	if err != nil {
+		return nil, err
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		if rows[i].CreatedAt == rows[j].CreatedAt {

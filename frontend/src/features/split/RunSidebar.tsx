@@ -28,13 +28,27 @@ export interface RunSidebarProps {
   readonly width: number;
   readonly onWidthChange: (px: number) => void;
   readonly onClose: () => void;
+  /** Opens a subagent's transcript from its row; rows are plain text without it. */
+  readonly onOpenTask?: (taskId: string) => void;
+  readonly activeTaskId?: string | null;
 }
 
 export const RUN_PANEL_MIN = 240;
 export const RUN_PANEL_MAX = 560;
 const RUN_PANEL_KEY_STEP = 24;
 
-export function RunSidebar({ activities, dagSource, processes, canTerminateProcesses, notify, width, onWidthChange, onClose }: RunSidebarProps) {
+export function RunSidebar({
+  activities,
+  dagSource,
+  processes,
+  canTerminateProcesses,
+  notify,
+  width,
+  onWidthChange,
+  onClose,
+  onOpenTask,
+  activeTaskId,
+}: RunSidebarProps) {
   const { t } = useT();
   const asideRef = useRef<HTMLElement | null>(null);
   const [nowMs, setNowMs] = useState(Date.now);
@@ -190,6 +204,8 @@ export function RunSidebar({ activities, dagSource, processes, canTerminateProce
                     runActivityMsByTask,
                   }}
                   t={t}
+                  onOpenTask={onOpenTask}
+                  activeTaskId={activeTaskId}
                 />
               : <p className="th-activity-empty">{t("activity.emptyAgents")}</p>}
         </details>

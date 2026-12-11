@@ -100,9 +100,10 @@ export interface EntryAppendedFrame {
 /**
  * Seam adapter: block arguments stay `unknown` at the client boundary —
  * features rebuild toolResult blocks from untyped history content and assign
- * structured-argument records the generated JsonValue cannot type.
+ * structured-argument records the generated JsonValue cannot type. `details`
+ * is a restored toolResult's persisted details, folded onto its call's block.
  */
-type ContentBlockSeam = Omit<ct.ContentBlock, "arguments"> & { readonly arguments?: unknown };
+type ContentBlockSeam = Omit<ct.ContentBlock, "arguments"> & { readonly arguments?: unknown; readonly details?: unknown };
 
 /**
  * Seam adapter: tool payload content items keep the image fields the contract
