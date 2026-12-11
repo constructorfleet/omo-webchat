@@ -147,7 +147,8 @@ describe("useWorkspaces rpc auto-enrollment discovery", () => {
     // server-reported live flag and durable binding.
     expect(latest?.workspaces.map((workspace) => workspace.id)).toEqual(["ws-enrolled"]);
     expect(latest?.expanded.has("ws-enrolled")).toBe(true);
-    expect(chatRows().map((row) => row.textContent)).toEqual(["Enrolled chat"]);
+    expect(chatRows().map((row) => row.querySelector(".th-tree-label")?.textContent))
+      .toEqual(["Enrolled chat"]);
     const row = chatRows()[0]!;
     expect(row.querySelector(".th-tree-live")).not.toBeNull();
     expect(row.querySelector<HTMLButtonElement>(".th-tree-activation")?.disabled).toBe(false);
@@ -267,7 +268,8 @@ describe("useWorkspaces rpc auto-enrollment discovery", () => {
     await act(async () => {
       await latest?.setExpanded(new Set(["ws-known"]));
     });
-    expect(chatRows().map((row) => row.textContent)).toEqual(["Chat A"]);
+    expect(chatRows().map((row) => row.querySelector(".th-tree-label")?.textContent))
+      .toEqual(["Chat A"]);
 
     // When: the daemon binds a new session inside the registered workspace's
     // cwd and the server auto-enrolls a new chat row there.

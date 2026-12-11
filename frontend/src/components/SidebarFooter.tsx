@@ -19,7 +19,6 @@ export function SidebarFooter({ user, onLogout, runningChats }: SidebarFooterPro
   return (
     <>
       <div className="th-sidebar-footer">
-        {user ? <SidebarSettingsButton /> : null}
         {user ? (
           <SidebarUserMenu user={user} onLogout={onLogout} />
         ) : (
@@ -36,6 +35,7 @@ export function SidebarFooter({ user, onLogout, runningChats }: SidebarFooterPro
             </button>
           </>
         )}
+        {user ? <SidebarSettingsButton /> : null}
       </div>
       <SidebarSettingsDialog onLogout={onLogout} runningChats={runningChats} />
     </>

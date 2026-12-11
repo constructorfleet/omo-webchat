@@ -418,7 +418,10 @@ describe("visual accessibility contracts", () => {
   it("retains model prose and Files while compacting header provider metadata", () => {
     // Above the actual narrow/expanded breakpoint, provider and model prose use
     // their base display and the settings icon stays hidden.
-    const wide = chatPane.slice(0, chatPane.indexOf("@container"));
+    const wide = chatPane.slice(
+      0,
+      chatPane.indexOf("@container chat-pane (max-width: 600px)"),
+    );
     expect(wide).toMatch(/\.th-model-picker-icon\s*\{[^}]*display:\s*none/);
     expect(wide).not.toMatch(/\.th-provider-badge\s*\{[^}]*display:\s*none/);
     expect(wide).not.toMatch(/\.th-model-picker-label\s*\{[^}]*display:\s*none/);

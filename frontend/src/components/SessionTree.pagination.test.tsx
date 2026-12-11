@@ -158,7 +158,7 @@ describe("SessionTree session pagination", () => {
     });
 
     // The sidebar view is capped at five while the canonical chat list stays complete.
-    expect(chatRows().map((row) => row.textContent)).toEqual([
+    expect(chatRows().map((row) => row.querySelector(".th-tree-label")?.textContent)).toEqual([
       "Recent 1",
       "Recent 2",
       "Recent 3",
@@ -193,7 +193,7 @@ describe("SessionTree session pagination", () => {
       await page2.promise;
     });
 
-    expect(chatRows().map((row) => row.textContent)).toEqual([
+    expect(chatRows().map((row) => row.querySelector(".th-tree-label")?.textContent)).toEqual([
       "Recent 1",
       "Recent 2",
       "Recent 3",
@@ -212,7 +212,7 @@ describe("SessionTree session pagination", () => {
     expect(wsNode?.getAttribute("role")).toBeNull();
     expect(wsNode?.getAttribute("aria-expanded")).toBeNull();
     expect(expand?.getAttribute("aria-expanded")).toBe("true");
-    const active = chatRows().find((row) => row.textContent === "Recent 2");
+    const active = chatRows().find((row) => row.querySelector(".th-tree-label")?.textContent === "Recent 2");
     const activeActivation = active?.querySelector(".th-tree-activation");
     expect(active?.getAttribute("role")).toBeNull();
     expect(active?.getAttribute("aria-current")).toBeNull();
@@ -222,7 +222,7 @@ describe("SessionTree session pagination", () => {
     expect(active?.classList.contains("th-tree-node--active")).toBe(true);
 
     // Live indicator and row affordances keep working on paginated entries.
-    const liveRow = chatRows().find((row) => row.textContent === "Recent 3");
+    const liveRow = chatRows().find((row) => row.querySelector(".th-tree-label")?.textContent === "Recent 3");
     expect(liveRow?.querySelector(".th-tree-live")).not.toBeNull();
     expect(liveRow?.querySelector('button[title="sidebar.tm.rename"]')).not.toBeNull();
     expect(liveRow?.querySelector('button[title="sidebar.tm.delete"]')).not.toBeNull();
@@ -247,7 +247,7 @@ describe("SessionTree session pagination", () => {
       await Promise.resolve();
     });
 
-    expect(chatRows().map((row) => row.textContent)).toEqual(["Recent 1", "Recent 2"]);
+    expect(chatRows().map((row) => row.querySelector(".th-tree-label")?.textContent)).toEqual(["Recent 1", "Recent 2"]);
     expect(container.querySelector(".th-tree-more")).toBeNull();
 
     // Collapsing and re-expanding reuses the loaded page instead of refetching.

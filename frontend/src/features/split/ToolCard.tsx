@@ -5,6 +5,7 @@ import type { JsonValue } from "../../lib/chatWs";
 import type { TurnDisplayMode } from "../../lib/turnDisplaySettings";
 import { subagentTaskIds, useOpenSubagent } from "./subagentNavigation";
 import { ToolCardBody } from "./ToolCardBody";
+import { SubagentCard } from "./SubagentCard";
 
 export interface ToolCardProps {
   readonly toolCallId: string;
@@ -168,7 +169,7 @@ export function ToolCard(props: ToolCardProps) {
       ? t(askUser.wait ? "question.tool.wait" : "question.tool.later")
       : askUser.statusLine;
   const invocation = askUser === undefined
-    ? command ?? (record ? JSON.stringify(record) : undefined)
+    ? command ?? nonEmptyString(record?.["path"]) ?? nonEmptyString(record?.["pattern"]) ?? (record ? JSON.stringify(record) : undefined)
     : undefined;
   const inputJson = record && command === undefined ? JSON.stringify(record, null, 2) : undefined;
   const preview = latestOutputLine(text);
@@ -210,6 +211,13 @@ export function ToolCard(props: ToolCardProps) {
         {subagentLinks}
       </div>
     );
+  }
+  if (subagent !== undefined) {
+    const route = nonEmptyString(record?.["category"]) ?? nonEmptyString(record?.["subagent_type"]);
+    return <SubagentCard toolCallId={toolCallId} taskIds={subagentTaskIds(props.details ?? props.resultDetails)}
+      title={name} route={route} fallbackStatus={status} text={text} open={open} actions={subagentLinks}
+      className={`${props.continuesRail ? " th-chat-record--continue" : ""}${props.className ?? ""}`}
+      onToggle={() => { if (props.onOpenChange !== undefined) props.onOpenChange(!open); else setUserChoice(!open); }} />;
   }
   return (
     <div

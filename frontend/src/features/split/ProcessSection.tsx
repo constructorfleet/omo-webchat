@@ -12,6 +12,7 @@ export interface ProcessSectionProps {
   readonly canTerminate: boolean;
   readonly notify: (message: string, kind?: ToastKind) => void;
   readonly t: Translate;
+  readonly scopeTaskId?: string;
 }
 
 type KindFilter = "all" | ProcessKind;
@@ -30,7 +31,7 @@ function processElapsed(process: ChatProcess, nowMs: number): string | null {
   return elapsedText((isProcessActive(process) ? nowMs : process.endedAtMs ?? nowMs) - process.startedAtMs);
 }
 
-export function ProcessSection({ processes, taskLabels, canTerminate, notify, t }: ProcessSectionProps) {
+export function ProcessSection({ processes, taskLabels, canTerminate, notify, t, scopeTaskId }: ProcessSectionProps) {
   const { confirm, dialog } = useConfirm(t);
   const [filter, setFilter] = useState<KindFilter>("all");
   const [nowMs, setNowMs] = useState(Date.now);
@@ -54,12 +55,15 @@ export function ProcessSection({ processes, taskLabels, canTerminate, notify, t 
   if (!processes.available) return <p className="th-activity-empty" data-processes-unavailable>{t("processes.unavailable")}</p>;
   if (snapshot === null) return <p className="th-activity-empty" role="status">{t("chat.loading")}</p>;
 
-  const all = snapshot.owners.flatMap((owner) => owner.processes);
+  const scope = snapshot.owners.find((owner) => owner.taskId === scopeTaskId);
+  const scopedOwners = scopeTaskId === undefined ? snapshot.owners
+    : snapshot.owners.filter((owner) => scope !== undefined && (owner.sessionId === scope.sessionId || owner.parentSessionId === scope.sessionId));
+  const all = scopedOwners.flatMap((owner) => owner.processes);
   if (all.length === 0) {
     return <p className="th-activity-empty">{t(processes.live ? "processes.empty" : "processes.notLive")}</p>;
   }
   const countOf = (kind: KindFilter): number => kind === "all" ? all.length : all.filter((process) => process.kind === kind).length;
-  const owners = snapshot.owners
+  const owners = scopedOwners
     .map((owner) => ({ owner, shown: owner.processes.filter((process) => filter === "all" || process.kind === filter) }))
     .filter(({ shown }) => shown.length > 0);
 

@@ -96,7 +96,7 @@ describe("SessionTree session-row hierarchy", () => {
 
     expect(stored.querySelector(".th-tree-source")).toBeNull();
     const activation = stored.querySelector<HTMLButtonElement>(".th-tree-activation");
-    expect(activation?.textContent).toBe("Stored session");
+    expect(activation?.querySelector(".th-tree-label")?.textContent).toBe("Stored session");
     expect(activation?.tagName).toBe("BUTTON");
     expect(activation?.getAttribute("aria-current")).toBe("true");
     expect(activation?.getAttribute("aria-selected")).toBeNull();

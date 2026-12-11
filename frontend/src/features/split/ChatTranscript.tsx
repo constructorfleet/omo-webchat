@@ -1,5 +1,5 @@
 // allow: SIZE_OK — the virtualized transcript keeps row identity, scroll anchoring, history, and media rendering in one stateful surface.
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type TransitionEvent } from "react";
+import { Fragment, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type TransitionEvent } from "react";
 import { flushSync } from "react-dom";
 import { defaultRangeExtractor, measureElement, useVirtualizer } from "@tanstack/react-virtual";
 import ReactMarkdown from "react-markdown";
@@ -33,6 +33,7 @@ import { ModalDialog } from "../../components/ModalDialog";
 import { ChatAuthorChip } from "./ChatAuthorChip";
 import { CopyControl } from "./CopyControl";
 import { AssistantTurnActions } from "./AssistantTurnActions";
+import { ToolGroupSummary } from "./ToolGroupSummary";
 import { assistantTurnMarkdown } from "./turnCopy";
 import type { WorkspaceParticipant } from "../workspace/workspace";
 import { estimateRowHeight, readRowMetrics } from "./chatRowEstimate";
@@ -769,6 +770,15 @@ export function ChatTranscript({
         const toolName = block.name ?? live?.toolName ?? "";
         const blockType = toolName === "task" ? "subagents" : "tools";
         const displayMode = displayModeFor(blockType);
+        const previousBlock = blocks[blockIndex - 1];
+        const groupNames: string[] = [];
+        if (previousBlock === undefined || !["tool", "toolCall", "toolResult"].includes(previousBlock.kind)) {
+          for (const next of blocks.slice(blockIndex)) {
+            if (!["tool", "toolCall", "toolResult"].includes(next.kind) || next.name === "task") break;
+            if (displayModeFor("tools") !== "hide") groupNames.push(next.name ?? "");
+          }
+        }
+        const present = (content: ReactNode) => <Fragment key={cardId}><ToolGroupSummary names={groupNames} />{content}</Fragment>;
         const card = rememberedToolCard({
           toolCallId: cardId,
           toolName,
@@ -808,11 +818,12 @@ export function ChatTranscript({
         const liveMedia = (live?.media ?? []).filter((image) => !blockList.some((existing) => sameMedia(existing, image)));
         const media: readonly ToolResultImage[] = [...blockList, ...liveMedia];
         if (displayMode === "hide") return null;
-        if (displayMode === "minimal") return card;
-        if (media.length === 0) return card;
+        if (displayMode === "minimal") return present(card);
+        if (media.length === 0) return present(card);
         const mediaKey = blockKey(block);
         return (
           <div key={mediaKey} className="th-chat-tool-media">
+            <ToolGroupSummary names={groupNames} />
             {card}
             {media.map((image, mediaIndex) => renderMedia(image, `${mediaKey}:${mediaIndex}`, `media:${block.id ?? mediaKey}:${mediaIndex}`))}
           </div>
@@ -1690,10 +1701,10 @@ export function ChatTranscript({
                   ) : (
                   <div
                     className={`th-chat-msg th-chat-msg--${message.role}${enterClassFor(String(virtualItem.key))}`}
+                    id={message.id === undefined ? undefined : `turn-${encodeURIComponent(message.id)}`}
                     role={message.role === "user" ? "group" : undefined}
                     aria-label={message.role === "user" ? t("chat.fromUser") : undefined}
                   >
-                    {assistantMarkdown.length > 0 && <AssistantTurnActions markdown={assistantMarkdown} />}
                     {message.customType === "steer" ? (
                       <div className="th-chat-msg th-chat-msg--steer" role="note">
                         <span className="th-chat-steer-mark">{t("chat.steer")}</span>
@@ -1730,6 +1741,7 @@ export function ChatTranscript({
                       />
                     ) : (
                       <>
+                        {message.role === "user" && <CopyControl label={t("chat.copyUser")} text={rowText(message)} iconOnly />}
                         {renderMessageBlocks(message, String(virtualItem.key), continuesFromPrevious)}
                         {isFailedTurn(message) && failedTurnText(message) !== null && (
                           // Wire-only wording: the failure text exactly as it
@@ -1742,6 +1754,11 @@ export function ChatTranscript({
                         )}
                       </>
                     )}
+                    {assistantMarkdown.length > 0 && <AssistantTurnActions markdown={assistantMarkdown}
+                      {...(message.ts === undefined ? {} : { at: message.ts })}
+                      {...(message.model === undefined ? {} : { model: message.model })}
+                      {...(message.id === undefined ? {} : { link: `#turn-${encodeURIComponent(message.id)}` })}
+                      {...(typeof message.usage === "object" && message.usage !== null && "totalTokens" in message.usage && typeof message.usage["totalTokens"] === "number" ? { usage: message.usage["totalTokens"] } : {})} />}
                   </div>
                   )}
                 </div>
@@ -1749,6 +1766,7 @@ export function ChatTranscript({
             })}
           </div>
           <div className="th-chat-live" aria-live="polite">
+            {displayModeFor("tools") !== "hide" && <ToolGroupSummary names={Object.entries(toolCalls).filter(([id, entry]) => !historyToolIds.has(id) && entry.toolName !== "task").map(([, entry]) => entry.toolName)} />}
             {thinking && (
               <ThinkingDisclosure
                 text={thinking}

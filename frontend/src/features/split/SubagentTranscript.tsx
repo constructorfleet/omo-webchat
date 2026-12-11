@@ -8,6 +8,7 @@ import { ChatTranscript } from "./ChatTranscript";
 import type { SubagentTask } from "./subagentTranscriptParse";
 import { mergeTranscriptItems } from "./useChatFrameState";
 import { useSubagentTranscript } from "./useSubagentTranscript";
+import { CopyControl } from "./CopyControl";
 
 export interface SubagentTranscriptProps {
   readonly wsId: string;
@@ -45,6 +46,10 @@ export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, on
   }, [task, finished]);
 
   const items = useMemo(() => mergeTranscriptItems(parseEntries(view.entries), []), [view.entries]);
+  const first = items[0];
+  const hasBrief = first?.kind === "message" && first.message.role === "user";
+  const brief = hasBrief ? (first.message.blocks ?? []).map((block) => block.text ?? "").join("\n") : "";
+  const transcriptItems = hasBrief ? items.slice(1) : items;
   const parent = view.lineage[view.lineage.length - 1];
   const parentName = parent !== undefined ? taskTitle(parent) : chatName;
   const route = task?.agentType ?? task?.category;
@@ -77,23 +82,21 @@ export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, on
             <IconX size={14} />
           </button>
         </div>
-        <div className="th-subagent-banner" role="note">
-          <span className="th-subagent-banner-text">
-            {t(finished ? "subagent.bannerFinal" : "subagent.bannerLive", { parent: parentName })}
-          </span>
+        <div className="th-subagent-meta" data-agent-meta>
+          <strong>{route ?? task?.name ?? taskId}</strong>
+          {task?.model !== undefined && <span>{task.model}</span>}
+          {task !== null && <ActivityChip kind={statusKind(task.status)} label={statusLabel(t, task.status)} />}
+          {elapsed !== null && <span>{agoText(elapsed)}</span>}
           <button type="button" className="th-btn th-btn--ghost th-subagent-parent"
             onClick={() => onNavigate(parent?.taskId ?? null)}>
             {t("subagent.parent", { name: parentName })}
           </button>
         </div>
-        {task !== null && (
-          <dl className="th-subagent-meta">
-            {route !== undefined && <><dt>{t("subagent.route")}</dt><dd>{route}</dd></>}
-            {task.model !== undefined && <><dt>{t("subagent.model")}</dt><dd>{task.model}</dd></>}
-            <dt>{t("subagent.status")}</dt><dd>{statusLabel(t, task.status)}</dd>
-            {elapsed !== null && <><dt>{t("subagent.elapsed")}</dt><dd>{agoText(elapsed)}</dd></>}
-          </dl>
-        )}
+        {brief.length > 0 && <details key={taskId} className="th-task-brief" data-task-brief>
+          <summary>{t("subagent.taskBrief")}</summary>
+          <p>{brief}</p>
+          <CopyControl label={t("subagent.copyBrief")} text={brief} />
+        </details>}
         {view.load === "loading" && <p className="th-subagent-state" role="status">{t("subagent.loading")}</p>}
         {view.load === "gone" && <p className="th-subagent-state" role="alert">{t("subagent.unavailable")}</p>}
         {view.load === "error" && (
@@ -105,7 +108,7 @@ export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, on
         )}
         {view.load === "ready" && (
           <ChatTranscript
-            items={items}
+            items={transcriptItems}
             historyLoaded
             streaming=""
             thinking=""
