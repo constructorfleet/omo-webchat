@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/coldhistory"
@@ -223,44 +225,131 @@ type taskTranscriptRead struct {
 	historyComplete bool
 }
 
-// readTaskTranscript reads the child's session file beneath the pinned
-// children/<taskId> root. A task that has not written its transcript yet
-// answers an empty, complete tail.
-func readTaskTranscript(ctx context.Context, scope session.AgentDirScope, record taskRecord, query transcriptQuery) (taskTranscriptRead, error) {
-	empty := taskTranscriptRead{sessionID: record.ChildSessionID, mode: "tail", entries: []json.RawMessage{}, historyComplete: true}
+func taskSessionNames(root *os.Root, record taskRecord) ([]string, error) {
+	sessionDir := filepath.Join("sessions", record.TaskID)
+	dir, err := root.Open(sessionDir)
+	if err == nil {
+		defer dir.Close()
+		names := make([]string, 0, 2)
+		for {
+			entries, readErr := dir.ReadDir(128)
+			for _, entry := range entries {
+				name := filepath.Join(sessionDir, entry.Name())
+				info, statErr := root.Lstat(name)
+				if statErr == nil && info.Mode().IsRegular() && filepath.Ext(entry.Name()) == ".jsonl" {
+					names = append(names, name)
+				}
+			}
+			if errors.Is(readErr, io.EOF) {
+				sort.Strings(names)
+				if len(names) > 2 {
+					names = []string{names[0], names[len(names)-1]}
+				}
+				if len(names) > 0 || record.SessionPath == "" {
+					return names, nil
+				}
+				name, _ := childSessionName(record.SessionPath, record.TaskID)
+				info, statErr := root.Lstat(name)
+				if statErr == nil && !info.Mode().IsRegular() {
+					return nil, errTaskNotInChat
+				}
+				return []string{name}, nil
+			}
+			if readErr != nil {
+				return nil, errTaskStoreInaccessible
+			}
+		}
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, errTaskStoreInaccessible
+	}
 	if record.SessionPath == "" {
-		return empty, nil
+		return nil, nil
 	}
 	name, ok := childSessionName(record.SessionPath, record.TaskID)
 	if !ok {
-		return taskTranscriptRead{}, errTaskNotInChat
+		return nil, errTaskNotInChat
 	}
-	root, err := session.OpenActivityDirectory(scope, "children", record.TaskID)
-	if errors.Is(err, session.ErrActivityStoreAbsent) {
-		return empty, nil
+	info, statErr := root.Lstat(name)
+	if statErr == nil && !info.Mode().IsRegular() {
+		return nil, errTaskNotInChat
 	}
-	if err != nil {
-		return taskTranscriptRead{}, errTaskStoreInaccessible
-	}
-	defer root.Close()
-	// Refuse anything but a regular file before opening it: a FIFO would
-	// block the open, and a directory is never a transcript.
-	info, err := root.Lstat(name)
-	if errors.Is(err, os.ErrNotExist) {
-		return empty, nil
-	}
-	if err != nil || !info.Mode().IsRegular() {
-		return taskTranscriptRead{}, errTaskNotInChat
-	}
+	return []string{name}, nil
+}
 
-	release, ok := acquireHistoryReadSlot(ctx)
-	if !ok {
-		return taskTranscriptRead{}, errHistoryBusy
+func rawEntryID(raw json.RawMessage) string {
+	var entry struct {
+		ID string `json:"id"`
 	}
-	defer release()
+	if json.Unmarshal(raw, &entry) != nil {
+		return ""
+	}
+	return entry.ID
+}
+
+type taskTranscriptDocument struct {
+	sessionID       string
+	entries         []json.RawMessage
+	historyComplete bool
+}
+
+func readTaskTranscriptDocument(ctx context.Context, root *os.Root, names []string) (taskTranscriptDocument, error) {
+	document := taskTranscriptDocument{entries: []json.RawMessage{}, historyComplete: true}
+	seen := make(map[string]struct{})
+	for _, name := range names {
+		fileEntries := make([]json.RawMessage, 0, taskTranscriptTailEntries)
+		fileBytes := 0
+		fileComplete := true
+		metadata, err := coldhistory.Stream(ctx, name, coldhistory.Options{Root: root}, func(_ coldhistory.Metadata, page coldhistory.Page) error {
+			for _, entry := range page.Entries {
+				fileEntries = append(fileEntries, entry)
+				fileBytes += len(entry)
+				for fileBytes > taskTranscriptTailBytes && len(fileEntries) > 1 {
+					fileBytes -= len(fileEntries[0])
+					fileEntries = fileEntries[1:]
+					fileComplete = false
+				}
+			}
+			return ctx.Err()
+		})
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return taskTranscriptDocument{}, err
+		}
+		document.sessionID = metadata.Header.ID
+		document.historyComplete = document.historyComplete && fileComplete
+		for _, entry := range fileEntries {
+			id := rawEntryID(entry)
+			if id != "" {
+				if _, ok := seen[id]; ok {
+					continue
+				}
+				seen[id] = struct{}{}
+			}
+			document.entries = append(document.entries, entry)
+		}
+	}
+	return document, nil
+}
+
+func taskTranscriptTail(document taskTranscriptDocument) taskTranscriptRead {
+	start := max(0, len(document.entries)-taskTranscriptTailEntries)
+	return taskTranscriptRead{
+		sessionID:       document.sessionID,
+		mode:            "tail",
+		entries:         document.entries[start:],
+		historyComplete: document.historyComplete && start == 0,
+	}
+}
+
+func readSingleTaskTranscript(ctx context.Context, root *os.Root, record taskRecord, name string, query transcriptQuery) (taskTranscriptRead, error) {
+	empty := taskTranscriptRead{sessionID: record.ChildSessionID, mode: "tail", entries: []json.RawMessage{}, historyComplete: true}
 	options := coldhistory.Options{Root: root}
 	read := taskTranscriptRead{entries: []json.RawMessage{}}
 	var metadata coldhistory.Metadata
+	var err error
 	if query.before != "" {
 		var page coldhistory.BeforePage
 		metadata, page, err = coldhistory.StreamBefore(ctx, name, options, query.before, historyDefaultLimit)
@@ -276,7 +365,7 @@ func readTaskTranscript(ctx context.Context, scope session.AgentDirScope, record
 			}
 		}
 		first := true
-		metadata, err = coldhistory.StreamTailFirst(ctx, name, options, taskTranscriptTailEntries, 0, func(meta coldhistory.Metadata, page coldhistory.Page) error {
+		metadata, err = coldhistory.StreamTailFirst(ctx, name, options, taskTranscriptTailEntries, 0, func(_ coldhistory.Metadata, page coldhistory.Page) error {
 			if first {
 				read.historyComplete = page.Start == 0
 				first = false
@@ -300,6 +389,85 @@ func readTaskTranscript(ctx context.Context, scope session.AgentDirScope, record
 	}
 	read.sessionID = metadata.Header.ID
 	return read, nil
+}
+
+// readTaskTranscript discovers the child's canonical session files beneath
+// children/<taskId>/sessions/<taskId>. Current task records do not carry a
+// host_session path, and resumed tasks may have multiple files. A legacy
+// recorded path remains a fallback when the canonical directory is absent.
+func readTaskTranscript(ctx context.Context, scope session.AgentDirScope, record taskRecord, query transcriptQuery) (taskTranscriptRead, error) {
+	empty := taskTranscriptRead{sessionID: record.ChildSessionID, mode: "tail", entries: []json.RawMessage{}, historyComplete: true}
+	if record.SessionPath != "" {
+		if _, ok := childSessionName(record.SessionPath, record.TaskID); !ok {
+			return taskTranscriptRead{}, errTaskNotInChat
+		}
+	}
+	root, err := session.OpenActivityDirectory(scope, "children", record.TaskID)
+	if errors.Is(err, session.ErrActivityStoreAbsent) {
+		return empty, nil
+	}
+	if err != nil {
+		return taskTranscriptRead{}, errTaskStoreInaccessible
+	}
+	defer root.Close()
+	names, err := taskSessionNames(root, record)
+	if err != nil {
+		return taskTranscriptRead{}, err
+	}
+	if len(names) == 0 {
+		return empty, nil
+	}
+
+	release, ok := acquireHistoryReadSlot(ctx)
+	if !ok {
+		return taskTranscriptRead{}, errHistoryBusy
+	}
+	defer release()
+	if len(names) == 1 {
+		return readSingleTaskTranscript(ctx, root, record, names[0], query)
+	}
+	document, err := readTaskTranscriptDocument(ctx, root, names)
+	if err != nil {
+		return taskTranscriptRead{}, err
+	}
+	if record.ChildSessionID != "" && document.sessionID != record.ChildSessionID {
+		return taskTranscriptRead{}, errTaskNotInChat
+	}
+	if query.before != "" {
+		before := -1
+		for i, entry := range document.entries {
+			if rawEntryID(entry) == query.before {
+				before = i
+				break
+			}
+		}
+		if before < 0 {
+			return taskTranscriptRead{}, coldhistory.ErrEntryNotOnBranch
+		}
+		start := max(0, before-historyDefaultLimit)
+		return taskTranscriptRead{
+			sessionID: document.sessionID, mode: "before", entries: document.entries[start:before],
+			historyComplete: document.historyComplete && start == 0,
+		}, nil
+	}
+	if query.first != "" && query.last != "" {
+		first, last := -1, -1
+		for i, entry := range document.entries {
+			switch rawEntryID(entry) {
+			case query.first:
+				first = i
+			case query.last:
+				last = i
+			}
+		}
+		if first >= 0 && last >= first && (!query.complete || first == 0) {
+			return taskTranscriptRead{
+				sessionID: document.sessionID, mode: "delta", entries: document.entries[last+1:],
+				historyComplete: query.complete,
+			}, nil
+		}
+	}
+	return taskTranscriptTail(document), nil
 }
 
 type transcriptQuery struct {

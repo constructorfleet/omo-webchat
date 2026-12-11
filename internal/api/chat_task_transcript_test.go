@@ -162,6 +162,32 @@ func TestTaskTranscriptPendingTaskAnswersEmptyTail(t *testing.T) {
 	}
 }
 
+func TestTaskTranscriptFindsCanonicalSessionWithoutRecordedPath(t *testing.T) {
+	f := newTaskHTTPFixture(t)
+	session := f.childSessionFile("st_discovered")
+	writeChildSession(t, session, "child-discovered", "e1")
+	f.writeTask(t, "st_discovered", "parent", "parent", "", "")
+
+	body := decodeTaskTranscript(t, f, f.transcriptPath("st_discovered", nil))
+	if body.SessionID != "child-discovered" || fmt.Sprint(entryIDs(t, body.Entries)) != "[e1]" {
+		t.Fatalf("discovered transcript = %+v", body)
+	}
+}
+
+func TestTaskTranscriptCombinesResumedSessionFiles(t *testing.T) {
+	f := newTaskHTTPFixture(t)
+	first := f.childSessionFile("st_resumed")
+	second := filepath.Join(filepath.Dir(first), "2026-12-10T01-00-00.000Z_y.jsonl")
+	writeChildSession(t, first, "child-first", "e1")
+	writeChildSession(t, second, "child-second", "e2")
+	f.writeTask(t, "st_resumed", "parent", "parent", "", "")
+
+	body := decodeTaskTranscript(t, f, f.transcriptPath("st_resumed", nil))
+	if body.SessionID != "child-second" || fmt.Sprint(entryIDs(t, body.Entries)) != "[e1 e2]" {
+		t.Fatalf("resumed transcript = %+v", body)
+	}
+}
+
 func TestTaskTranscriptRefusesForeignAndEscapingTasks(t *testing.T) {
 	f := newTaskHTTPFixture(t)
 	outside := filepath.Join(f.ws.Path, "outside.jsonl")
