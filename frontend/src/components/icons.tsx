@@ -153,6 +153,23 @@ export function IconArrowUp(props: IconProps) {
   );
 }
 
+export function IconArrowDown(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m19 12-7 7-7-7" />
+      <path d="M12 5v14" />
+    </svg>
+  );
+}
+
+export function IconMinus(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5 12h14" />
+    </svg>
+  );
+}
+
 export function IconMessage(props: IconProps) {
   return (
     <svg {...base(props)}>

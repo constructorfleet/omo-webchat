@@ -1272,6 +1272,7 @@
   "omoConfig.yamlSaveFormat": "저장할 때 YAML을 JSONC로 변환합니다.",
   "omoConfig.noFormFields": "양식에서 사용할 스키마 필드가 없습니다. 코드 모드에서 설정을 편집하세요.",
   "omoConfig.addField": "추가",
+  "omoConfig.addItem": "항목 추가",
   "omoConfig.removeField": "삭제",
   "omoConfig.retry": "다시 시도",
   "omoConfig.reload": "디스크에서 다시 불러오기",
@@ -1327,5 +1328,19 @@
   "projectFiles.mediaError": "이 파일을 표시할 수 없습니다.",
   "projectFiles.downloadError": "파일을 다운로드하지 못했습니다.",
   "projectFiles.preview": "미리보기",
-  "projectFiles.edit": "편집"
+  "projectFiles.edit": "편집",
+  "omoConfig.addEntry": "항목 추가",
+  "omoConfig.moveUp": "위로 이동",
+  "omoConfig.moveDown": "아래로 이동",
+  "omoConfig.duplicate": "복제",
+  "omoConfig.clearValue": "값 지우기",
+  "omoConfig.key": "키",
+  "omoConfig.emptyArray": "아직 항목이 없습니다.",
+  "omoConfig.selectPlaceholder": "선택…",
+  "omoConfig.rootPath": "(루트)",
+  "omoConfig.itemActions": "항목 {index} 작업",
+  "omoConfig.problemsOne": "저장 전에 해결할 문제 {count}개",
+  "omoConfig.problemsMany": "저장 전에 해결할 문제 {count}개",
+  "omoConfig.decrease": "{label} 줄이기",
+  "omoConfig.increase": "{label} 늘리기"
 }

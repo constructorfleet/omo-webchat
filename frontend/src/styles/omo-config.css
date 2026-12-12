@@ -33,8 +33,10 @@
   justify-content: space-between;
 }
 
-.th-omo-config-mode .th-btn {
-  min-height: var(--th-space-11);
+.th-omo-config-mode .th-omo-config-seg-option {
+  height: var(--th-space-9);
+  padding: 0 var(--th-space-4);
+  font-size: var(--th-type-label-size);
 }
 
 .th-omo-config-code-format {
@@ -46,10 +48,663 @@
   min-width: 96px;
 }
 
+.th-omo-config-code-format.th-omo-config-select {
+  width: auto;
+  min-width: 120px;
+}
+
+.th-omo-config-code-format.th-omo-config-select select {
+  width: auto;
+  min-width: 120px;
+}
+
 .th-omo-config-rjsf {
   display: block;
   min-width: 0;
   color: var(--th-text);
+}
+
+/* Issue #115: Form mode follows the omo-ui reference theme - collapsible
+ * section cards with divided rows, label-left/control-right field rows, icon
+ * actions, a switch for booleans, segmented short enums and a stepper for
+ * integers - expressed entirely in the app's tokens. */
+.th-omo-config-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-4);
+  min-width: 0;
+}
+
+.th-omo-config-hidden {
+  display: none;
+}
+
+.th-omo-config-sr-only {
+  position: absolute;
+  width: var(--th-space-0-5);
+  height: var(--th-space-0-5);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.th-omo-config-mono {
+  font-family: var(--th-font-mono);
+}
+
+.th-omo-config-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  min-width: 0;
+}
+
+.th-omo-config-section--root {
+  gap: var(--th-space-4);
+}
+
+.th-omo-config-section--root > div > .th-omo-config-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-4);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.th-omo-config-section--root > div > .th-omo-config-card > .th-omo-config-row {
+  padding: 0;
+  border-top: 0;
+}
+
+.th-omo-config-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-0-5);
+  padding: 0;
+}
+
+.th-omo-config-section-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-height: var(--th-space-8);
+  padding: 0 var(--th-space-2);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface);
+}
+
+.th-omo-config-section-bar:hover {
+  border-color: var(--th-border-strong);
+}
+
+.th-omo-config-section-count {
+  margin-inline-start: auto;
+  min-width: var(--th-space-5);
+  padding: 0 var(--th-space-1);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-active);
+  color: var(--th-text-dim);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-space-4);
+  text-align: center;
+}
+
+.th-omo-config-section-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  flex: 1;
+  min-width: 0;
+  min-height: var(--th-space-6);
+  padding: 0;
+  color: var(--th-text);
+}
+
+.th-omo-config-toggle:hover {
+  color: var(--th-text);
+}
+
+.th-omo-config-section-toggle:hover .th-omo-config-section-title {
+  color: var(--th-accent);
+}
+
+.th-omo-config-chevron {
+  transition: transform var(--th-dur-fast) var(--th-ease);
+}
+
+.th-omo-config-chevron--open {
+  transform: rotate(90deg);
+  transition: transform var(--th-dur-fast) var(--th-ease);
+}
+
+.th-omo-config-section-title {
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+  color: var(--th-text);
+  overflow-wrap: anywhere;
+}
+
+.th-omo-config-section-description {
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  color: var(--th-muted);
+}
+
+.th-omo-config-card {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--th-space-0-5);
+  background: var(--th-border);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius);
+  overflow: hidden;
+}
+
+.th-omo-config-card[hidden] {
+  display: none;
+}
+
+.th-omo-config-card > .th-omo-config-row {
+  display: contents;
+}
+
+.th-omo-config-card > .th-omo-config-array-item {
+  grid-column: 1 / -1;
+  background: var(--th-surface-raised);
+}
+
+.th-omo-config-card .th-omo-config-card .th-omo-config-card {
+  background: var(--th-border);
+}
+
+.th-omo-config-card-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  padding: var(--th-space-2) var(--th-space-3);
+  background: var(--th-surface);
+}
+
+.th-omo-config-card-foot .th-btn {
+  border-color: var(--th-border-strong);
+  background: var(--th-surface-raised);
+  color: var(--th-text);
+}
+
+.th-omo-config-card-foot .th-btn:hover:not(:disabled) {
+  border-color: var(--th-accent);
+}
+
+.th-omo-config-card > .th-omo-config-card-foot:first-child {
+  border-top: 0;
+}
+
+.th-omo-config-card > .th-omo-config-empty {
+  grid-column: 1 / -1;
+  background: var(--th-surface-raised);
+}
+
+.th-omo-config-empty {
+  padding: var(--th-space-4);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  color: var(--th-muted);
+  text-align: center;
+}
+
+.th-omo-config-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--th-space-3);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--th-space-1) var(--th-space-3);
+  background: var(--th-surface-raised);
+}
+
+.th-omo-config-field > .th-omo-config-label {
+  flex: 1 1 45%;
+}
+
+.th-omo-config-field > .th-omo-config-control {
+  flex: 1 1 45%;
+  justify-content: flex-end;
+}
+
+.th-omo-config-field:has(> .th-omo-config-control > .th-omo-config-switch) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.th-omo-config-field--wide {
+  display: block;
+  grid-column: 1 / -1;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.th-omo-config-field--bare {
+  min-height: 0;
+  padding: var(--th-space-1) var(--th-space-2);
+  background: transparent;
+}
+
+/* Nested containers reuse the parent grid instead of stacking another card. */
+.th-omo-config-field--wide .th-omo-config-card {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.th-omo-config-field--wide .th-omo-config-field {
+  background: transparent;
+}
+
+.th-omo-config-field--bare .th-omo-config-control {
+  flex: 1;
+  max-width: none;
+  justify-content: stretch;
+}
+
+.th-omo-config-field--bare .th-omo-config-input-wrap,
+.th-omo-config-field--bare .th-omo-config-input-wrap .th-input {
+  width: 100%;
+}
+
+.th-omo-config-field--bad {
+  box-shadow: inset 2px 0 0 var(--th-error);
+}
+
+.th-omo-config-field--bad .th-omo-config-stepper,
+.th-omo-config-field--bad .th-omo-config-seg {
+  border-color: var(--th-error);
+}
+
+.th-omo-config-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.th-omo-config-label--below {
+  flex-basis: 100%;
+}
+
+.th-omo-config-label-text {
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+  color: var(--th-text);
+  overflow-wrap: anywhere;
+}
+
+.th-omo-config-label-desc {
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  color: var(--th-muted);
+}
+
+.th-omo-config-required {
+  margin-inline-start: var(--th-space-1);
+  color: var(--th-warning);
+}
+
+.th-omo-config-control {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: none;
+}
+
+.th-omo-config-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.th-omo-config-input-wrap .th-input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Form controls keep the dense settings scale, not the composer's input tier. */
+.th-omo-config-input-wrap .th-input,
+.th-omo-config-select select,
+.th-omo-config-control .th-input,
+.th-omo-config-kv-key {
+  height: 34px;
+  padding-inline: var(--th-space-3);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  letter-spacing: var(--th-type-secondary-tracking);
+}
+
+.th-omo-config-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.th-omo-config-select select {
+  width: 100%;
+  appearance: none;
+  padding-inline-end: var(--th-space-8);
+  cursor: pointer;
+}
+
+.th-omo-config-select select:hover:not(:disabled) {
+  border-color: var(--th-border-strong);
+}
+
+.th-omo-config-select-chevron {
+  position: absolute;
+  inset-inline-end: var(--th-space-3);
+  color: var(--th-muted);
+  pointer-events: none;
+  transform: rotate(90deg);
+}
+
+.th-omo-config-select select option {
+  background: var(--th-surface-raised);
+  color: var(--th-text);
+}
+
+.th-omo-config-control .th-input {
+  max-width: 100%;
+}
+
+.th-omo-config-suffix {
+  font-size: var(--th-type-secondary-size);
+  color: var(--th-muted);
+  white-space: nowrap;
+}
+
+.th-omo-config-help {
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  color: var(--th-muted);
+}
+
+.th-omo-config-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--th-space-1);
+  justify-content: flex-end;
+}
+
+.th-omo-config-errors {
+  list-style: none;
+  margin: var(--th-space-0-5) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-0-5);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  color: var(--th-error);
+}
+
+.th-omo-config-errors li {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-1);
+}
+
+.th-omo-config-errorlist {
+  border: 1px solid var(--th-error);
+  background: var(--th-error-bg);
+  border-radius: var(--th-radius);
+  padding: var(--th-space-2) var(--th-space-3);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  color: var(--th-error);
+}
+
+.th-omo-config-errorlist-head {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-1);
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-omo-config-errorlist ul {
+  margin: var(--th-space-2) 0 0;
+  padding-inline-start: var(--th-space-5);
+}
+
+.th-omo-config-errorlist-path {
+  font-family: var(--th-font-mono);
+}
+
+.th-omo-config-array-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--th-space-2);
+  padding-inline-end: var(--th-space-2);
+}
+
+.th-omo-config-array-item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.th-omo-config-array-item-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-1);
+  padding-top: var(--th-space-3);
+}
+
+.th-omo-config-array-item-tools .th-btn-icon,
+.th-omo-config-stepper .th-btn-icon,
+.th-omo-config-kv .th-btn-icon {
+  border: 1px solid var(--th-border);
+  background: var(--th-surface-raised);
+  color: var(--th-text-dim);
+}
+
+.th-omo-config-array-item-tools .th-btn-icon:hover:not(:disabled),
+.th-omo-config-stepper .th-btn-icon:hover:not(:disabled),
+.th-omo-config-kv .th-btn-icon:hover:not(:disabled) {
+  border-color: var(--th-accent);
+  color: var(--th-text);
+  background: var(--th-surface-raised);
+}
+
+.th-omo-config-array-item-tools .th-btn-icon:disabled {
+  opacity: 0.3;
+}
+
+.th-omo-config-array-index {
+  display: inline-flex;
+  min-width: var(--th-space-5);
+  height: var(--th-space-5);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--th-radius-pill);
+  background: var(--th-active);
+  color: var(--th-text-dim);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+}
+
+.th-omo-config-remove:hover {
+  color: var(--th-error);
+  background: var(--th-error-bg);
+}
+
+.th-omo-config-kv {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  padding: var(--th-space-2) var(--th-space-3);
+}
+
+.th-omo-config-kv-key {
+  flex: none;
+  width: 160px;
+}
+
+.th-omo-config-kv-value {
+  flex: 1;
+  min-width: 0;
+}
+
+.th-omo-config-kv .th-omo-config-field {
+  padding: 0;
+  min-height: 0;
+}
+
+.th-omo-config-switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: var(--th-radius-pill);
+  background: var(--th-border-visible);
+  transition: background var(--th-dur-fast) var(--th-ease);
+}
+
+.th-omo-config-switch-knob {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--th-radius-pill);
+  background: var(--th-bg);
+  transition: transform var(--th-dur-fast) var(--th-ease);
+}
+
+.th-omo-config-switch[aria-checked="true"] {
+  background: var(--th-accent);
+}
+
+.th-omo-config-switch[aria-checked="true"] .th-omo-config-switch-knob {
+  transform: translateX(16px);
+}
+
+.th-omo-config-switch:disabled {
+  opacity: 0.5;
+}
+
+.th-omo-config-seg {
+  display: inline-flex;
+  gap: var(--th-space-0-5);
+  padding: var(--th-space-0-5);
+  background: var(--th-surface);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-sm);
+}
+
+.th-omo-config-seg-option {
+  height: var(--th-space-8);
+  padding: 0 var(--th-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--th-radius-xs);
+  background: var(--th-surface-raised);
+  font-size: var(--th-type-secondary-size);
+  white-space: nowrap;
+  color: var(--th-muted);
+}
+
+.th-omo-config-seg-option:hover:not(:disabled) {
+  color: var(--th-text);
+}
+
+.th-omo-config-seg-option[aria-checked="true"],
+.th-omo-config-seg-option[aria-pressed="true"] {
+  background: var(--th-accent-select);
+  border-color: var(--th-accent);
+  color: var(--th-text);
+}
+
+.th-omo-config-seg-option:disabled {
+  opacity: 0.5;
+}
+
+.th-omo-config-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--th-space-0-5);
+  height: 34px;
+  padding: 0 var(--th-space-0-5);
+  border: 1px solid var(--th-border);
+  background: var(--th-surface);
+  border-radius: var(--th-radius-sm);
+}
+
+.th-omo-config-stepper-value {
+  font: inherit;
+  font-size: var(--th-type-secondary-size);
+  font-weight: var(--th-weight-emphasize);
+  width: 44px;
+  text-align: center;
+  background: transparent;
+  border: 0;
+  color: var(--th-text);
+  padding: 0;
+}
+
+.th-omo-config-textarea {
+  height: auto;
+  min-height: 72px;
+  padding: var(--th-space-2) var(--th-space-3);
+  resize: vertical;
+}
+
+@media (max-width: 640px) {
+  .th-omo-config-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--th-space-1);
+    min-height: 0;
+  }
+
+  .th-omo-config-field > .th-omo-config-control {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+  }
+
+  .th-omo-config-input-wrap .th-input,
+  .th-omo-config-control .th-input {
+    width: 100%;
+  }
+
+  .th-omo-config-kv {
+    flex-wrap: wrap;
+  }
+
+  .th-omo-config-kv-key {
+    width: 100%;
+  }
 }
 
 .th-omo-config-rjsf fieldset {
@@ -94,6 +749,12 @@
   background: transparent;
   color: var(--th-text);
   font: inherit;
+}
+
+.th-omo-config-rjsf input.form-control:focus,
+.th-omo-config-rjsf select.form-control:focus,
+.th-omo-config-rjsf textarea.form-control:focus {
+  box-shadow: 0 0 0 3px var(--th-ring);
 }
 
 .th-omo-config-rjsf input[type="checkbox"] {
