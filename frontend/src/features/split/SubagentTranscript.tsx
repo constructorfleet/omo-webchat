@@ -9,6 +9,7 @@ import type { SubagentTask } from "./subagentTranscriptParse";
 import { mergeTranscriptItems } from "./useChatFrameState";
 import { useSubagentTranscript } from "./useSubagentTranscript";
 import { CopyControl } from "./CopyControl";
+import type { ResolvedTurnDisplay, TurnBlockType } from "../../lib/turnDisplaySettings";
 
 export interface SubagentTranscriptProps {
   readonly wsId: string;
@@ -16,6 +17,7 @@ export interface SubagentTranscriptProps {
   readonly chatName: string;
   readonly taskId: string;
   readonly focused: boolean;
+  readonly turnDisplay?: Readonly<Record<TurnBlockType, ResolvedTurnDisplay>> | undefined;
   /** Opens another task's transcript, or returns to the conversation with null. */
   readonly onNavigate: (taskId: string | null) => void;
 }
@@ -33,7 +35,7 @@ function elapsedMs(task: SubagentTask, nowMs: number, finished: boolean): number
   return Number.isFinite(end) ? Math.max(0, end - start) : null;
 }
 
-export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, onNavigate }: SubagentTranscriptProps) {
+export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, turnDisplay, onNavigate }: SubagentTranscriptProps) {
   const { t } = useT();
   const view = useSubagentTranscript(wsId, chatId, taskId);
   const task = view.task;
@@ -116,6 +118,7 @@ export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, on
             doneReason={null}
             error={task?.errorMessage ?? ""}
             restoreVersion={view.restoreVersion}
+            turnDisplay={turnDisplay}
             focused={focused}
             olderHistory={view.older}
           />
