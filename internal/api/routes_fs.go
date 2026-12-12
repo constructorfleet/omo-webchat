@@ -24,6 +24,8 @@ func (s *Server) fsRoutes() []route {
 		{method: http.MethodGet, pattern: "/api/workspaces/{wsId}/fs/raw", policy: projectFilesReadPolicy(), handler: s.handleProjectRawFile},
 		{method: http.MethodGet, pattern: "/api/workspaces/{wsId}/fs/search", policy: projectFilesReadPolicy(), handler: s.handleProjectSearch},
 		{method: http.MethodPost, pattern: "/api/workspaces/{wsId}/fs/write", policy: projectPolicy(identity.RoleEditor), handler: s.handleProjectWriteFile},
+		{method: http.MethodDelete, pattern: "/api/fs/delete", policy: adminPolicy, handler: s.handleDeleteFile},
+		{method: http.MethodDelete, pattern: "/api/workspaces/{wsId}/fs/delete", policy: projectPolicy(identity.RoleEditor), handler: s.handleProjectDeleteFile},
 		{method: http.MethodPost, pattern: "/api/workspaces/{wsId}/fs/mkdir", policy: projectPolicy(identity.RoleEditor), handler: s.handleProjectMakeDir},
 	}
 }

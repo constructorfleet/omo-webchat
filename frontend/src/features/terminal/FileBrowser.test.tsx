@@ -81,7 +81,7 @@ describe("FileBrowser uploads", () => {
     act(() => {
       selectFiles(input, [first]);
     });
-    expect(uploadFiles).toHaveBeenCalledExactlyOnceWith("workspace-1", "terminal-1", [first]);
+    expect(uploadFiles).toHaveBeenCalledExactlyOnceWith("workspace-1", "terminal-1", [first], undefined);
     expect(choose.disabled).toBe(true);
     expect(input.value).toBe("C:\\fakepath\\first.txt");
 
@@ -100,7 +100,7 @@ describe("FileBrowser uploads", () => {
     act(() => {
       dropFiles(panel, [dropped]);
     });
-    expect(uploadFiles).toHaveBeenLastCalledWith("workspace-1", "terminal-1", [dropped]);
+    expect(uploadFiles).toHaveBeenLastCalledWith("workspace-1", "terminal-1", [dropped], undefined);
     await act(async () => {});
   });
 

@@ -2,7 +2,7 @@ import { apiJson, apiRaw, apiVoid, qs } from "../../lib/api";
 import { currentUserIsAdmin, isAdmin } from "../auth/auth";
 import type { ChatProvider, Terminal } from "../workspace/workspace";
 
-type FsRoute = "browse" | "list" | "download" | "read" | "search" | "write" | "mkdir";
+type FsRoute = "browse" | "list" | "download" | "read" | "search" | "write" | "mkdir" | "delete";
 
 export interface FileScope {
   readonly wsId: string;
@@ -57,8 +57,9 @@ export async function renameTerminal(wsId: string, tmId: string, name: string): 
   );
 }
 
-export async function uploadFiles(wsId: string, tmId: string, files: readonly File[]): Promise<void> {
+export async function uploadFiles(wsId: string, tmId: string, files: readonly File[], dir?: string): Promise<void> {
   const form = new FormData();
+  if (dir !== undefined && dir !== "") form.append("path", dir);
   for (const file of files) form.append("files", file, file.name);
   await apiRaw(
     `/api/workspaces/${encodeURIComponent(wsId)}/chats/${encodeURIComponent(tmId)}/upload`,
@@ -118,6 +119,12 @@ export interface FsFile {
 
 export async function fsRead(path: string, wsId?: string, scope?: FileScope): Promise<FsFile> {
   return apiJson<FsFile>(scope ? fsUrl("read", path, { scope }) : await projectFsUrl("read", path, wsId));
+}
+
+export async function fsDelete(path: string, wsId?: string, scope?: FileScope): Promise<void> {
+  await apiVoid(scope ? fsUrl("delete", path, { scope }) : await projectFsUrl("delete", path, wsId), {
+    method: "DELETE",
+  });
 }
 
 export async function fsWrite(path: string, content: string, location?: FsLocation): Promise<void> {

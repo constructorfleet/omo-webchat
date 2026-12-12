@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import { useT } from "../../i18n";
 import type { FileScope } from "./terminal";
-import { IconX } from "../../components/icons";
+import { IconPanel, IconX } from "../../components/icons";
 
 interface FileBrowserHeaderProps {
   readonly path: string;
@@ -9,9 +9,11 @@ interface FileBrowserHeaderProps {
   readonly closeButtonRef: RefObject<HTMLButtonElement>;
   readonly onClose: () => void;
   readonly onOpenDiff: () => void;
+  readonly expanded: boolean;
+  readonly onToggleExpand: () => void;
 }
 
-export function FileBrowserHeader({ path, scope, closeButtonRef, onClose, onOpenDiff }: FileBrowserHeaderProps) {
+export function FileBrowserHeader({ path, scope, closeButtonRef, onClose, onOpenDiff, expanded, onToggleExpand }: FileBrowserHeaderProps) {
   const { t } = useT();
   const rootLabel = scope?.agentId
     ? t("files.agentPath", { id: scope.agentId })
@@ -27,6 +29,16 @@ export function FileBrowserHeader({ path, scope, closeButtonRef, onClose, onOpen
           {t("files.diff")}
         </button>
       ) : null}
+      <button
+        type="button"
+        className="th-btn-icon"
+        aria-pressed={expanded}
+        title={expanded ? t("files.collapse") : t("files.expand")}
+        aria-label={expanded ? t("files.collapse") : t("files.expand")}
+        onClick={onToggleExpand}
+      >
+        <IconPanel size={14} />
+      </button>
       <button ref={closeButtonRef} type="button" className="th-btn-icon" title={t("files.close")} aria-label={t("files.close")} onClick={onClose}>
         <IconX size={14} />
       </button>

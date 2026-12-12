@@ -26,6 +26,7 @@ func (s *Server) chatRoutes() []route {
 		{method: http.MethodGet, pattern: chat + "/files/diff", policy: chatFilesReadPolicy(), handler: s.handleChatWorktreeDiff},
 		{method: http.MethodPost, pattern: chat + "/files/write", policy: chatFilesWritePolicy(), handler: s.handleProjectWriteFile},
 		{method: http.MethodPost, pattern: chat + "/files/mkdir", policy: chatFilesWritePolicy(), handler: s.handleProjectMakeDir},
+		{method: http.MethodDelete, pattern: chat + "/files/delete", policy: chatFilesWritePolicy(), handler: s.handleProjectDeleteFile},
 		{method: http.MethodGet, pattern: chat + "/dag-runs", policy: chatPolicy(identity.RoleFollower), handler: s.handleListChatDagRuns},
 		{method: http.MethodGet, pattern: chat + "/dag-runs/{runId}", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatDagRun},
 		{method: http.MethodGet, pattern: chat + "/goal", policy: chatPolicy(identity.RoleFollower), handler: s.handleGetChatGoal},

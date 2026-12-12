@@ -1363,5 +1363,20 @@
   "nativeConfig.form.command": "명령",
   "nativeConfig.form.args": "인수",
   "nativeConfig.form.env": "환경 변수 (줄마다 KEY=VALUE)",
-  "nativeConfig.form.invalid": "선택한 형식으로 유효하지 않은 파일입니다. 코드 모드에서 수정하세요."
+  "nativeConfig.form.invalid": "선택한 형식으로 유효하지 않은 파일입니다. 코드 모드에서 수정하세요.",
+  "files.deleteFile": "{name} 삭제",
+  "files.deleteTitle": "파일 삭제",
+  "files.deleteMessage": "워크스페이스에서 {name}을(를) 삭제할까요? 되돌릴 수 없습니다.",
+  "files.deleteAction": "삭제",
+  "files.deleted": "{name} 삭제됨",
+  "files.deleteFailed": "삭제 실패",
+  "files.newFileHere": "{name}에 새 파일",
+  "files.uploadHere": "{name}에 업로드",
+  "files.expand": "파일 패널 확장",
+  "files.collapse": "파일 패널 복원",
+  "editor.edit": "편집",
+  "editor.preview": "미리보기",
+  "editor.viewMode": "보기 모드",
+  "editor.namePlaceholder": "파일 이름",
+  "editor.nameRequired": "먼저 파일 이름을 입력하세요"
 }

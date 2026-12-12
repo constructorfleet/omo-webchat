@@ -74,9 +74,10 @@ describe("FileBrowser follower read-only mode", () => {
       await Promise.resolve();
     });
 
-    const editor = container.querySelector<HTMLTextAreaElement>(".th-editor-area");
-    expect(editor?.value).toBe("read only");
-    expect(editor?.readOnly).toBe(true);
+    const preview = container.querySelector<HTMLElement>(".th-editor-preview");
+    expect(preview?.textContent).toBe("read only");
+    const editOption = container.querySelector<HTMLButtonElement>('.th-editor-seg-option[role="radio"]');
+    expect(editOption?.disabled).toBe(true);
     expect(container.querySelector(".th-editor-save")).toBeNull();
   });
 

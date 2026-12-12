@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { apiDownload } from "../../lib/api";
 import { joinPath } from "../../lib/path";
-import { IconChevron, IconDownload, IconFile, IconFolder } from "../../components/icons";
+import { IconChevron, IconDownload, IconFile, IconFileArchive, IconFileCode, IconFileImage, IconFileText, IconFolder, IconPlus, IconTrash, IconUpload } from "../../components/icons";
 import { downloadUrl, fsList } from "./terminal";
 import type { FsEntry, FsList } from "./terminal";
 import type { FileScope } from "./terminal";
@@ -13,7 +13,11 @@ interface FileTreeProps {
   readonly wsId?: string;
   readonly scope?: FileScope;
   readonly locale: string;
+  readonly readOnly?: boolean;
   readonly onOpenFile: (name: string, dir: string) => void;
+  readonly onNewFile?: (dir: string) => void;
+  readonly onDeleteFile?: (name: string, dir: string) => void;
+  readonly onUploadTo?: (dir: string) => void;
 }
 
 function sortEntries(entries: readonly FsEntry[]): FsEntry[] {
@@ -34,7 +38,11 @@ interface EntryRowProps {
   readonly wsId: string | undefined;
   readonly scope: FileScope | undefined;
   readonly locale: string;
+  readonly readOnly?: boolean;
   readonly onOpenFile: (name: string, dir: string) => void;
+  readonly onNewFile?: (dir: string) => void;
+  readonly onDeleteFile?: (name: string, dir: string) => void;
+  readonly onUploadTo?: (dir: string) => void;
 }
 
 interface FileRowProps extends EntryRowProps {
@@ -42,11 +50,24 @@ interface FileRowProps extends EntryRowProps {
   readonly dir: string;
 }
 
-function FileRow({ entry, dir, depth, wsId, scope, locale, onOpenFile }: FileRowProps) {
+const CODE_EXTENSIONS = new Set(["go", "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "rs", "sh", "bash", "zsh", "rb", "java", "c", "h", "cpp", "hpp", "sql", "yaml", "yml", "toml", "json", "jsonc", "md", "css", "html"]);
+const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "ico"]);
+const ARCHIVE_EXTENSIONS = new Set(["zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar"]);
+
+export function fileIconOf(name: string): typeof IconFile {
+  const extension = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "";
+  if (IMAGE_EXTENSIONS.has(extension)) return IconFileImage;
+  if (ARCHIVE_EXTENSIONS.has(extension)) return IconFileArchive;
+  if (CODE_EXTENSIONS.has(extension)) return IconFileCode;
+  return IconFileText;
+}
+
+function FileRow({ entry, dir, depth, wsId, scope, locale, readOnly, onOpenFile, onDeleteFile }: FileRowProps) {
   const { t } = useT();
+  const TypeIcon = fileIconOf(entry.name);
   return (
     <div className="th-files-row" style={indentStyle(depth)}>
-      <IconFile size={14} />
+      <TypeIcon size={14} />
       <button
         type="button"
         className="th-files-name th-files-name--link"
@@ -77,6 +98,17 @@ function FileRow({ entry, dir, depth, wsId, scope, locale, onOpenFile }: FileRow
       >
         <IconDownload size={13} />
       </button>
+      {onDeleteFile !== undefined && !readOnly ? (
+        <button
+          type="button"
+          className="th-files-act th-files-del"
+          title={t("files.deleteFile", { name: entry.name })}
+          aria-label={t("files.deleteFile", { name: entry.name })}
+          onClick={() => onDeleteFile(entry.name, dir)}
+        >
+          <IconTrash size={13} />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -86,7 +118,7 @@ interface FolderNodeProps extends EntryRowProps {
   readonly path: string;
 }
 
-function FolderNode({ name, path, depth, wsId, scope, locale, onOpenFile }: FolderNodeProps) {
+function FolderNode({ name, path, depth, wsId, scope, locale, readOnly, onOpenFile, onNewFile, onDeleteFile, onUploadTo }: FolderNodeProps) {
   const { t } = useT();
   const [expanded, setExpanded] = useState(false);
   const [children, setChildren] = useState<FsList | null>(null);
@@ -138,6 +170,28 @@ function FolderNode({ name, path, depth, wsId, scope, locale, onOpenFile }: Fold
         <button type="button" className="th-files-name th-files-name--dir" onClick={toggle}>
           {name}
         </button>
+        {onUploadTo !== undefined && !readOnly ? (
+          <button
+            type="button"
+            className="th-files-act"
+            title={t("files.uploadHere", { name })}
+            aria-label={t("files.uploadHere", { name })}
+            onClick={() => onUploadTo(path)}
+          >
+            <IconUpload size={13} />
+          </button>
+        ) : null}
+        {onNewFile !== undefined && !readOnly ? (
+          <button
+            type="button"
+            className="th-files-act"
+            title={t("files.newFileHere", { name })}
+            aria-label={t("files.newFileHere", { name })}
+            onClick={() => onNewFile(path)}
+          >
+            <IconPlus size={13} />
+          </button>
+        ) : null}
       </div>
       {expanded &&
         (loading ? (
@@ -164,6 +218,10 @@ function FolderNode({ name, path, depth, wsId, scope, locale, onOpenFile }: Fold
                 scope={scope}
                 locale={locale}
                 onOpenFile={onOpenFile}
+                {...(readOnly !== undefined ? { readOnly } : {})}
+                {...(onNewFile !== undefined ? { onNewFile } : {})}
+                {...(onDeleteFile !== undefined ? { onDeleteFile } : {})}
+                {...(onUploadTo !== undefined ? { onUploadTo } : {})}
               />
             ) : (
               <FileRow
@@ -175,6 +233,10 @@ function FolderNode({ name, path, depth, wsId, scope, locale, onOpenFile }: Fold
                 scope={scope}
                 locale={locale}
                 onOpenFile={onOpenFile}
+                {...(readOnly !== undefined ? { readOnly } : {})}
+                {...(onNewFile !== undefined ? { onNewFile } : {})}
+                {...(onDeleteFile !== undefined ? { onDeleteFile } : {})}
+                {...(onUploadTo !== undefined ? { onUploadTo } : {})}
               />
             ),
           )
@@ -183,7 +245,7 @@ function FolderNode({ name, path, depth, wsId, scope, locale, onOpenFile }: Fold
   );
 }
 
-export function FileTree({ entries, path, wsId, scope, locale, onOpenFile }: FileTreeProps) {
+export function FileTree({ entries, path, wsId, scope, locale, readOnly, onOpenFile, onNewFile, onDeleteFile, onUploadTo }: FileTreeProps) {
   return (
     <div className="th-files-list">
       {sortEntries(entries).map((entry) =>
@@ -197,6 +259,10 @@ export function FileTree({ entries, path, wsId, scope, locale, onOpenFile }: Fil
             scope={scope}
             locale={locale}
             onOpenFile={onOpenFile}
+            {...(readOnly !== undefined ? { readOnly } : {})}
+            {...(onNewFile !== undefined ? { onNewFile } : {})}
+            {...(onDeleteFile !== undefined ? { onDeleteFile } : {})}
+            {...(onUploadTo !== undefined ? { onUploadTo } : {})}
           />
         ) : (
           <FileRow
@@ -208,6 +274,10 @@ export function FileTree({ entries, path, wsId, scope, locale, onOpenFile }: Fil
             scope={scope}
             locale={locale}
             onOpenFile={onOpenFile}
+            {...(readOnly !== undefined ? { readOnly } : {})}
+            {...(onNewFile !== undefined ? { onNewFile } : {})}
+            {...(onDeleteFile !== undefined ? { onDeleteFile } : {})}
+            {...(onUploadTo !== undefined ? { onUploadTo } : {})}
           />
         ),
       )}

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useT } from "../../i18n";
 import { fsRead, fsWrite } from "./terminal";
-import { IconAlert, IconCheck, IconX } from "../../components/icons";
+import { joinPath } from "../../lib/path";
+import { IconAlert, IconSave, IconX } from "../../components/icons";
 import type { ToastKind } from "../../components/SessionTree";
 import { useConfirm } from "../../components/ConfirmDialog";
 import type { FileScope } from "./terminal";
@@ -18,16 +19,20 @@ export interface FileEditorProps {
   readonly wsId?: string;
   readonly scope?: FileScope;
   readonly readOnly?: boolean;
+  readonly draft?: { readonly dir: string };
   readonly requestClose?: FileEditorCloseRequest;
   readonly onClose: (target: "editor" | "browser") => void;
   readonly notify: (msg: string, kind?: ToastKind) => void;
+  readonly onSaved?: (name: string, path: string) => void;
 }
 
-export function FileEditor({ path, name, wsId, scope, readOnly = false, requestClose, onClose, notify }: FileEditorProps) {
+export function FileEditor({ path, name, wsId, scope, readOnly = false, draft, requestClose, onClose, notify, onSaved }: FileEditorProps) {
   const { t } = useT();
   const { confirm, dialog: confirmDialog } = useConfirm(t);
   const [content, setContent] = useState<string | null>(null);
   const [original, setOriginal] = useState("");
+  const [draftName, setDraftName] = useState("");
+  const [mode, setMode] = useState<"edit" | "preview">(readOnly ? "preview" : "edit");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -35,6 +40,12 @@ export function FileEditor({ path, name, wsId, scope, readOnly = false, requestC
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    if (draft !== undefined) {
+      setContent("");
+      setOriginal("");
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     setError("");
@@ -57,26 +68,33 @@ export function FileEditor({ path, name, wsId, scope, readOnly = false, requestC
     };
   }, [path, t, wsId, scope]);
 
-  const dirty = content !== null && content !== original;
+  const dirty = content !== null && (draft !== undefined || content !== original);
 
   const save = useCallback(async (): Promise<void> => {
     if (readOnly || content === null || savingRef.current || !dirty) return;
+    const leaf = draft !== undefined ? draftName.trim() : name;
+    if (leaf === "" || leaf.includes("/")) {
+      notify(t("editor.nameRequired"), "error");
+      return;
+    }
+    const targetPath = draft !== undefined ? joinPath(draft.dir, leaf) : path;
     savingRef.current = true;
     setSaving(true);
     try {
-      await fsWrite(path, content, {
+      await fsWrite(targetPath, content, {
         ...(wsId !== undefined ? { wsId } : {}),
         ...(scope !== undefined ? { scope } : {}),
       });
       setOriginal(content);
       notify(t("editor.saved"), "success");
+      if (draft !== undefined) onSaved?.(leaf, targetPath);
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : t("editor.saveError"), "error");
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
-  }, [path, content, dirty, notify, readOnly, scope, t, wsId]);
+  }, [draft, draftName, name, onSaved, path, content, dirty, notify, readOnly, scope, t, wsId]);
 
   const handleClose = useCallback(async (target: "editor" | "browser" = "editor"): Promise<void> => {
     if (dirty) {
@@ -123,23 +141,56 @@ export function FileEditor({ path, name, wsId, scope, readOnly = false, requestC
       }}
     >
       <div className="th-editor-head">
-        <span className="th-editor-name" title={path}>
-          {name}
-          {dirty && (
-            <span className="th-editor-dirty" role="img" aria-label={t("editor.unsaved")}>
-              ●
-            </span>
-          )}
-        </span>
-        {readOnly ? null : (
+        {draft !== undefined ? (
+          <input
+            className="th-input th-editor-name-input"
+            value={draftName}
+            placeholder={t("editor.namePlaceholder")}
+            aria-label={t("editor.namePlaceholder")}
+            onChange={(ev) => setDraftName(ev.target.value)}
+            spellCheck={false}
+          />
+        ) : (
+          <span className="th-editor-name" title={path}>
+            {name}
+            {dirty && (
+              <span className="th-editor-dirty" role="img" aria-label={t("editor.unsaved")}>
+                ●
+              </span>
+            )}
+          </span>
+        )}
+        <div className="th-editor-seg" role="radiogroup" aria-label={t("editor.viewMode")}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={mode === "edit"}
+            disabled={readOnly}
+            className="th-editor-seg-option"
+            onClick={() => setMode("edit")}
+          >
+            {t("editor.edit")}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={mode === "preview"}
+            className="th-editor-seg-option"
+            onClick={() => setMode("preview")}
+          >
+            {t("editor.preview")}
+          </button>
+        </div>
+        {readOnly || mode !== "edit" ? null : (
           <button
             type="button"
             className="th-btn th-btn--primary th-editor-save"
             onClick={() => void save()}
             disabled={!dirty || saving}
+            aria-label={t("editor.save")}
+            title={t("editor.save")}
           >
-            {saving ? t("editor.saving") : t("editor.save")}
-            {!saving && <IconCheck size={13} />}
+            {saving ? <span className="th-editor-saving" role="img" aria-label={t("editor.saving")}>●</span> : <IconSave size={14} />}
           </button>
         )}
         <button type="button" className="th-btn-icon" title={t("editor.close")} onClick={() => void handleClose()}>
@@ -160,19 +211,23 @@ export function FileEditor({ path, name, wsId, scope, readOnly = false, requestC
       ) : loading || content === null ? (
         <div className="th-editor-status">{t("wizard.loading")}</div>
       ) : (
-        <textarea
-          ref={textareaRef}
-          className="th-editor-area"
-          value={content}
-          readOnly={readOnly}
-          onChange={(ev) => {
-            if (!readOnly) setContent(ev.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          spellCheck={false}
-          wrap="off"
-          aria-label={name}
-        />
+        mode === "edit" ? (
+          <textarea
+            ref={textareaRef}
+            className="th-editor-area"
+            value={content}
+            readOnly={readOnly}
+            onChange={(ev) => {
+              if (!readOnly) setContent(ev.target.value);
+            }}
+            onKeyDown={onKeyDown}
+            spellCheck={false}
+            wrap="off"
+            aria-label={draft !== undefined ? t("editor.namePlaceholder") : name}
+          />
+        ) : (
+          <pre className="th-editor-area th-editor-preview" aria-label={name}>{content}</pre>
+        )
       )}
       {confirmDialog}
     </div>
