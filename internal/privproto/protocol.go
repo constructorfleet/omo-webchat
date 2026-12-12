@@ -27,31 +27,33 @@ const DefaultTimeoutMs = 30 * 1000
 type Op string
 
 const (
-	OpPing              Op = "ping"
-	OpSubscribe         Op = "subscribe"
-	OpEnsureGroup       Op = "ensure-group"
-	OpDeleteGroup       Op = "delete-group"
-	OpEnsureUser        Op = "ensure-user"
-	OpLockUser          Op = "lock-user"
-	OpUnlockUser        Op = "unlock-user"
-	OpDeleteUser        Op = "delete-user"
-	OpSetGroupMembers   Op = "set-group-members"
-	OpApplyACL          Op = "apply-acl"
-	OpProbeACL          Op = "probe-acl"
-	OpSpawnEngine       Op = "spawn-engine"
-	OpStopEngine        Op = "stop-engine"
-	OpRestartEngine     Op = "restart-engine"
-	OpConnectEngine     Op = "connect-engine"
-	OpKillUserProcesses Op = "kill-user-processes"
-	OpCopyFileAs        Op = "copy-file-as"
-	OpWriteFileAs       Op = "write-file-as"
-	OpReadFileAs        Op = "read-file-as"
-	OpListDirAs         Op = "list-dir-as"
-	OpMkdirAs           Op = "mkdir-as"
-	OpRemoveAs          Op = "remove-as"
-	OpExtractZipAs      Op = "extract-zip-as"
-	OpCloneAs           Op = "clone-as"
-	OpCloneProjectAs    Op = "clone-project-as"
+	OpPing                Op = "ping"
+	OpSubscribe           Op = "subscribe"
+	OpEnsureGroup         Op = "ensure-group"
+	OpDeleteGroup         Op = "delete-group"
+	OpEnsureUser          Op = "ensure-user"
+	OpLockUser            Op = "lock-user"
+	OpUnlockUser          Op = "unlock-user"
+	OpDeleteUser          Op = "delete-user"
+	OpSetGroupMembers     Op = "set-group-members"
+	OpApplyACL            Op = "apply-acl"
+	OpProbeACL            Op = "probe-acl"
+	OpSpawnEngine         Op = "spawn-engine"
+	OpStopEngine          Op = "stop-engine"
+	OpRestartEngine       Op = "restart-engine"
+	OpConnectEngine       Op = "connect-engine"
+	OpKillUserProcesses   Op = "kill-user-processes"
+	OpCopyFileAs          Op = "copy-file-as"
+	OpWriteFileAs         Op = "write-file-as"
+	OpReadFileAs          Op = "read-file-as"
+	OpListDirAs           Op = "list-dir-as"
+	OpMkdirAs             Op = "mkdir-as"
+	OpRemoveAs            Op = "remove-as"
+	OpExtractZipAs        Op = "extract-zip-as"
+	OpCloneAs             Op = "clone-as"
+	OpCloneProjectAs      Op = "clone-project-as"
+	OpUpdateInstallation  Op = "update-installation"
+	OpInstallationVersion Op = "installation-version"
 )
 
 var knownOps = map[Op]struct{}{
@@ -60,7 +62,7 @@ var knownOps = map[Op]struct{}{
 	OpSpawnEngine: {}, OpStopEngine: {}, OpRestartEngine: {}, OpConnectEngine: {},
 	OpKillUserProcesses: {}, OpCopyFileAs: {}, OpWriteFileAs: {}, OpReadFileAs: {},
 	OpListDirAs: {}, OpMkdirAs: {}, OpRemoveAs: {}, OpExtractZipAs: {}, OpCloneAs: {},
-	OpCloneProjectAs: {},
+	OpCloneProjectAs: {}, OpUpdateInstallation: {}, OpInstallationVersion: {},
 }
 
 // Known reports whether op is on the allowlist.

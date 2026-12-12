@@ -33,10 +33,6 @@ func (s *Server) handleSystemUpdate(w http.ResponseWriter, r *http.Request) {
 	if !decodeEmptyObjectRequest(w, r) {
 		return
 	}
-	if s.cfg != nil && s.cfg.MultiUser {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "update_via_image", "code": "update_via_image"})
-		return
-	}
 	if !s.updateMu.TryLock() {
 		writeError(w, http.StatusConflict, "installation update already running")
 		return
@@ -46,7 +42,17 @@ func (s *Server) handleSystemUpdate(w http.ResponseWriter, r *http.Request) {
 	// Server shutdown and this deadline still cancel the entire installer tree.
 	ctx, cancel := context.WithTimeout(s.ctx, installationUpdateTimeout)
 	defer cancel()
-	if err := s.updateInstallation(ctx); err != nil {
+	var err error
+	if s.cfg != nil && s.cfg.MultiUser {
+		if s.supervisor == nil {
+			err = errors.New("installation supervisor unavailable")
+		} else {
+			err = s.supervisor.UpdateInstallation(ctx)
+		}
+	} else {
+		err = s.updateInstallation(ctx)
+	}
+	if err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, context.DeadlineExceeded) {
 			status = http.StatusGatewayTimeout
@@ -57,7 +63,18 @@ func (s *Server) handleSystemUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The running daemon and this webchat process retain their current code.
+	version := ""
+	if s.cfg != nil && s.cfg.MultiUser && s.supervisor != nil {
+		version, err = s.supervisor.InstallationVersion(ctx)
+	} else {
+		version, err = s.installedVersion(ctx)
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, struct {
-		RestartRequired bool `json:"restartRequired"`
-	}{RestartRequired: true})
+		RestartRequired bool   `json:"restartRequired"`
+		Version         string `json:"version"`
+	}{RestartRequired: true, Version: version})
 }

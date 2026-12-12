@@ -18,6 +18,14 @@ import (
 	"time"
 )
 
+func TestInstalledVersionReadsValidatedPackageManifest(t *testing.T) {
+	launcher, _, _ := updateInstallFixture(t, "npm", "5.1.4")
+	version, err := InstalledVersion(launcher)
+	if err != nil || version != "5.1.4" {
+		t.Fatalf("InstalledVersion = %q, %v", version, err)
+	}
+}
+
 // The fake package manager is a real isolated subprocess. It reports its actual
 // argv/environment and blocks on a socket event when cancellation is exercised.
 func TestUpdatePackageManagerProcess(t *testing.T) {

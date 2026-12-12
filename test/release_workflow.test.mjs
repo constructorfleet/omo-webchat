@@ -7,8 +7,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const workflow = (name) => Bun.YAML.parse(readFileSync(path.join(root, '.github/workflows', name), 'utf8'));
+const workflow = (name) => {
+  const parsed = Bun.YAML.parse(readFileSync(path.join(root, '.github/workflows', name), 'utf8'));
+  // YAML 1.1 parsers may decode the workflow key `on` as boolean true.
+  if (parsed.on === undefined && parsed.true !== undefined) {
+    parsed.on = parsed.true;
+    delete parsed.true;
+  }
+  return parsed;
+};
 const release = workflow('release.yaml');
+const releasePlease = workflow('release-please.yaml');
 const packages = workflow('package-ci.yaml');
 const native = workflow('native-check.yaml');
 const stepsWith = (job, action) => (job.steps ?? []).filter((s) => s.uses?.startsWith(`${action}@`));
@@ -94,6 +103,21 @@ test('server release archives keep the npm payload separate from the supervisor'
   expect(healthcheck).toContain('/run/omo-webchat/supervisor.pid');
   expect(healthcheck).toContain(`'/proc/'+pid+'/stat'`);
   expect(healthcheck).toContain("fetch('http://127.0.0.1:8080/')");
+});
+
+test('release images install the current stable omo dist-tag', () => {
+  const dockerfile = readFileSync(path.join(root, 'Dockerfile'), 'utf8');
+  const compose = Bun.YAML.parse(readFileSync(path.join(root, 'docker-compose.example.yml'), 'utf8'));
+  const image = releasePlease.jobs.image;
+  const build = image.steps.find((step) => step.uses === 'docker/build-push-action@v6');
+  const imageCheck = packages.jobs.build.steps.find((step) => step.name === 'Check the multi-platform image builds');
+
+  expect(dockerfile).toContain('ARG OMO_VERSION=latest');
+  expect(dockerfile).toContain('"omo-ai@${OMO_VERSION}"');
+  expect(dockerfile).toContain('ENV TH_MANAGED_BY_IMAGE=1');
+  expect(build.with['build-args']).toContain('OMO_VERSION=latest');
+  expect(imageCheck.env.OMO_VERSION).toBe('latest');
+  expect(compose.services['omo-webchat'].build.args.OMO_VERSION).toBe('${OMO_VERSION:-latest}');
 });
 
 test('each failed, cancelled or skipped native target blocks the appropriate publication gate', () => {

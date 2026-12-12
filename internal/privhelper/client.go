@@ -17,6 +17,8 @@ const (
 
 type Client interface {
 	Ping(context.Context) error
+	UpdateInstallation(context.Context) error
+	InstallationVersion(context.Context) (string, error)
 	EnsureGroup(context.Context, privproto.EnsureGroupArgs) error
 	DeleteGroup(context.Context, privproto.DeleteGroupArgs) error
 	EnsureUser(context.Context, privproto.EnsureUserArgs) error

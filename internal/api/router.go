@@ -73,11 +73,13 @@ type Server struct {
 	logger             *slog.Logger
 	ctx                context.Context
 	now                func() time.Time
+	managedByImage     bool
 
 	// Installation updates and engine restarts replace the same binary, so
 	// both endpoints single-flight on one mutex and never overlap.
 	updateMu           sync.Mutex
 	updateInstallation func(context.Context) error
+	installedVersion   func(context.Context) (string, error)
 	// restartEngine stops every owned supervisor, retires an engine this
 	// server does not own by terminating its whole process group,
 	// re-establishes the shared client transport so the reconnect hook spawns
@@ -193,6 +195,8 @@ func New(ctx context.Context, cfg *config.Config, cursors *cursorstore.Store, se
 	binary := os.Getenv("CHAT_PI_BINARY")
 	server := &Server{ctx: ctx, cfg: cfg, cursors: cursors, sessions: sessions, manager: manager, bridge: bridge, logger: logger, activityCheck: observeSessionActivity, chatDeleting: make(map[string]bool), projectLifecycle: noopProjectLifecycle{},
 		updateInstallation: func(ctx context.Context) error { return omorpc.UpdateInstallation(ctx, binary) },
+		installedVersion:   func(context.Context) (string, error) { return omorpc.InstalledVersion(binary) },
+		managedByImage:     os.Getenv("TH_MANAGED_BY_IMAGE") == "1",
 	}
 	for _, option := range options {
 		option(server)
