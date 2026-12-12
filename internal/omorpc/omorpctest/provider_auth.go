@@ -37,6 +37,7 @@ func (d *Daemon) handleProviderAuth(conn net.Conn, id, command, sessionID string
 	switch command {
 	case omorpc.CmdAttachSession:
 		d.mu.Lock()
+		refused := d.refuseAttachments
 		session := d.sessionByRPC(sessionID)
 		durableID, _ := request["durableSessionId"].(string)
 		if session == nil || !session.live || session.durableID != durableID {
@@ -44,6 +45,14 @@ func (d *Daemon) handleProviderAuth(conn net.Conn, id, command, sessionID string
 			d.write(conn, map[string]any{
 				"id": id, "type": "response", "command": command,
 				"success": false, "error": omorpc.ErrCodeUnknownSession,
+			})
+			return true
+		}
+		if refused {
+			d.mu.Unlock()
+			d.write(conn, map[string]any{
+				"id": id, "type": "response", "command": command,
+				"success": false, "error": "Unknown command: attach_session",
 			})
 			return true
 		}
@@ -55,8 +64,16 @@ func (d *Daemon) handleProviderAuth(conn net.Conn, id, command, sessionID string
 
 	case omorpc.CmdDetachConnection:
 		d.mu.Lock()
+		refused := d.refuseAttachments
 		d.detachConnectionLocked(conn)
 		d.mu.Unlock()
+		if refused {
+			d.write(conn, map[string]any{
+				"id": id, "type": "response", "command": command,
+				"success": false, "error": "Unknown command: detach_connection",
+			})
+			return true
+		}
 		d.write(conn, d.resp(id, command, "", map[string]any{}))
 		return true
 

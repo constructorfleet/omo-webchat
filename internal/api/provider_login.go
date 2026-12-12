@@ -141,27 +141,41 @@ func providerSession(ctx context.Context, client ProviderRPCClient, home string,
 		if !attach {
 			return session.SessionID, func(context.Context) error { return nil }, nil
 		}
-		if session.DurableSessionID == "" {
-			return "", nil, providerRPCFailure("list_sessions response", errors.New("durable session id is empty"), nil, "")
-		}
-		response, err := client.Call(ctx, omorpc.AttachSession{
-			SessionID: session.SessionID, DurableSessionID: session.DurableSessionID,
-		})
-		if err != nil || response == nil || !response.Success {
-			return "", nil, providerRPCFailure("attach_session", err, response, "")
-		}
-		return session.SessionID, func(cleanupCtx context.Context) error {
-			response, err := client.Call(cleanupCtx, omorpc.DetachConnection{})
-			if err != nil || response == nil || !response.Success {
-				return providerRPCFailure("detach_connection", err, response, "")
+		if session.DurableSessionID != "" {
+			response, err := client.Call(ctx, omorpc.AttachSession{
+				SessionID: session.SessionID, DurableSessionID: session.DurableSessionID,
+			})
+			// A settled rejection means the engine has no attachment commands at
+			// all: senpi 2026.9.29-5 (omo 5.1.4) answers "Unknown command:
+			// attach_session" and ships no detach_connection either. Provider
+			// commands only need a session to route through, so such engines
+			// run them on a dedicated temporary session below. A transport
+			// failure lands there too: the open fails and surfaces the error.
+			if err == nil && response != nil && response.Success {
+				return session.SessionID, func(cleanupCtx context.Context) error {
+					response, err := client.Call(cleanupCtx, omorpc.DetachConnection{})
+					if err != nil || response == nil || !response.Success {
+						return providerRPCFailure("detach_connection", err, response, "")
+					}
+					return nil
+				}, nil
 			}
-			return nil
-		}, nil
+		}
+		// No durable id to attach with, or the engine refused the attachment:
+		// run the provider command on a short-lived session of our own.
+		return openProviderSession(ctx, client, home)
 	}
+	return openProviderSession(ctx, client, home)
+}
+
+// openProviderSession starts a short-lived session for one provider command
+// and closes it afterwards. Engines without attachment commands get their
+// provider writes routed this way even while live sessions exist.
+func openProviderSession(ctx context.Context, client ProviderRPCClient, home string) (string, func(context.Context) error, error) {
 	if home == "" {
 		return "", nil, providerRPCFailure("open_session", errors.New("engine home directory is empty"), nil, "")
 	}
-	response, err = client.Call(ctx, omorpc.OpenSession{CWD: home})
+	response, err := client.Call(ctx, omorpc.OpenSession{CWD: home})
 	if err != nil || response == nil || !response.Success {
 		return "", nil, providerRPCFailure("open_session", err, response, "")
 	}
