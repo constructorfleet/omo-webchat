@@ -1363,5 +1363,20 @@
   "nativeConfig.form.command": "Command",
   "nativeConfig.form.args": "Arguments",
   "nativeConfig.form.env": "Environment (KEY=VALUE per line)",
-  "nativeConfig.form.invalid": "This file is not valid in the selected format. Switch to Code to fix it."
+  "nativeConfig.form.invalid": "This file is not valid in the selected format. Switch to Code to fix it.",
+  "files.deleteFile": "Delete {name}",
+  "files.deleteTitle": "Delete file",
+  "files.deleteMessage": "Delete {name} from the workspace? This cannot be undone.",
+  "files.deleteAction": "Delete",
+  "files.deleted": "Deleted {name}",
+  "files.deleteFailed": "Delete failed",
+  "files.newFileHere": "New file in {name}",
+  "files.uploadHere": "Upload to {name}",
+  "files.expand": "Expand files panel",
+  "files.collapse": "Restore files panel",
+  "editor.edit": "Edit",
+  "editor.preview": "Preview",
+  "editor.viewMode": "View mode",
+  "editor.namePlaceholder": "file name",
+  "editor.nameRequired": "Enter a file name first"
 }

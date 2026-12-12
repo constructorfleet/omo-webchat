@@ -19,6 +19,19 @@
   box-shadow: var(--th-shadow-raised), 0 0 0 2px var(--th-ring);
 }
 
+.th-files--expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: auto;
+  max-width: none;
+  border-left: 0;
+}
+
+.th-files--expanded .th-files-resize {
+  display: none;
+}
+
 .th-files-resize {
   position: absolute;
   top: 0;
@@ -90,7 +103,6 @@
   flex: 1;
   min-height: 0;
   flex-direction: column;
-  border-top: 1px solid var(--th-border-raised);
 }
 
 .th-files-diff-head {
@@ -302,6 +314,34 @@
   transition: opacity var(--th-dur-fast) var(--th-ease),
     color var(--th-dur-fast) var(--th-ease),
     background var(--th-dur-fast) var(--th-ease);
+}
+
+.th-files-act {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--th-radius-xs);
+  background: transparent;
+  color: var(--th-muted);
+  opacity: 0;
+}
+
+.th-files-act:hover {
+  color: var(--th-text);
+  background: var(--th-active);
+}
+
+.th-files-row:hover .th-files-act,
+.th-files-act:focus-visible {
+  opacity: 1;
+}
+
+.th-files-del:hover {
+  color: var(--th-error);
 }
 
 .th-files-row:hover .th-files-dl {

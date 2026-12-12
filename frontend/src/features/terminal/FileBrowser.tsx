@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { useT } from "../../i18n";
-import { fsList, uploadFiles, type FileScope, type FsList } from "./terminal";
+import { fsDelete, fsList, uploadFiles, type FileScope, type FsList } from "./terminal";
 import { joinPath } from "../../lib/path";
 import { FileEditor, type FileEditorCloseRequest } from "./FileEditor";
 import { FileBrowserHeader } from "./FileBrowserHeader";
 import { FileTree } from "./FileTree";
 import { FileDiff } from "./FileDiff";
 import { IconAlert, IconUpload } from "../../components/icons";
+import { useConfirm } from "../../components/ConfirmDialog";
 import type { ToastKind } from "../../components/SessionTree";
 
 export interface FileBrowserProps {
@@ -24,6 +25,7 @@ export interface FileBrowserProps {
 
 export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose, notify, width, onWidthChange }: FileBrowserProps) {
   const { t, lang } = useT();
+  const { confirm, dialog: confirmDialog } = useConfirm(t);
   const FILES_PANEL_MIN = 240;
   const FILES_PANEL_MAX = 720;
   const FILES_PANEL_KEY_STEP = 24;
@@ -35,13 +37,16 @@ export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose
   const browserRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const uploadDirRef = useRef<string | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [tick, setTick] = useState(0);
   const activeRequestRef = useRef(0);
   const restoreFilePathRef = useRef<string | null>(null);
   const [closeRequest, setCloseRequest] = useState<FileEditorCloseRequest>();
-  const [editing, setEditing] = useState<{ readonly name: string; readonly path: string } | null>(null);
+  const [editing, setEditing] = useState<{ readonly name: string; readonly path: string; readonly draft?: boolean } | null>(null);
   const [showDiff, setShowDiff] = useState(false);
 
   useEffect(() => {
@@ -71,12 +76,12 @@ export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose
   }, [path, scope, tick, t, wsId]);
 
   const upload = useCallback(
-    async (files: readonly File[]): Promise<void> => {
+    async (files: readonly File[], dir?: string): Promise<void> => {
       if (readOnly || files.length === 0 || uploadingRef.current) return;
       uploadingRef.current = true;
       setUploading(true);
       try {
-        await uploadFiles(wsId, tmId, files);
+        await uploadFiles(wsId, tmId, files, dir);
         notify(t("toast.uploaded", { n: files.length }), "success");
         setTick((n) => n + 1);
       } catch (err: unknown) {
@@ -97,6 +102,19 @@ export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose
     });
   };
 
+  const chooseForFolder = (dir: string): void => {
+    uploadDirRef.current = dir;
+    folderInputRef.current?.click();
+  };
+
+  const onChooseFolderFiles = (ev: ChangeEvent<HTMLInputElement>): void => {
+    const input = ev.currentTarget;
+    void upload(Array.from(input.files ?? []), uploadDirRef.current ?? undefined).finally(() => {
+      input.value = "";
+      uploadDirRef.current = null;
+    });
+  };
+
   const onDrop = (ev: DragEvent<HTMLDivElement>): void => {
     ev.preventDefault();
     if (readOnly) return;
@@ -109,6 +127,31 @@ export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose
     setCloseRequest(undefined);
     setEditing({ name, path: filePath });
   }, []);
+
+  const startNewFile = useCallback((dir: string): void => {
+    setCloseRequest(undefined);
+    setEditing({ name: "", path: dir, draft: true });
+  }, []);
+
+  const deleteFile = useCallback(async (name: string, dir: string): Promise<void> => {
+    if (readOnly) return;
+    const filePath = joinPath(dir, name);
+    const ok = await confirm({
+      title: t("files.deleteTitle", { name }),
+      message: t("files.deleteMessage", { name }),
+      confirmLabel: t("files.deleteAction"),
+      cancelLabel: t("common.cancel"),
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await fsDelete(filePath, wsId, scope);
+      notify(t("files.deleted", { name }), "success");
+      setTick((n) => n + 1);
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : t("files.deleteFailed"), "error");
+    }
+  }, [confirm, notify, readOnly, scope, t, wsId]);
 
   useEffect(() => {
     if (editing || !restoreFilePathRef.current) return;
@@ -153,7 +196,7 @@ export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose
   return (
     <aside
       ref={browserRef}
-      className={`th-files${dragOver ? " th-files--drag" : ""}`}
+      className={`th-files${dragOver ? " th-files--drag" : ""}${expanded ? " th-files--expanded" : ""}`}
       style={{ "--th-files-width": `${width}px` } as React.CSSProperties}
       onDragOver={(ev) => {
         ev.preventDefault();
@@ -190,6 +233,8 @@ export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose
         closeButtonRef={closeButtonRef}
         onClose={requestBrowserClose}
         onOpenDiff={() => setShowDiff(true)}
+        expanded={expanded}
+        onToggleExpand={() => setExpanded((open) => !open)}
       />
       {editing ? (
         <FileEditor
@@ -198,12 +243,18 @@ export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose
           wsId={wsId}
           {...(scope ? { scope } : {})}
           readOnly={readOnly}
+          {...(editing.draft === true ? { draft: { dir: editing.path } } : {})}
           {...(closeRequest ? { requestClose: closeRequest } : {})}
           onClose={(target) => {
             if (target === "browser") onClose();
             else setEditing(null);
           }}
           notify={notify}
+          onSaved={(name, filePath) => {
+            restoreFilePathRef.current = filePath;
+            setEditing({ name, path: filePath });
+            setTick((n) => n + 1);
+          }}
         />
       ) : (
         <>
@@ -233,6 +284,17 @@ export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose
               />
             </div>
           )}
+          {readOnly ? null : (
+            <input
+              ref={folderInputRef}
+              className="th-files-input"
+              type="file"
+              multiple
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={onChooseFolderFiles}
+            />
+          )}
 
           {error.length > 0 ? (
             <div className="th-files-status">
@@ -253,13 +315,25 @@ export function FileBrowser({ path, wsId, tmId, scope, readOnly = false, onClose
           ) : data.entries.length === 0 ? (
             <div className="th-files-status">{t("files.empty")}</div>
           ) : (
-            <FileTree entries={data.entries} path={data.path} wsId={wsId} {...(scope ? { scope } : {})} locale={locale} onOpenFile={openFile} />
+            <FileTree
+              entries={data.entries}
+              path={data.path}
+              wsId={wsId}
+              {...(scope ? { scope } : {})}
+              locale={locale}
+              onOpenFile={openFile}
+              {...(readOnly ? { readOnly } : {})}
+              {...(readOnly ? {} : { onNewFile: startNewFile })}
+              {...(readOnly ? {} : { onDeleteFile: (name: string, dir: string) => void deleteFile(name, dir) })}
+              {...(readOnly ? {} : { onUploadTo: chooseForFolder })}
+            />
           )}
           {showDiff ? (
             scope ? <FileDiff scope={scope} onClose={() => setShowDiff(false)} /> : null
           ) : null}
         </>
       )}
+      {confirmDialog}
     </aside>
   );
 }
