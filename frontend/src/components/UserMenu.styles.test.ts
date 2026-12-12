@@ -85,15 +85,18 @@ describe("user-menu interaction styles", () => {
     })).toBe("translateY(var(--th-space-0-5))");
   });
 
-  it("clips the compact menu sheet to the modal's rounded surface", () => {
-    expect(declaration(menu, {
-      selector: ".th-user-menu-sheet",
-      property: "border-radius",
-    })).toBe("inherit");
-    expect(declaration(menu, {
-      selector: ".th-user-menu-sheet",
-      property: "overflow",
-    })).toBe("hidden");
+  it("clamps the desktop menu to the visible viewport and lets its contents scroll", () => {
+    const panel = ".th-user-menu-panel";
+    expect(declaration(menu, { selector: panel, property: "max-height" }))
+      .toBe("calc(var(--th-vh-unit, 1dvh) * 100 - var(--th-space-12) - var(--th-space-12))");
+    expect(declaration(menu, { selector: panel, property: "overflow-y" })).toBe("auto");
+    expect(declaration(menu, { selector: panel, property: "overscroll-behavior-y" })).toBe("contain");
+  });
+
+  it("keeps compact menu sheets scrollable inside their rounded surface", () => {
+    const sheet = ".th-user-menu-sheet";
+    expect(declaration(menu, { selector: sheet, property: "border-radius" })).toBe("inherit");
+    expect(declaration(menu, { selector: sheet, property: "overflow-y" })).toBe("auto");
   });
 
   it("keeps affected narrow-screen copy above the review type floors", () => {

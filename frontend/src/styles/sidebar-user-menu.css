@@ -70,6 +70,9 @@
   bottom: calc(100% + var(--th-space-2));
   z-index: 60;
   width: min(calc(var(--th-sidebar-w) - var(--th-space-4)), calc(100vw - var(--th-space-8)));
+  max-height: calc(var(--th-vh-unit, 1dvh) * 100 - var(--th-space-12) - var(--th-space-12));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: var(--th-space-2);
   background: var(--th-surface-overlay);
   border: 1px solid var(--th-border-overlay);
@@ -218,6 +221,7 @@
   border-radius: inherit;
   box-shadow: none;
   overflow: hidden;
+  overflow-y: auto;
 }
 
 .th-user-menu-sheet .th-user-menu-identity {
