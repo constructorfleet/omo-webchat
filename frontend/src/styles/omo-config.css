@@ -170,6 +170,16 @@
   background: var(--th-surface);
 }
 
+.th-omo-config-card-foot .th-btn {
+  border-color: var(--th-border-strong);
+  background: var(--th-surface-raised);
+  color: var(--th-text);
+}
+
+.th-omo-config-card-foot .th-btn:hover:not(:disabled) {
+  border-color: var(--th-accent);
+}
+
 .th-omo-config-card > .th-omo-config-card-foot:first-child {
   border-top: 0;
 }
@@ -272,6 +282,50 @@
   max-width: 100%;
 }
 
+/* Form controls keep the dense settings scale, not the composer's input tier. */
+.th-omo-config-input-wrap .th-input,
+.th-omo-config-select select,
+.th-omo-config-control .th-input,
+.th-omo-config-kv-key {
+  height: 34px;
+  padding-inline: var(--th-space-3);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  letter-spacing: var(--th-type-secondary-tracking);
+}
+
+.th-omo-config-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 260px;
+  max-width: 100%;
+}
+
+.th-omo-config-select select {
+  width: 100%;
+  appearance: none;
+  padding-inline-end: var(--th-space-8);
+  cursor: pointer;
+}
+
+.th-omo-config-select select:hover:not(:disabled) {
+  border-color: var(--th-border-strong);
+}
+
+.th-omo-config-select-chevron {
+  position: absolute;
+  inset-inline-end: var(--th-space-3);
+  color: var(--th-muted);
+  pointer-events: none;
+  transform: rotate(90deg);
+}
+
+.th-omo-config-select select option {
+  background: var(--th-surface-raised);
+  color: var(--th-text);
+}
+
 .th-omo-config-control .th-input {
   max-width: 100%;
 }
@@ -355,15 +409,24 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--th-space-0-5);
+  gap: var(--th-space-1);
   padding-top: var(--th-space-3);
-  opacity: 0.6;
-  transition: opacity var(--th-dur-fast) var(--th-ease);
 }
 
-.th-omo-config-array-item:hover .th-omo-config-array-item-tools,
-.th-omo-config-array-item:focus-within .th-omo-config-array-item-tools {
-  opacity: 1;
+.th-omo-config-array-item-tools .th-btn-icon,
+.th-omo-config-stepper .th-btn-icon,
+.th-omo-config-kv .th-btn-icon {
+  border: 1px solid var(--th-border);
+  background: var(--th-surface-raised);
+  color: var(--th-text-dim);
+}
+
+.th-omo-config-array-item-tools .th-btn-icon:hover:not(:disabled),
+.th-omo-config-stepper .th-btn-icon:hover:not(:disabled),
+.th-omo-config-kv .th-btn-icon:hover:not(:disabled) {
+  border-color: var(--th-accent);
+  color: var(--th-text);
+  background: var(--th-surface-raised);
 }
 
 .th-omo-config-array-item-tools .th-btn-icon:disabled {
@@ -456,7 +519,9 @@
 .th-omo-config-seg-option {
   height: var(--th-space-8);
   padding: 0 var(--th-space-3);
+  border: 1px solid transparent;
   border-radius: var(--th-radius-xs);
+  background: var(--th-surface-raised);
   font-size: var(--th-type-secondary-size);
   white-space: nowrap;
   color: var(--th-muted);
@@ -467,7 +532,8 @@
 }
 
 .th-omo-config-seg-option[aria-checked="true"] {
-  background: var(--th-active);
+  background: var(--th-accent-select);
+  border-color: var(--th-accent);
   color: var(--th-text);
 }
 

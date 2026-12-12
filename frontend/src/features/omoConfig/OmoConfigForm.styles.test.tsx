@@ -141,7 +141,11 @@ describe("OmoConfigForm reference theme", () => {
     expect(rule(".th-omo-config-field")).toContain("display: flex");
     expect(rule(".th-omo-config-label")).toContain("flex: 1");
     expect(rule(".th-omo-config-control")).toContain("max-width: 55%");
-    expect(rule(".th-omo-config-array-item-tools")).toContain("opacity: 0.6");
+    expect(rule(".th-omo-config-array-item-tools")).toContain("display: flex");
+    expect(css).toContain("appearance: none");
+    expect(css).toContain("transform: rotate(90deg)");
+    expect(css).toContain("border: 1px solid var(--th-border)");
+    expect(css).toContain("background: var(--th-surface-raised)");
     expect(css).toContain("@media (max-width: 640px)");
   });
 });

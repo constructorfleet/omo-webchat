@@ -423,21 +423,24 @@ function SelectWidget(props: WidgetProps) {
   }
   if (list.length > 4 || list.some((option) => String(option.label).length > 12)) {
     return (
-      <select
-        id={id}
-        className="th-input"
-        value={typeof value === "string" || typeof value === "number" ? value : ""}
-        disabled={disabled === true || readonly === true}
-        aria-invalid={rawErrors.length > 0 || undefined}
-        onChange={(event) => onChange(event.target.value === "" ? options.emptyValue : event.target.value)}
-        onBlur={(event) => onBlur(id, event.target.value)}
-        onFocus={(event) => onFocus(id, event.target.value)}
-      >
-        <option value="">{placeholder ?? t("omoConfig.selectPlaceholder")}</option>
-        {list.map((option) => (
-          <option key={String(option.value)} value={String(option.value)}>{String(option.label)}</option>
-        ))}
-      </select>
+      <div className="th-omo-config-select">
+        <select
+          id={id}
+          className="th-input"
+          value={typeof value === "string" || typeof value === "number" ? value : ""}
+          disabled={disabled === true || readonly === true}
+          aria-invalid={rawErrors.length > 0 || undefined}
+          onChange={(event) => onChange(event.target.value === "" ? options.emptyValue : event.target.value)}
+          onBlur={(event) => onBlur(id, event.target.value)}
+          onFocus={(event) => onFocus(id, event.target.value)}
+        >
+          <option value="">{placeholder ?? t("omoConfig.selectPlaceholder")}</option>
+          {list.map((option) => (
+            <option key={String(option.value)} value={String(option.value)}>{String(option.label)}</option>
+          ))}
+        </select>
+        <IconChevron size={14} className="th-omo-config-select-chevron" />
+      </div>
     );
   }
   return <SegmentedWidget {...props} />;
