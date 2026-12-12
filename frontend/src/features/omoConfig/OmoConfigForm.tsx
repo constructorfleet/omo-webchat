@@ -207,6 +207,7 @@ function FieldTemplate(props: FieldTemplateProps) {
         <>{children}{errors}{help}</>
       ) : (
         <>
+          {bare && label !== "" ? <label htmlFor={id} className="th-omo-config-sr-only">{label}</label> : null}
           {showLabel ? (
             <div className="th-omo-config-label">
               <label htmlFor={id} className="th-omo-config-label-text">

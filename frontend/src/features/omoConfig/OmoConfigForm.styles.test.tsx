@@ -129,6 +129,20 @@ describe("OmoConfigForm reference theme", () => {
     expect(add?.textContent).toContain("Add item");
   });
 
+  it("names every form control for assistive technology", async () => {
+    await mount();
+    const controls = [...document.querySelectorAll<HTMLElement>(".th-omo-config-rjsf input, .th-omo-config-rjsf select, .th-omo-config-rjsf textarea")];
+    expect(controls.length).toBeGreaterThan(0);
+    const unnamed = controls.filter((control) => {
+      const id = control.getAttribute("id") ?? "";
+      const name = control.getAttribute("aria-label")
+        ?? control.getAttribute("title")
+        ?? (id === "" ? null : document.querySelector(`label[for="${id}"]`)?.textContent);
+      return (name ?? "").trim() === "";
+    }).map((control) => control.getAttribute("id"));
+    expect(unnamed).toEqual([]);
+  });
+
   it("uses no word-carrying icon buttons anywhere in the form", async () => {
     await mount();
     const wordy = [...document.querySelectorAll<HTMLButtonElement>(".th-omo-config-rjsf button.th-btn-icon")]
