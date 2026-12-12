@@ -281,7 +281,7 @@ describe("OmoConfigForm reference theme", () => {
       }
       return "";
     };
-    expect(rule(".th-omo-config-card")).toContain("grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))");
+    expect(rule(".th-omo-config-card")).toContain("grid-template-columns: minmax(0, 1fr)");
     expect(rule(".th-omo-config-card")).toContain("gap: var(--th-space-0-5)");
     expect(rule(".th-omo-config-field")).toContain("min-height: 44px");
     expect(rule(".th-omo-config-label")).toContain("flex: 1");
