@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { IconChevron, IconX } from "../../components/icons";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { ModalDialog } from "../../components/ModalDialog";
+import { IconChevron, IconFile, IconX } from "../../components/icons";
 import { useT } from "../../i18n";
 import { ActivityChip } from "./activityShelfSections";
 import { agoText, statusKind, statusLabel, TERMINAL_TASK_STATUSES } from "./activityShelfModel";
@@ -41,6 +44,7 @@ export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, tu
   const task = view.task;
   const finished = task !== null && TERMINAL_TASK_STATUSES.has(task.status);
   const [nowMs, setNowMs] = useState(Date.now);
+  const [briefOpen, setBriefOpen] = useState(false);
   useEffect(() => {
     if (task === null || finished) return undefined;
     const timer = window.setInterval(() => setNowMs(Date.now()), 1_000);
@@ -79,6 +83,10 @@ export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, tu
               </li>
             </ol>
           </nav>
+          {brief.length > 0 && <button type="button" className="th-btn th-btn--ghost th-subagent-brief"
+            aria-haspopup="dialog" onClick={() => setBriefOpen(true)}>
+            <IconFile size={14} />{t("subagent.viewBrief")}
+          </button>}
           <button type="button" className="th-btn-icon th-subagent-close" title={t("subagent.close")}
             aria-label={t("subagent.close")} onClick={() => onNavigate(null)}>
             <IconX size={14} />
@@ -94,11 +102,14 @@ export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, tu
             {t("subagent.parent", { name: parentName })}
           </button>
         </div>
-        {brief.length > 0 && <details key={taskId} className="th-task-brief" data-task-brief>
-          <summary>{t("subagent.taskBrief")}</summary>
-          <p>{brief}</p>
-          <CopyControl label={t("subagent.copyBrief")} text={brief} />
-        </details>}
+        {brief.length > 0 && <ModalDialog open={briefOpen} onClose={() => setBriefOpen(false)}
+          labelledBy="th-subagent-brief-title" closeLabel={t("common.close")} variant="wide">
+          <div className="th-task-brief-dialog">
+            <h2 id="th-subagent-brief-title" className="th-modal-title">{t("subagent.viewBrief")}</h2>
+            <div className="th-task-brief-content"><ReactMarkdown remarkPlugins={[remarkGfm]}>{brief}</ReactMarkdown></div>
+            <CopyControl label={t("subagent.copyBrief")} text={brief} />
+          </div>
+        </ModalDialog>}
         {view.load === "loading" && <p className="th-subagent-state" role="status">{t("subagent.loading")}</p>}
         {view.load === "gone" && <p className="th-subagent-state" role="alert">{t("subagent.unavailable")}</p>}
         {view.load === "error" && (

@@ -30,7 +30,7 @@
   "chat.copyLink": "Copy link",
   "chat.turnTokens": "{count} tokens",
   "subagent.card": "Subagent {name}",
-  "subagent.taskBrief": "Task from parent · Show full brief",
+  "subagent.viewBrief": "View Brief",
   "subagent.copyBrief": "Copy task brief",
   "sidebar.newSession": "New session",
   "sidebar.searchSessions": "Search sessions",

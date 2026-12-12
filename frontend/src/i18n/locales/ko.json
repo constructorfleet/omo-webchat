@@ -30,7 +30,7 @@
   "chat.copyLink": "링크 복사",
   "chat.turnTokens": "토큰 {count}개",
   "subagent.card": "하위 에이전트 {name}",
-  "subagent.taskBrief": "상위 작업 · 전체 지시 보기",
+  "subagent.viewBrief": "작업 지시 보기",
   "subagent.copyBrief": "작업 지시 복사",
   "sidebar.newSession": "새 세션",
   "sidebar.searchSessions": "세션 검색",

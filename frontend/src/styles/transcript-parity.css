@@ -9,9 +9,12 @@
 .th-subagent-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--th-space-2); min-height: var(--th-space-12); padding: var(--th-space-2) var(--th-space-4); background: var(--th-surface); }
 .th-subagent-meta strong { color: var(--th-text); }
 .th-subagent-parent { margin-left: auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-.th-task-brief { flex: none; margin: var(--th-space-2) var(--th-space-4); padding: var(--th-space-3); background: var(--th-surface-raised); border: 1px solid var(--th-border-raised); border-radius: var(--th-radius); }
-.th-task-brief summary { cursor: pointer; color: var(--th-text-dim); font-weight: var(--th-weight-emphasize); }
-.th-task-brief p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.th-subagent-brief { flex: none; min-height: var(--th-space-8); gap: var(--th-space-2); }
+.th-task-brief-dialog { display: flex; flex-direction: column; gap: var(--th-space-3); padding: var(--th-space-6); }
+.th-task-brief-content { max-height: min(60dvh, 640px); overflow: auto; color: var(--th-text-dim); }
+.th-task-brief-content :first-child { margin-top: 0; }
+.th-task-brief-content :last-child { margin-bottom: 0; }
+.th-task-brief-content :is(pre, table) { max-width: 100%; overflow: auto; }
 .th-turn-copy-controls { position: static; margin-block: var(--th-space-1) 0; }
 .th-turn-copy-menu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--th-space-1); min-height: 24px; color: var(--th-muted); font-size: var(--th-type-micro-size); line-height: var(--th-type-micro-line); }
 .th-turn-copy-menu .th-btn { min-height: 24px; padding: 0 var(--th-space-2); font-size: var(--th-type-micro-size); line-height: var(--th-type-micro-line); }
@@ -33,7 +36,7 @@
   .th-chat-msg--assistant:hover { background: var(--th-surface); }
 }
 @media (pointer: coarse) {
-  :is(.th-copy-control-button, .th-turn-copy-menu button, .th-tool-subagent-open, .th-subagent-parent, .th-subagent-close, .th-task-brief summary) { min-height: var(--th-space-11); }
+  :is(.th-copy-control-button, .th-turn-copy-menu button, .th-tool-subagent-open, .th-subagent-brief, .th-subagent-parent, .th-subagent-close) { min-height: var(--th-space-11); }
   .th-copy-control-button { min-width: var(--th-space-11); }
   .th-turn-copy-menu .th-btn { min-height: var(--th-space-11); }
   .th-subagent-close { min-width: var(--th-space-11); }
