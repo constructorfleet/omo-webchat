@@ -92,12 +92,13 @@
 .th-run-context-text { color: var(--th-text-dim); overflow-wrap: anywhere; }
 .th-run-foot { display: flex; flex: none; flex-wrap: wrap; justify-content: space-between; gap: var(--th-space-2); min-height: var(--th-space-9); padding: var(--th-space-2) var(--th-space-3); border-top: 1px solid var(--th-border-raised); color: var(--th-muted); }
 .th-run .th-activity-empty { padding: var(--th-space-3); border: 1px dashed var(--th-border-strong); border-radius: var(--th-radius); }
-.th-run .th-activity-agent { padding: var(--th-space-2); margin-block: var(--th-space-2); border: 1px solid var(--th-border-raised); border-radius: var(--th-radius); background: var(--th-surface); }
+.th-run .th-activity-agent { padding: var(--th-space-2); margin-block: var(--th-space-2); border: 1px solid var(--th-border-raised); border-radius: var(--th-radius); background: var(--th-surface-raised); box-shadow: var(--th-highlight); }
 .th-run .th-activity-agent-head { flex-wrap: wrap; }
 .th-run .th-activity-agent-name { white-space: normal; }
 .th-run .th-activity-todo-task--in_progress { padding: var(--th-space-2); border-radius: var(--th-radius-sm); background: var(--th-accent-bg); box-shadow: var(--th-shadow-surface); }
 .th-activity-phase-count { margin-left: var(--th-space-2); color: var(--th-muted); font-size: var(--th-type-micro-size); }
 .th-agent-card-open { margin-left: auto; }
+.th-activity-completed-toggle { align-self: flex-end; }
 .th-process[data-process-status="exited"], .th-process[data-process-status="terminated"] { opacity: 1; color: var(--th-muted); }
 @media (pointer: coarse) {
   .th-run :is(button, summary) { min-height: var(--th-space-11); }

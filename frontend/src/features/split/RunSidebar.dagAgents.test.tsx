@@ -95,7 +95,7 @@ describe("RunSidebar workflow nodes as agents", () => {
     expect(rows.length).toBe(2);
     expect(rows.some((row) => row.textContent?.includes("node a"))).toBe(false);
     expect(rows.some((row) => row.textContent?.includes("node b"))).toBe(true);
-    expect(rows.some((row) => row.textContent?.includes("(dup)"))).toBe(true);
+    expect(rows.some((row) => row.querySelector(".th-activity-agent-name")?.textContent === "dup")).toBe(true);
   });
 
   it("lists dag run nodes as agent rows when no task events exist", () => {

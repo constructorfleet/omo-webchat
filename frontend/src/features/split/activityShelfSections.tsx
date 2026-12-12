@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Translate } from "../../i18n";
 import { agentFreshness, type AgentFreshnessContext } from "./activityState";
 import {
@@ -69,7 +70,8 @@ function AgentRow({ task, nowMs, freshnessCtx, t, onOpen, active }: {
   const tokensPerSecond = progress?.tokensPerSecond;
   const toolCalls = progress?.toolCalls;
   const route = task.agentType ?? task.category;
-  const title = task.taskSummary ?? task.name;
+  const title = route ?? task.name;
+  const elapsed = time === null ? null : agoText(nowMs - time);
   // Severed work is not observably progressing: alarm glyph, no spin.
   const glyph: GlyphKind = freshness === "severed" ? "error" : glyphKind(task.status);
   const hasDetail = tool !== undefined || lastLine !== undefined || turns !== undefined
@@ -85,20 +87,17 @@ function AgentRow({ task, nowMs, freshnessCtx, t, onOpen, active }: {
             <button type="button" className="th-activity-agent-name th-activity-agent-open"
               title={t("subagent.open")} aria-current={active ? "page" : undefined}
               data-subagent-open={task.taskId} onClick={() => onOpen(task.taskId)}>
-              {route !== undefined ? `(${route}) - ${title}` : title}
+              {title}
             </button>
           ) : (
-            <span className="th-activity-agent-name">
-              {route !== undefined ? `(${route}) - ${title}` : title}
-            </span>
+            <span className="th-activity-agent-name">{title}</span>
           )}
           <ActivityChip kind={statusKind(task.status)} label={statusLabel(t, task.status)} />
-          {onOpen !== undefined && <button type="button" className="th-btn th-btn--ghost th-agent-card-open"
-            data-agent-open={task.taskId} onClick={() => onOpen(task.taskId)}>{t("activity.open")}</button>}
           <span className="th-activity-agent-trail">
-            {time !== null && (
-              <span className="th-activity-agent-meta">
-                {t("activity.startedAgo", { n: agoText(nowMs - time) })}
+            {elapsed !== null && (
+              <span className="th-activity-agent-meta" data-agent-duration=""
+                aria-label={t("activity.duration", { n: elapsed })}>
+                {elapsed}
               </span>
             )}
             {freshness === "quiet" && lastMs !== null && (
@@ -111,6 +110,9 @@ function AgentRow({ task, nowMs, freshnessCtx, t, onOpen, active }: {
             )}
           </span>
         </div>
+        {task.taskSummary !== undefined && (
+          <div className="th-activity-agent-task">{task.taskSummary}</div>
+        )}
         {hasDetail && (
           <div className="th-activity-agent-detail">
             {tool !== undefined && <span className="th-activity-agent-tool">{tool}</span>}
@@ -138,11 +140,12 @@ function AgentRow({ task, nowMs, freshnessCtx, t, onOpen, active }: {
             )}
           </div>
         )}
-        {/* E23: the per-agent activity track — a row's state reads by rail
-            fill as well as by chip and glyph. Decorative: the chip carries
-            the localized word. */}
-        <div className="th-activity-agent-progress" aria-hidden="true">
-          <span className="th-activity-agent-progress-fill" />
+        <div className="th-activity-agent-footer">
+          <div className="th-activity-agent-progress" aria-hidden="true">
+            <span className="th-activity-agent-progress-fill" />
+          </div>
+          {onOpen !== undefined && <button type="button" className="th-btn th-btn--ghost th-agent-card-open"
+            data-agent-open={task.taskId} onClick={() => onOpen(task.taskId)}>{t("activity.open")}</button>}
         </div>
       </div>
     </li>
@@ -182,28 +185,49 @@ export function TodoSection({ phases, runInFlight, t }: {
   readonly runInFlight: boolean;
   readonly t: Translate;
 }) {
-  // The tab carries the section title; the panel body stays pure phases.
+  const [showCompleted, setShowCompleted] = useState(true);
+  const completedCount = phases.reduce(
+    (count, phase) => count + phase.tasks.filter((task) => task.status === "completed").length,
+    0,
+  );
+  const toggleLabel = t(showCompleted ? "run.hideCompleted" : "run.showCompleted");
   return (
     <section className="th-activity-section">
+      {completedCount > 0 && (
+        <button type="button" className="th-btn th-btn--ghost th-activity-completed-toggle"
+          data-todo-completed-toggle aria-pressed={!showCompleted}
+          onClick={() => setShowCompleted((visible) => !visible)}>
+          {toggleLabel}
+        </button>
+      )}
       <ul className="th-activity-phases">
-        {phases.map((phase) => (
-          <li key={phase.name} className="th-activity-phase">
-            <span className="th-activity-phase-name">{phase.name}</span>
-            <span className="th-activity-phase-count">{todoCounts([phase]).done}/{phase.tasks.length}</span>
-            <ul className="th-activity-timeline">
-              {phase.tasks.map((task, index) => (
-                <li
-                  key={`${phase.name}:${index}`}
-                  className={`th-activity-todo-task th-activity-todo-task--${task.status}`}
-                >
-                  <StatusGlyph kind={glyphKind(task.status)} live={runInFlight && task.status === "in_progress"} />
-                  <span className="th-activity-todo-text">{task.content}</span>
-                  <ActivityChip kind={todoChipKind(task.status)} label={t(`activity.todoStatus.${task.status}`)} />
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
+        {phases.map((phase) => {
+          const visibleTasks = showCompleted
+            ? phase.tasks
+            : phase.tasks.filter((task) => task.status !== "completed");
+          return (
+            <li key={phase.name} className="th-activity-phase">
+              <details className="th-activity-phase-disclosure" data-todo-phase open>
+                <summary className="th-activity-phase-head">
+                  <span className="th-activity-phase-name">{phase.name}</span>
+                  <span className="th-activity-phase-count">{todoCounts([phase]).done}/{phase.tasks.length}</span>
+                </summary>
+                <ul className="th-activity-timeline">
+                  {visibleTasks.map((task, index) => (
+                    <li
+                      key={`${phase.name}:${index}`}
+                      className={`th-activity-todo-task th-activity-todo-task--${task.status}`}
+                    >
+                      <StatusGlyph kind={glyphKind(task.status)} live={runInFlight && task.status === "in_progress"} />
+                      <span className="th-activity-todo-text">{task.content}</span>
+                      <ActivityChip kind={todoChipKind(task.status)} label={t(`activity.todoStatus.${task.status}`)} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
