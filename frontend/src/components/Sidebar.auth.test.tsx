@@ -70,7 +70,9 @@ describe("Sidebar user menu", () => {
     const toggle = container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');
     expect(toggle).not.toBeNull();
     expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle?.textContent).toContain("Ada Lovelace");
+    expect(container.querySelector(".th-user-menu-name")?.textContent).toBe("Ada Lovelace");
+    expect(toggle?.getAttribute("aria-label")).toBe("settings.title");
+    expect(toggle?.textContent).not.toContain("Ada Lovelace");
     act(() => toggle?.click());
 
     const menu = container.querySelector('[role="menu"]');

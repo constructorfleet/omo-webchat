@@ -76,6 +76,9 @@ describe("AdminConsoleDialog unsaved form changes", () => {
     const settings = container.querySelector<HTMLButtonElement>(".th-settings-menu > button");
     if (settings === null) throw new Error("Missing settings trigger");
     await act(async () => settings.click());
+    const general = document.querySelector<HTMLButtonElement>('[role="menuitem"][data-section="general"]');
+    if (general === null) throw new Error("Missing settings menu item");
+    await act(async () => general.click());
     const entry = [...document.body.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.trim() === "Admin console");
     if (entry === undefined) throw new Error("Missing admin console entry");
