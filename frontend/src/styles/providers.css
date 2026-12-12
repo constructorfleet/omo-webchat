@@ -117,13 +117,17 @@
   gap: var(--th-space-1);
 }
 
-.th-provider-icon-action {
+.th-btn.th-provider-icon-action {
   display: inline-grid;
   width: var(--th-space-9);
   min-width: var(--th-space-9);
   height: var(--th-space-9);
   place-items: center;
   padding: 0;
+}
+
+.th-provider-icon-action > svg {
+  flex: none;
 }
 
 /* Provider actions are real buttons, not bare glyphs: visible chrome at rest,
