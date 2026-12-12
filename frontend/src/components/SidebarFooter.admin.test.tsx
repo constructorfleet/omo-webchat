@@ -90,6 +90,13 @@ describe("SidebarFooter admin console access", () => {
     });
   }
 
+  async function openAccountMenu(user: AuthUser): Promise<void> {
+    await render(user);
+    const toggle = container.querySelector<HTMLButtonElement>(".th-settings-menu > button");
+    if (toggle === null) throw new Error("Missing account menu toggle");
+    act(() => toggle.click());
+  }
+
   function adminTab(id: string): HTMLButtonElement {
     const tab = document.body.querySelector<HTMLButtonElement>(`#th-admin-tab-${id}`);
     if (tab === null) throw new Error(`Missing admin tab ${id}`);
@@ -134,6 +141,36 @@ describe("SidebarFooter admin console access", () => {
       expect(panel?.getAttribute("aria-labelledby")).toBe(tab.id);
       expect(panel?.hidden).toBe(tab.getAttribute("aria-selected") !== "true");
     }
+  });
+
+  it("opens the admin console straight from the account menu", async () => {
+    await openAccountMenu(admin);
+
+    const entry = container.querySelector<HTMLButtonElement>('[role="menuitem"][data-section="admin"]');
+    expect(entry?.textContent?.trim()).toBe("Admin console");
+
+    await act(async () => {
+      entry?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(document.querySelector("#th-admin-dialog")).not.toBeNull();
+    expect(document.querySelector("#th-settings-dialog")).toBeNull();
+    expect(["users", "credentials", "resources"].map((id) => adminTab(id).tabIndex))
+      .toEqual([0, -1, -1]);
+  });
+
+  it("hides the account-menu admin entry from non-admins", async () => {
+    await openAccountMenu(member);
+
+    expect(container.querySelector('[role="menuitem"][data-section="admin"]')).toBeNull();
+  });
+
+  it("hides the account-menu admin entry in password mode", async () => {
+    await openAccountMenu({ ...admin, mode: "password" });
+
+    expect(container.querySelector('[role="menuitem"][data-section="admin"]')).toBeNull();
   });
 
   it.each([

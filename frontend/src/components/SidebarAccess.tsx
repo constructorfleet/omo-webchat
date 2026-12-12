@@ -10,6 +10,7 @@ import { InvitesDialog } from "./InvitesDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import type { SettingsSection } from "./SettingsDialog";
 import { UserMenu } from "./UserMenu";
+import { AdminConsoleDialog } from "../features/admin/AdminConsoleDialog";
 import { IconMail, IconSettings } from "./icons";
 
 interface SidebarAccessValue {
@@ -21,6 +22,7 @@ interface SidebarAccessValue {
   readonly openInvites: () => void;
   readonly openSettings: (section?: SettingsSection) => void;
   readonly closeSettings: () => void;
+  readonly openAdmin: () => void;
 }
 
 const SidebarAccessContext = createContext<SidebarAccessValue | null>(null);
@@ -38,6 +40,7 @@ export function SidebarAccessProvider({
 }: SidebarAccessProviderProps) {
   const { t } = useT();
   const [invitesOpen, setInvitesOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const invites = useInviteInbox(user !== null, t, onProjectAccessChange);
   const teams = useTeamsManagement(user !== null, t);
@@ -50,6 +53,7 @@ export function SidebarAccessProvider({
     openInvites: () => setInvitesOpen(true),
     openSettings: (section = "general") => setSettingsSection(section),
     closeSettings: () => setSettingsSection(null),
+    openAdmin: () => setAdminOpen(true),
   };
 
   return (
@@ -57,6 +61,9 @@ export function SidebarAccessProvider({
       {children}
       {user !== null ? (
         <InvitesDialog open={invitesOpen} onClose={() => setInvitesOpen(false)} inbox={invites} />
+      ) : null}
+      {adminOpen && user !== null && user.admin && user.mode !== "password" ? (
+        <AdminConsoleDialog open onClose={() => setAdminOpen(false)} user={user} />
       ) : null}
     </SidebarAccessContext.Provider>
   );
@@ -99,7 +106,7 @@ export interface SidebarUserMenuProps {
 }
 
 export function SidebarUserMenu({ user, onLogout }: SidebarUserMenuProps) {
-  const { teams, invites, openSettings } = useSidebarAccess();
+  const { teams, invites, openSettings, openAdmin } = useSidebarAccess();
   const team = teams.selectedTeam;
   const canManageTeams = team !== null
     && (team.ownerId === user.userId || team.members[user.userId] === "manager");
@@ -108,6 +115,7 @@ export function SidebarUserMenu({ user, onLogout }: SidebarUserMenuProps) {
       user={user}
       onLogout={onLogout}
       onOpenSettings={openSettings}
+      onOpenAdmin={openAdmin}
       {...(team !== null
         ? {
           teamName: team.name,

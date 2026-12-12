@@ -10,6 +10,7 @@ import {
   IconLogOut,
   IconPalette,
   IconSettings,
+  IconShield,
   IconUsers,
   IconWrench,
 } from "./icons";
@@ -22,6 +23,7 @@ export interface UserMenuProps {
   readonly user: AuthUser;
   readonly onLogout: () => void;
   readonly onOpenSettings?: (section: SettingsSection) => void;
+  readonly onOpenAdmin?: () => void;
   readonly teamName?: string;
   readonly teamMemberCount?: number;
   readonly pendingInvites?: number;
@@ -39,6 +41,7 @@ export function UserMenu({
   user,
   onLogout,
   onOpenSettings,
+  onOpenAdmin,
   teamName,
   teamMemberCount = 0,
   pendingInvites = 0,
@@ -55,6 +58,7 @@ export function UserMenu({
   const toggleRef = useRef<HTMLButtonElement>(null);
   const firstMenuItemRef = useRef<HTMLButtonElement>(null);
   const showMultiUserSections = user.mode === "multi-user" && onOpenSettings !== undefined;
+  const canOpenAdminConsole = user.admin && user.mode !== "password" && onOpenAdmin !== undefined;
 
   const closeMenu = (): void => {
     if (!open) return;
@@ -148,6 +152,22 @@ export function UserMenu({
           {action.trailing}
         </button>
       ))}
+      {canOpenAdminConsole ? (
+        <button
+          className="th-user-menu-item"
+          type="button"
+          role="menuitem"
+          tabIndex={open ? 0 : -1}
+          data-section="admin"
+          onClick={() => {
+            onOpenAdmin?.();
+            closeMenu();
+          }}
+        >
+          <IconShield size={15} />
+          <span>{t("admin.menu")}</span>
+        </button>
+      ) : null}
       <div className="th-user-menu-divider" role="separator" />
       <button
         ref={actions.length === 0 ? firstMenuItemRef : undefined}
