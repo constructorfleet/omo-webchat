@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.8.0](https://github.com/constructorfleet/omo-webchat/compare/v0.7.0...v0.8.0) (2026-12-12)
+
+
+### Features
+
+* **frontend:** align chat pane interactions ([#110](https://github.com/constructorfleet/omo-webchat/issues/110)) ([b50e280](https://github.com/constructorfleet/omo-webchat/commit/b50e2804e6397caeda30726cf21c2d8b500e2da6))
+* **frontend:** enhance settings experience ([#105](https://github.com/constructorfleet/omo-webchat/issues/105)) ([343d060](https://github.com/constructorfleet/omo-webchat/commit/343d060eea7ad60432e56892e792d666f7429833))
+* **frontend:** expose subagent parent brief ([#107](https://github.com/constructorfleet/omo-webchat/issues/107)) ([f0dabe9](https://github.com/constructorfleet/omo-webchat/commit/f0dabe95adb2cbda299a9d09860cb3cc7bdb9087))
+* **frontend:** render eval summaries and source ([#85](https://github.com/constructorfleet/omo-webchat/issues/85)) ([5d2d3df](https://github.com/constructorfleet/omo-webchat/commit/5d2d3dfabd155e33aab110b086b6cd3e1f9ed701))
+* **settings:** manage native MCP and LSP files ([#97](https://github.com/constructorfleet/omo-webchat/issues/97)) ([0533c45](https://github.com/constructorfleet/omo-webchat/commit/0533c4565ec03470c9d506bb8c2ad9a794be8646))
+
+
+### Bug Fixes
+
+* **frontend:** constrain user menu to viewport ([#102](https://github.com/constructorfleet/omo-webchat/issues/102)) ([5546b43](https://github.com/constructorfleet/omo-webchat/commit/5546b438261e1b7b8b9fea34b7e6727a95fa2696))
+* **frontend:** correct run panel presentation ([#106](https://github.com/constructorfleet/omo-webchat/issues/106)) ([7c588c4](https://github.com/constructorfleet/omo-webchat/commit/7c588c438b42dba9f2ca4f21cbbeb60b8290f5fd))
+* **frontend:** declutter subagent transcript header ([#108](https://github.com/constructorfleet/omo-webchat/issues/108)) ([cafa92c](https://github.com/constructorfleet/omo-webchat/commit/cafa92c2be60f319bf1a88fded8319bd575d5c3c))
+* **frontend:** increase dark metadata contrast ([#109](https://github.com/constructorfleet/omo-webchat/issues/109)) ([ce18275](https://github.com/constructorfleet/omo-webchat/commit/ce18275cd8e92be6a9acade9e6a28bf11121ab47))
+* **frontend:** remove duplicate Markdown copy button ([#75](https://github.com/constructorfleet/omo-webchat/issues/75)) ([e927ae3](https://github.com/constructorfleet/omo-webchat/commit/e927ae36bc09afbe1e07b800ee377391cdcbc8b4)), closes [#70](https://github.com/constructorfleet/omo-webchat/issues/70)
+* honor turn display in subagent transcripts ([#101](https://github.com/constructorfleet/omo-webchat/issues/101)) ([ee882c4](https://github.com/constructorfleet/omo-webchat/commit/ee882c4b242b3d59d6f1dd37ea164cca312c6a2e))
+* open project files dialog from chat header ([#103](https://github.com/constructorfleet/omo-webchat/issues/103)) ([d796bf4](https://github.com/constructorfleet/omo-webchat/commit/d796bf48be8af730e14a8ffc4f078faa0d835674))
+* **providers:** stabilize Anthropic identities ([#93](https://github.com/constructorfleet/omo-webchat/issues/93)) ([41bd2f2](https://github.com/constructorfleet/omo-webchat/commit/41bd2f2a18ac01b6184a401d697a2ab08c89c88c))
+* **run-panel:** complete agent and todo interactions ([#104](https://github.com/constructorfleet/omo-webchat/issues/104)) ([e1183d2](https://github.com/constructorfleet/omo-webchat/commit/e1183d2ce48bfba34497876de6cb846fa40bf6fe))
+
 ## [0.7.0](https://github.com/constructorfleet/omo-webchat/compare/v0.6.0...v0.7.0) (2026-12-11)
 
 
