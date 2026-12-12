@@ -810,6 +810,29 @@ trigger, plus a settings gear button that opens the same settings surface.
   `SkillsPluginsDialog`, `TeamsDialog` with `embedded`) retain their internal
   body scroller.
 
+### Native MCP and LSP configuration (Settings › Tooling)
+
+The tooling pane stacks the PATH program section above the native agent
+configuration surface (`NativeConfigSection`, `.th-native-config`). It serves
+`.omo/agent/{mcp,lsp}.json` through three scopes: personal
+(`/api/me/native-config/{kind}`, always present), one tab per project the user
+owns or edits (`/api/workspaces/{wsId}/native-config/{kind}`, never offered to
+followers), and an administrator-only global tab
+(`/api/admin/native-config/{kind}`). Scope tabs reuse the resources-scope
+grammar — neutral track, `--th-active` selected wash, hairline underline, no
+coloured border. A neutral segmented control switches MCP and language-server
+kinds; each scope+kind pair owns one lazily loaded draft, so switching never
+loses edits. Scope-accurate help text explains file names and inheritance:
+personal reads merge global MCP defaults under same-named personal servers
+(saving writes only the personal file), project files are project-local with
+no inheritance, and project language servers cannot define `command` or
+`env` — the server's rejection surfaces as an error alert while the draft is
+kept. The stored path returned by the API is always shown; a missing file
+offers a valid JSON template and a creation note. Reload discards a dirty
+draft only after the shared discard confirmation. The editor is the shared
+lazy Monaco surface with JSON syntax validation only (no schema), and the
+section reports its dirty state into the tooling discard guard.
+
 ## Invites and teams
 
 ### Screen brief

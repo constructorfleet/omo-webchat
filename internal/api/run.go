@@ -503,7 +503,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	options := []Option{
 		WithIdentity(identities, authorizer), WithLegacyImportReport(legacyImportReport),
 		WithUserAccounts(userAccounts), WithEnginePool(enginePool), WithSupervisor(supervisor),
-		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithAgentSettings(agentSettings), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
+		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithAgentSettings(agentSettings), WithNativeConfigs(accountManager), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
 	}
 	if sharedRuntime != nil {
 		options = append(options, WithSharedCredentials(sharedRuntime.store))
