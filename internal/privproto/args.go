@@ -6,6 +6,11 @@ import (
 	"slices"
 )
 
+// UpdateInstallationArgs is deliberately empty: only the configured installation may be updated.
+type UpdateInstallationArgs struct{}
+
+func (UpdateInstallationArgs) Validate() error { return nil }
+
 // PingArgs is the empty argument object of OpPing and OpSubscribe.
 type PingArgs struct{}
 

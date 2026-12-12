@@ -116,6 +116,24 @@ func Test_listenSocket_creates_a_0660_socket_owned_by_the_server_group(t *testin
 	}
 }
 
+func Test_update_installation_operation_requires_empty_args(t *testing.T) {
+	for _, raw := range []string{`{}`, `{"version":"latest"}`, `{"command":"sh"}`, `[]`} {
+		_, err := privproto.DecodeArgs[privproto.UpdateInstallationArgs](json.RawMessage(raw))
+		if raw == "{}" && err != nil {
+			t.Fatalf("empty args rejected: %v", err)
+		}
+		if raw != "{}" && err == nil {
+			t.Fatalf("accepted user-controlled args: %s", raw)
+		}
+	}
+	if _, ok := handlers[privproto.OpUpdateInstallation]; !ok {
+		t.Fatal("update operation not allowlisted")
+	}
+	if _, ok := handlers[privproto.OpInstallationVersion]; !ok {
+		t.Fatal("version operation not allowlisted")
+	}
+}
+
 func Test_wrong_peer_uid_is_disconnected_before_any_op(t *testing.T) {
 	requireRoot(t)
 	fx := newFixture(t)

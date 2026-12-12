@@ -1,6 +1,34 @@
 import { ApiError, apiJson, apiResponse } from "../../lib/api";
 import { isRecord } from "../../lib/chatWsParseFields";
 
+export interface OmoVersion {
+  readonly version: string;
+  readonly canUpdate: boolean;
+  readonly managedByImage: boolean;
+}
+
+export interface OmoUpdateResult {
+  readonly restartRequired: boolean;
+  readonly version: string;
+}
+
+export async function getOmoVersion(signal?: AbortSignal): Promise<OmoVersion> {
+  const result: unknown = await apiJson<unknown>("/api/system/version", signal === undefined ? {} : { signal });
+  if (!isRecord(result) || typeof result["version"] !== "string"
+    || typeof result["canUpdate"] !== "boolean" || typeof result["managedByImage"] !== "boolean") {
+    throw new TypeError("Invalid system version response");
+  }
+  return { version: result["version"], canUpdate: result["canUpdate"], managedByImage: result["managedByImage"] };
+}
+
+export async function updateOmo(): Promise<OmoUpdateResult> {
+  const result: unknown = await apiJson<unknown>("/api/system/update", { method: "POST", body: {} });
+  if (!isRecord(result) || typeof result["restartRequired"] !== "boolean" || typeof result["version"] !== "string") {
+    throw new TypeError("Invalid system update response");
+  }
+  return { restartRequired: result["restartRequired"], version: result["version"] };
+}
+
 export interface SystemStats {
   readonly cpuPercent: number;
   readonly memTotalBytes: number;

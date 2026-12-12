@@ -22,7 +22,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
 FROM node:24-bookworm-slim AS node-runtime
 
 FROM debian:stable-slim AS runtime
-ARG OMO_VERSION=5.1.4
+ARG OMO_VERSION=latest
 ARG GH_VERSION=2.106.1
 ARG GLAB_VERSION=1.136.0
 ARG GT_VERSION=2.1.0
@@ -40,6 +40,7 @@ ARG PLAYWRIGHT_VERSION=1.66.0
 ARG PNPM_VERSION=12.28.0
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
+ENV TH_MANAGED_BY_IMAGE=1
 ENV PLAYWRIGHT_BROWSERS_PATH=/usr/local/share/ms-playwright
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-runtime /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
