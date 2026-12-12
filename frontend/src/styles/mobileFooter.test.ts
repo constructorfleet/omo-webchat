@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 
 const sidebarCss = readFileSync("src/styles/sidebar.css", "utf8");
 const footerCss = readFileSync("src/styles/sidebar-footer.css", "utf8");
-const settingsCss = readFileSync("src/styles/settings-menu.css", "utf8");
+const settingsCss = readFileSync("src/styles/settings-dialog.css", "utf8");
 
 // The base shell rule is the only `.th-sidebar {` at column zero; the drawer
 // rule inside the media query is indented, so this anchor cannot match it.
@@ -62,25 +62,20 @@ describe("mobile sidebar footer bounds", () => {
     expect(mobileBlock).not.toMatch(/\.th-sidebar-footer\s*\{/);
   });
 
-  test("bounds the settings panel to the space above its footer anchor", () => {
-    // The panel opens upward from the footer button; without a viewport-bound
-    // max-height it keeps its natural 265px height and its top leaves the
-    // visible region in short viewports (landscape phone with the software
-    // keyboard open). The reserve covers footer height plus the panel offset
-    // in both drawer and desktop-shell renderings; overflow-y keeps every
-    // control reachable by scrolling instead of clipping.
-    const panelBody = settingsCss.match(/^\.th-settings-panel \{([^}]*)\}/m)?.[1] ?? "";
+  test("bounds the desktop settings dialog to the visual viewport", () => {
+    const panelBody = settingsCss.match(/^\.th-modal#th-settings-dialog \{([^}]*)\}/m)?.[1] ?? "";
     expect(panelBody).toContain(
-      "max-height: calc(var(--th-vh-unit, 1vh) * 100 - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--th-space-12) - var(--th-space-1))",
+      "height: min(760px, calc(var(--th-vh-unit, 1dvh) * 100 - var(--th-space-6) - var(--th-space-6)))",
     );
-    expect(panelBody).toContain("overflow-y: auto");
+    expect(panelBody).toContain("overflow: hidden");
   });
 
-  test("releases only the obsolete bottom budget while the keyboard is open", () => {
-    const keyboardPanel = settingsCss.match(/html\[data-th-keyboard-open\] \.th-settings-panel \{([^}]*)\}/)?.[1] ?? "";
-    expect(keyboardPanel).toContain(
-      "max-height: calc(var(--th-vh-unit, 1vh) * 100 - env(safe-area-inset-top) - var(--th-space-12) - var(--th-space-1))",
-    );
-    expect(keyboardPanel).not.toContain("safe-area-inset-bottom");
+  test("uses a full-height safe-area-aware settings surface on mobile", () => {
+    const mobile = settingsCss.match(/@media \(max-width: 768px\) \{([\s\S]*)\}\s*$/)?.[1] ?? "";
+    const panel = mobile.match(/\.th-modal#th-settings-dialog \{([^}]*)\}/)?.[1] ?? "";
+    expect(panel).toContain("height: calc(var(--th-vh-unit, 1dvh) * 100)");
+    expect(panel).toContain("max-height: none");
+    const rail = mobile.match(/\.th-settings-rail \{([^}]*)\}/)?.[1] ?? "";
+    expect(rail).toContain("padding-top: env(safe-area-inset-top)");
   });
 });

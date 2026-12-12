@@ -76,7 +76,12 @@ describe("Sidebar user menu", () => {
     const menu = container.querySelector('[role="menu"]');
     expect(menu).not.toBeNull();
     const items = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
-    expect(items.map((item) => item.textContent?.trim())).toEqual(["teams.menu", "sidebar.logout"]);
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      "settings.section.general",
+      "settings.section.theming",
+      "teams.title",
+      "sidebar.logout",
+    ]);
     act(() => items.find((item) => item.textContent?.trim() === "sidebar.logout")?.click());
     expect(onLogout).toHaveBeenCalledTimes(1);
   });
@@ -138,12 +143,12 @@ describe("Sidebar user menu", () => {
       .toBe("invites.sidebarLabel");
     const userMenu = container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');
     act(() => userMenu?.click());
-    const teamsItem = [...container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-      .find((item) => item.textContent?.trim() === "teams.menu");
+    const teamsItem = container.querySelector<HTMLButtonElement>('[role="menuitem"][data-section="teams"]');
     expect(teamsItem).toBeDefined();
     await act(async () => teamsItem?.click());
 
-    expect(document.querySelector('[aria-labelledby="th-teams-title"]')).not.toBeNull();
+    expect(document.getElementById("th-settings-dialog")).not.toBeNull();
+    expect(document.getElementById("th-settings-tab-teams")?.getAttribute("aria-selected")).toBe("true");
   });
 
   it("closes the menu on Escape and restores focus to its trigger", () => {

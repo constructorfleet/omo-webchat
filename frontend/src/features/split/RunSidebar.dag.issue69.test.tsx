@@ -76,6 +76,9 @@ describe("RunSidebar DAG issue #69", () => {
     act(() => {
       click(requireElement(document.body.querySelector(".th-modal-close"), "DAG dialog close"));
     });
+    const closing = requireElement(document.body.querySelector(".th-modal-overlay"), "closing DAG overlay");
+    expect(closing.getAttribute("data-state")).toBe("closing");
+    act(() => closing.dispatchEvent(new Event("animationend", { bubbles: true })));
     expect(document.body.querySelector("[data-run-dag-dialog]")).toBeNull();
   });
 });

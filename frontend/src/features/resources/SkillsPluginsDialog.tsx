@@ -106,7 +106,9 @@ export function SkillsPluginsDialog({ open, onClose, user, teams, embedded = fal
   }, [dirtyScopes, onDirtyChange]);
 
   const reportDirty = useCallback((scopeKey: string, dirty: boolean): void => {
-    setDirtyScopes((current) => ({ ...current, [scopeKey]: dirty }));
+    setDirtyScopes((current) => current[scopeKey] === dirty
+      ? current
+      : { ...current, [scopeKey]: dirty });
   }, []);
 
   const requestClose = async (): Promise<void> => {
@@ -205,7 +207,7 @@ export function SkillsPluginsDialog({ open, onClose, user, teams, embedded = fal
                 <ResourceScopePanel
                   scope={scope.path}
                   scopeLabel={scope.label}
-                  canManage={embedded ? false : scope.canManage}
+                  canManage={scope.canManage}
                   active={selectedScope === scope.key}
                   hideTools={embedded}
                   onDirtyChange={(dirty) => reportDirty(scope.key, dirty)}

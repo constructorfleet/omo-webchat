@@ -17,14 +17,12 @@ function declaration(css: string, selector: string, property: string): string | 
 }
 
 describe("issue #60 pane frame: Run and Files never cover the pane header", () => {
-  it("anchors both body regions below the header without overlaying the wide chat column", () => {
+  it("keeps the desktop Run surface full-height while Files stays below the header", () => {
     const run = read("run-sidebar");
     expect(declaration(run, ".th-run", "position")).toBe("relative");
     expect(declaration(run, ".th-run", "flex")).toBe("none");
-    expect(declaration(run, ".th-run", "align-self")).toBe("flex-end");
-    expect(declaration(run, ".th-run", "height")).toBe("calc(100% - var(--th-topbar-h))");
-    const runCoarse = run.match(/@media \(pointer: coarse\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
-    expect(runCoarse).toMatch(/\.th-run\s*\{[^}]*height:\s*calc\(100% - var\(--th-topbar-h\) - 1px\)/);
+    expect(declaration(run, ".th-run", "align-self")).toBe("stretch");
+    expect(declaration(run, ".th-run", "height")).toBe("100%");
 
     const files = read("file-browser");
     expect(declaration(files, ".th-files", "top")).toBe("var(--th-topbar-h)");

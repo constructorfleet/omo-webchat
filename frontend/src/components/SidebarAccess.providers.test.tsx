@@ -7,7 +7,7 @@ import type { AuthUser } from "../features/auth/auth";
 import { useAppConfig } from "../app-config";
 import { I18nContext } from "../i18n";
 import type { ChatHandlers } from "../lib/chatWs";
-import { SidebarAccessProvider, SidebarUserMenu } from "./SidebarAccess";
+import { SidebarAccessProvider, SidebarSettingsDialog, SidebarUserMenu } from "./SidebarAccess";
 
 vi.mock("../lib/useMediaQuery", () => ({ useMediaQuery: () => false }));
 vi.mock("../lib/chatWs", () => ({
@@ -95,6 +95,7 @@ describe("SidebarAccess provider actions", () => {
       <I18nContext.Provider value={config}>
         <SidebarAccessProvider user={user}>
           <SidebarUserMenu user={user} onLogout={() => undefined} />
+          <SidebarSettingsDialog onLogout={() => undefined} runningChats={0} />
         </SidebarAccessProvider>
       </I18nContext.Provider>
     );
@@ -118,12 +119,11 @@ describe("SidebarAccess provider actions", () => {
     await act(async () => toggle.click());
   }
 
-  async function openProviders(): Promise<void> {
-    const item = container.querySelector<HTMLButtonElement>(
-      '[role="menuitem"][aria-controls="th-providers-dialog"]',
-    );
-    if (item === null) throw new Error("Missing provider dialog action");
-    await act(async () => item.click());
+  async function openSettings(section: "providers" | "sshKeys" | "plugins"): Promise<void> {
+    await openMenu();
+    const settings = container.querySelector<HTMLButtonElement>(`[role="menuitem"][data-section="${section}"]`);
+    if (settings === null) throw new Error(`Missing settings action: ${section}`);
+    await act(async () => settings.click());
     await act(async () => {
       const responses = fetchMock.mock.results.flatMap((result) =>
         result.type === "return" ? [result.value] : [],
@@ -136,42 +136,37 @@ describe("SidebarAccess provider actions", () => {
 
   it("offers Providers to multi-user accounts", async () => {
     await mount(admin);
-    await openMenu();
-    expect(container.querySelector('[role="menuitem"][aria-controls="th-providers-dialog"]')).not.toBeNull();
+    await openSettings("providers");
+    expect(document.getElementById("th-settings-panel-providers")?.hidden).toBe(false);
   });
 
   it("keeps provider and resource actions out of single-user mode", async () => {
     await mount(singleUser);
     await openMenu();
-    expect(container.querySelector('[role="menuitem"][aria-controls="th-providers-dialog"]')).toBeNull();
-    expect(container.querySelector('[role="menuitem"][aria-controls="th-resources-dialog"]')).toBeNull();
-    expect(container.querySelector('[role="menuitem"][aria-controls="th-ssh-keys-dialog"]')).toBeNull();
+    expect(container.querySelector('[role="menuitem"][data-section="providers"]')).toBeNull();
+    expect(container.querySelector('[role="menuitem"][data-section="plugins"]')).toBeNull();
+    expect(container.querySelector('[role="menuitem"][data-section="sshKeys"]')).toBeNull();
   });
 
   it("opens SSH key management from the multi-user menu", async () => {
     await mount(admin);
-    await openMenu();
-    const item = container.querySelector<HTMLButtonElement>('[role="menuitem"][aria-controls="th-ssh-keys-dialog"]');
-    if (item === null) throw new Error("Missing SSH key dialog action");
-    await act(async () => item.click());
+    await openSettings("sshKeys");
 
-    expect(document.querySelector('[role="dialog"][id="th-ssh-keys-dialog"]')).not.toBeNull();
+    expect(document.getElementById("th-settings-panel-sshKeys")?.hidden).toBe(false);
     expect(fetchMock.mock.calls.some((call) => String(call[0]) === "/api/me/ssh-keys")).toBe(true);
   });
 
   it("exposes a scoped resource manager in multi-user mode", async () => {
     await mount(admin);
-    await openMenu();
-
-    expect(container.querySelector('[role="menuitem"][aria-controls="th-resources-dialog"]')).not.toBeNull();
+    await openSettings("plugins");
+    expect(document.getElementById("th-settings-panel-plugins")?.hidden).toBe(false);
   });
 
   it("opens provider management and exposes personal versus shared controls", async () => {
     await mount(admin);
-    await openMenu();
-    await openProviders();
+    await openSettings("providers");
 
-    expect(document.querySelector('[role="dialog"][id="th-providers-dialog"]')).not.toBeNull();
+    expect(document.getElementById("th-settings-panel-providers")?.hidden).toBe(false);
     const rows = [...document.querySelectorAll<HTMLLIElement>(".th-provider-row")];
     expect(rows).toHaveLength(2);
     const personal = rows[0];
