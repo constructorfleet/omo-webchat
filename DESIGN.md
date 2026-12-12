@@ -112,10 +112,12 @@ P1 items complete the primary S/T/U surfaces:
 9. A parent transcript renders a subagent call as a dedicated subagent card
    with status, task summary, elapsed time, and an explicit transcript action,
    not as raw task JSON.
-10. A subagent transcript uses an Agent meta strip, a collapsed-by-default
-    parent Task brief, and an agent-scoped Run pane with Parent context,
-    To-dos, Child agents, and Processes. The parent breadcrumb and in-place
-    transcript navigation remain.
+10. A subagent transcript uses an Agent meta strip and a header-level View
+    Brief action that opens the complete parent instruction as rendered
+    Markdown in an accessible dialog with copy. The brief stays available
+    regardless of transcript scroll position. The agent-scoped Run pane has
+    Parent context, To-dos, Child agents, and Processes. The parent breadcrumb
+    and in-place transcript navigation remain.
 11. Run body rows use the reference hierarchy: phase-grouped to-dos, a raised
     running row, agent cards with progress and Open, process cards with
     terminate controls and output tails, and dashed empty states.
@@ -149,7 +151,7 @@ rule supersedes the earlier adjacent runtime steer-circle rule.
 
 Reusable parity primitives are the Run chrome (scope, tabs, summary,
 segments, footer), ToolGroupSummary, dedicated SubagentCard, Agent meta strip,
-Task brief disclosure, persistent turn footer, and two-line session row.
+View Brief dialog, persistent turn footer, and two-line session row.
 They compose existing scroll owners and use the existing type/spacing,
 surface, status, neutral-edge, and focus tokens. Native disclosures and
 keyboard tab navigation remain usable without hover; coarse-pointer actions
