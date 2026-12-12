@@ -75,7 +75,7 @@ describe("FileBrowser focus", () => {
       );
     });
 
-    const closeButton = container.querySelector<HTMLButtonElement>(".th-files-head .th-btn-icon");
+    const closeButton = container.querySelector<HTMLButtonElement>('.th-files-head .th-btn-icon[aria-label="Close file browser"]');
     if (!closeButton) throw new Error("File browser close button is missing");
     expect(document.activeElement).toBe(closeButton);
 
@@ -109,7 +109,7 @@ describe("FileBrowser focus", () => {
       editor.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
-    await act(async () => container.querySelector<HTMLButtonElement>(".th-files-head button")?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('.th-files-head button[aria-label="Close file browser"]')?.click());
     expect(onClose).not.toHaveBeenCalled();
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     await act(async () => document.querySelector<HTMLButtonElement>('[role="dialog"] .th-btn--ghost')?.click());

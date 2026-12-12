@@ -142,16 +142,25 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		s.writeScopedPathError(w, err)
 		return
 	}
-	target, err := openScopedFS(root, "")
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid multipart form")
+		return
+	}
+	target, err := openScopedFS(root, r.FormValue("path"))
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
 	}
 	defer target.root.Close()
-	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
-	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid multipart form")
-		return
+	uploadRoot := target.root
+	if target.relative != "" && target.relative != "." {
+		uploadRoot, err = target.root.OpenRoot(target.relative)
+		if err != nil {
+			s.writeScopedPathError(w, err)
+			return
+		}
+		defer uploadRoot.Close()
 	}
 	files := r.MultipartForm.File["files"]
 	if len(files) == 0 {
@@ -160,7 +169,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	uploaded := make([]string, 0, len(files))
 	for _, fh := range files {
-		if err := saveUploadScoped(target.root, fh, s.newFileMode()); err != nil {
+		if err := saveUploadScoped(uploadRoot, fh, s.newFileMode()); err != nil {
 			s.logger.Error("saving upload", "file", fh.Filename, "err", err)
 			writeError(w, http.StatusInternalServerError, "failed to save "+fh.Filename)
 			return
