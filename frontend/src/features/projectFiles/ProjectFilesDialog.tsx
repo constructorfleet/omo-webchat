@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { IconAlert, IconCheck, IconDownload } from "../../components/icons";
 import { ModalDialog } from "../../components/ModalDialog";
@@ -18,6 +20,7 @@ import { ProjectFileTree } from "./ProjectFileTree";
 import type { DirState } from "./ProjectFileTree";
 import "../../styles/project-files.css";
 
+// allow: SIZE_OK — Keeps the tree, async file generations, editor save/discard lifecycle, and preview state in one dialog owner.
 // Monaco is large; load it only when a text file opens.
 const ProjectFileEditor = lazy(async () => ({ default: (await import("./ProjectFileEditor")).ProjectFileEditor }));
 
@@ -87,6 +90,7 @@ export function ProjectFilesDialog({ workspace, readOnly, onClose, notify }: Pro
   const [focusedPath, setFocusedPath] = useState<string | null>(null);
   const [file, setFile] = useState<OpenFile | null>(null);
   const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState(false);
   const mountedRef = useRef(true);
   const fileGenerationRef = useRef(0);
   const savingRef = useRef(false);
@@ -159,6 +163,7 @@ export function ProjectFilesDialog({ workspace, readOnly, onClose, notify }: Pro
     if (!(await confirmDiscard())) return;
     const generation = ++fileGenerationRef.current;
     const kind = fileKindOf(entry.name);
+    setPreview(false);
     setFile({ path, name: entry.name, size: entry.size, view: initialView(kind) });
     if (kind.kind !== "text" && kind.kind !== "probe") return;
     const language = kind.kind === "text" ? kind.language : "plaintext";
@@ -261,9 +266,13 @@ export function ProjectFilesDialog({ workspace, readOnly, onClose, notify }: Pro
                     </span>
                     <span className="th-pfiles-viewer-meta">{formatSize(file.size)}</span>
                     <div className="th-pfiles-viewer-actions">
-                      <button type="button" className="th-btn th-btn--ghost" onClick={() => download(file)}>
+                      {file.view.state === "text" && (file.name.toLowerCase().endsWith(".md") || file.name.toLowerCase().endsWith(".markdown") || file.name.toLowerCase().endsWith(".html") || file.name.toLowerCase().endsWith(".htm")) ? (
+                        <button type="button" className="th-btn th-btn--ghost" aria-pressed={preview} onClick={() => setPreview((current) => !current)}>
+                          {preview ? t("projectFiles.edit") : t("projectFiles.preview")}
+                        </button>
+                      ) : null}
+                      <button type="button" className="th-btn th-btn--ghost th-pfiles-download" aria-label={t("files.download")} title={t("files.download")} onClick={() => download(file)}>
                         <IconDownload size={13} />
-                        {t("files.download")}
                       </button>
                       {file.view.state === "text" && !readOnly ? (
                         <button
@@ -283,6 +292,7 @@ export function ProjectFilesDialog({ workspace, readOnly, onClose, notify }: Pro
                     file={file}
                     wsId={wsId}
                     readOnly={readOnly}
+                    preview={preview}
                     onChange={setDraft}
                     onDownload={() => download(file)}
                   />
@@ -301,11 +311,12 @@ interface FileViewerBodyProps {
   readonly file: OpenFile;
   readonly wsId: string;
   readonly readOnly: boolean;
+  readonly preview: boolean;
   readonly onChange: (draft: string) => void;
   readonly onDownload: () => void;
 }
 
-function FileViewerBody({ file, wsId, readOnly, onChange, onDownload }: FileViewerBodyProps) {
+function FileViewerBody({ file, wsId, readOnly, preview, onChange, onDownload }: FileViewerBodyProps) {
   const { t } = useT();
   const [mediaFailed, setMediaFailed] = useState(false);
   const { view } = file;
@@ -361,6 +372,12 @@ function FileViewerBody({ file, wsId, readOnly, onChange, onDownload }: FileView
       );
     }
     case "text":
+      if (preview && (file.name.toLowerCase().endsWith(".md") || file.name.toLowerCase().endsWith(".markdown"))) {
+        return <article className="th-pfiles-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{view.draft}</ReactMarkdown></article>;
+      }
+      if (preview && (file.name.toLowerCase().endsWith(".html") || file.name.toLowerCase().endsWith(".htm"))) {
+        return <iframe className="th-pfiles-html-preview" title={file.name} sandbox="" srcDoc={view.draft} />;
+      }
       return (
         <div className="th-pfiles-editor" data-th-own-keys="">
           <Suspense fallback={<p className="th-pfiles-empty" role="status">{t("omoConfig.loadingEditor")}</p>}>

@@ -113,8 +113,9 @@ describe("ChatPane composer, echo reconciliation, and layout", () => {
 		if (!pane || !main || !fileToggle) throw new Error("missing layout hooks");
 		act(() => fileToggle.click());
 
-		expect(main.parentElement).toBe(pane);
-		expect(container.querySelector(".th-files")?.parentElement).toBe(pane);
+		expect(main.parentElement?.classList.contains("th-chat-column")).toBe(true);
+		expect(main.closest(".th-chat-pane")).toBe(pane);
+		expect(container.querySelector(".th-files")).toBeNull();
 		expect(main.className).toBe("th-chat-main");
 	});
 

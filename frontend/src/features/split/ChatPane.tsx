@@ -1,16 +1,14 @@
 // allow: SIZE_OK — one pane composition owns the session hook and its composer, transcript, approval, and activity surfaces.
 import type { ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { IconFolder, IconFolderOpen, IconMenu, IconMore, IconPanel, IconPower, IconRefresh, IconSettings, IconSplitH, IconSplitV, IconX } from "../../components/icons";
+import { IconFolder, IconMenu, IconMore, IconPanel, IconPower, IconRefresh, IconSettings, IconSplitH, IconSplitV, IconX } from "../../components/icons";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { ModalDialog } from "../../components/ModalDialog";
 import type { ToastKind } from "../../components/SessionTree";
 import type { AuthUser } from "../auth/auth";
 import { useT } from "../../i18n";
 import type { ChatConnector } from "../../lib/chatWs";
-import { FileBrowser } from "../terminal/FileBrowser";
 import type { ChatSessionRef, WorkspaceParticipant } from "../workspace/workspace";
-import { PROJECT_PERMISSIONS } from "../workspace/projectPermissions";
 import { QuestionNoticeBand } from "./QuestionNoticeBand";
 import { QuestionWindow } from "./QuestionWindow";
 import type { ApprovalRequest, ApprovalResponse } from "./QuestionWindow";
@@ -134,6 +132,7 @@ export interface ChatPaneProps {
   readonly connect: ChatConnector;
   readonly notify: (msg: string, kind?: ToastKind) => void;
   readonly onChatName?: (name: string, origin: "auto" | "user" | "provider") => void;
+  readonly onOpenProjectFiles?: (wsId: string) => void;
 }
 
 /** A render failure inside one pane shows this in place of the pane, so the
@@ -197,6 +196,7 @@ function ChatPaneContent({
   connect,
   notify,
   onChatName,
+  onOpenProjectFiles,
 }: ChatPaneProps) {
   const { t } = useT();
   const [pane, setPane] = useState<HTMLElement | null>(null);
@@ -210,8 +210,6 @@ function ChatPaneContent({
     observer.observe(pane);
     return () => observer.disconnect();
   }, [pane]);
-  const [showFiles, setShowFiles] = useState(false);
-  const [filePanelWidth, setFilePanelWidth] = useState(320);
   // The Run sidebar is the discoverable home for todos, subagents and the
   // DAG: open by default on roomy panes, opt-in on narrow ones.
   const [showRun, setShowRun] = useState(() => window.innerWidth > NARROW_PANE_MAX_WIDTH);
@@ -253,12 +251,6 @@ function ChatPaneContent({
   // conversation. The conversation column stays mounted underneath so its
   // scroll position and composer draft survive the visit.
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
-  const fileScope = useMemo(() => ({
-    wsId: chatSession.wsId,
-    chatId: chatSession.id,
-    rootLabel: chatSession.name,
-    ...(openTaskId !== null ? { agentId: openTaskId } : {}),
-  }), [chatSession.id, chatSession.name, chatSession.wsId, openTaskId]);
   const [showDisconnect, setShowDisconnect] = useState(false);
   const disconnectTitleId = useId();
   const originalTitleId = useId();
@@ -287,9 +279,6 @@ function ChatPaneContent({
     actions: { submit: chat.submit, steer: chat.steer },
   });
   const update = useUpdateDialog(chat.commands, ownerSendGuard.submit);
-  useEffect(() => {
-    if (showFiles && !access.canReadFiles) setShowFiles(false);
-  }, [access.canReadFiles, showFiles]);
   // Question/approval surfaces: a one-line notice band in the column (where
   // the inline dock lived) plus a separate modal window per pending request.
   // A newly arrived request opens its window — the blocking surfaces' focus
@@ -547,13 +536,12 @@ function ChatPaneContent({
           {access.canReadFiles ? (
             <button
               type="button"
-              className={`th-btn th-btn--ghost th-termhead-action th-files-toggle${showFiles ? " th-files-toggle--on" : ""}`}
+              className="th-btn th-btn--ghost th-termhead-action th-files-toggle"
               title={t("chat.header.files")}
               aria-label={t("chat.header.files")}
-              aria-pressed={showFiles}
-              onClick={() => setShowFiles((visible) => !visible)}
+              onClick={() => onOpenProjectFiles?.(chatSession.wsId)}
             >
-              {showFiles ? <IconFolderOpen size={14} /> : <IconFolder size={14} />}
+              <IconFolder size={14} />
               <span className="th-termhead-action-label">{t("chat.header.files")}</span>
             </button>
           ) : null}
@@ -861,19 +849,6 @@ function ChatPaneContent({
         />
       </div>
       </div>
-      {showFiles && access.canReadFiles ? (
-        <FileBrowser
-          path="."
-          wsId={chatSession.wsId}
-          tmId={chatSession.id}
-          scope={fileScope}
-          readOnly={!PROJECT_PERMISSIONS[access.role].writeFiles}
-          onClose={() => setShowFiles(false)}
-          notify={notify}
-          width={filePanelWidth}
-          onWidthChange={setFilePanelWidth}
-        />
-      ) : null}
       {showRun ? (
         <RunSidebar
           activities={chat.activities}

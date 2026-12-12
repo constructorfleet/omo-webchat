@@ -144,10 +144,16 @@ export function requireElement<T>(
 	return value;
 }
 
+interface ChatPaneRenderOptions {
+  readonly kind: "options";
+  readonly i18n?: I18nValue;
+  readonly onOpenProjectFiles?: (wsId: string) => void;
+}
+
 export function renderChatPane(
 	root: Root,
 	session: ChatSessionRef = chatSession,
-	i18nValue: I18nValue = i18n,
+	renderOptions: I18nValue | ChatPaneRenderOptions = i18n,
 ): {
   deliver: (frame: ChatServerFrame) => void;
   deliverAccessChanged: (frame: AccessChangedFrame) => void;
@@ -157,6 +163,14 @@ export function renderChatPane(
 } {
 	let deliver: ((frame: ChatServerFrame) => void) | undefined;
   let deliverAccessChanged: ((frame: AccessChangedFrame) => void) | undefined;
+  let i18nValue = i18n;
+  let onOpenProjectFiles: ((wsId: string) => void) | undefined;
+  if ("kind" in renderOptions) {
+    i18nValue = renderOptions.i18n ?? i18n;
+    onOpenProjectFiles = renderOptions.onOpenProjectFiles;
+  } else {
+    i18nValue = renderOptions;
+  }
 	const sent: ChatClientFrame[] = [];
 	let closeCount = 0;
 	let paneCloseCount = 0;
@@ -187,6 +201,7 @@ export function renderChatPane(
 					onOpenSidebar={() => undefined}
 					connect={connect}
 					notify={() => undefined}
+					{...(onOpenProjectFiles ? { onOpenProjectFiles } : {})}
 				/>
 			</I18nContext.Provider>,
 		);

@@ -1289,5 +1289,7 @@
   "projectFiles.binary": "바이너리 파일이라 여기에 표시할 수 없습니다.",
   "projectFiles.tooLarge": "파일이 너무 커서 편집기로 열 수 없습니다.",
   "projectFiles.mediaError": "이 파일을 표시할 수 없습니다.",
-  "projectFiles.downloadError": "파일을 다운로드하지 못했습니다."
+  "projectFiles.downloadError": "파일을 다운로드하지 못했습니다.",
+  "projectFiles.preview": "미리보기",
+  "projectFiles.edit": "편집"
 }

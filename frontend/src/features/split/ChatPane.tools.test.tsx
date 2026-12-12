@@ -12,6 +12,7 @@ import type {
 } from "../../lib/chatWs";
 import { ChatPane } from "./ChatPane";
 
+// allow: SIZE_OK — Shared connection and event fixtures cover the coupled tool-card and navigation behaviors.
 const i18n: I18nValue = {
 	lang: "en",
 	setLang: () => undefined,
@@ -52,9 +53,11 @@ describe("ChatPane tool cards and approvals", () => {
 	function renderWithFakeConnect(): {
 		deliver: (frame: ChatServerFrame) => void;
 		sent: ChatClientFrame[];
+		onOpenProjectFiles: ReturnType<typeof vi.fn<(wsId: string) => void>>;
 	} {
 		let deliver: ((frame: ChatServerFrame) => void) | undefined;
 		const sent: ChatClientFrame[] = [];
+		const onOpenProjectFiles = vi.fn<(wsId: string) => void>();
 		const send = vi.fn((m: ChatClientFrame) => {
 			sent.push(m);
 			return true;
@@ -78,11 +81,12 @@ describe("ChatPane tool cards and approvals", () => {
 						onOpenSidebar={() => undefined}
 						connect={connect}
 						notify={() => undefined}
+						onOpenProjectFiles={onOpenProjectFiles}
 					/>
 				</I18nContext.Provider>,
 			);
 		});
-		return { deliver: (f) => deliver?.(f), sent };
+		return { deliver: (f) => deliver?.(f), sent, onOpenProjectFiles };
 	}
 
 	it("renders a live tool block collapsed while running and keeps it collapsed when untouched", () => {
@@ -225,9 +229,8 @@ describe("ChatPane tool cards and approvals", () => {
 		expect(card?.querySelector(".th-tool-body")?.textContent).toContain("Inspection complete");
 	});
 
-	it("opens the file browser for the selected sub-agent task", () => {
-		vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
-		const { deliver } = renderWithFakeConnect();
+	it("opens the project files dialog for the current project from a sub-agent transcript", () => {
+		const { deliver, onOpenProjectFiles } = renderWithFakeConnect();
 		act(() => {
 			deliver({
 				type: "tool",
@@ -251,11 +254,8 @@ describe("ChatPane tool cards and approvals", () => {
 		if (!files) throw new Error("missing file browser control");
 		act(() => files.click());
 
-		expect(container.querySelector(".th-files-path")?.textContent).toBe("files.agentPath");
-		expect(fetch).toHaveBeenCalledWith(
-			"/api/workspaces/workspace-1/chats/chat-1/files/list?path=.&agentId=st_42",
-			expect.any(Object),
-		);
+		expect(onOpenProjectFiles).toHaveBeenCalledWith(chatSession.wsId);
+		expect(container.querySelector(".th-files")).toBeNull();
 	});
 
 	it("renders a task name and derives completion without status details", () => {

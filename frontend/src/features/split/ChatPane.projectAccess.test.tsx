@@ -23,10 +23,14 @@ describe("ChatPane project access", () => {
   let container: HTMLDivElement;
   let root: Root;
 
-  async function renderPane(session: ChatSessionRef) {
+  async function renderPane(session: ChatSessionRef, onOpenProjectFiles?: (wsId: string) => void) {
     let result: ReturnType<typeof renderChatPane> | undefined;
     await act(async () => {
-      result = renderChatPane(root, session, english);
+      result = renderChatPane(root, session, {
+        kind: "options",
+        i18n: english,
+        ...(onOpenProjectFiles ? { onOpenProjectFiles } : {}),
+      });
       await Promise.resolve();
     });
     if (!result) throw new Error("expected ChatPane to render");
@@ -59,17 +63,17 @@ describe("ChatPane project access", () => {
     expect(requireElement(container.querySelector<HTMLInputElement>(".th-chat-input input[type=\"file\"]"), "image attachment").disabled).toBe(true);
   });
 
-  it("allows file browsing when enabled while keeping file controls read-only", async () => {
+  it("opens the shared project files dialog for a read-only follower", async () => {
     const session: ChatSessionRef = { ...chatSession, role: "follower", followersCanReadFiles: true };
-    await renderPane(session);
+    const onOpenProjectFiles = vi.fn();
+    await renderPane(session, onOpenProjectFiles);
     const files = container.querySelector<HTMLButtonElement>(".th-files-toggle");
     if (!files) throw new Error("expected the follower file-read control");
 
     act(() => files.click());
 
-    expect(container.querySelector(".th-files")).not.toBeNull();
-    expect(container.querySelector(".th-files-choose")).toBeNull();
-    expect(container.querySelector('.th-files input[type="file"]')).toBeNull();
+    expect(onOpenProjectFiles).toHaveBeenCalledWith(session.wsId);
+    expect(container.querySelector(".th-files")).toBeNull();
   });
 
   it("changes the composer live when access.changed grants editor access", async () => {

@@ -1289,5 +1289,7 @@
   "projectFiles.binary": "This is a binary file and cannot be shown here.",
   "projectFiles.tooLarge": "This file is too large to open in the editor.",
   "projectFiles.mediaError": "This file could not be shown.",
-  "projectFiles.downloadError": "Failed to download the file."
+  "projectFiles.downloadError": "Failed to download the file.",
+  "projectFiles.preview": "Preview",
+  "projectFiles.edit": "Edit"
 }

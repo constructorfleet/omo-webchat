@@ -59,6 +59,16 @@ describe("pane header anatomy (issue #60 board S)", () => {
     expect(chip.dataset["engineState"]).toBe("connected");
   });
 
+  it("opens the shared project files dialog from the Files header action", () => {
+    const onOpenProjectFiles = vi.fn();
+    renderChatPane(root, chatSession, { kind: "options", onOpenProjectFiles });
+    act(() => requireElement(
+      container.querySelector<HTMLButtonElement>(".th-files-toggle"),
+      "files action",
+    ).click());
+    expect(onOpenProjectFiles).toHaveBeenCalledTimes(1);
+  });
+
   it("labels Files and Run and shows the exact to-do progress on the Run action", () => {
     const { deliver } = renderChatPane(root);
     act(() => deliver({ type: "ready", sessionId: chatSession.id, piSessionId: "durable-a", bindingId: "binding-a", resumed: false }));
