@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -135,7 +136,7 @@ func TestProjectNativeMCPUsesOnlyTheAuthorizedWorkspaceFile(t *testing.T) {
 	if err != nil || string(written) != content {
 		t.Fatalf("project file = %q, %v", written, err)
 	}
-	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o644 {
+	if info, err := os.Stat(path); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o644) {
 		t.Fatalf("project file mode = %v, %v", info, err)
 	}
 }
@@ -184,7 +185,7 @@ func TestGlobalNativeConfigMutationIsAdminOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("global mode = %o", info.Mode().Perm())
 	}
 	response = agentSettingsRequest(f, http.MethodGet, "/api/admin/native-config/mcp", "editor", "")
