@@ -137,6 +137,72 @@ func TestProviderCredentialWritesAttachAndReleaseTheSelectedSession(t *testing.T
 	}
 }
 
+func TestProviderCredentialWritesWorkWithoutAttachmentCommands(t *testing.T) {
+	// Given a host engine with no attachment commands at all - the observed
+	// senpi 2026.9.29-5 (omo 5.1.4) behaviour - while another connection owns a
+	// live session, as a chatting user's engine always does.
+	dir, err := os.MkdirTemp("", "pl-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	daemon := omorpctest.New(dir)
+	daemon.EnableAttachmentScope()
+	daemon.RefuseAttachments()
+	if err := daemon.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(daemon.Stop)
+	home := filepath.Join(dir, "home")
+	if err := os.Mkdir(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	base := dialProviderTestClient(t, daemon)
+	owner := dialProviderTestClient(t, daemon)
+	response, err := owner.Call(t.Context(), omorpc.OpenSession{CWD: home})
+	if err != nil || response == nil || !response.Success {
+		t.Fatalf("open owner session = %#v, %v", response, err)
+	}
+	var ownerSession omorpc.OpenSessionData
+	if err := json.Unmarshal(response.Data, &ownerSession); err != nil {
+		t.Fatal(err)
+	}
+	manager := newProviderSessionTestManager(base, daemon, home)
+
+	// When the user saves an API key and then disconnects a provider.
+	principal := auth.Principal{UserID: "alice"}
+	if err := manager.LoginAPIKey(t.Context(), principal, ProviderAPIKeyLogin{
+		Provider: "openai", Key: "fake-provider-key",
+	}); err != nil {
+		t.Fatalf("API-key login: %v", err)
+	}
+	if err := manager.Logout(t.Context(), principal, ProviderLogoutRequest{Provider: "openai"}); err != nil {
+		t.Fatalf("provider logout: %v", err)
+	}
+
+	// Then both writes were routed through dedicated temporary sessions that
+	// were closed afterwards, and the owner's session stayed live.
+	for _, command := range []string{omorpc.CmdLoginAPIKey, omorpc.CmdLogout} {
+		request := daemon.LastRequest(command)
+		sessionID, _ := request["sessionId"].(string)
+		if sessionID == "" {
+			t.Fatalf("%s omitted sessionId: %#v", command, request)
+		}
+		if sessionID == ownerSession.SessionID {
+			t.Fatalf("%s rode the owner session %q although the host refuses attachments", command, sessionID)
+		}
+	}
+	live := 0
+	for _, snapshot := range daemon.SessionSnapshots() {
+		if snapshot.Live {
+			live++
+		}
+	}
+	if live != 1 {
+		t.Fatalf("live sessions after provider writes = %d, want exactly the owner's", live)
+	}
+}
+
 func dialProviderTestClient(t *testing.T, daemon *omorpctest.Daemon) *omorpc.Client {
 	t.Helper()
 	client, err := omorpc.DialWithConfig(t.Context(), daemon.SocketPath(), omorpc.Config{})

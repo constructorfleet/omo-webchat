@@ -233,6 +233,7 @@ type Daemon struct {
 	// below stays empty until the mode is on, so the default-mode code paths
 	// behave exactly as they did before.
 	attachmentScope    bool
+	refuseAttachments  bool
 	connSeq            int
 	connOrdinals       map[net.Conn]int
 	connAttachments    map[net.Conn]map[string]int
@@ -1092,6 +1093,17 @@ func (d *Daemon) write(conn net.Conn, v map[string]any) {
 func (d *Daemon) EnableAttachmentScope() {
 	d.mu.Lock()
 	d.attachmentScope = true
+	d.mu.Unlock()
+}
+
+// RefuseAttachments models engines that ship no attachment commands at all
+// (observed host reply on senpi 2026.9.29-5 / omo 5.1.4: "Unknown command:
+// attach_session"). While on, attach_session and detach_connection answer
+// success:false instead of their usual attachment bookkeeping, so consumers
+// must route provider work through a dedicated temporary session.
+func (d *Daemon) RefuseAttachments() {
+	d.mu.Lock()
+	d.refuseAttachments = true
 	d.mu.Unlock()
 }
 
