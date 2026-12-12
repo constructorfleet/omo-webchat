@@ -733,7 +733,7 @@ describe("token contrast contracts (WCAG 2.1)", () => {
       ["session-tree.css", ".th-tree-node--disabled", "--th-disabled-fg", "--th-disabled-bg"],
       ["session-tree.css", ".th-tree-more:disabled", "--th-disabled-fg", "--th-disabled-bg"],
       ["new-chat-dialog.css", ".th-provider-card:has(input:disabled)", "--th-disabled-fg", "--th-disabled-bg"],
-      ["settings-menu.css", ".th-settings-size-btn:disabled", "--th-disabled-fg", "--th-disabled-bg"],
+      ["settings-dialog.css", ".th-settings-size-btn:disabled", "--th-disabled-fg", "--th-disabled-bg"],
       ["split-view.css", ".th-picker-pane-item:disabled", "--th-disabled-fg", "--th-disabled-bg"],
     ] as const;
     const failures: string[] = [];
@@ -753,6 +753,16 @@ describe("token contrast contracts (WCAG 2.1)", () => {
       }
     }
     expect(failures).toEqual([]);
+  });
+
+  it("keeps dark metadata readable on the application canvas without changing light theme", () => {
+    const dark = scopes.find((scope) => scope.selector === ":root");
+    const light = scopes.find((scope) => scope.selector === '[data-theme="light"]');
+
+    expect(dark).toBeDefined();
+    expect(light).toBeDefined();
+    expect(pairRatio(must(dark), "--th-faint", "--th-bg")).toBeGreaterThanOrEqual(4.5);
+    expect(must(light).declaredTokens["--th-faint"]).toBe("#8b8b94");
   });
 
   it("ships a light theme scope layered over :root", () => {
