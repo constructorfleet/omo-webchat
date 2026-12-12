@@ -1378,5 +1378,10 @@
   "editor.preview": "미리보기",
   "editor.viewMode": "보기 모드",
   "editor.namePlaceholder": "파일 이름",
-  "editor.nameRequired": "먼저 파일 이름을 입력하세요"
+  "editor.nameRequired": "먼저 파일 이름을 입력하세요",
+  "omoConfig.option.text": "텍스트",
+  "omoConfig.option.number": "숫자",
+  "omoConfig.option.boolean": "불리언",
+  "omoConfig.option.list": "목록",
+  "omoConfig.option.object": "객체"
 }

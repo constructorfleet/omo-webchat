@@ -16,6 +16,8 @@ import { OmoConfigForm } from "./OmoConfigForm";
 
 const SCHEMA = {
   type: "object",
+  title: "Oh My OpenCode Configuration",
+  description: "root wrapper",
   properties: {
     session_wake: {
       type: "object",
@@ -36,13 +38,55 @@ const SCHEMA = {
           title: "Limits",
           properties: { max_tokens: { type: "integer", title: "Max tokens" } },
         },
+        aliases: {
+          type: "object",
+          title: "Aliases",
+          additionalProperties: {
+            type: "object",
+            properties: { command: { type: "string" } },
+          },
+        },
+        hooks: {
+          type: "array",
+          title: "Hooks",
+          items: {
+            type: "object",
+            properties: { command: { type: "string" } },
+          },
+        },
+        retry: {
+          title: "Retry",
+          anyOf: [
+            { type: "integer" },
+            { type: "string", const: "unlimited" },
+          ],
+        },
+        text_verbosity: { type: "string" },
+        temperature: { type: "number", multipleOf: 0.5 },
+        children: { type: "integer" },
       },
       required: ["api_key"],
     },
   },
 };
 
-const VALUE = { session_wake: { limit: 3 }, providers: { api_key: "sk-test", models: ["a"], enabled: true, retries: 2, mode: "fast", limits: { max_tokens: 100 } } };
+const VALUE = {
+  session_wake: { limit: 3 },
+  providers: {
+    api_key: "sk-test",
+    models: ["a"],
+    enabled: true,
+    retries: 2,
+    mode: "fast",
+    limits: { max_tokens: 100 },
+    aliases: { web: { command: "serve" } },
+    hooks: [{ command: "boot" }],
+  },
+  retry: 3,
+  text_verbosity: "high",
+  temperature: 1.5,
+  children: 2,
+};
 
 let root: Root;
 let container: HTMLDivElement;
@@ -117,7 +161,7 @@ describe("OmoConfigForm reference theme", () => {
   it("keeps array entries in the card with icon-only actions and an add button", async () => {
     await mount();
     const items = [...document.querySelectorAll(".th-omo-config-array-item")];
-    expect(items).toHaveLength(1);
+    expect(items).toHaveLength(2);
     expect(items[0]?.querySelector(".th-omo-config-array-index")?.textContent).toBe("1");
     const tools = items[0]?.querySelector('.th-omo-config-array-item-tools[role="group"]');
     expect(tools?.getAttribute("aria-label")).toContain("1");
@@ -125,8 +169,72 @@ describe("OmoConfigForm reference theme", () => {
     expect(remove?.textContent?.trim()).toBe("");
     expect(remove?.querySelector("svg")).not.toBeNull();
     expect((remove?.getAttribute("aria-label") ?? "").length).toBeGreaterThan(0);
-    const add = document.querySelector<HTMLButtonElement>(".th-omo-config-card-foot button");
-    expect(add?.textContent).toContain("Add item");
+    const add = document.querySelector<HTMLButtonElement>(".th-omo-config-section-bar .th-omo-config-add");
+    expect(add?.querySelector("svg")).not.toBeNull();
+    expect(add?.getAttribute("aria-label")).toContain("Add item");
+    expect(document.querySelector(".th-omo-config-card-foot")).toBeNull();
+  });
+
+  it("keeps scalar array item actions in line with the row and object item actions in the section header", async () => {
+    await mount();
+    const scalarRow = [...document.querySelectorAll(".th-omo-config-field--bare")].find(
+      (field) => field.querySelector(".th-omo-config-array-item-tools") !== null,
+    );
+    expect(scalarRow?.querySelector("input.th-input")).not.toBeNull();
+    const hookSections = [...document.querySelectorAll(".th-omo-config-section")].filter(
+      (section) => section.querySelector(".th-omo-config-section-tools") !== null,
+    );
+    expect(hookSections.length).toBeGreaterThanOrEqual(1);
+    const tools = hookSections[0]?.querySelector(".th-omo-config-section-tools .th-omo-config-array-item-tools");
+    expect(tools?.getAttribute("role")).toBe("group");
+    expect(hookSections[0]?.querySelector(".th-omo-config-array-index")?.textContent).toBe("1");
+  });
+
+  it("does not render the root schema title or description as a field", async () => {
+    await mount();
+    expect(document.body.textContent).not.toContain("Oh My OpenCode Configuration");
+    expect(document.body.textContent).not.toContain("root wrapper");
+    expect(document.querySelector(".th-omo-config-rootfield")).not.toBeNull();
+  });
+
+  it("edits additional-property object names in the section header instead of a separate key box", async () => {
+    await mount();
+    const titleInput = document.querySelector<HTMLInputElement>("input.th-omo-config-title-input");
+    expect(titleInput).not.toBeNull();
+    expect(titleInput?.value).toBe("web");
+    expect((titleInput?.getAttribute("aria-label") ?? "").length).toBeGreaterThan(0);
+    const header = titleInput?.closest(".th-omo-config-section-bar");
+    expect(header?.querySelector(".th-omo-config-section-tools .th-omo-config-remove")).not.toBeNull();
+    expect(titleInput?.closest(".th-omo-config-kv")).toBeNull();
+  });
+
+  it("derives labels for union branches instead of Option N", async () => {
+    await mount();
+    const options = [...document.querySelectorAll(".th-omo-config-seg-option, .th-omo-config-select option")]
+      .map((option) => option.textContent?.trim())
+      .filter((label) => label !== "");
+    expect(options).toContain("Number");
+    expect(options).toContain("Unlimited");
+    expect(options).not.toContain("Option 1");
+    expect(options).not.toContain("Option 2");
+  });
+
+  it("title-cases property names that have no schema title", async () => {
+    await mount();
+    const labels = [...document.querySelectorAll(".th-omo-config-label-text")].map(
+      (label) => label.textContent ?? "",
+    );
+    expect(labels).toContain("Text verbosity");
+    expect(document.body.textContent).not.toContain("text_verbosity");
+  });
+
+  it("sets numeric step attributes from the schema", async () => {
+    await mount();
+      const numberInputs = [...document.querySelectorAll<HTMLInputElement>('input[type="number"], input.th-omo-config-stepper-value')];
+    expect(numberInputs.length).toBeGreaterThan(0);
+    const steps = numberInputs.map((input) => input.getAttribute("step"));
+    expect(steps).toContain("0.5");
+    expect(steps).toContain("1");
   });
 
   it("names every form control for assistive technology", async () => {
