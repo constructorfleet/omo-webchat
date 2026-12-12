@@ -1272,6 +1272,7 @@
   "omoConfig.yamlSaveFormat": "YAML is converted to JSONC when saved.",
   "omoConfig.noFormFields": "No schema fields are available in the form. Switch to Code to edit this configuration.",
   "omoConfig.addField": "Add",
+  "omoConfig.addItem": "Add item",
   "omoConfig.removeField": "Remove",
   "omoConfig.retry": "Try again",
   "omoConfig.reload": "Reload from disk",

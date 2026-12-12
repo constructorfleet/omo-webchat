@@ -52,6 +52,157 @@
   color: var(--th-text);
 }
 
+/* Issue #115: Form mode speaks the app's card language. Top-level objects are
+ * sections on the raised surface, array entries are their own inset cards, and
+ * every action reuses the shared ghost button primitive. */
+.th-omo-config-sections {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-3);
+}
+
+.th-omo-config-section {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-3);
+  padding: var(--th-space-4);
+  background: var(--th-surface-raised);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius);
+}
+
+.th-omo-config-section-head {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-1);
+}
+
+.th-omo-config-section-title {
+  margin: 0;
+  color: var(--th-text);
+  font-size: var(--th-type-title-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-title-line);
+  letter-spacing: var(--th-type-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.th-omo-config-section-description,
+.th-omo-config-array-title {
+  margin: 0;
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-omo-config-section-body,
+.th-omo-config-field-row {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-3);
+}
+
+.th-omo-config-field {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-2);
+}
+
+.th-omo-config-label {
+  color: var(--th-text);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+  overflow-wrap: anywhere;
+}
+
+.th-omo-config-required {
+  color: var(--th-accent-ink);
+}
+
+.th-omo-config-field--invalid .th-omo-config-label {
+  color: var(--th-error);
+}
+
+.th-omo-config-array {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-2);
+}
+
+.th-omo-config-array-list {
+  display: grid;
+  min-width: 0;
+  gap: var(--th-space-2);
+}
+
+.th-omo-config-array-item {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--th-space-3);
+  padding: var(--th-space-3);
+  background: var(--th-surface);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-sm);
+}
+
+.th-omo-config-array-item-body {
+  min-width: 0;
+}
+
+.th-omo-config-array-item-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+}
+
+.th-omo-config-array-index {
+  display: inline-flex;
+  min-width: var(--th-space-6);
+  height: var(--th-space-6);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--th-radius-pill);
+  background: var(--th-active);
+  color: var(--th-text-dim);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+}
+
+.th-omo-config-array-item-tools .th-btn {
+  min-height: var(--th-space-8);
+  padding: 0 var(--th-space-2);
+}
+
+.th-omo-config-add {
+  justify-self: start;
+  border-style: dashed;
+  border-color: var(--th-border-strong);
+}
+
+.th-omo-config-add:hover {
+  border-style: dashed;
+  border-color: var(--th-accent);
+}
+
+@media (max-width: 640px) {
+  .th-omo-config-section {
+    padding: var(--th-space-3);
+  }
+
+  .th-omo-config-array-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .th-omo-config-array-item-tools {
+    justify-content: space-between;
+  }
+}
+
 .th-omo-config-rjsf fieldset {
   min-width: 0;
   margin: 0;
@@ -94,6 +245,12 @@
   background: transparent;
   color: var(--th-text);
   font: inherit;
+}
+
+.th-omo-config-rjsf input.form-control:focus,
+.th-omo-config-rjsf select.form-control:focus,
+.th-omo-config-rjsf textarea.form-control:focus {
+  box-shadow: 0 0 0 3px var(--th-ring);
 }
 
 .th-omo-config-rjsf input[type="checkbox"] {

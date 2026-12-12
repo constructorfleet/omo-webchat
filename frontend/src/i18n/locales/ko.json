@@ -1272,6 +1272,7 @@
   "omoConfig.yamlSaveFormat": "저장할 때 YAML을 JSONC로 변환합니다.",
   "omoConfig.noFormFields": "양식에서 사용할 스키마 필드가 없습니다. 코드 모드에서 설정을 편집하세요.",
   "omoConfig.addField": "추가",
+  "omoConfig.addItem": "항목 추가",
   "omoConfig.removeField": "삭제",
   "omoConfig.retry": "다시 시도",
   "omoConfig.reload": "디스크에서 다시 불러오기",
