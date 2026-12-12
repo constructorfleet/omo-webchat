@@ -11,6 +11,7 @@ import type {
 import validator from "@rjsf/validator-ajv8";
 import { isRecord } from "../../lib/chatWsParseFields";
 import { useT } from "../../i18n";
+import { IconPlus, IconTrash } from "../../components/icons";
 import { schemaObject } from "./omoConfigSchema";
 
 const uiSchema: UiSchema = {
@@ -24,13 +25,14 @@ function AddButton({ id, onClick, disabled, title }: IconButtonProps) {
   return (
     <button
       id={id}
-      className="th-btn th-btn--ghost th-omo-config-add"
+      className="th-btn-icon th-omo-config-add"
       type="button"
       onClick={onClick}
       disabled={disabled}
       title={title ?? label}
+      aria-label={label}
     >
-      {label}
+      <IconPlus size={14} />
     </button>
   );
 }
@@ -41,14 +43,14 @@ function RemoveButton({ id, onClick, disabled, title }: IconButtonProps) {
   return (
     <button
       id={id}
-      className="th-btn th-btn--ghost th-omo-config-remove"
+      className="th-btn-icon th-btn-icon--danger th-omo-config-remove"
       type="button"
       onClick={onClick}
       disabled={disabled}
       title={title ?? label}
       aria-label={label}
     >
-      {label}
+      <IconTrash size={14} />
     </button>
   );
 }
@@ -103,8 +105,8 @@ function ArrayFieldTemplate({ title, items, canAdd, onAddClick, fieldPathId }: A
       {title !== "" && !isRoot ? <p className="th-omo-config-label th-omo-config-array-title">{title}</p> : null}
       <div className="th-omo-config-array-list">{items}</div>
       {canAdd ? (
-        <button type="button" className="th-btn th-btn--ghost th-omo-config-add" onClick={onAddClick} aria-label={t("omoConfig.addItem")}>
-          {t("omoConfig.addItem")}
+        <button type="button" className="th-btn-icon th-omo-config-add" onClick={onAddClick} aria-label={t("omoConfig.addItem")} title={t("omoConfig.addItem")}>
+          <IconPlus size={14} />
         </button>
       ) : null}
     </div>

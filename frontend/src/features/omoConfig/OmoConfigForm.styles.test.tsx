@@ -84,15 +84,30 @@ describe("OmoConfigForm visual language", () => {
     }
   });
 
-  it("renders array entries as cards with shared ghost buttons", async () => {
+  it("renders array entries as cards with icon-only actions", async () => {
     await mount();
     const items = [...document.querySelectorAll(".th-omo-config-array-item")];
     expect(items).toHaveLength(1);
     expect(items[0]?.querySelector(".th-omo-config-array-index")?.textContent).toBe("1");
-    const add = document.querySelector(".th-omo-config-add");
-    const remove = document.querySelector(".th-omo-config-remove");
-    expect(add?.className).toContain("th-btn");
-    expect(remove?.className).toContain("th-btn");
+    const add = document.querySelector<HTMLButtonElement>(".th-omo-config-add");
+    const remove = document.querySelector<HTMLButtonElement>(".th-omo-config-remove");
+    expect(add?.className).toContain("th-btn-icon");
+    expect(remove?.className).toContain("th-btn-icon");
+    expect(remove?.className).toContain("th-btn-icon--danger");
+    for (const button of [add, remove]) {
+      expect(button?.textContent?.trim()).toBe("");
+      expect(button?.querySelector("svg")).not.toBeNull();
+      expect((button?.getAttribute("aria-label") ?? "").length).toBeGreaterThan(0);
+      expect(button?.getAttribute("title") ?? "").not.toBe("");
+    }
+  });
+
+  it("uses no word-carrying buttons anywhere in the form", async () => {
+    await mount();
+    const wordy = [...document.querySelectorAll<HTMLButtonElement>(".th-omo-config-rjsf button")]
+      .filter((button) => (button.textContent ?? "").trim() !== "")
+      .map((button) => (button.textContent ?? "").trim());
+    expect(wordy).toEqual([]);
   });
 
   it("styles sections, fields, array cards, and focus in omo-config.css", () => {

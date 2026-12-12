@@ -173,20 +173,21 @@
   line-height: var(--th-type-micro-line);
 }
 
-.th-omo-config-array-item-tools .th-btn {
-  min-height: var(--th-space-8);
-  padding: 0 var(--th-space-2);
+.th-omo-config-array-item-tools .th-btn-icon,
+.th-omo-config-add.th-btn-icon {
+  width: var(--th-space-8);
+  height: var(--th-space-8);
 }
 
 .th-omo-config-add {
   justify-self: start;
-  border-style: dashed;
-  border-color: var(--th-border-strong);
+  border: 1px dashed var(--th-border-strong);
+  color: var(--th-muted);
 }
 
 .th-omo-config-add:hover {
-  border-style: dashed;
   border-color: var(--th-accent);
+  color: var(--th-text);
 }
 
 @media (max-width: 640px) {
