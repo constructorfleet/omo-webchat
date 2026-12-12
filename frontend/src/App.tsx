@@ -391,6 +391,7 @@ export function App() {
 
   const [projectFilesId, setProjectFilesId] = useState<string | null>(null);
   const openProjectFiles = useCallback((workspace: Workspace): void => setProjectFilesId(workspace.id), []);
+  const openProjectFilesById = useCallback((wsId: string): void => setProjectFilesId(wsId), []);
   const projectFilesWorkspace = projectFilesId === null
     ? undefined
     : workspaces.find((workspace) => workspace.id === projectFilesId);
@@ -498,6 +499,7 @@ export function App() {
                 actions={splitActions}
                 onChatName={handleChatName}
                 runningSessions={homeRunningSessions}
+                onOpenProjectFiles={openProjectFilesById}
               />
             ) : activeSession ? (
               <ChatPane
@@ -517,6 +519,7 @@ export function App() {
                 onNewChat={() => requestNewChat({ paneId: layout.focusedPaneId, wsId: activeSession.wsId })}
                 connect={connectChat}
                 notify={notify}
+                onOpenProjectFiles={openProjectFilesById}
                 onChatName={(name) => handleChatName(activeSession.wsId, activeSession.id, name)}
               />
             ) : (

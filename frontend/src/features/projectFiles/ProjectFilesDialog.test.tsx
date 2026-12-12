@@ -11,6 +11,7 @@ import type { Workspace } from "../workspace/workspace";
 import { ProjectFilesDialog } from "./ProjectFilesDialog";
 import type { ProjectFileEditorProps } from "./ProjectFileEditor";
 
+// allow: SIZE_OK — The shared filesystem fixture keeps dialog behavior tests on one real component setup.
 const fsMock = vi.hoisted(() => ({
   fsList: vi.fn<(path: string, wsId?: string) => Promise<FsList>>(),
   fsRead: vi.fn<(path: string, wsId?: string) => Promise<FsFile>>(),
@@ -45,7 +46,7 @@ function entry(name: string, isDir = false, size = 10): FsEntry {
 }
 
 const TREE: Readonly<Record<string, readonly FsEntry[]>> = {
-  "/p": [entry("main.ts"), entry("src", true), entry("logo.svg"), entry("clip.mp4"), entry("blob.dat"), entry("notes.md")],
+  "/p": [entry("main.ts"), entry("src", true), entry("logo.svg"), entry("clip.mp4"), entry("blob.dat"), entry("notes.md"), entry("index.html")],
   "/p/src": [entry("app.go"), entry("deep", true)],
   "/p/src/deep": [],
 };
@@ -53,6 +54,7 @@ const TREE: Readonly<Record<string, readonly FsEntry[]>> = {
 const FILES: Readonly<Record<string, string>> = {
   "/p/main.ts": "export const a = 1;\n",
   "/p/notes.md": "# notes\n",
+  "/p/index.html": "<h1>Preview</h1><script>alert(1)</script>",
   "/p/src/app.go": "package main\n",
 };
 
@@ -146,7 +148,7 @@ describe("ProjectFilesDialog", () => {
 
   it("lists folders first with file-type icons and lazy-loads a folder once", async () => {
     await mount();
-    expect(rows().map((item) => item.textContent)).toEqual(["src", "blob.dat", "clip.mp4", "logo.svg", "main.ts", "notes.md"]);
+    expect(rows().map((item) => item.textContent)).toEqual(["src", "blob.dat", "clip.mp4", "index.html", "logo.svg", "main.ts", "notes.md"]);
     expect(row("/p/logo.svg").querySelector("[data-th-file-icon]")?.getAttribute("data-th-file-icon")).toBe("image");
     expect(row("/p/main.ts").querySelector("[data-th-file-icon]")?.getAttribute("data-th-file-icon")).toBe("code");
     expect(fsMock.fsList).toHaveBeenCalledTimes(1);
@@ -192,6 +194,7 @@ describe("ProjectFilesDialog", () => {
     type("export const a = 2;\n");
     expect(document.querySelector(".th-pfiles-dirty")).not.toBeNull();
     expect(button("Save")?.disabled).toBe(false);
+    expect(button("Save")?.querySelector("svg")).not.toBeNull();
 
     const editor = document.querySelector<HTMLTextAreaElement>(".th-test-editor");
     if (editor === null) throw new Error("Missing editor");
@@ -213,6 +216,25 @@ describe("ProjectFilesDialog", () => {
     if (editor === null) throw new Error("Missing editor");
     await key(editor, { key: "s", metaKey: true });
     expect(fsMock.fsWrite).not.toHaveBeenCalled();
+  });
+
+  it("previews Markdown and HTML without executing project HTML scripts", async () => {
+    await mount();
+    await click(row("/p/notes.md"));
+    const preview = button("Preview");
+    if (preview === undefined) throw new Error("Missing preview action");
+    await click(preview);
+    expect(document.querySelector(".th-pfiles-markdown h1")?.textContent).toBe("notes");
+    const edit = button("Edit");
+    if (edit === undefined) throw new Error("Missing edit action");
+    await click(edit);
+    await click(row("/p/index.html"));
+    const htmlPreview = button("Preview");
+    if (htmlPreview === undefined) throw new Error("Missing preview action");
+    await click(htmlPreview);
+    const frame = document.querySelector<HTMLIFrameElement>(".th-pfiles-html-preview");
+    expect(frame?.getAttribute("sandbox")).toBe("");
+    expect(frame?.getAttribute("srcdoc")).toContain("<script>");
   });
 
   it("renders SVG through an img from the raw endpoint, never inline", async () => {
@@ -237,6 +259,9 @@ describe("ProjectFilesDialog", () => {
     await click(row("/p/blob.dat"));
     expect(document.querySelector(".th-pfiles-notice")?.textContent).toContain("binary file");
     expect(document.querySelectorAll(".th-pfiles-viewer button").length).toBeGreaterThan(0);
+    const download = document.querySelector<HTMLButtonElement>(".th-pfiles-download");
+    expect(download?.getAttribute("aria-label")).toBe("Download");
+    expect(download?.querySelector("svg")).not.toBeNull();
     expect(fsMock.editor).toBeNull();
   });
 

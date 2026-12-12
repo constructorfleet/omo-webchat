@@ -172,6 +172,20 @@ Final acceptance requires fresh desktop and mobile captures after the last
 source edit, clean focused tests and build, direct interaction checks for every
 new control, and independent reference-fidelity review on the same revision.
 
+## Issue #89 Files dialog
+
+The header Files action opens the app-owned project-files dialog for that
+workspace; it never opens a second pane over Run. The dialog is a list-detail
+surface (StyleGallery `patterns/split-sidebar/list-detail.md`): the file tree
+and selected-file viewer reflow into stacked regions on narrow screens. The
+tree and preview/editor remain independent bounded scroll regions. The title
+and close target share a 56px title-bar alignment; save and download controls
+use the existing icon/button vocabulary with 44px touch targets. Markdown
+renders with the installed GFM renderer. HTML previews use an empty sandbox so
+project scripts cannot execute. Preview/Edit is an explicit state control;
+images, audio, and video keep their native previews, and other supported text
+remains in the editor.
+
 ## Colour reference
 
 Surface, text, and border colours come from the token contract v2

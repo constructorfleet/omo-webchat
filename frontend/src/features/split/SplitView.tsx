@@ -42,6 +42,7 @@ export interface SplitViewProps {
   readonly onChatName?: (wsId: string, chatId: string, name: string) => void;
   /** Running-session cards rendered above the session picker in empty panes. */
   readonly runningSessions?: ReactNode;
+  readonly onOpenProjectFiles?: (wsId: string) => void;
 }
 
 type LeafData = Extract<PaneNode, { readonly kind: "leaf" }>;
@@ -65,7 +66,7 @@ function clampRatio(ratio: number, bounds: { readonly min: number; readonly max:
   return Math.min(bounds.max, Math.max(bounds.min, ratio));
 }
 
-function LeafView({ node, authUser, workspaces, sessions, sessionLists, sessionPages, onEnsureSessions, focusedPaneId, splitEnabled, actions, onChatName, runningSessions, boundaries }: TreeProps & { readonly node: LeafData }) {
+function LeafView({ node, authUser, workspaces, sessions, sessionLists, sessionPages, onEnsureSessions, focusedPaneId, splitEnabled, actions, onChatName, onOpenProjectFiles, runningSessions, boundaries }: TreeProps & { readonly node: LeafData }) {
   const { t } = useT();
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const resizeControl = <PaneResizeControl boundaries={boundaries} />;
@@ -117,6 +118,7 @@ function LeafView({ node, authUser, workspaces, sessions, sessionLists, sessionP
         onNewChat={() => actions.onCreateTerminal(node.id, session.wsId)}
         connect={connectChat}
         notify={actions.notify}
+        {...(onOpenProjectFiles ? { onOpenProjectFiles } : {})}
         {...(onChatName ? { onChatName: (name: string) => onChatName(session.wsId, session.id, name) } : {})}
       />
     </div>

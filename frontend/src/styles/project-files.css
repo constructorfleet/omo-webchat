@@ -14,8 +14,9 @@
   display: flex;
   align-items: center;
   gap: var(--th-space-3);
-  /* Clears the modal's absolute close button. */
-  padding-right: var(--th-space-11);
+  min-height: calc(var(--th-space-12) + var(--th-space-2));
+  padding: 0 var(--th-space-11) 0 var(--th-space-4);
+  border-bottom: 1px solid var(--th-border-surface);
 }
 
 .th-pfiles-header h2 {
@@ -193,6 +194,41 @@
   display: flex;
   gap: var(--th-space-2);
   margin-left: auto;
+}
+
+.th-pfiles-download {
+  width: var(--th-space-11);
+  min-width: var(--th-space-11);
+  padding: 0;
+}
+
+.th-pfiles-download > svg {
+  width: var(--th-space-4);
+  height: var(--th-space-4);
+}
+
+.th-pfiles-markdown {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--th-space-5);
+  color: var(--th-text-dim);
+  line-height: var(--th-type-body-line);
+}
+
+.th-pfiles-markdown :first-child {
+  margin-top: 0;
+}
+
+.th-pfiles-markdown :last-child {
+  margin-bottom: 0;
+}
+
+.th-pfiles-html-preview {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
 }
 
 .th-pfiles-editor {
