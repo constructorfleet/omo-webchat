@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.0](https://github.com/constructorfleet/omo-webchat/compare/v0.8.0...v0.9.0) (2026-12-12)
+
+
+### Features
+
+* **frontend:** give OmO config Form mode the app card language ([#118](https://github.com/constructorfleet/omo-webchat/issues/118)) ([1d84010](https://github.com/constructorfleet/omo-webchat/commit/1d84010e8f47f8c0075e9d999192e366d414bffd))
+* **settings:** add default OmO config for new users and providers ([#114](https://github.com/constructorfleet/omo-webchat/issues/114)) ([956a2d5](https://github.com/constructorfleet/omo-webchat/commit/956a2d5f7ac8c51121f3d6e67f86a4c96cb33cf1))
+
+
+### Bug Fixes
+
+* **frontend:** make provider actions obvious icon buttons ([#120](https://github.com/constructorfleet/omo-webchat/issues/120)) ([86ff65b](https://github.com/constructorfleet/omo-webchat/commit/86ff65be53bf49dba19e91a87b41a9fb7dec415d))
+* **frontend:** make the gear the account menu opener ([#122](https://github.com/constructorfleet/omo-webchat/issues/122)) ([40abe9e](https://github.com/constructorfleet/omo-webchat/commit/40abe9e32279c999f795a71b5e2469ae920ce439))
+* **frontend:** raise default type size and muted text contrast ([#117](https://github.com/constructorfleet/omo-webchat/issues/117)) ([56c9491](https://github.com/constructorfleet/omo-webchat/commit/56c949178fc9b35f8f2b15e52faa2c41b3b0a1a9)), closes [#116](https://github.com/constructorfleet/omo-webchat/issues/116)
+* **frontend:** repair merged integration contracts ([#112](https://github.com/constructorfleet/omo-webchat/issues/112)) ([976b9b8](https://github.com/constructorfleet/omo-webchat/commit/976b9b8f7ca55383720ea01453e26f6660f7be64))
+
 ## [0.8.0](https://github.com/constructorfleet/omo-webchat/compare/v0.7.0...v0.8.0) (2026-12-12)
 
 
