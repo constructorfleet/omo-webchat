@@ -449,6 +449,7 @@
   gap: var(--th-space-1);
   padding: 0 var(--th-space-2);
   flex: none;
+  align-self: flex-start;
 }
 
 .th-settings-item > svg {
