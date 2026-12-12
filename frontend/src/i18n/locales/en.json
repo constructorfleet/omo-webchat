@@ -1340,5 +1340,7 @@
   "omoConfig.rootPath": "(root)",
   "omoConfig.itemActions": "Item {index} actions",
   "omoConfig.problemsOne": "{count} problem to fix before saving",
-  "omoConfig.problemsMany": "{count} problems to fix before saving"
+  "omoConfig.problemsMany": "{count} problems to fix before saving",
+  "omoConfig.decrease": "Decrease {label}",
+  "omoConfig.increase": "Increase {label}"
 }

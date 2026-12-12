@@ -444,6 +444,7 @@ function SelectWidget(props: WidgetProps) {
 }
 
 function StepperWidget({ id, value, disabled, readonly, onChange, schema, label }: WidgetProps) {
+  const { t } = useT();
   const min = schema.minimum;
   const max = schema.maximum;
   const step = schema.multipleOf ?? 1;
@@ -452,7 +453,7 @@ function StepperWidget({ id, value, disabled, readonly, onChange, schema, label 
   const blocked = disabled === true || readonly === true;
   return (
     <div className="th-omo-config-stepper" role="group" aria-label={label}>
-      <button type="button" className="th-btn-icon th-btn-icon--sm" aria-label={`${label} −`} disabled={blocked || (min !== undefined && numeric <= min)} onClick={() => set(numeric - step)}>
+      <button type="button" className="th-btn-icon th-btn-icon--sm" aria-label={t("omoConfig.decrease", { label })} disabled={blocked || (min !== undefined && numeric <= min)} onClick={() => set(numeric - step)}>
         <IconMinus size={14} />
       </button>
       <input
@@ -468,7 +469,7 @@ function StepperWidget({ id, value, disabled, readonly, onChange, schema, label 
           else if (!Number.isNaN(Number(raw))) set(Number(raw));
         }}
       />
-      <button type="button" className="th-btn-icon th-btn-icon--sm" aria-label={`${label} +`} disabled={blocked || (max !== undefined && numeric >= max)} onClick={() => set(numeric + step)}>
+      <button type="button" className="th-btn-icon th-btn-icon--sm" aria-label={t("omoConfig.increase", { label })} disabled={blocked || (max !== undefined && numeric >= max)} onClick={() => set(numeric + step)}>
         <IconPlus size={14} />
       </button>
     </div>

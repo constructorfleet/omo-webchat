@@ -1340,5 +1340,7 @@
   "omoConfig.rootPath": "(루트)",
   "omoConfig.itemActions": "항목 {index} 작업",
   "omoConfig.problemsOne": "저장 전에 해결할 문제 {count}개",
-  "omoConfig.problemsMany": "저장 전에 해결할 문제 {count}개"
+  "omoConfig.problemsMany": "저장 전에 해결할 문제 {count}개",
+  "omoConfig.decrease": "{label} 줄이기",
+  "omoConfig.increase": "{label} 늘리기"
 }
