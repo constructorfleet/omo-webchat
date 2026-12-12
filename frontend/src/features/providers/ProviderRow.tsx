@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import { IconKey, IconGlobe, IconX, IconTrash } from "../../components/icons";
+import { IconKey, IconLink, IconPower, IconX } from "../../components/icons";
 import { useT } from "../../i18n";
 import type { UserProvider } from "./providers";
 
@@ -60,56 +60,60 @@ export function ProviderRow({
           <span className={`th-provider-status ${connectionStateClass}`}>
             {provider.configured ? t("providers.connected") : t("providers.notConfigured")}
           </span>
+          {provider.usingSharedKey ? (
+            <span className={`th-provider-shared ${sharedStateClass}`}>{t("providers.shared.using")}</span>
+          ) : provider.sharedAvailable ? (
+            <span className={`th-provider-shared ${sharedStateClass}`}>{t("providers.shared.available")}</span>
+          ) : null}
         </div>
-        {provider.usingSharedKey ? (
-          <span className={`th-provider-shared ${sharedStateClass}`}>{t("providers.shared.using")}</span>
-        ) : provider.sharedAvailable ? (
-          <span className={`th-provider-shared ${sharedStateClass}`}>{t("providers.shared.available")}</span>
-        ) : null}
-      </div>
-      <div className="th-provider-actions">
-        {activeLogin ? (
-          <button className="th-btn th-btn--ghost th-provider-icon-action" type="button" disabled={busy} aria-label={t("providers.cancelLogin")} title={t("providers.cancelLogin")} onClick={onCancelLogin}>
-            <IconX size={14} />
-          </button>
-        ) : null}
-        {provider.supportsOAuth ? (
-          <button
-            className="th-btn th-btn--ghost th-provider-icon-action"
-            type="button"
-            disabled={busy || loginBusy || !socketReady}
-            aria-label={t("providers.connect")}
-            title={t("providers.connect")}
-            onClick={onConnect}
-          >
-            <IconGlobe size={14} />
-          </button>
-        ) : null}
-        {provider.supportsApiKey ? (
-          <button
-            className="th-btn th-btn--ghost th-provider-icon-action"
-            type="button"
-            disabled={busy || loginBusy}
-            aria-label={t("providers.addKey")}
-            title={t("providers.addKey")}
-            aria-expanded={keyOpen}
-            onClick={onOpenKey}
-          >
-            <IconKey size={14} />
-          </button>
-        ) : null}
-        {provider.configured && !provider.usingSharedKey ? (
-          <button
-            className="th-btn th-btn--danger th-provider-icon-action"
-            type="button"
-            disabled={busy || loginBusy}
-            aria-label={t("providers.disconnect")}
-            title={t("providers.disconnect")}
-            onClick={onDisconnect}
-          >
-            <IconTrash size={14} />
-          </button>
-        ) : null}
+        <div className="th-provider-actions">
+          {activeLogin ? (
+            <button className="th-btn th-provider-action" type="button" disabled={busy} aria-label={t("providers.cancelLogin")} title={t("providers.cancelLogin")} onClick={onCancelLogin}>
+              <IconX size={14} />
+              <span className="th-provider-action-label">{t("providers.cancelLogin")}</span>
+            </button>
+          ) : null}
+          {provider.supportsOAuth ? (
+            <button
+              className="th-btn th-provider-action th-provider-action--primary"
+              type="button"
+              disabled={busy || loginBusy || !socketReady}
+              aria-label={t("providers.connect")}
+              title={t("providers.connect")}
+              onClick={onConnect}
+            >
+              <IconLink size={14} />
+              <span className="th-provider-action-label">{t("providers.connect")}</span>
+            </button>
+          ) : null}
+          {provider.supportsApiKey ? (
+            <button
+              className="th-btn th-provider-action"
+              type="button"
+              disabled={busy || loginBusy}
+              aria-label={t("providers.addKey")}
+              title={t("providers.addKey")}
+              aria-expanded={keyOpen}
+              onClick={onOpenKey}
+            >
+              <IconKey size={14} />
+              <span className="th-provider-action-label">{t("providers.addKey")}</span>
+            </button>
+          ) : null}
+          {provider.configured && !provider.usingSharedKey ? (
+            <button
+              className="th-btn th-provider-action th-provider-action--danger"
+              type="button"
+              disabled={busy || loginBusy}
+              aria-label={t("providers.disconnect")}
+              title={t("providers.disconnect")}
+              onClick={onDisconnect}
+            >
+              <IconPower size={14} />
+              <span className="th-provider-action-label">{t("providers.disconnect")}</span>
+            </button>
+          ) : null}
+        </div>
       </div>
       {keyOpen && provider.supportsApiKey ? (
         <form className="th-provider-key-form" onSubmit={saveKey}>

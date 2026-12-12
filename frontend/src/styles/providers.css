@@ -126,6 +126,54 @@
   padding: 0;
 }
 
+/* Provider actions are real buttons, not bare glyphs: visible chrome at rest,
+ * icon plus name at wide widths, and an icon-only square when space is tight. */
+.th-provider-action {
+  gap: var(--th-space-1);
+  height: 32px;
+  padding: 0 var(--th-space-2);
+  border: 1px solid var(--th-border-strong);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface-raised);
+  color: var(--th-text);
+}
+
+.th-provider-action:hover:not(:disabled) {
+  border-color: var(--th-accent);
+}
+
+.th-provider-action--primary {
+  border-color: var(--th-accent);
+  background: var(--th-accent-bg);
+  color: var(--th-accent-ink);
+}
+
+.th-provider-action--danger {
+  border-color: color-mix(in srgb, var(--th-error) 55%, transparent);
+  background: var(--th-error-bg);
+  color: var(--th-error);
+}
+
+.th-provider-action--danger:hover:not(:disabled) {
+  border-color: var(--th-error);
+}
+
+.th-provider-action:disabled {
+  border-color: var(--th-border-surface);
+}
+
+@media (max-width: 720px) {
+  .th-provider-action {
+    width: var(--th-space-9);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .th-provider-action-label {
+    display: none;
+  }
+}
+
 .th-provider-key-form {
   display: grid;
   gap: var(--th-space-3);

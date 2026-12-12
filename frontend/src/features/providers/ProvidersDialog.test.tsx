@@ -179,16 +179,44 @@ describe("ProvidersDialog", () => {
 
     const actions = [...document.querySelectorAll<HTMLLIElement>(".th-provider-row")].map((row) => [
       row.querySelector("h3")?.textContent,
-      [...row.querySelectorAll(".th-provider-actions button")].map((button) => button.textContent),
+      [...row.querySelectorAll(".th-provider-actions button")].map((button) => button.getAttribute("aria-label")),
     ]);
     expect(actions).toEqual([
-      ["GitHub Copilot", [""]],
-      ["OpenRouter", [""]],
-      ["Anthropic", [""]],
-      ["Anthropic Subscription", ["", ""]],
+      ["GitHub Copilot", ["Connect"]],
+      ["OpenRouter", ["Add API key"]],
+      ["Anthropic", ["Add API key"]],
+      ["Anthropic Subscription", ["Connect", "Add API key"]],
     ]);
     expect(document.querySelector('.th-provider-actions button[aria-label="Connect"] svg')).not.toBeNull();
     expect(document.querySelector('.th-provider-actions button[aria-label="Add API key"] svg')).not.toBeNull();
+  });
+
+  it("labels every action with iconography and a visible name", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      if (new URL(String(input), window.location.origin).pathname !== "/api/me/providers") {
+        return new Response(null, { status: 204 });
+      }
+      return jsonResponse({
+        providers: [
+          { id: "github-copilot", name: "GitHub Copilot", authType: "oauth", status: { configured: false } },
+          { id: "anthropic", name: "Anthropic", authType: "api_key", status: { configured: false } },
+          { id: "openai", name: "OpenAI", authType: "api_key", status: { configured: true } },
+        ],
+      });
+    });
+    await mount();
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>(".th-provider-actions button")];
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Connect", "Add API key", "Add API key", "Disconnect"]);
+    for (const button of buttons) {
+      expect(button.className).toContain("th-provider-action");
+      expect(button.querySelector("svg"), `${button.getAttribute("aria-label")} icon`).not.toBeNull();
+      const label = button.querySelector(".th-provider-action-label");
+      expect(label?.textContent, `${button.getAttribute("aria-label")} label`).toBe(button.getAttribute("aria-label"));
+      expect(button.getAttribute("title")).toBe(button.getAttribute("aria-label"));
+    }
+    for (const row of document.querySelectorAll(".th-provider-row")) {
+      expect(row.querySelector(".th-provider-row-heading .th-provider-actions"), "actions sit in the heading row").not.toBeNull();
+    }
   });
 
   it("clears the API key form after the user-scoped save succeeds", async () => {
