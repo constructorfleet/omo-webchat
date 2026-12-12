@@ -271,6 +271,13 @@ button.th-activity-bar:hover {
   to { transform: rotate(1turn); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .th-activity-glyph--live,
+  .th-activity-agent--running .th-activity-agent-progress-fill {
+    animation: none;
+  }
+}
+
 /* Done: the check shares the completed chip's green ink. */
 .th-activity-glyph--done {
   background-color: var(--th-success);
@@ -297,7 +304,7 @@ button.th-activity-bar:hover {
 .th-activity-agent-body {
   display: flex;
   flex-direction: column;
-  gap: var(--th-space-0-5);
+  gap: var(--th-space-1);
   min-width: 0;
   padding-block: var(--th-space-1);
 }
@@ -351,6 +358,14 @@ button.th-activity-bar:hover {
 
 .th-activity-severed .th-activity-agent-trail {
   flex-shrink: 0;
+}
+
+.th-activity-agent-task {
+  min-width: 0;
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  overflow-wrap: anywhere;
 }
 
 /* Detail line, one tier down: the agent's live voice (current tool, an
@@ -808,13 +823,48 @@ button.th-activity-bar:hover {
 }
 
 .th-activity-phase {
+  min-width: 0;
+}
+
+.th-activity-phase-disclosure {
   display: flex;
   flex-direction: column;
   gap: var(--th-space-1);
   min-width: 0;
 }
 
+.th-activity-phase-head {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-height: var(--th-space-8);
+  cursor: pointer;
+  list-style: none;
+}
+
+.th-activity-phase-head::-webkit-details-marker {
+  display: none;
+}
+
+.th-activity-phase-head::before {
+  content: "";
+  flex: none;
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid var(--th-muted);
+  transform: rotate(0deg);
+  transition: transform var(--th-dur-fast) var(--th-ease);
+}
+
+.th-activity-phase-disclosure[open] > .th-activity-phase-head::before {
+  transform: rotate(90deg);
+}
+
 .th-activity-phase-name {
+  flex: 1;
+  min-width: 0;
   color: var(--th-text-dim);
   font-size: var(--th-type-label-size);
   font-weight: var(--th-weight-emphasize);
@@ -865,9 +915,9 @@ button.th-activity-bar:hover {
     display: none;
   }
 
-  /* Narrow heads keep only the most urgent trailing note: freshness over
-     the start time, and the severed alarm over both. */
-  .th-activity-agent-trail > .th-activity-agent-meta:not(:last-child) {
+  /* Elapsed duration remains visible on narrow cards; the secondary quiet
+     freshness note yields so it cannot replace the task's duration. */
+  .th-activity-agent-trail > .th-activity-quiet-note {
     display: none;
   }
 }
@@ -1209,14 +1259,19 @@ button.th-activity-bar:hover {
 .th-activity-dnode-state--ok { background: var(--th-success-bg); color: var(--th-success); }
 .th-activity-dnode-state--error { background: var(--th-error-bg); color: var(--th-error); }
 
-/* Per-agent activity track (E23): one thin rail under the agent's lines so
-   a row's state reads by fill as well as by chip and glyph. The active
-   step and a neutral hairline keep an EMPTY track distinct in light too;
-   the 6px outer height retains a 4px inner fill. Fills speak the same
-   semantic language as the chips: green or red for finished work, and a
-   violet block sliding across the rail for a running agent. */
+.th-activity-agent-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-3);
+  min-width: 0;
+}
+
+/* Per-agent activity track: the moving fill is explicitly indeterminate; it
+   signals live work without claiming a numeric completion percentage. */
 .th-activity-agent-progress {
   position: relative;
+  flex: 1 1 auto;
+  min-width: var(--th-space-8);
   height: calc(var(--th-space-1) + var(--th-space-0-5));
   overflow: hidden;
   border: 1px solid var(--th-border-strong);
