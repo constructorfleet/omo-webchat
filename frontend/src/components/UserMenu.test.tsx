@@ -58,6 +58,15 @@ describe("UserMenu", () => {
     });
   }
 
+  it("does not open the menu when the user name is clicked", () => {
+    renderMenu();
+    const name = container.querySelector<HTMLElement>(".th-user-menu-name");
+    expect(name).not.toBeNull();
+    act(() => name?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(container.querySelector(".th-user-menu-toggle")?.getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it("opens a compact modal sheet with a visible close action and restores focus", () => {
     media.compact = true;
     renderMenu();

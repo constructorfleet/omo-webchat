@@ -1,5 +1,8 @@
 .th-user-menu {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
   flex: 1;
   min-width: 0;
 }
@@ -8,10 +11,10 @@
   display: flex;
   align-items: center;
   gap: var(--th-space-2);
-  width: 100%;
+  flex: none;
   min-width: 0;
-  padding: var(--th-space-1) var(--th-space-2);
-  border-radius: var(--th-radius-sm);
+  padding: var(--th-space-0-5);
+  border-radius: var(--th-radius-pill);
   color: var(--th-text);
   text-align: left;
   transition: background-color var(--th-dur-fast) var(--th-ease);
@@ -54,6 +57,7 @@
 
 .th-user-menu-name {
   min-width: 0;
+  flex: 1;
   overflow: hidden;
   color: var(--th-text-dim);
   font-size: var(--th-type-secondary-size);

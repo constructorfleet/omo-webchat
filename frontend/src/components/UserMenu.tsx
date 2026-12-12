@@ -186,8 +186,8 @@ export function UserMenu({
         }}
       >
         <UserAvatar displayName={user.displayName} avatarUrl={user.avatarUrl} />
-        <span className="th-user-menu-name">{user.displayName}</span>
       </button>
+      <span className="th-user-menu-name">{user.displayName}</span>
 
       {!compact && rendered && (
         <div
