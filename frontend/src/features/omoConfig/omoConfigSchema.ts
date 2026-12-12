@@ -3,6 +3,61 @@ import type { Translate } from "../../i18n";
 
 export type OmoConfigSchema = Record<string, unknown>;
 
+export function titleFromKey(key: string): string {
+  const words = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word.length > 0)
+    .map((word, index) => (index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word.toLowerCase()));
+  return words.length > 0 ? words.join(" ") : key;
+}
+
+const OPTION_TYPE_LABEL_KEYS: Record<string, string> = {
+  string: "omoConfig.option.text",
+  number: "omoConfig.option.number",
+  integer: "omoConfig.option.number",
+  boolean: "omoConfig.option.boolean",
+  array: "omoConfig.option.list",
+  object: "omoConfig.option.object",
+};
+
+function optionBranchTitle(branch: Record<string, unknown>, t: Translate): string {
+  if (typeof branch["const"] === "string" || typeof branch["const"] === "number") {
+    return titleFromKey(String(branch["const"]));
+  }
+  const values = branch["enum"];
+  if (Array.isArray(values) && values.length > 0) {
+    return titleFromKey(String(values[0]));
+  }
+  const key = OPTION_TYPE_LABEL_KEYS[String(branch["type"])] ?? "omoConfig.option.object";
+  return t(key);
+}
+
+export function deriveMissingTitles(schema: Record<string, unknown>, t: Translate): Record<string, unknown> {
+  const branches = schema["oneOf"] ?? schema["anyOf"];
+  if (Array.isArray(branches)) {
+    schema["oneOf" in schema ? "oneOf" : "anyOf"] = branches.map((branch) => {
+      if (!isRecord(branch) || typeof branch["title"] === "string") return branch;
+      return { ...branch, title: optionBranchTitle(branch, t) };
+    });
+  }
+  const properties = schema["properties"];
+  if (isRecord(properties)) {
+    for (const [key, property] of Object.entries(properties)) {
+      if (!isRecord(property)) continue;
+      if (typeof property["title"] !== "string") property["title"] = titleFromKey(key);
+      deriveMissingTitles(property, t);
+    }
+  }
+  const additional = schema["additionalProperties"];
+  if (isRecord(additional)) deriveMissingTitles(additional, t);
+  const items = schema["items"];
+  if (isRecord(items)) deriveMissingTitles(items, t);
+  return schema;
+}
+
 export function schemaObject(value: unknown): OmoConfigSchema | null {
   return isRecord(value) ? value : null;
 }

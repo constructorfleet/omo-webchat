@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import Form, { getDefaultRegistry } from "@rjsf/core";
 import {
   ADDITIONAL_PROPERTY_FLAG,
@@ -34,7 +35,7 @@ import validator from "@rjsf/validator-ajv8";
 import { useT } from "../../i18n";
 import { isRecord } from "../../lib/chatWsParseFields";
 import { IconAlert, IconArrowDown, IconArrowUp, IconChevron, IconCopy, IconMinus, IconPlus, IconTrash, IconX } from "../../components/icons";
-import { schemaObject } from "./omoConfigSchema";
+import { deriveMissingTitles, schemaObject } from "./omoConfigSchema";
 
 type S = StrictRJSFSchema;
 
@@ -42,6 +43,17 @@ const uiSchema: UiSchema = {
   "ui:order": ["categories", "agents", "*"],
   "ui:submitButtonOptions": { norender: true },
 };
+
+interface SectionHeaderExtras {
+  readonly titleInput: ReactNode | null;
+  readonly tools: ReactNode | null;
+}
+
+const SectionHeaderExtrasContext = createContext<SectionHeaderExtras | null>(null);
+
+function useSectionHeaderExtras(): SectionHeaderExtras | null {
+  return useContext(SectionHeaderExtrasContext);
+}
 
 function IconAction({ icon, label, className, onClick, disabled }: IconButtonProps & { icon: React.ReactNode; label: string; className: string }) {
   return (
@@ -144,19 +156,41 @@ function WrapIfAdditional(props: WrapIfAdditionalTemplateProps) {
     return <div className={classNames} style={style}>{children}</div>;
   }
   const Remove = getTemplate<"ButtonTemplates", unknown, S>("ButtonTemplates", registry, {}).RemoveButton;
+  const blocked = disabled === true || readonly === true;
+  if (schema.type === "object" || schema.type === "array") {
+    const extras: SectionHeaderExtras = {
+      titleInput: (
+        <input
+          className="th-input th-omo-config-mono th-omo-config-title-input"
+          aria-label={t("omoConfig.key")}
+          defaultValue={label}
+          disabled={blocked}
+          id={`${id}-key`}
+          onBlur={(event) => onKeyRenameBlur(event)}
+          onChange={(event) => onKeyRename?.(event.target.value)}
+        />
+      ),
+      tools: <Remove onClick={onRemoveProperty} disabled={blocked} registry={registry} />,
+    };
+    return (
+      <SectionHeaderExtrasContext.Provider value={extras}>
+        <div className={classNames ?? ""} style={style}>{children}</div>
+      </SectionHeaderExtrasContext.Provider>
+    );
+  }
   return (
     <div className={`${classNames ?? ""} th-omo-config-kv`} style={style}>
       <input
         className="th-input th-omo-config-mono th-omo-config-kv-key"
         aria-label={t("omoConfig.key")}
         defaultValue={label}
-        disabled={disabled === true || readonly === true}
+        disabled={blocked}
         id={`${id}-key`}
         onBlur={(event) => onKeyRenameBlur(event)}
         onChange={(event) => onKeyRename?.(event.target.value)}
       />
       <div className="th-omo-config-kv-value">{children}</div>
-      <Remove onClick={onRemoveProperty} disabled={disabled === true || readonly === true} registry={registry} />
+      <Remove onClick={onRemoveProperty} disabled={blocked} registry={registry} />
     </div>
   );
 }
@@ -170,6 +204,9 @@ function FieldTemplate(props: FieldTemplateProps) {
     readonly, disabled, fieldPathId,
   } = props;
   if (hidden === true) return <div className="th-omo-config-hidden">{children}</div>;
+  if (fieldPathId.path.length === 0) {
+    return <div className="th-omo-config-rootfield">{children}{errors}{help}</div>;
+  }
   const isWide = WIDE_TYPES.has(String(schema.type));
   const lastPath = fieldPathId.path[fieldPathId.path.length - 1];
   const isItem = typeof lastPath === "number";
@@ -177,6 +214,8 @@ function FieldTemplate(props: FieldTemplateProps) {
   const bare = isItem || isExtra;
   const Wrap = getTemplate<"WrapIfAdditionalTemplate", unknown, S>("WrapIfAdditionalTemplate", registry, getUiOptions(fieldUiSchema));
   const invalid = rawErrors.length > 0;
+  const extras = useSectionHeaderExtras();
+  const itemTools = isItem && !isWide ? extras : null;
   const className = [
     classNames ?? "",
     "th-omo-config-field",
@@ -220,6 +259,9 @@ function FieldTemplate(props: FieldTemplateProps) {
             </div>
           ) : null}
           <div className="th-omo-config-control">{children}</div>
+          {itemTools === null || itemTools.tools === null ? null : (
+            <div className="th-omo-config-array-item-tools">{itemTools.tools}</div>
+          )}
           {!showLabel && (rawErrors.length > 0 || props.rawHelp !== undefined) ? (
             <div className="th-omo-config-label th-omo-config-label--below">{errors}{help}</div>
           ) : null}
@@ -242,20 +284,26 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   const [open, setOpen] = useOpenState(isRoot || (fieldPathId.path.length === 1 && !isMap && allScalar));
   const collapsible = !isRoot && options["collapsible"] !== false;
   const bodyId = `${fieldPathId.$id}-body`;
+  const headerExtras = useSectionHeaderExtras();
+  const extras = isRoot ? null : headerExtras;
   const body = (
     <div className="th-omo-config-card" hidden={!open}>
-      {properties.map((property) => (
-        property.hidden
-          ? <div key={property.name} className="th-omo-config-hidden">{property.content}</div>
-          : <div key={property.name} className="th-omo-config-row">{property.content}</div>
-      ))}
+      <SectionHeaderExtrasContext.Provider value={null}>
+        {properties.map((property) => (
+          property.hidden
+            ? <div key={property.name} className="th-omo-config-hidden">{property.content}</div>
+            : <div key={property.name} className="th-omo-config-row">{property.content}</div>
+        ))}
+      </SectionHeaderExtrasContext.Provider>
     </div>
   );
   const canAddEntry = schema.additionalProperties !== undefined && schema.additionalProperties !== false;
   const summary = (
     <>
       <IconChevron size={14} className={open ? "th-omo-config-chevron--open" : "th-omo-config-chevron"} />
-      <Title id={titleId(fieldPathId)} title={title} required={required === true} schema={schema} registry={registry} />
+      {extras !== null && extras.titleInput !== null ? extras.titleInput : (
+        <Title id={titleId(fieldPathId)} title={title} required={required === true} schema={schema} registry={registry} />
+      )}
       <span className="th-omo-config-section-count" aria-hidden="true">{properties.length}</span>
     </>
   );
@@ -269,6 +317,7 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
                 {summary}
               </button>
             ) : <span className="th-omo-config-section-toggle">{summary}</span>}
+            {extras !== null && extras.tools !== null ? <div className="th-omo-config-section-tools">{extras.tools}</div> : null}
             {canAddEntry ? (
               <button
                 type="button"
@@ -298,16 +347,19 @@ function ArrayFieldItemTemplate(props: ArrayFieldItemTemplateProps) {
   const { t } = useT();
   const { children, buttonsProps, hasToolbar, index } = props;
   const Buttons = getDefaultRegistry().templates.ArrayFieldItemButtonsTemplate;
+  const extras: SectionHeaderExtras = {
+    titleInput: null,
+    tools: hasToolbar ? (
+      <div className="th-omo-config-array-item-tools" role="group" aria-label={t("omoConfig.itemActions", { index: String(index + 1) })}>
+        <span className="th-omo-config-array-index" aria-hidden="true">{index + 1}</span>
+        <Buttons {...buttonsProps} />
+      </div>
+    ) : null,
+  };
   return (
-    <div className="th-omo-config-array-item">
-      <div className="th-omo-config-array-item-body">{children}</div>
-      {hasToolbar ? (
-        <div className="th-omo-config-array-item-tools" role="group" aria-label={t("omoConfig.itemActions", { index: String(index + 1) })}>
-          <span className="th-omo-config-array-index" aria-hidden="true">{index + 1}</span>
-          <Buttons {...buttonsProps} />
-        </div>
-      ) : null}
-    </div>
+    <SectionHeaderExtrasContext.Provider value={extras}>
+      <div className="th-omo-config-array-item">{children}</div>
+    </SectionHeaderExtrasContext.Provider>
   );
 }
 
@@ -320,21 +372,30 @@ function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
   return (
     <section className="th-omo-config-section" id={fieldPathId.$id}>
       <header className="th-omo-config-section-head">
-        <Title id={titleId(fieldPathId)} title={title} required={required === true} schema={schema} registry={registry} />
+        <div className="th-omo-config-section-bar">
+          <span className="th-omo-config-section-toggle">
+            <Title id={titleId(fieldPathId)} title={title} required={required === true} schema={schema} registry={registry} />
+          </span>
+          <span className="th-omo-config-section-count" aria-hidden="true">{items.length}</span>
+          {canAdd === true ? (
+            <button
+              type="button"
+              className="th-btn-icon th-btn-icon--sm th-omo-config-add"
+              onClick={onAddClick}
+              disabled={disabled === true || readonly === true}
+              aria-label={t("omoConfig.addItem")}
+              title={t("omoConfig.addItem")}
+            >
+              <IconPlus size={14} />
+            </button>
+          ) : null}
+        </div>
         {typeof schema.description === "string" ? (
           <Desc id={descriptionId(fieldPathId)} description={schema.description} schema={schema} registry={registry} />
         ) : null}
       </header>
       <div className="th-omo-config-card">
         {items.length === 0 ? <div className="th-omo-config-empty">{t("omoConfig.emptyArray")}</div> : items}
-        {canAdd === true ? (
-          <div className="th-omo-config-card-foot">
-            <button type="button" className="th-btn th-btn--ghost th-btn--sm" onClick={onAddClick} disabled={disabled === true || readonly === true}>
-              <IconPlus size={14} />
-              {t("omoConfig.addItem")}
-            </button>
-          </div>
-        ) : null}
       </div>
     </section>
   );
@@ -348,6 +409,9 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
   const suffix = typeof options["suffix"] === "string" ? options["suffix"] : undefined;
   const handleChange = onChangeOverride ?? ((event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value === "" ? options.emptyValue : event.target.value));
   const width = typeof options["width"] === "number" ? options["width"] : (type === "number" || type === "integer") ? 96 : undefined;
+  const step = type === "integer" || type === "number"
+    ? String(schema.multipleOf ?? (type === "integer" ? 1 : "any"))
+    : undefined;
   return (
     <div className="th-omo-config-input-wrap">
       <input
@@ -355,6 +419,7 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
         name={htmlName ?? id}
         className={`th-input${mono ? " th-omo-config-mono" : ""}`}
         type={type === "integer" ? "number" : type}
+        step={step}
         value={value ?? ""}
         style={width === undefined ? undefined : { width }}
         placeholder={placeholder}
@@ -467,7 +532,7 @@ function StepperWidget({ id, value, disabled, readonly, onChange, schema, label 
   const { t } = useT();
   const min = schema.minimum;
   const max = schema.maximum;
-  const step = schema.multipleOf ?? 1;
+  const step = schema.multipleOf ?? (schema.type === "integer" ? 1 : 0.1);
   const numeric = typeof value === "number" ? value : min ?? 0;
   const set = (next: number) => onChange(Math.min(max ?? Number.POSITIVE_INFINITY, Math.max(min ?? Number.NEGATIVE_INFINITY, next)));
   const blocked = disabled === true || readonly === true;
@@ -479,7 +544,9 @@ function StepperWidget({ id, value, disabled, readonly, onChange, schema, label 
       <input
         id={id}
         className="th-omo-config-stepper-value"
+        type="number"
         inputMode="numeric"
+        step={schema.multipleOf ?? (schema.type === "integer" ? 1 : 0.1)}
         value={typeof value === "number" ? String(value) : ""}
         disabled={blocked}
         aria-label={label}
@@ -497,7 +564,9 @@ function StepperWidget({ id, value, disabled, readonly, onChange, schema, label 
 }
 
 function TextWidget(props: WidgetProps) {
-  if (props.schema.type === "integer" && props.options["stepper"] !== false) return <StepperWidget {...props} />;
+  if ((props.schema.type === "integer" || props.schema.type === "number") && props.options["stepper"] !== false) {
+    return <StepperWidget {...props} />;
+  }
   const Base = props.registry.templates.BaseInputTemplate;
   return <Base {...props} />;
 }
@@ -550,14 +619,20 @@ export interface OmoConfigFormProps {
 export function OmoConfigForm({ value, schema, onChange }: OmoConfigFormProps) {
   const { t } = useT();
   const rootSchema = schemaObject(schema);
-  if (rootSchema === null) return <p className="th-provider-status-note">{t("omoConfig.noFormFields")}</p>;
+  const decoratedSchema = useMemo(
+    () => rootSchema === null ? null : deriveMissingTitles(structuredClone(rootSchema), t),
+    [rootSchema, t],
+  );
+  if (rootSchema === null || decoratedSchema === null) {
+    return <p className="th-provider-status-note">{t("omoConfig.noFormFields")}</p>;
+  }
 
   return (
     <Form
       id="th-omo-config-rjsf"
       idPrefix="th-omo-config-rjsf-field"
       className="th-omo-config-rjsf th-omo-config-form"
-      schema={rootSchema as RJSFSchema}
+      schema={decoratedSchema as RJSFSchema}
       uiSchema={uiSchema}
       formData={value}
       validator={validator}
