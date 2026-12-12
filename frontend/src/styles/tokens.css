@@ -83,8 +83,8 @@
      appear only in allowlisted metadata selectors. Ordering stays
      text > text-dim > muted > faint. */
   --th-text: #ededf0;
-  --th-text-dim: #c4c4cc;
-  --th-muted: #a1a1aa;
+  --th-text-dim: #cfcfd6;
+  --th-muted: #b0b0b9;
   /* METADATA ONLY (timestamps, counts, hints): >=3.0:1 on bg/surface/
      composer/raised/tool-surface; usage allowlisted by contrast.test.ts. */
   --th-faint: #85858e;
@@ -166,9 +166,9 @@
     sans-serif;
 
   /* User-controlled base of the type scale; app-config.ts overrides it inline
-   * on <html> from the font-size setting. The default keeps the scale valid
-   * before hydration. */
-  --th-font-size: 14px;
+   * on <html> from the font-size setting. The fallback matches the app default
+   * so first paint does not resize text when React hydrates. */
+  --th-font-size: 15px;
 
   /* Type scale. Every text font-size consumes one tier as a complete style -
    * size, line-height, and tracking together - so a change to
@@ -187,24 +187,24 @@
   --th-type-body-size: var(--th-font-size);
   --th-type-body-line: 1.65;
   --th-type-body-tracking: -0.005em;
-  --th-type-secondary-size: calc(var(--th-font-size) * 0.9286);
+  --th-type-secondary-size: calc(var(--th-font-size) * 0.9333);
   --th-type-secondary-line: 1.45;
   --th-type-secondary-tracking: 0;
-  --th-type-label-size: calc(var(--th-font-size) * 0.8571);
+  --th-type-label-size: calc(var(--th-font-size) * 0.8667);
   --th-type-label-line: 1.35;
   --th-type-label-tracking: 0.01em;
-  --th-type-micro-size: calc(var(--th-font-size) * 0.7857);
+  --th-type-micro-size: calc(var(--th-font-size) * 0.8);
   --th-type-micro-line: 1.3;
   --th-type-micro-tracking: 0.02em;
 
   /* The phone DAG chrome follows the user's tier until its compact cap;
    * graph labels are fixed for a stable, readable three-card overview.
    * List rows keep the ordinary uncapped type scale. */
-  --th-type-dag-compact-details-size: min(var(--th-type-secondary-size), 12px);
+  --th-type-dag-compact-details-size: min(var(--th-type-secondary-size), 14px);
   --th-type-dag-compact-name-size: min(var(--th-type-label-size), 13px);
-  --th-type-dag-compact-counts-size: min(var(--th-type-micro-size), 11.1px);
-  --th-type-dag-compact-graph-title-size: 11px;
-  --th-type-dag-compact-graph-state-size: 11.1px;
+  --th-type-dag-compact-counts-size: min(var(--th-type-micro-size), 12px);
+  --th-type-dag-compact-graph-title-size: 12px;
+  --th-type-dag-compact-graph-state-size: 12px;
 
   /* The only three text weights. Fonts without an exact intermediate weight
    * use the browser's nearest available face; components never substitute ad
@@ -296,8 +296,8 @@
   /* Three-tier hierarchy, darkened to hold the 4.5:1 matrix on white fills;
      --th-faint stays metadata-only at >=3.0:1. */
   --th-text: #18181b;
-  --th-text-dim: #3f3f46;
-  --th-muted: #5f5f68;
+  --th-text-dim: #33333a;
+  --th-muted: #52525b;
   /* METADATA ONLY; see the dark scope for the rule and its allowlist. */
   --th-faint: #8b8b94;
   --th-disabled-fg: var(--th-muted);

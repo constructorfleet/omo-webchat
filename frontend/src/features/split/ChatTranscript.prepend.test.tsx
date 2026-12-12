@@ -687,12 +687,12 @@ it.each([false, true])("fresh app writes cannot retire a new warm anchor (reader
     vi.mocked(performance.now).mockReturnValue(400.001);
     h.render([...rows("head", 2), ...tail]);
     // Two prepended head rows at their estimated heights (borderless user bubbles).
-    expect(h.getTop()).toBe(11290);
+    expect(h.getTop()).toBe(11296);
     await scroll();
     const row = h.instance.measurementsCache[0];
     if (!row) throw new Error("missing warm row");
     await act(async () => h.instance.resizeItem(0, row.size + 30));
-    expect(h.getTop()).toBe(11320);
+    expect(h.getTop()).toBe(11326);
   } finally {
     unmount(h);
   }

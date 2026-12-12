@@ -303,7 +303,7 @@ attachments, and a 24px modal panel inset by 12px gets 12px inner radii.
 ## Type scale
 
 `--th-font-size` is the user-controlled base for the type tiers below, except
-for compact phone DAG Graph node titles and state words (fixed at 11px). Define
+for compact phone DAG Graph node titles and state words (fixed at 12px). Define
 the size, line-height, and tracking values below once in `tokens.css` as
 `--th-type-<tier>-size`, `--th-type-<tier>-line`, and
 `--th-type-<tier>-tracking`; component styles consume those tokens as a complete
@@ -318,19 +318,22 @@ must not substitute ad hoc `500`, `600`, or `700` values.
 | Title | `calc(var(--th-font-size) * 1.2857)` | 590 | 1.25 | `-0.018em` | Modal and content-section titles |
 | Input | `calc(var(--th-font-size) * 1.1429)` | 400 | 1.4 | `-0.008em` | Composer text and editable primary input |
 | Body | `var(--th-font-size)` | 400 | 1.65 | `-0.005em` | Conversation prose and explanatory copy |
-| Secondary | `calc(var(--th-font-size) * 0.9286)` | 400 | 1.45 | `0` | Dense navigation and execution output |
-| Label | `calc(var(--th-font-size) * 0.8571)` | 510 | 1.35 | `0.01em` | Control, field, and compact block labels |
-| Micro | `calc(var(--th-font-size) * 0.7857)` | 510 | 1.3 | `0.02em` | Status and terse metadata only |
+| Secondary | `calc(var(--th-font-size) * 0.9333)` | 400 | 1.45 | `0` | Dense navigation and execution output |
+| Label | `calc(var(--th-font-size) * 0.8667)` | 510 | 1.35 | `0.01em` | Control, field, and compact block labels |
+| Micro | `calc(var(--th-font-size) * 0.8)` | 510 | 1.3 | `0.02em` | Status and terse metadata only |
 
 The base is user-owned and never restyled globally: app-config applies the
-user's font-size setting inline on `<html>` (default 13px, clamped 10-24),
-while the `--th-font-size: 14px` declared in `tokens.css` is only the
-pre-hydration fallback. The approved 14px-vs-15px prose comparison resolves
-through the tier system, not a base bump: raising the fallback or the app
-default would resize every chrome surface at once and fight the user's own
-scaling. A 15px user setting must move every type tier, including the DAG List
-view and desktop/tablet Graph text, except the fixed 11px compact phone Graph
-titles and state words. The scaling evidence scenario pins the tier behavior.
+user's font-size setting inline on `<html>` (default 15px, clamped 10-24),
+while the `--th-font-size: 15px` declared in `tokens.css` is only the
+pre-hydration fallback, kept equal to the default so first paint never resizes
+text at hydration. The 15px default is the issue #116 readability floor: at the
+old 13px default the micro tier rendered at 10.2px, which is too small for
+status and metadata. The smallest tier now renders at `0.8 * base`, so the
+default is 12px and a 10px user setting still lands at 8px only when the user
+explicitly asks for it. A 16px user setting must move every type tier,
+including the DAG List view and desktop/tablet Graph text, except the fixed
+12px compact phone Graph titles and state words. The scaling evidence scenario
+pins the tier behavior.
 
 The sans stack is Pretendard Variable, vendored as the dynamic-subset woff2
 build with `font-display: swap`. Pretendard carries Korean and Latin in one
