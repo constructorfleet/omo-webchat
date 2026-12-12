@@ -1741,7 +1741,6 @@ export function ChatTranscript({
                       />
                     ) : (
                       <>
-                        {message.role === "user" && <CopyControl label={t("chat.copyUser")} text={rowText(message)} iconOnly />}
                         {renderMessageBlocks(message, String(virtualItem.key), continuesFromPrevious)}
                         {isFailedTurn(message) && failedTurnText(message) !== null && (
                           // Wire-only wording: the failure text exactly as it
@@ -1761,6 +1760,7 @@ export function ChatTranscript({
                       {...(typeof message.usage === "object" && message.usage !== null && "totalTokens" in message.usage && typeof message.usage["totalTokens"] === "number" ? { usage: message.usage["totalTokens"] } : {})} />}
                   </div>
                   )}
+                  {message.role === "user" && <CopyControl label={t("chat.copyUser")} text={rowText(message)} iconOnly />}
                 </div>
               );
             })}

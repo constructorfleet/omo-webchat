@@ -49,7 +49,13 @@ describe("agent Markdown controls", () => {
       .filter((button) => button.closest(".th-markdown-code-block") === null);
     expect(chunkCopyButtons).toHaveLength(0);
     expect(container.querySelectorAll(".th-markdown-code-block .th-copy-control-button")).toHaveLength(2);
-    expect(container.querySelector(".th-turn-copy-controls")).not.toBeNull();
+    const turnActions = container.querySelector(".th-turn-copy-controls");
+    expect(turnActions).not.toBeNull();
+    expect(turnActions?.querySelectorAll('[role="toolbar"]')).toHaveLength(1);
+    expect(turnActions?.querySelectorAll(".th-turn-hover-actions")).toHaveLength(1);
+    expect(turnActions?.querySelectorAll(".th-turn-copy-menu")).toHaveLength(0);
+    expect(turnActions?.querySelectorAll(".th-turn-metadata")).toHaveLength(1);
+    expect(container.querySelectorAll(".th-chat-scroll-bottom")).toHaveLength(0);
     const preview = container.querySelector<HTMLButtonElement>(".th-markdown-preview-toggle");
     if (preview === null) throw new Error("fenced Markdown preview toggle missing");
     expect(container.querySelector(".th-markdown-preview")).toBeNull();

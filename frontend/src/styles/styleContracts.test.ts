@@ -27,6 +27,7 @@ const stats = readStyle("system-stats");
 const login = readStyle("login");
 const approvalDock = readStyle("approval-dock");
 const questionWindow = readStyle("question-window");
+const transcriptParity = readStyle("transcript-parity");
 // Vite's glob supplies only the complete stylesheet inventory. Contract
 // assertions read each path through node:fs so every run observes current disk
 // bytes rather than a transformed or cached CSS module payload.
@@ -164,6 +165,39 @@ const hasOnlyAllowedSpacingComponents = (value: string): boolean => {
   }
   return true;
 };
+
+describe("issue 91 transcript parity contracts", () => {
+  it("positions user copy beneath the bubble and assistant actions as a hidden top hover toolbar", () => {
+    const hover = ruleBody(transcriptParity, ".th-turn-hover-actions");
+    expect(ruleBody(transcriptParity, ".th-turn-copy-controls")).toMatch(/position:\s*static/);
+    expect(hover).toMatch(/display:\s*flex/);
+    const fine = transcriptParity.split("@media (hover: hover) and (pointer: fine)")[1]?.split("@media")[0] ?? "";
+    expect(fine).toMatch(/position:\s*absolute/);
+    expect(fine).toMatch(/top:\s*0/);
+    expect(fine).toMatch(/right:\s*0/);
+    expect(fine).toMatch(/width:\s*max-content/);
+    expect(fine).toMatch(/flex-wrap:\s*nowrap/);
+    expect(fine).toMatch(/overflow-x:\s*auto/);
+    expect(ruleBody(transcriptParity, ".th-turn-hover-actions .th-btn")).toMatch(/white-space:\s*nowrap/);
+    const coarse = transcriptParity.split("@media (pointer: coarse)")[1] ?? "";
+    expect(coarse).toMatch(/\.th-turn-hover-actions \.th-btn\s*\{[^}]*min-height:\s*var\(--th-space-11\)/);
+    expect(fine).toMatch(/visibility:\s*hidden/);
+    expect(fine).toMatch(/\.th-chat-msg:is\(:hover,\s*:focus-within\)\s+\.th-turn-hover-actions\s*\{\s*visibility:\s*visible/);
+    expect(ruleBody(transcriptParity, ".th-chat-row--user > .th-copy-control")).toMatch(/align-self:\s*flex-end/);
+  });
+
+  it("lays subagent content out as a padded vertical stack with flush aligned children", () => {
+    const card = ruleBody(transcriptParity, ".th-subagent-card");
+    expect(card).toMatch(/display:\s*flex/);
+    expect(card).toMatch(/flex-direction:\s*column/);
+    expect(card).toMatch(/align-items:\s*stretch/);
+    expect(card).toMatch(/gap:\s*var\(--th-space-1\)/);
+    expect(card).toMatch(/padding:\s*var\(--th-space-3\)/);
+    expect(ruleBody(transcriptParity, ".th-subagent-card-summary")).toMatch(/margin:\s*0/);
+    expect(ruleBody(transcriptParity, ".th-subagent-card > .th-tool-preview")).toMatch(/margin:\s*0/);
+    expect(ruleBody(transcriptParity, ".th-subagent-card > .th-tool-subagent-links")).toMatch(/justify-content:\s*flex-end/);
+  });
+});
 
 describe("spacing and elevation contracts", () => {
   it("declares the complete DESIGN.md spacing scale", () => {
@@ -764,6 +798,8 @@ describe("chat reading rhythm and tool width contracts", () => {
   it("keeps the 760px lane, user right alignment, and Body-tier message text", () => {
     expect(chatPane).toMatch(/--th-chat-max:\s*760px/);
     expect(chatTranscript).toMatch(/\.th-chat-row--user\s*\{[^}]*justify-content:\s*flex-end/);
+    expect(chatTranscript).toMatch(/\.th-chat-row--user\s*\{[^}]*flex-direction:\s*column/);
+    expect(chatTranscript).toMatch(/\.th-chat-row--user\s*\{[^}]*align-items:\s*flex-end/);
     const base = chatTranscript.match(/\.th-chat-msg\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(base).toMatch(/font-size:\s*var\(--th-type-body-size\)/);
     expect(base).toMatch(/line-height:\s*var\(--th-type-body-line\)/);

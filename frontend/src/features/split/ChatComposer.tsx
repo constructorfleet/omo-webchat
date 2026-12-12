@@ -2,6 +2,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CommandEntry } from "../../lib/chatWs";
 import { useT } from "../../i18n";
+import { ModelPicker, type ModelOption } from "./ModelPicker";
 import { useMediaQuery } from "../../lib/useMediaQuery";
 import { ChatComposerAttachment, ChatComposerAttachmentPreview } from "./chatComposerAttachment";
 import { ChatComposerEditor } from "./chatComposerEditor";
@@ -60,9 +61,15 @@ interface ChatComposerProps {
   readonly provider: string;
   readonly cwd: string;
   readonly imageSupported?: boolean;
+  readonly models?: readonly ModelOption[];
+  readonly currentModelKey?: string;
+  readonly onModelSelect?: (value: string) => void;
+  readonly thinkingLevels?: readonly string[];
+  readonly thinkingLevel?: string;
+  readonly onThinkingChange?: (level: string) => void;
 }
 
-export function ChatComposer({ session, commands, running, blockingQuestion = false, questionTarget = null, questionTargets = [], disabled = false, retryDraft, onSubmit, onSteer, onStop, onNewChat, resetVersion = 0, provider, cwd, imageSupported = true }: ChatComposerProps) {
+export function ChatComposer({ session, commands, running, blockingQuestion = false, questionTarget = null, questionTargets = [], isCompacting, disabled = false, retryDraft, onSubmit, onSteer, onStop, onNewChat, resetVersion = 0, provider, cwd, imageSupported = true, models = [], currentModelKey = "", onModelSelect, thinkingLevels, thinkingLevel, onThinkingChange }: ChatComposerProps) {
   const { t } = useT();
   const { input, setInput, draftCommand, setDraftCommand, pendingImage, setPendingImage, restoreDraft } = useSessionDraft(session);
   const [paletteHidden, setPaletteHidden] = useState(false);
@@ -295,6 +302,16 @@ export function ChatComposer({ session, commands, running, blockingQuestion = fa
       }}
     >
       <div className="th-chat-input-inner">
+        <div className="th-chat-composer-context">
+          <span className="th-chat-composer-provider">{provider}</span>
+          {onModelSelect && <ModelPicker models={models} currentModelKey={currentModelKey}
+            placeholder={t("chat.model")} searchPlaceholder={t("chat.searchModels")}
+            onSelect={onModelSelect}
+            {...(thinkingLevels === undefined ? {} : { thinkingLevels })}
+            {...(thinkingLevel === undefined ? {} : { thinkingLevel })}
+            thinkingLabel={t("chat.thinkingLevel")}
+            {...(onThinkingChange === undefined ? {} : { onThinkingChange })} />}
+        </div>
         {/* The pending-image chip lives in the capsule's top context strip:
         its own row above the input row (the capsule wraps), per DESIGN.md
         "Attachments open through the icon-only plus action … a thumbnail

@@ -32,9 +32,16 @@ describe("issue 60 transcript actions", () => {
     const text = "Original\n  user text";
     render([{ kind: "message", message: { id: "u", role: "user", blocks: [{ kind: "text", text }] } }]);
     // When its persistent copy action is activated.
-    await act(async () => requireElement(container.querySelector<HTMLButtonElement>(".th-chat-msg--user .th-copy-control-button"), "user copy").click());
+    await act(async () => requireElement(container.querySelector<HTMLButtonElement>(".th-chat-row--user > .th-copy-control .th-copy-control-button"), "user copy").click());
     // Then only the user's content is copied.
     expect(writeText).toHaveBeenCalledExactlyOnceWith(text);
+    const row = requireElement(container.querySelector<HTMLElement>(".th-chat-row--user"), "user row");
+    const copy = requireElement(row.querySelector<HTMLElement>(":scope > .th-copy-control"), "user copy control");
+    const bubble = requireElement(row.querySelector<HTMLElement>(".th-chat-msg--user"), "user bubble");
+    expect(copy.closest(".th-chat-msg--user")).toBeNull();
+    expect(copy.closest(".th-chat-row--user")).toBe(row);
+    expect(row.firstElementChild).toBe(bubble);
+    expect(row.querySelector(":scope > .th-copy-control")).toBe(copy);
   });
   it("keeps response actions in a persistent footer with reported metadata", () => {
     // Given a completed assistant response carrying metadata.
@@ -43,7 +50,11 @@ describe("issue 60 transcript actions", () => {
     const actions = requireElement(container.querySelector(".th-turn-copy-controls"), "actions");
     // Then actions need no disclosure, with hover tools and a metadata footer.
     expect(actions.tagName).not.toBe("DETAILS");
-    expect(actions.querySelector('[role="toolbar"]')).not.toBeNull();
+    const toolbar = requireElement(actions.querySelector<HTMLElement>('[role="toolbar"]'), "turn action toolbar");
+    expect(toolbar.classList.contains("th-turn-hover-actions")).toBe(true);
+    expect(toolbar.querySelectorAll("button")).toHaveLength(4);
+    expect(actions.querySelectorAll(".th-turn-metadata")).toHaveLength(1);
+    expect(actions.querySelector(".th-turn-copy-menu")).toBeNull();
     expect(actions.querySelector("time")?.getAttribute("datetime")).toBe(new Date(1000).toISOString());
     expect(actions.querySelector("[data-turn-model]")?.textContent).toBe("model-a");
     expect(actions.querySelector("[data-turn-usage]")).not.toBeNull();
