@@ -204,6 +204,16 @@ function FieldTemplate(props: FieldTemplateProps) {
     readonly, disabled, fieldPathId,
   } = props;
   if (hidden === true) return <div className="th-omo-config-hidden">{children}</div>;
+  const constLeaf = typeof schema.const === "string" && schema.type === "string"
+    && schema.oneOf === undefined && schema.anyOf === undefined
+    && schema.properties === undefined && schema.items === undefined && schema.enum === undefined;
+  if (constLeaf) {
+    return (
+      <div className="th-omo-config-field th-omo-config-field--bare">
+        <div className="th-omo-config-const-value">{String(schema.const)}</div>
+      </div>
+    );
+  }
   if (fieldPathId.path.length === 0) {
     return <div className="th-omo-config-rootfield">{children}{errors}{help}</div>;
   }

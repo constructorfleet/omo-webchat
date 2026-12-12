@@ -227,6 +227,19 @@
   background: var(--th-surface-raised);
 }
 
+.th-omo-config-const-value {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 var(--th-space-3);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-surface-raised);
+  color: var(--th-text-dim);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-secondary-size);
+}
+
 .th-omo-config-section-tools {
   display: flex;
   align-items: center;
