@@ -105,8 +105,10 @@ describe("SubagentTranscript", () => {
     const buttons = [...crumbs.querySelectorAll("button")];
     act(() => buttons[1]?.click());
     act(() => buttons[0]?.click());
-    act(() => requireElement(container.querySelector<HTMLButtonElement>(".th-subagent-parent"), "parent").click());
-    expect(navigations).toEqual(["st_a", null, "st_a"]);
+    expect(navigations).toEqual(["st_a", null]);
+    expect(container.querySelector(".th-subagent-close, .th-subagent-parent")).toBeNull();
+    expect(container.querySelectorAll(".th-activity-chip")).toHaveLength(1);
+    expect(meta).toContain("1m");
   });
 
   it("stops polling once a finished task's read brings nothing new", async () => {

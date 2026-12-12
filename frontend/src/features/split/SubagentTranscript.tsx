@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ModalDialog } from "../../components/ModalDialog";
-import { IconChevron, IconFile, IconX } from "../../components/icons";
+import { IconChevron, IconFile } from "../../components/icons";
 import { useT } from "../../i18n";
 import { ActivityChip } from "./activityShelfSections";
 import { agoText, statusKind, statusLabel, TERMINAL_TASK_STATUSES } from "./activityShelfModel";
@@ -56,8 +56,6 @@ export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, tu
   const hasBrief = first?.kind === "message" && first.message.role === "user";
   const brief = hasBrief ? (first.message.blocks ?? []).map((block) => block.text ?? "").join("\n") : "";
   const transcriptItems = hasBrief ? items.slice(1) : items;
-  const parent = view.lineage[view.lineage.length - 1];
-  const parentName = parent !== undefined ? taskTitle(parent) : chatName;
   const route = task?.agentType ?? task?.category;
   const elapsed = task === null ? null : elapsedMs(task, nowMs, finished);
 
@@ -87,20 +85,11 @@ export function SubagentTranscript({ wsId, chatId, chatName, taskId, focused, tu
             aria-haspopup="dialog" onClick={() => setBriefOpen(true)}>
             <IconFile size={14} />{t("subagent.viewBrief")}
           </button>}
-          <button type="button" className="th-btn-icon th-subagent-close" title={t("subagent.close")}
-            aria-label={t("subagent.close")} onClick={() => onNavigate(null)}>
-            <IconX size={14} />
-          </button>
         </div>
         <div className="th-subagent-meta" data-agent-meta>
           <strong>{route ?? task?.name ?? taskId}</strong>
           {task?.model !== undefined && <span>{task.model}</span>}
-          {task !== null && <ActivityChip kind={statusKind(task.status)} label={statusLabel(t, task.status)} />}
           {elapsed !== null && <span>{agoText(elapsed)}</span>}
-          <button type="button" className="th-btn th-btn--ghost th-subagent-parent"
-            onClick={() => onNavigate(parent?.taskId ?? null)}>
-            {t("subagent.parent", { name: parentName })}
-          </button>
         </div>
         {brief.length > 0 && <ModalDialog open={briefOpen} onClose={() => setBriefOpen(false)}
           labelledBy="th-subagent-brief-title" closeLabel={t("common.close")} variant="wide">
