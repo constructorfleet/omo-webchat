@@ -1,6 +1,9 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { ReactElement } from "react";
 import type { Translate } from "../../i18n";
+import { parseOmoConfig, stringifyOmoConfig } from "../omoConfig/omoConfigFormat";
+import type { OmoConfigFormat } from "../omoConfig/omoConfigFormat";
+import { NativeServersForm } from "./NativeServersForm";
 import { nativeConfigFileName } from "./nativeConfig";
 import type { NativeConfigKind, NativeConfigScope } from "./nativeConfig";
 import { docKey } from "./useNativeConfigDocs";
@@ -42,6 +45,17 @@ export interface NativeDocPanelProps {
 /** The active scope's document: inheritance hint, file truth, editor, and actions. */
 export function NativeDocPanel({ option, kind, entry, t, load, changeDraft, save, reload }: NativeDocPanelProps): ReactElement {
   const key = docKey(option.key, kind);
+  const [mode, setMode] = useState<"form" | "code">("form");
+  const [format, setFormat] = useState<OmoConfigFormat>("json");
+  const draft = entry?.status === "ready" ? entry.draft : null;
+  const parsed = draft === null ? null : parseOmoConfig(draft, format);
+  const changeFormat = (next: OmoConfigFormat): void => {
+    if (next === format || draft === null) return;
+    const current = parseOmoConfig(draft, format);
+    if (current.value === null) return;
+    changeDraft(key, stringifyOmoConfig(current.value, next));
+    setFormat(next);
+  };
   return (
     <div className="th-native-doc" data-th-own-keys="">
       <p className="th-native-hint">{t(scopeHintKey(option.key, kind))}</p>
@@ -73,17 +87,60 @@ export function NativeDocPanel({ option, kind, entry, t, load, changeDraft, save
           ) : null}
           {entry.saved ? <p className="th-admin-notice" role="status">{t("nativeConfig.saved")}</p> : null}
           <div className="th-native-editor">
-            <Suspense fallback={<p className="th-admin-status" role="status">{t("omoConfig.loadingEditor")}</p>}>
-              <NativeCodeEditor
-                value={entry.draft}
-                schema={null}
-                ariaLabel={t("nativeConfig.editorLabel", { kind: t(kindLabelKey(kind)) })}
-                format="json"
-                modelPath={`native-${kind}.json`}
-                onChange={(value) => changeDraft(key, value)}
-                onDiagnostics={() => undefined}
+            <div className="th-native-editor-controls">
+              <div className="th-settings-seg" role="radiogroup" aria-label={t("nativeConfig.mode.label")}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === "form"}
+                  className={`th-settings-seg-btn${mode === "form" ? " th-settings-seg-btn--on" : ""}`}
+                  onClick={() => setMode("form")}
+                >
+                  {t("nativeConfig.mode.form")}
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === "code"}
+                  className={`th-settings-seg-btn${mode === "code" ? " th-settings-seg-btn--on" : ""}`}
+                  onClick={() => setMode("code")}
+                >
+                  {t("nativeConfig.mode.code")}
+                </button>
+              </div>
+              <label className="th-native-format">
+                <span>{t("nativeConfig.format.label")}</span>
+                <select
+                  className="th-input"
+                  value={format}
+                  onChange={(event) => changeFormat(event.currentTarget.value === "yaml" ? "yaml" : "json")}
+                >
+                  <option value="json">{t("nativeConfig.format.json")}</option>
+                  <option value="yaml">{t("nativeConfig.format.yaml")}</option>
+                </select>
+              </label>
+            </div>
+            {mode === "code" ? (
+              <Suspense fallback={<p className="th-admin-status" role="status">{t("omoConfig.loadingEditor")}</p>}>
+                <NativeCodeEditor
+                  value={entry.draft}
+                  schema={null}
+                  ariaLabel={t("nativeConfig.editorLabel", { kind: t(kindLabelKey(kind)) })}
+                  format={format}
+                  modelPath={`native-${kind}.${format === "yaml" ? "yaml" : "json"}`}
+                  onChange={(value) => changeDraft(key, value)}
+                  onDiagnostics={() => undefined}
+                />
+              </Suspense>
+            ) : parsed === null || parsed.value === null ? (
+              <p className="th-alert th-alert--error" role="alert">{t("nativeConfig.form.invalid")}</p>
+            ) : (
+              <NativeServersForm
+                kind={kind}
+                value={parsed.value}
+                onChange={(next) => changeDraft(key, stringifyOmoConfig(next, format))}
               />
-            </Suspense>
+            )}
           </div>
           <div className="th-native-actions">
             <button

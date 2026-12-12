@@ -80,6 +80,7 @@ describe("SessionTree compact workspace actions", () => {
       "sidebar.ws.share",
       "sidebar.ws.rename",
       "omoConfig.projectMenu",
+      "sidebar.ws.tooling",
       "sidebar.ws.delete",
     ]);
     expect(document.activeElement?.closest('[role="dialog"]')).toBe(dialog);

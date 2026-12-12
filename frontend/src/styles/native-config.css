@@ -130,3 +130,67 @@
     min-height: 160px;
   }
 }
+
+.th-native-kind {
+  display: grid;
+  gap: var(--th-space-2);
+  padding-top: var(--th-space-3);
+  border-top: 1px solid var(--th-border);
+}
+
+.th-native-kind-title {
+  margin: 0;
+  color: var(--th-text);
+  font-size: var(--th-type-secondary-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-native-editor-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--th-space-2);
+  margin-bottom: var(--th-space-2);
+}
+
+.th-native-format {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  font-size: var(--th-type-secondary-size);
+  color: var(--th-muted);
+}
+
+.th-native-form {
+  display: grid;
+  gap: var(--th-space-3);
+}
+
+.th-native-form-server {
+  display: grid;
+  gap: var(--th-space-2);
+  padding: var(--th-space-3);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface);
+}
+
+.th-native-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--th-space-2);
+}
+
+.th-native-form-name {
+  margin: 0;
+  font-size: var(--th-type-secondary-size);
+  color: var(--th-text);
+  font-family: var(--th-font-mono);
+}
+
+.th-native-form-add {
+  display: flex;
+  gap: var(--th-space-2);
+}

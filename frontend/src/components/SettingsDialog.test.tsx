@@ -236,7 +236,7 @@ describe("SettingsDialog", () => {
     expect(requests).toContain("/api/me/native-config/mcp");
     const panel = document.querySelector("#th-settings-panel-tooling");
     expect(panel?.textContent).toContain("Native MCP and LSP files");
-    expect(panel?.querySelectorAll(".th-native-tab").length).toBe(2); // personal + owned project
+    expect(panel?.querySelectorAll("section.th-native-kind").length).toBe(2);
   });
 
   it("asks before closing with Escape when the tooling form has unsaved input", async () => {

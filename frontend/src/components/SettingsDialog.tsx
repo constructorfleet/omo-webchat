@@ -91,7 +91,7 @@ function ToolingPanel({
   return (
     <>
       <ToolsSection active={active} onDirtyChange={setToolsDirty} />
-      <NativeConfigSection active={active} user={user} onDirtyChange={setNativeDirty} />
+      <NativeConfigSection active={active} onDirtyChange={setNativeDirty} />
     </>
   );
 }

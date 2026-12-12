@@ -75,6 +75,7 @@ describe("SessionTree project row actions", () => {
       "sidebar.ws.share",
       "sidebar.ws.rename",
       "omoConfig.projectMenu",
+      "sidebar.ws.tooling",
       "sidebar.ws.delete",
     ]);
 
@@ -130,7 +131,7 @@ describe("SessionTree project row actions", () => {
     expect(inlineLabels()).toEqual(["sidebar.ws.addTerminal", "sidebar.ws.moreActions"]);
     act(() => container.querySelector<HTMLButtonElement>("button[aria-controls='th-tree-overflow-ws-1']")?.click());
     expect(Array.from(container.querySelectorAll("#th-tree-overflow-ws-1 button")).map((b) => b.textContent))
-      .toEqual(["sidebar.ws.files", "omoConfig.projectMenu"]);
+      .toEqual(["sidebar.ws.files", "omoConfig.projectMenu", "sidebar.ws.tooling"]);
   });
 
   it.each([

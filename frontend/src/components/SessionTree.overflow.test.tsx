@@ -177,6 +177,7 @@ describe("SessionTree workspace overflow menu", () => {
       "sidebar.ws.share",
       "sidebar.ws.rename",
       "omoConfig.projectMenu",
+      "sidebar.ws.tooling",
       "sidebar.ws.delete",
     ]);
 
