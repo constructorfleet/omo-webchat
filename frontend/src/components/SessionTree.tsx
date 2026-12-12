@@ -15,6 +15,7 @@ import {
   IconShare,
   IconTerminal,
   IconTrash,
+  IconWrench,
 } from "./icons";
 import { projectStatus } from "../features/workspace/workspace";
 import type { Terminal, Workspace, WorkspaceParticipant, WorkspaceSession } from "../features/workspace/workspace";
@@ -24,6 +25,7 @@ import type { AuthUser } from "../features/auth/auth";
 import { ModalDialog } from "./ModalDialog";
 import { ProjectShareDialog } from "./ProjectShareDialog";
 import { OmoConfigDialog } from "../features/omoConfig/OmoConfigDialog";
+import { ProjectToolingDialog } from "../features/nativeConfig/ProjectToolingDialog";
 import type { LiveSessionSummary } from "../features/workspace/useLiveSessionSummaries";
 import { parseTaskUpdated } from "../features/split/activityParseTask";
 import { agoText, agentTimeMs } from "../features/split/activityShelfModel";
@@ -157,7 +159,9 @@ export function SessionTree({
   const [shareWorkspaceId, setShareWorkspaceId] = useState<string | null>(null);
   const shareWorkspace = workspaces.find((workspace) => workspace.id === shareWorkspaceId) ?? null;
   const [omoConfigWorkspaceId, setOmoConfigWorkspaceId] = useState<string | null>(null);
+  const [toolingWorkspaceId, setToolingWorkspaceId] = useState<string | null>(null);
   const omoConfigWorkspace = workspaces.find((workspace) => workspace.id === omoConfigWorkspaceId) ?? null;
+  const toolingWorkspace = workspaces.find((workspace) => workspace.id === toolingWorkspaceId) ?? null;
   // Keep project actions in one keyboard-operable menu while the chat action
   // remains visible in the workspace row.
   const [overflowFor, setOverflowFor] = useState<string | null>(null);
@@ -395,6 +399,22 @@ export function SessionTree({
               >
                 <IconSettings size={13} />
                 {t("omoConfig.projectMenu")}
+              </button>
+            ) : null}
+            {permissions.writeFiles ? (
+              <button
+                type="button"
+                className="th-tree-overflow-item"
+                role="menuitem"
+                aria-haspopup="dialog"
+                aria-controls="th-project-tooling-dialog"
+                onClick={() => {
+                  setOverflowFor(null);
+                  setToolingWorkspaceId(ws.id);
+                }}
+              >
+                <IconWrench size={13} />
+                {t("sidebar.ws.tooling")}
               </button>
             ) : null}
             {permissions.manageProject ? (
@@ -727,6 +747,10 @@ export function SessionTree({
           ? null
           : { kind: "project", workspaceId: omoConfigWorkspace.id, name: omoConfigWorkspace.name }}
         onClose={() => setOmoConfigWorkspaceId(null)}
+      />
+      <ProjectToolingDialog
+        workspace={toolingWorkspace}
+        onClose={() => setToolingWorkspaceId(null)}
       />
     </div>
   );
