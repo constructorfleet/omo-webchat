@@ -867,6 +867,14 @@ function ChatPaneContent({
           }}
           onScopeChat={() => setOpenTaskId(null)}
           chatName={chatSession.name}
+          provider={currentModel?.provider ?? chatSession.provider}
+          {...(currentModel?.name !== undefined
+            ? { model: currentModel.name }
+            : currentModel?.modelId !== undefined
+              ? { model: currentModel.modelId }
+              : chat.currentModelKey.split("/").at(-1) !== undefined
+                ? { model: chat.currentModelKey.split("/").at(-1) ?? "" }
+                : {})}
           activeTaskId={openTaskId}
         />
       ) : null}
