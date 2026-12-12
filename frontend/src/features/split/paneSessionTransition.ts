@@ -40,6 +40,7 @@ function canAnimate(): boolean {
 }
 
 function findPane(paneId: string): HTMLElement | null {
+  if (typeof document === "undefined") return null;
   for (const el of document.querySelectorAll<HTMLElement>(".th-pane-wrap[data-pane-id]")) {
     if (el.dataset["paneId"] === paneId) return el;
   }

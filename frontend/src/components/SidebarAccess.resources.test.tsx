@@ -7,7 +7,7 @@ import type { AuthUser } from "../features/auth/auth";
 import { useAppConfig } from "../app-config";
 import { I18nContext } from "../i18n";
 import type { ChatHandlers } from "../lib/chatWs";
-import { SidebarAccessProvider, SidebarUserMenu } from "./SidebarAccess";
+import { SidebarAccessProvider, SidebarSettingsDialog, SidebarUserMenu } from "./SidebarAccess";
 
 vi.mock("../lib/useMediaQuery", () => ({ useMediaQuery: () => false }));
 vi.mock("../lib/chatWs", () => ({
@@ -103,6 +103,7 @@ describe("SidebarAccess resource scopes", () => {
       <I18nContext.Provider value={config}>
         <SidebarAccessProvider user={user}>
           <SidebarUserMenu user={user} onLogout={() => undefined} />
+          <SidebarSettingsDialog onLogout={() => undefined} runningChats={0} />
         </SidebarAccessProvider>
       </I18nContext.Provider>
     );
@@ -126,10 +127,8 @@ describe("SidebarAccess resource scopes", () => {
     const toggle = container.querySelector<HTMLButtonElement>(".th-user-menu-toggle");
     if (toggle === null) throw new Error("Missing user-menu trigger");
     await act(async () => toggle.click());
-    const action = container.querySelector<HTMLButtonElement>(
-      '[role="menuitem"][aria-controls="th-resources-dialog"]',
-    );
-    if (action === null) throw new Error("Missing resources dialog action");
+    const action = container.querySelector<HTMLButtonElement>('[role="menuitem"][data-section="plugins"]');
+    if (action === null) throw new Error("Missing plugins settings action");
     await act(async () => action.click());
     await settle();
   }
@@ -175,8 +174,8 @@ describe("SidebarAccess resource scopes", () => {
   it("gates resource actions by scope role and keeps npm personal-plugin-only", async () => {
     await openResources();
 
-    expect(document.querySelector('[role="dialog"][id="th-resources-dialog"]')).not.toBeNull();
-    expect(document.querySelectorAll('[role="tab"]')).toHaveLength(4);
+    expect(document.getElementById("th-settings-panel-plugins")?.hidden).toBe(false);
+    expect(document.querySelectorAll(".th-resources-tab")).toHaveLength(4);
     const mine = panel("th-resources-panel-user");
     expect(mine.querySelector(".th-resource-install-form")).not.toBeNull();
     expect(mine.querySelector(".th-resource-npm-form")).not.toBeNull();

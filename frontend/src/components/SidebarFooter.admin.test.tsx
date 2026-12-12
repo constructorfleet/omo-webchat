@@ -77,7 +77,7 @@ describe("SidebarFooter admin console access", () => {
   async function openAdminConsole(): Promise<void> {
     await render(admin);
     openSettings();
-    const entry = [...container.querySelectorAll<HTMLButtonElement>("button")]
+    const entry = [...document.body.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.trim() === "Admin console");
     if (entry === undefined) throw new Error("Missing admin console entry");
     await act(async () => {
@@ -97,7 +97,7 @@ describe("SidebarFooter admin console access", () => {
     await render(admin);
     openSettings();
 
-    const adminEntry = [...container.querySelectorAll<HTMLButtonElement>("button")]
+    const adminEntry = [...document.body.querySelectorAll<HTMLButtonElement>("button")]
       .find((button) => button.textContent?.trim() === "Admin console");
     expect(adminEntry).toBeDefined();
   });
@@ -106,7 +106,7 @@ describe("SidebarFooter admin console access", () => {
     await render(member);
     openSettings();
 
-    expect([...container.querySelectorAll<HTMLButtonElement>("button")]
+    expect([...document.body.querySelectorAll<HTMLButtonElement>("button")]
       .some((button) => button.textContent?.trim() === "Admin console")).toBe(false);
     expect(container.textContent).not.toContain("System status");
     expect(container.textContent).not.toContain("Restart omo engine");
@@ -122,7 +122,7 @@ describe("SidebarFooter admin console access", () => {
   it("keeps each admin tab's controlled panel mounted", async () => {
     await openAdminConsole();
 
-    const tabs = [...document.body.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const tabs = [...document.body.querySelectorAll<HTMLButtonElement>('#th-admin-dialog [role="tab"]')];
     for (const tab of tabs) {
       const panelId = tab.getAttribute("aria-controls");
       if (panelId === null) throw new Error(`Missing controlled panel id for ${tab.id}`);
