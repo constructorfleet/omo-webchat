@@ -123,7 +123,7 @@ function FieldTemplate({ id, label, required, description, children, errors, raw
         <label className="th-omo-config-label" htmlFor={id}>
           {label}
           {required === true ? (
-            <span className="th-omo-config-required" title="required">
+            <span className="th-omo-config-required" aria-hidden="true">
               {" *"}
             </span>
           ) : null}
