@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/constructorfleet/omo-webchat/compare/v0.9.0...v0.10.0) (2026-12-12)
+
+
+### Features
+
+* **frontend:** split tooling by scope and give MCP and LSP real editors ([#124](https://github.com/constructorfleet/omo-webchat/issues/124)) ([beb1892](https://github.com/constructorfleet/omo-webchat/commit/beb18929e038bf2614adc83587572dbaf16ab926))
+
 ## [0.9.0](https://github.com/constructorfleet/omo-webchat/compare/v0.8.0...v0.9.0) (2026-12-12)
 
 
