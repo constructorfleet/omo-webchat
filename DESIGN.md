@@ -217,7 +217,7 @@ contrast rules in the theme contract. `--th-bg` and `--th-accent` are pinned.
 | `--th-text` | `#ededf0` | `#18181b` | Primary text |
 | `--th-text-dim` | `#c4c4cc` | `#3f3f46` | Secondary text |
 | `--th-muted` | `#a1a1aa` | `#5f5f68` | Muted text; 4.5:1 on every fill including hover and active |
-| `--th-faint` | `#71717a` | `#8b8b94` | Metadata only; 3.0:1, allowlist enforced by test |
+| `--th-faint` | `#85858e` | `#8b8b94` | Metadata only; 4.5:1 on the dark canvas and at least 3.0:1 elsewhere, allowlist enforced by test |
 | `--th-disabled-fg`, `--th-disabled-bg` | derived | derived | Disabled text and fill, derived from tested pairs |
 | `--th-accent` | `#8b7cf6` | `#6d5bd0` | Agent-alive glyphs, spinners, strokes and focus treatment; running text uses `--th-accent-ink` |
 | `--th-accent-hover` | `#9d90f8` | `#5b49c2` | Accent hover |

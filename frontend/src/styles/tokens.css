@@ -87,7 +87,7 @@
   --th-muted: #a1a1aa;
   /* METADATA ONLY (timestamps, counts, hints): >=3.0:1 on bg/surface/
      composer/raised/tool-surface; usage allowlisted by contrast.test.ts. */
-  --th-faint: #71717a;
+  --th-faint: #85858e;
   /* Disabled controls derive from the hierarchy: muted label on the level
      the control sits at, so a disabled row never invents a new tier. */
   --th-disabled-fg: var(--th-muted);
