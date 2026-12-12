@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { useT } from "../../i18n";
+import { IconChevron } from "../../components/icons";
 import type { OmoConfigDraft } from "./useOmoConfigDraft";
 
 const OmoConfigEditor = lazy(async () => ({ default: (await import("./OmoConfigEditor")).OmoConfigEditor }));
@@ -16,9 +17,9 @@ export function OmoConfigEditorPanel({ draft, schema, ariaLabel }: OmoConfigEdit
   return (
     <div className="th-omo-config-content" data-th-own-keys="">
       <div className="th-omo-config-toolbar">
-        <div className="th-omo-config-mode" role="group" aria-label={t("omoConfig.editorMode")}>
+        <div className="th-omo-config-mode th-omo-config-seg" role="group" aria-label={t("omoConfig.editorMode")}>
           <button
-            className="th-btn th-btn--ghost"
+            className="th-omo-config-seg-option"
             type="button"
             aria-pressed={draft.editorMode === "form"}
             disabled={draft.diagnostics.errors > 0}
@@ -27,7 +28,7 @@ export function OmoConfigEditorPanel({ draft, schema, ariaLabel }: OmoConfigEdit
             {t("omoConfig.formMode")}
           </button>
           <button
-            className="th-btn th-btn--ghost"
+            className="th-omo-config-seg-option"
             type="button"
             aria-pressed={draft.editorMode === "code"}
             onClick={() => draft.changeEditorMode("code")}
@@ -36,7 +37,7 @@ export function OmoConfigEditorPanel({ draft, schema, ariaLabel }: OmoConfigEdit
           </button>
         </div>
         {draft.editorMode === "code" ? (
-          <label className="th-omo-config-code-format" htmlFor="th-omo-config-code-format">
+          <label className="th-omo-config-code-format th-omo-config-select" htmlFor="th-omo-config-code-format">
             <span className="th-field-label">{t("omoConfig.codeFormat")}</span>
             <select
               id="th-omo-config-code-format"
@@ -47,6 +48,7 @@ export function OmoConfigEditorPanel({ draft, schema, ariaLabel }: OmoConfigEdit
               <option value="json">{t("omoConfig.json")}</option>
               <option value="yaml">{t("omoConfig.yaml")}</option>
             </select>
+            <IconChevron size={14} className="th-omo-config-select-chevron" />
           </label>
         ) : null}
       </div>

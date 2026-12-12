@@ -33,8 +33,10 @@
   justify-content: space-between;
 }
 
-.th-omo-config-mode .th-btn {
-  min-height: var(--th-space-11);
+.th-omo-config-mode .th-omo-config-seg-option {
+  height: var(--th-space-9);
+  padding: 0 var(--th-space-4);
+  font-size: var(--th-type-label-size);
 }
 
 .th-omo-config-code-format {
@@ -44,6 +46,16 @@
 .th-omo-config-code-format .th-input {
   width: auto;
   min-width: 96px;
+}
+
+.th-omo-config-code-format.th-omo-config-select {
+  width: auto;
+  min-width: 120px;
+}
+
+.th-omo-config-code-format.th-omo-config-select select {
+  width: auto;
+  min-width: 120px;
 }
 
 .th-omo-config-rjsf {
@@ -531,7 +543,8 @@
   color: var(--th-text);
 }
 
-.th-omo-config-seg-option[aria-checked="true"] {
+.th-omo-config-seg-option[aria-checked="true"],
+.th-omo-config-seg-option[aria-pressed="true"] {
   background: var(--th-accent-select);
   border-color: var(--th-accent);
   color: var(--th-text);
