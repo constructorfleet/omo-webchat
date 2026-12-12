@@ -66,8 +66,8 @@ and state-encoding contracts. Product rules win where the reference conflicts:
 - Keep the mobile drawer, full-width narrow Run view, model sheet, goal shelf,
   queue slot, tool-output scroll bound, Run resize, Escape handling, and
   failure auto-open behavior.
-- Keep the model control in the status row above the composer. The reference's
-  model-in-capsule placement does not override that product decision.
+- Put provider context and the model control inside the unified composer
+  capsule; status and context-usage metrics remain in the separate fixed row.
 - Keep product process-management and DAG behavior. Their visual details are
   outside the issue #60 reference scope.
 

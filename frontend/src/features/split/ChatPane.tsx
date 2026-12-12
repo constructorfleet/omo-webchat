@@ -476,20 +476,6 @@ function ChatPaneContent({
     ? undefined
     : t(RECOVERY_LABEL_KEYS[chat.recovery.phase]);
 
-  const modelPicker = (
-    <ModelPicker
-      compact={narrow}
-      models={chat.models}
-      currentModelKey={chat.currentModelKey}
-      placeholder={t("chat.model")}
-      searchPlaceholder={t("chat.searchModels")}
-      onSelect={chat.changeModel}
-      thinkingLevels={thinkingOptions}
-      thinkingLevel={chat.thinkingLevel}
-      thinkingLabel={t("chat.thinkingLevel")}
-      onThinkingChange={chat.changeThinkingLevel}
-    />
-  );
   const resyncLabel = chat.resyncBusy ? t("chat.header.resyncBusy") : t("chat.header.resync");
 
   return (
@@ -694,10 +680,6 @@ function ChatPaneContent({
           </div>
         )}
         </div>
-        {/* Merged compact control row (DESIGN.md "Model control placement"): a
-           fixed band between the content shell and the composer, so the
-           desktop popup keeps the column-wide clip topology it had in the
-           composer band and short panes retain a complete readable row. */}
         <div className="th-chat-controls">
           <div className="th-chat-status" role="status" aria-live="polite">
             <span className={`th-chat-run-indicator${runState === "reconnecting" ? " th-chat-status-item--warn" : runState === "responding" ? " th-chat-status-item--live" : ""}`}
@@ -765,7 +747,6 @@ function ChatPaneContent({
             )}
           </div>
           </div>
-          {modelPicker}
         </div>
         {/* Notice band + separate modal window for each pending request: the
            band is the request's one-line anchor in the column (closing the
@@ -846,6 +827,12 @@ function ChatPaneContent({
           provider={chatSession.provider}
           cwd={chatSession.cwd}
           imageSupported={imageSupported}
+          models={chat.models}
+          currentModelKey={chat.currentModelKey}
+          onModelSelect={chat.changeModel}
+          thinkingLevels={thinkingOptions}
+          thinkingLevel={chat.thinkingLevel}
+          onThinkingChange={chat.changeThinkingLevel}
           resetVersion={ownerSendGuard.resetVersion}
         />
       </div>

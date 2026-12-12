@@ -82,6 +82,31 @@
   color: var(--th-muted);
 }
 
+.th-chat-composer-context {
+  flex: 1 1 100%;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--th-space-2);
+  padding: var(--th-space-1) var(--th-space-2) 0;
+}
+
+.th-chat-composer-provider {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--th-muted);
+  font-size: var(--th-type-label-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-chat-composer-context .th-model-picker {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 70%;
+}
+
 /* Send and Stop share one fixed circular slot; only the glyph swaps, so the
    control — and the capsule — never shift between states. */
 .th-chat-input .th-chat-send-btn {

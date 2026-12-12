@@ -65,6 +65,19 @@ describe("ToolCard subagent links", () => {
     });
   }
 
+  it("keeps the task summary, status header, and body actions aligned inside the card", () => {
+    render(launch, taskId => taskId);
+    const card = container.querySelector<HTMLElement>(".th-subagent-card");
+    const head = card?.querySelector<HTMLElement>(".th-subagent-card-head");
+    const summary = card?.querySelector<HTMLElement>(".th-subagent-card-summary");
+    const actions = card?.querySelector<HTMLElement>(".th-tool-subagent-links");
+    expect(head?.parentElement).toBe(card);
+    expect(summary?.parentElement).toBe(card);
+    expect(actions?.parentElement).toBe(card);
+    expect(card?.querySelectorAll(":scope > .th-subagent-card-summary")).toHaveLength(1);
+    expect(card?.querySelectorAll(":scope > .th-tool-subagent-links")).toHaveLength(1);
+  });
+
   it("opens the launched subagent's transcript from its card", () => {
     const opened: string[] = [];
     render(launch, taskId => opened.push(taskId));

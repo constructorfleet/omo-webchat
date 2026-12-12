@@ -28,7 +28,7 @@ describe("ChatPane status row", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders delivered context and cache stats below the transcript instead of in the header", () => {
+  it("renders context below the transcript and provider/model controls inside the composer", () => {
     const { deliver } = renderChatPane(root);
 
     act(() => {
@@ -48,13 +48,13 @@ describe("ChatPane status row", () => {
     expect(status?.textContent).toContain("chat.contextUsage42%");
     expect(status?.textContent).toContain("chat.cacheHit70%");
     expect(header?.querySelector(".th-context-badge")).toBeNull();
-    // The strip shares the merged control row with the model selector, below
-    // the transcript and above the composer (DESIGN.md "Model control placement").
     const row = status?.parentElement;
     const main = row?.parentElement;
     const content = main?.querySelector(".th-chat-main-content");
+    const capsule = composer?.querySelector(".th-chat-input-inner");
     expect(row?.className).toBe("th-chat-controls");
-    expect(row?.contains(container.querySelector(".th-model-picker-btn") ?? null)).toBe(true);
+    expect(capsule?.contains(container.querySelector(".th-model-picker-btn") ?? null)).toBe(true);
+    expect(capsule?.querySelector(".th-chat-composer-provider")?.textContent).toBe("omo");
     expect(main).toBe(container.querySelector(".th-chat-main"));
     expect(content?.contains(transcript ?? null)).toBe(true);
     expect(row?.nextElementSibling).toBe(composer);
@@ -152,7 +152,7 @@ describe("ChatPane status row", () => {
     expect(statusRule).not.toMatch(/border-top/);
   });
 
-  it("shares one compact control row: statuses lead, the model control follows, and live scope excludes the model", () => {
+  it("keeps context status outside the composer while provider/model controls live inside it", () => {
     const { deliver } = renderChatPane(root);
     act(() => {
       deliver({ type: "models", sessionId: "chat-1", models: [{ provider: "openai", modelId: "gpt-5", name: "GPT-5" }] });
@@ -164,11 +164,9 @@ describe("ChatPane status row", () => {
     const status = requireElement(container.querySelector(".th-chat-status"), "status strip");
     const trigger = requireElement(container.querySelector<HTMLButtonElement>(".th-model-picker-btn"), "model trigger");
     expect(row.contains(status)).toBe(true);
-    expect(row.contains(trigger)).toBe(true);
+    expect(row.contains(trigger)).toBe(false);
     expect(status.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    // The separate full-column composer band is gone; the control is not a composer child.
-    expect(container.querySelector(".th-composer-model")).toBeNull();
-    expect(trigger.closest(".th-chat-input")).toBeNull();
+    expect(trigger.closest(".th-chat-input-inner")).not.toBeNull();
     // Live announcements stay scoped to the status strip, never the model controls.
     expect(status.getAttribute("role")).toBe("status");
     expect(status.getAttribute("aria-live")).toBe("polite");
