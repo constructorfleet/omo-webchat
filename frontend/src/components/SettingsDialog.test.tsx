@@ -151,6 +151,18 @@ describe("SettingsDialog", () => {
     vi.restoreAllMocks();
   });
 
+  it("labels every settings row action with an icon and a visible name", async () => {
+    await mount(<Harness user={admin} />);
+    const items = [...document.querySelectorAll<HTMLButtonElement>(".th-settings-item")];
+    expect(items.length).toBeGreaterThanOrEqual(5);
+    for (const item of items) {
+      expect(item.querySelector("svg"), `${item.getAttribute("aria-label")} icon`).not.toBeNull();
+      const label = item.querySelector(".th-settings-item-label");
+      expect(label?.textContent, `${item.getAttribute("aria-label")} label`).toBe(item.getAttribute("aria-label"));
+      expect(item.getAttribute("title")).toBe(item.getAttribute("aria-label"));
+    }
+  });
+
   it("shows general preferences and admin actions only to administrators", async () => {
     await mount(<Harness user={member} />);
     expect(document.querySelector("#th-settings-panel-general")?.textContent).toContain("Language");

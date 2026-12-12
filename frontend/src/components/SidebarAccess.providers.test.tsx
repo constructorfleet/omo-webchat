@@ -176,7 +176,7 @@ describe("SidebarAccess provider actions", () => {
     expect(personal.querySelector(".th-provider-shared--available")).not.toBeNull();
     expect(shared.querySelector(".th-provider-status--connected")).not.toBeNull();
     expect(shared.querySelector(".th-provider-shared--using")).not.toBeNull();
-    expect(personal.querySelectorAll(".th-btn--danger")).toHaveLength(1);
-    expect(shared.querySelectorAll(".th-btn--danger")).toHaveLength(0);
+    expect(personal.querySelectorAll(".th-provider-action--danger")).toHaveLength(1);
+    expect(shared.querySelectorAll(".th-provider-action--danger")).toHaveLength(0);
   });
 });
