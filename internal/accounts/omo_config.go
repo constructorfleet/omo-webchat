@@ -93,7 +93,11 @@ func (m *Manager) readOmoConfig(ctx context.Context, account identity.Account, e
 	name := omoconfig.PickFileName(isFile)
 	path := filepath.Join(account.Home, omoconfig.DirName, name)
 	if !isFile(name) {
-		return omoconfig.Config{Path: path}, nil
+		config := omoconfig.Config{Path: path}
+		if template, ok := m.defaultOmoConfig(); ok {
+			config.Content = template
+		}
+		return config, nil
 	}
 	result, err := m.supervisor.ReadFileAs(ctx, privproto.ReadFileAsArgs{
 		Username: account.Username, Path: path, MaxBytes: omoconfig.MaxBytes,

@@ -26,19 +26,21 @@ var (
 )
 
 type Manager struct {
-	identities             *identity.Store
-	supervisor             privhelper.Client
-	homesDir               string
-	stateDir               string
-	rootDir                string
-	uidRange               identity.UIDRange
-	logger                 *slog.Logger
-	sharedProviderResolver SharedProviderResolver
-	sshMu                  sync.Mutex
-	toolsMu                sync.Mutex
-	omoConfigMu            sync.Mutex
-	agentSettingsMu        sync.Mutex
-	toolAuthMu             sync.Mutex
+	identities               *identity.Store
+	supervisor               privhelper.Client
+	homesDir                 string
+	stateDir                 string
+	rootDir                  string
+	uidRange                 identity.UIDRange
+	logger                   *slog.Logger
+	sharedProviderResolver   SharedProviderResolver
+	defaultOmoConfigMu       sync.RWMutex
+	defaultOmoConfigResolver func() (string, bool)
+	sshMu                    sync.Mutex
+	toolsMu                  sync.Mutex
+	omoConfigMu              sync.Mutex
+	agentSettingsMu          sync.Mutex
+	toolAuthMu               sync.Mutex
 }
 
 func New(identities *identity.Store, supervisor privhelper.Client, cfg *config.Config, logger *slog.Logger) (*Manager, error) {
@@ -145,6 +147,21 @@ func (m *Manager) Delete(ctx context.Context, userID, engineID string) error {
 	return m.identities.MarkAccountDeleted(userID)
 }
 
+func (m *Manager) SetDefaultOmoConfigResolver(resolve func() (string, bool)) {
+	m.defaultOmoConfigMu.Lock()
+	defer m.defaultOmoConfigMu.Unlock()
+	m.defaultOmoConfigResolver = resolve
+}
+
+func (m *Manager) defaultOmoConfig() (string, bool) {
+	m.defaultOmoConfigMu.RLock()
+	defer m.defaultOmoConfigMu.RUnlock()
+	if m.defaultOmoConfigResolver == nil {
+		return "", false
+	}
+	return m.defaultOmoConfigResolver()
+}
+
 func (m *Manager) materialize(ctx context.Context, account identity.Account, writeSettings bool) error {
 	if err := m.supervisor.EnsureGroup(ctx, privproto.EnsureGroupArgs{Name: account.Username, GID: account.GID}); err != nil {
 		return provisioningError("ensure private group", err)
@@ -167,6 +184,16 @@ func (m *Manager) materialize(ctx context.Context, account identity.Account, wri
 			Mode:          0o600,
 		}); err != nil {
 			return fmt.Errorf("write minimal agent settings: %w", err)
+		}
+		if template, ok := m.defaultOmoConfig(); ok {
+			if err := m.supervisor.WriteFileAs(ctx, privproto.WriteFileAsArgs{
+				Username:      account.Username,
+				Path:          filepath.Join(account.Home, ".omo", "omo.jsonc"),
+				ContentBase64: base64.StdEncoding.EncodeToString([]byte(template)),
+				Mode:          0o600,
+			}); err != nil {
+				return fmt.Errorf("write default OmO config: %w", err)
+			}
 		}
 	}
 	return nil
