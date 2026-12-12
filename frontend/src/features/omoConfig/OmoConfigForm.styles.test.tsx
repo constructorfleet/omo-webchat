@@ -17,6 +17,11 @@ import { OmoConfigForm } from "./OmoConfigForm";
 const SCHEMA = {
   type: "object",
   properties: {
+    session_wake: {
+      type: "object",
+      title: "Session wake",
+      properties: { limit: { type: "integer", title: "Limit" } },
+    },
     providers: {
       type: "object",
       title: "Providers",
@@ -26,13 +31,18 @@ const SCHEMA = {
         enabled: { type: "boolean", title: "Enabled" },
         retries: { type: "integer", title: "Retries" },
         mode: { type: "string", title: "Mode", enum: ["fast", "deep"] },
+        limits: {
+          type: "object",
+          title: "Limits",
+          properties: { max_tokens: { type: "integer", title: "Max tokens" } },
+        },
       },
       required: ["api_key"],
     },
   },
 };
 
-const VALUE = { providers: { api_key: "sk-test", models: ["a"], enabled: true, retries: 2, mode: "fast" } };
+const VALUE = { session_wake: { limit: 3 }, providers: { api_key: "sk-test", models: ["a"], enabled: true, retries: 2, mode: "fast", limits: { max_tokens: 100 } } };
 
 let root: Root;
 let container: HTMLDivElement;
@@ -70,14 +80,14 @@ describe("OmoConfigForm reference theme", () => {
     await mount();
     const sections = [...document.querySelectorAll(".th-omo-config-section")];
     expect(sections.length).toBeGreaterThanOrEqual(2);
-    const section = sections.find((candidate) => candidate.querySelector(".th-omo-config-section-title")?.textContent === "Providers");
+    const section = sections.find((candidate) => candidate.querySelector(".th-omo-config-section-title")?.textContent === "Session wake");
     expect(section).toBeDefined();
-    expect(section?.querySelector(".th-omo-config-section-title")?.textContent).toBe("Providers");
+    expect(section?.querySelector(".th-omo-config-section-title")?.textContent).toBe("Session wake");
     const toggle = section?.querySelector<HTMLButtonElement>(".th-omo-config-section-toggle");
     expect(toggle?.getAttribute("aria-expanded")).toBe("true");
     const bodyId = toggle?.getAttribute("aria-controls") ?? "";
     expect(document.getElementById(bodyId)?.querySelector(".th-omo-config-card")).not.toBeNull();
-    expect(section?.querySelectorAll(".th-omo-config-row").length).toBeGreaterThanOrEqual(4);
+    expect(section?.querySelectorAll(".th-omo-config-row").length).toBeGreaterThanOrEqual(1);
   });
 
   it("renders label and control as a row and marks required fields", async () => {
@@ -101,7 +111,7 @@ describe("OmoConfigForm reference theme", () => {
     expect(segmented?.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe("fast");
     const stepper = document.querySelector(".th-omo-config-stepper");
     expect(stepper?.querySelectorAll("button").length).toBe(2);
-    expect(stepper?.querySelector<HTMLInputElement>(".th-omo-config-stepper-value")?.value).toBe("2");
+    expect(stepper?.querySelector<HTMLInputElement>(".th-omo-config-stepper-value")?.value).toBe("3");
   });
 
   it("keeps array entries in the card with icon-only actions and an add button", async () => {
@@ -127,6 +137,19 @@ describe("OmoConfigForm reference theme", () => {
     expect(wordy).toEqual([]);
   });
 
+  it("opens all-scalar sections and collapses sections with nested content", async () => {
+    await mount();
+    const toggles = [...document.querySelectorAll<HTMLButtonElement>(".th-omo-config-section-toggle")];
+    const byTitle = (title: string) => toggles.find((toggle) => toggle.querySelector(".th-omo-config-section-title")?.textContent === title);
+    expect(byTitle("Session wake")?.getAttribute("aria-expanded")).toBe("true");
+    const providers = byTitle("Providers");
+    expect(providers?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => providers?.click());
+    expect(providers?.getAttribute("aria-expanded")).toBe("true");
+    const nested = byTitle("Limits");
+    expect(nested?.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("styles rows, cards, and controls in omo-config.css", () => {
     const css = readFileSync("src/styles/omo-config.css", "utf8");
     const rule = (selector: string): string => {
@@ -136,11 +159,11 @@ describe("OmoConfigForm reference theme", () => {
       }
       return "";
     };
-    expect(rule(".th-omo-config-card")).toContain("background: var(--th-surface-raised)");
-    expect(rule(".th-omo-config-card")).toContain("border-radius: var(--th-radius)");
-    expect(rule(".th-omo-config-field")).toContain("display: flex");
+    expect(rule(".th-omo-config-card")).toContain("grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))");
+    expect(rule(".th-omo-config-card")).toContain("gap: var(--th-space-0-5)");
+    expect(rule(".th-omo-config-field")).toContain("min-height: 44px");
     expect(rule(".th-omo-config-label")).toContain("flex: 1");
-    expect(rule(".th-omo-config-control")).toContain("max-width: 55%");
+    expect(rule(".th-omo-config-control")).toContain("max-width: none");
     expect(rule(".th-omo-config-array-item-tools")).toContain("display: flex");
     expect(css).toContain("appearance: none");
     expect(css).toContain("transform: rotate(90deg)");

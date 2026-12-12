@@ -71,7 +71,7 @@
 .th-omo-config-form {
   display: flex;
   flex-direction: column;
-  gap: var(--th-space-6);
+  gap: var(--th-space-4);
   min-width: 0;
 }
 
@@ -86,18 +86,18 @@
 .th-omo-config-section {
   display: flex;
   flex-direction: column;
-  gap: var(--th-space-2);
+  gap: var(--th-space-1);
   min-width: 0;
 }
 
 .th-omo-config-section--root {
-  gap: var(--th-space-6);
+  gap: var(--th-space-4);
 }
 
 .th-omo-config-section--root > div > .th-omo-config-card {
   display: flex;
   flex-direction: column;
-  gap: var(--th-space-6);
+  gap: var(--th-space-4);
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -112,21 +112,55 @@
 .th-omo-config-section-head {
   display: flex;
   flex-direction: column;
+  gap: var(--th-space-0-5);
+  padding: 0;
+}
+
+.th-omo-config-section-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-height: var(--th-space-8);
+  padding: 0 var(--th-space-2);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface);
+}
+
+.th-omo-config-section-bar:hover {
+  border-color: var(--th-border-strong);
+}
+
+.th-omo-config-section-count {
+  margin-inline-start: auto;
+  min-width: var(--th-space-5);
   padding: 0 var(--th-space-1);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-active);
+  color: var(--th-text-dim);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-space-4);
+  text-align: center;
 }
 
 .th-omo-config-section-toggle {
   display: inline-flex;
   align-items: center;
-  gap: var(--th-space-1);
-  align-self: flex-start;
-  padding: 0 var(--th-space-1);
-  border-radius: var(--th-radius-xs);
-  color: var(--th-muted);
+  gap: var(--th-space-2);
+  flex: 1;
+  min-width: 0;
+  min-height: var(--th-space-6);
+  padding: 0;
+  color: var(--th-text);
 }
 
-.th-omo-config-section-toggle:hover {
+.th-omo-config-toggle:hover {
   color: var(--th-text);
+}
+
+.th-omo-config-section-toggle:hover .th-omo-config-section-title {
+  color: var(--th-accent);
 }
 
 .th-omo-config-chevron {
@@ -139,10 +173,10 @@
 }
 
 .th-omo-config-section-title {
-  font-size: var(--th-type-title-size);
+  font-size: var(--th-type-label-size);
   font-weight: var(--th-weight-emphasize);
-  line-height: var(--th-type-title-line);
-  letter-spacing: var(--th-type-title-tracking);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
   color: var(--th-text);
   overflow-wrap: anywhere;
 }
@@ -154,8 +188,11 @@
 }
 
 .th-omo-config-card {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--th-space-0-5);
+  background: var(--th-border);
   border: 1px solid var(--th-border);
-  background: var(--th-surface-raised);
   border-radius: var(--th-radius);
   overflow: hidden;
 }
@@ -164,21 +201,25 @@
   display: none;
 }
 
-.th-omo-config-card > .th-omo-config-array-item + .th-omo-config-array-item,
-.th-omo-config-row + .th-omo-config-row {
-  border-top: 1px solid var(--th-border);
+.th-omo-config-card > .th-omo-config-row {
+  display: contents;
+}
+
+.th-omo-config-card > .th-omo-config-array-item {
+  grid-column: 1 / -1;
+  background: var(--th-surface-raised);
 }
 
 .th-omo-config-card .th-omo-config-card .th-omo-config-card {
-  background: var(--th-surface);
+  background: var(--th-border);
 }
 
 .th-omo-config-card-foot {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: var(--th-space-2);
   padding: var(--th-space-2) var(--th-space-3);
-  border-top: 1px solid var(--th-border);
   background: var(--th-surface);
 }
 
@@ -196,6 +237,11 @@
   border-top: 0;
 }
 
+.th-omo-config-card > .th-omo-config-empty {
+  grid-column: 1 / -1;
+  background: var(--th-surface-raised);
+}
+
 .th-omo-config-empty {
   padding: var(--th-space-4);
   font-size: var(--th-type-secondary-size);
@@ -206,21 +252,55 @@
 
 .th-omo-config-field {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: var(--th-space-4);
-  min-height: 60px;
-  padding: var(--th-space-2) var(--th-space-4);
+  justify-content: space-between;
+  gap: var(--th-space-3);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--th-space-1) var(--th-space-3);
+  background: var(--th-surface-raised);
+}
+
+.th-omo-config-field > .th-omo-config-label {
+  flex: 1 1 45%;
+}
+
+.th-omo-config-field > .th-omo-config-control {
+  flex: 1 1 45%;
+  justify-content: flex-end;
+}
+
+.th-omo-config-field:has(> .th-omo-config-control > .th-omo-config-switch) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .th-omo-config-field--wide {
   display: block;
+  grid-column: 1 / -1;
   min-height: 0;
   padding: 0;
+  background: transparent;
 }
 
 .th-omo-config-field--bare {
   min-height: 0;
-  padding: var(--th-space-2) var(--th-space-3);
+  padding: var(--th-space-1) var(--th-space-2);
+  background: transparent;
+}
+
+/* Nested containers reuse the parent grid instead of stacking another card. */
+.th-omo-config-field--wide .th-omo-config-card {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.th-omo-config-field--wide .th-omo-config-field {
+  background: transparent;
 }
 
 .th-omo-config-field--bare .th-omo-config-control {
@@ -279,7 +359,7 @@
   display: flex;
   justify-content: flex-end;
   min-width: 0;
-  max-width: 55%;
+  max-width: none;
 }
 
 .th-omo-config-input-wrap {
@@ -287,10 +367,13 @@
   align-items: center;
   gap: var(--th-space-2);
   min-width: 0;
+  flex: 1;
+  justify-content: flex-end;
 }
 
 .th-omo-config-input-wrap .th-input {
-  width: 260px;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -310,7 +393,8 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  width: 260px;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -588,11 +672,12 @@
   .th-omo-config-field {
     flex-direction: column;
     align-items: stretch;
-    gap: var(--th-space-2);
+    gap: var(--th-space-1);
+    min-height: 0;
   }
 
-  .th-omo-config-control {
-    max-width: none;
+  .th-omo-config-field > .th-omo-config-control {
+    flex: 1 1 auto;
     justify-content: flex-start;
   }
 

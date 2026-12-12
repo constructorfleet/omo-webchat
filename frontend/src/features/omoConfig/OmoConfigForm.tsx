@@ -234,8 +234,11 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   const options = getUiOptions(fieldUiSchema);
   const Title = getTemplate<"TitleFieldTemplate", unknown, S>("TitleFieldTemplate", registry, options);
   const Desc = getTemplate<"DescriptionFieldTemplate", unknown, S>("DescriptionFieldTemplate", registry, options);
-  const isRoot = fieldPathId.$id === "root";
-  const [open, setOpen] = useOpenState();
+  const isRoot = fieldPathId.path.length === 0;
+  const isMap = schema.additionalProperties !== undefined && schema.additionalProperties !== false;
+  const directTypes = Object.values((schema.properties ?? {}) as Record<string, { type?: string }>);
+  const allScalar = directTypes.length > 0 && directTypes.every((property) => property.type !== "object" && property.type !== "array");
+  const [open, setOpen] = useOpenState(isRoot || (fieldPathId.path.length === 1 && !isMap && allScalar));
   const collapsible = !isRoot && options["collapsible"] !== false;
   const bodyId = `${fieldPathId.$id}-body`;
   const body = (
@@ -245,36 +248,49 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
           ? <div key={property.name} className="th-omo-config-hidden">{property.content}</div>
           : <div key={property.name} className="th-omo-config-row">{property.content}</div>
       ))}
-      {schema.additionalProperties !== undefined && schema.additionalProperties !== false ? (
-        <div className="th-omo-config-card-foot">
-          <button type="button" className="th-btn th-btn--ghost th-btn--sm" onClick={onAddProperty} disabled={disabled === true || readonly === true}>
-            <IconPlus size={14} />
-            {t("omoConfig.addEntry")}
-          </button>
-        </div>
-      ) : null}
     </div>
+  );
+  const canAddEntry = schema.additionalProperties !== undefined && schema.additionalProperties !== false;
+  const summary = (
+    <>
+      <IconChevron size={14} className={open ? "th-omo-config-chevron--open" : "th-omo-config-chevron"} />
+      <Title id={titleId(fieldPathId)} title={title} required={required === true} schema={schema} registry={registry} />
+      <span className="th-omo-config-section-count" aria-hidden="true">{properties.length}</span>
+    </>
   );
   return (
     <section className={`th-omo-config-section${isRoot ? " th-omo-config-section--root" : ""}`} id={fieldPathId.$id}>
-      {title !== undefined && title !== "" && !isRoot ? (
+      {isRoot ? null : (
         <header className="th-omo-config-section-head">
-          {collapsible ? (
-            <button type="button" className="th-omo-config-section-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
-              <IconChevron size={14} className={open ? "th-omo-config-chevron--open" : "th-omo-config-chevron"} />
-              <Title id={titleId(fieldPathId)} title={title} required={required === true} schema={schema} registry={registry} />
-            </button>
-          ) : <Title id={titleId(fieldPathId)} title={title} required={required === true} schema={schema} registry={registry} />}
+          <div className="th-omo-config-section-bar">
+            {collapsible ? (
+              <button type="button" className="th-omo-config-section-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
+                {summary}
+              </button>
+            ) : <span className="th-omo-config-section-toggle">{summary}</span>}
+            {canAddEntry ? (
+              <button
+                type="button"
+                className="th-btn-icon th-btn-icon--sm th-omo-config-add"
+                onClick={onAddProperty}
+                disabled={disabled === true || readonly === true}
+                aria-label={t("omoConfig.addEntry")}
+                title={t("omoConfig.addEntry")}
+              >
+                <IconPlus size={14} />
+              </button>
+            ) : null}
+          </div>
           {description === undefined ? null : <Desc id={descriptionId(fieldPathId)} description={description} schema={schema} registry={registry} />}
         </header>
-      ) : null}
+      )}
       <div id={bodyId}>{body}</div>
     </section>
   );
 }
 
-function useOpenState(): [boolean, (next: boolean) => void] {
-  return useState(true);
+function useOpenState(initial: boolean): [boolean, (next: boolean) => void] {
+  return useState(initial);
 }
 
 function ArrayFieldItemTemplate(props: ArrayFieldItemTemplateProps) {
