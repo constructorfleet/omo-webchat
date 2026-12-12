@@ -72,8 +72,13 @@ describe("TurnDisplaySettingsEditor", () => {
     const reset = container.querySelector<HTMLButtonElement>('[aria-label="Reset Thinking"]');
     expect(thinking?.value).toBe("expanded");
     expect(container.textContent).toContain("your settings");
+    expect(container.querySelectorAll(".th-turn-display-preview")).toHaveLength(6);
+    expect(container.querySelector(".th-turn-display-preview")?.textContent)
+      .toContain("Thinking preview");
     if (reset === null) throw new Error("project inheritance reset is missing");
     expect(reset.disabled).toBe(false);
+    expect(reset.querySelector("svg")).not.toBeNull();
+    expect(reset.textContent).toBe("");
 
     act(() => reset.click());
 

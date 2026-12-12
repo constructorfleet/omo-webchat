@@ -397,10 +397,12 @@ export function SettingsDialog({
                         <button
                           type="button"
                           className="th-btn th-btn--ghost th-settings-item"
+                          aria-label={t("omoConfig.menu")}
+                          title={t("omoConfig.menu")}
                           onClick={() => setOmoConfigOpen(true)}
                         >
                           <IconFile size={14} />
-                          <span>{t("omoConfig.menu")}</span>
+                          <span className="th-settings-item-label">{t("omoConfig.menu")}</span>
                         </button>
                       </div>
                     ) : null}
@@ -413,10 +415,12 @@ export function SettingsDialog({
                         <button
                           type="button"
                           className="th-btn th-btn--ghost th-settings-item"
+                          aria-label={t("agentSettings.menu")}
+                          title={t("agentSettings.menu")}
                           onClick={() => setAgentSettingsOpen(true)}
                         >
                           <IconFile size={14} />
-                          <span>{t("agentSettings.menu")}</span>
+                          <span className="th-settings-item-label">{t("agentSettings.menu")}</span>
                         </button>
                       </div>
                     ) : null}
@@ -439,10 +443,12 @@ export function SettingsDialog({
                           <button
                             type="button"
                             className="th-btn th-btn--ghost th-settings-item"
+                            aria-label={t("admin.menu")}
+                            title={t("admin.menu")}
                             onClick={() => setAdminOpen(true)}
                           >
                             <IconSettings size={14} />
-                            <span>{t("admin.menu")}</span>
+                            <span className="th-settings-item-label">{t("admin.menu")}</span>
                           </button>
                         </div>
                       ) : null}
@@ -454,10 +460,12 @@ export function SettingsDialog({
                         <button
                           type="button"
                           className="th-btn th-btn--ghost th-settings-item"
+                          aria-label={t("settings.systemStats")}
+                          title={t("settings.systemStats")}
                           onClick={() => setStatsOpen(true)}
                         >
                           <IconActivity size={14} />
-                          <span>{t("settings.systemStats")}</span>
+                          <span className="th-settings-item-label">{t("settings.systemStats")}</span>
                         </button>
                       </div>
                       <div className="th-settings-row">
@@ -468,10 +476,12 @@ export function SettingsDialog({
                         <button
                           type="button"
                           className="th-btn th-btn--ghost th-settings-item"
+                          aria-label={t("settings.engineRestart")}
+                          title={t("settings.engineRestart")}
                           onClick={() => setEngineRestartOpen(true)}
                         >
                           <IconPower size={14} />
-                          <span>{t("settings.engineRestart")}</span>
+                          <span className="th-settings-item-label">{t("settings.engineRestart")}</span>
                         </button>
                       </div>
                     </div>

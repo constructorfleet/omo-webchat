@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
+import { IconKey, IconPlus, IconUpload, IconCopy, IconTrash } from "../../components/icons";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
 import type { Translate } from "../../i18n";
@@ -161,22 +162,26 @@ export function SshKeysDialog({ open, onClose, embedded = false }: SshKeysDialog
             {notice !== null ? <p className="th-provider-notice" role="status">{notice}</p> : null}
             <div className="th-provider-actions">
               <button
-                className="th-btn th-btn--ghost"
+                className="th-btn th-btn--ghost th-provider-icon-action"
                 type="button"
                 disabled={busy}
+                aria-label={t("sshKeys.generate")}
+                title={t("sshKeys.generate")}
                 aria-expanded={mode === "generate"}
                 onClick={() => setMode(mode === "generate" ? "none" : "generate")}
               >
-                {t("sshKeys.generate")}
+                <IconPlus size={14} />
               </button>
               <button
-                className="th-btn th-btn--ghost"
+                className="th-btn th-btn--ghost th-provider-icon-action"
                 type="button"
                 disabled={busy}
+                aria-label={t("sshKeys.import")}
+                title={t("sshKeys.import")}
                 aria-expanded={mode === "import"}
                 onClick={() => setMode(mode === "import" ? "none" : "import")}
               >
-                {t("sshKeys.import")}
+                <IconUpload size={14} />
               </button>
             </div>
             {mode !== "none" ? (
@@ -260,11 +265,11 @@ export function SshKeysDialog({ open, onClose, embedded = false }: SshKeysDialog
                       <textarea className="th-input th-ssh-key-public" readOnly rows={3} value={key.publicKey} />
                     </label>
                     <div className="th-provider-actions">
-                      <button className="th-btn th-btn--ghost" type="button" onClick={() => void copy(key)}>
-                        {copied === key.name ? t("sshKeys.copied") : t("sshKeys.copy")}
+                      <button className="th-btn th-btn--ghost th-provider-icon-action" type="button" aria-label={copied === key.name ? t("sshKeys.copied") : t("sshKeys.copy")} title={copied === key.name ? t("sshKeys.copied") : t("sshKeys.copy")} onClick={() => void copy(key)}>
+                        {copied === key.name ? <IconKey size={14} /> : <IconCopy size={14} />}
                       </button>
-                      <button className="th-btn th-btn--danger" type="button" disabled={busy} onClick={() => void remove(key)}>
-                        {t("sshKeys.delete")}
+                      <button className="th-btn th-btn--danger th-provider-icon-action" type="button" aria-label={t("sshKeys.delete")} title={t("sshKeys.delete")} disabled={busy} onClick={() => void remove(key)}>
+                        <IconTrash size={14} />
                       </button>
                     </div>
                   </li>

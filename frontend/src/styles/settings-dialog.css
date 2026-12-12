@@ -439,8 +439,16 @@
 
 .th-settings-item {
   display: inline-flex;
+  width: var(--th-space-9);
+  min-width: var(--th-space-9);
+  height: var(--th-space-9);
   align-items: center;
-  gap: var(--th-space-2);
+  justify-content: center;
+  padding: 0;
+}
+
+.th-settings-item-label {
+  display: none;
 }
 
 @media (pointer: coarse) {

@@ -380,6 +380,15 @@
   gap: var(--th-space-2);
 }
 
+.th-resource-icon-action {
+  display: inline-grid;
+  width: var(--th-space-9);
+  min-width: var(--th-space-9);
+  height: var(--th-space-9);
+  place-items: center;
+  padding: 0;
+}
+
 .th-admin-row-error {
   grid-column: 1 / -1;
 }

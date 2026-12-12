@@ -3,7 +3,6 @@ import { useT } from "../../i18n";
 import { listSshKeys } from "../sshKeys/sshKeys";
 import type { SshKey } from "../sshKeys/sshKeys";
 import { ToolAuthCard } from "./ToolAuthCard";
-import { toolAuthErrorMessage } from "./toolAuthError";
 import { listToolAuth } from "./toolAuthCatalog";
 import type { ToolAuthState, ToolAuthTool } from "./toolAuthCatalog";
 
@@ -18,8 +17,10 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
   const [sshKeys, setSshKeys] = useState<readonly SshKey[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const generationRef = useRef(0);
   const dirtyRef = useRef(new Set<string>());
+  const [reloadVersion, setReloadVersion] = useState(0);
 
   const reportDirty = useCallback((key: string, dirty: boolean) => {
     if (dirty) dirtyRef.current.add(key);
@@ -38,6 +39,7 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
       setTools([]);
       setSshKeys([]);
       setError("");
+      setLoadFailed(false);
       setLoading(false);
       dirtyRef.current.clear();
       onDirtyChange(false);
@@ -48,6 +50,7 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    setLoadFailed(false);
     void Promise.all([
       listToolAuth(controller.signal),
       listSshKeys(controller.signal),
@@ -55,9 +58,12 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
       if (generationRef.current !== generation) return;
       setTools(catalog);
       setSshKeys(keys);
-    }).catch((caught: unknown) => {
+      setLoadFailed(false);
+      setError("");
+    }).catch(() => {
       if (controller.signal.aborted || generationRef.current !== generation) return;
-      setError(toolAuthErrorMessage(caught, t));
+      setLoadFailed(true);
+      setError(t("toolAuth.error.genericLoad"));
     }).finally(() => {
       if (generationRef.current === generation) setLoading(false);
     });
@@ -65,16 +71,25 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
       controller.abort();
       if (generationRef.current === generation) generationRef.current += 1;
     };
-  }, [active, onDirtyChange, t]);
+  }, [active, onDirtyChange, reloadVersion, t]);
 
   return (
-    <section className="th-admin-section th-tool-auth" aria-labelledby="th-tool-auth-title">
+    <section className="th-admin-section th-tool-auth" aria-labelledby="th-tool-auth-title" aria-busy={loading}>
       <div className="th-admin-section-head">
         <h3 id="th-tool-auth-title">{t("toolAuth.title")}</h3>
         <p className="th-admin-description">{t("toolAuth.description")}</p>
       </div>
-      {error !== "" ? <p className="th-alert th-alert--error">{error}</p> : null}
-      {loading ? <p className="th-admin-status">{t("toolAuth.loading")}</p> : null}
+      {error !== "" ? (
+        <div className="th-alert th-alert--error" role="alert">
+          <span>{error}</span>
+          {loadFailed ? (
+            <button className="th-btn th-btn--ghost" type="button" onClick={() => setReloadVersion((version) => version + 1)}>
+              {t("toolAuth.retry")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {loading ? <p className="th-admin-status" role="status">{t("toolAuth.loading")}</p> : null}
       {!loading && error === "" && tools.length === 0 ? (
         <p className="th-admin-empty">{t("toolAuth.empty")}</p>
       ) : null}

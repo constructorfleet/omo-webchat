@@ -101,6 +101,8 @@ describe("SshKeysDialog", () => {
     await settle();
     expect(keyRows()).toEqual(["id_ed25519"]);
     expect(document.querySelector<HTMLTextAreaElement>(".th-ssh-key-public")?.value).toBe(existingKey.publicKey);
+    expect(button('.th-provider-actions button[aria-expanded="false"]')?.getAttribute("aria-label")).toBe("Generate key");
+    expect(document.querySelector(".th-ssh-key-row button[aria-label='Copy public key'] svg")).not.toBeNull();
 
     await act(async () => button(".th-provider-actions button[aria-expanded]").click());
     const nameInput = document.querySelector<HTMLInputElement>(".th-ssh-key-form input[type=text]");

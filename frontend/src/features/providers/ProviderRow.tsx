@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import { IconKey, IconGlobe, IconX, IconTrash } from "../../components/icons";
 import { useT } from "../../i18n";
 import type { UserProvider } from "./providers";
 
@@ -68,39 +69,45 @@ export function ProviderRow({
       </div>
       <div className="th-provider-actions">
         {activeLogin ? (
-          <button className="th-btn th-btn--ghost" type="button" disabled={busy} onClick={onCancelLogin}>
-            {t("providers.cancelLogin")}
+          <button className="th-btn th-btn--ghost th-provider-icon-action" type="button" disabled={busy} aria-label={t("providers.cancelLogin")} title={t("providers.cancelLogin")} onClick={onCancelLogin}>
+            <IconX size={14} />
           </button>
         ) : null}
         {provider.supportsOAuth ? (
           <button
-            className="th-btn th-btn--ghost"
+            className="th-btn th-btn--ghost th-provider-icon-action"
             type="button"
             disabled={busy || loginBusy || !socketReady}
+            aria-label={t("providers.connect")}
+            title={t("providers.connect")}
             onClick={onConnect}
           >
-            {t("providers.connect")}
+            <IconGlobe size={14} />
           </button>
         ) : null}
         {provider.supportsApiKey ? (
           <button
-            className="th-btn th-btn--ghost"
+            className="th-btn th-btn--ghost th-provider-icon-action"
             type="button"
             disabled={busy || loginBusy}
+            aria-label={t("providers.addKey")}
+            title={t("providers.addKey")}
             aria-expanded={keyOpen}
             onClick={onOpenKey}
           >
-            {t("providers.addKey")}
+            <IconKey size={14} />
           </button>
         ) : null}
         {provider.configured && !provider.usingSharedKey ? (
           <button
-            className="th-btn th-btn--danger"
+            className="th-btn th-btn--danger th-provider-icon-action"
             type="button"
             disabled={busy || loginBusy}
+            aria-label={t("providers.disconnect")}
+            title={t("providers.disconnect")}
             onClick={onDisconnect}
           >
-            {t("providers.disconnect")}
+            <IconTrash size={14} />
           </button>
         ) : null}
       </div>

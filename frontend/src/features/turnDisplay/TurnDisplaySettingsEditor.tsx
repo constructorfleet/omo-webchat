@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { IconRefresh } from "../../components/icons";
 import { useT } from "../../i18n";
 import {
   TURN_DISPLAY_BLOCKS,
@@ -104,6 +105,21 @@ export function TurnDisplaySettingsEditor({
                     ))}
                   </select>
                 </label>
+                <div className="th-turn-display-preview" aria-label={t("turnDisplay.previewLabel", { block: t(BLOCK_LABEL_KEYS[block]) })}>
+                  <span className="th-turn-display-preview-label">{t("turnDisplay.previewLabel", { block: t(BLOCK_LABEL_KEYS[block]) })}</span>
+                  {selection === "hide" ? (
+                    <span>{t("turnDisplay.preview.hidden", { block: t(BLOCK_LABEL_KEYS[block]) })}</span>
+                  ) : selection === "minimal" ? (
+                    <span className="th-chat-thinking--minimal">{t("turnDisplay.thought")}</span>
+                  ) : selection === "expanded" ? (
+                    <span>{t("turnDisplay.preview.expanded", { block: t(BLOCK_LABEL_KEYS[block]) })}</span>
+                  ) : (
+                    <details className="th-turn-display-preview-collapsed" open>
+                      <summary>{t("turnDisplay.preview.collapsed", { block: t(BLOCK_LABEL_KEYS[block]) })}</summary>
+                      <span>{t("turnDisplay.preview.detail")}</span>
+                    </details>
+                  )}
+                </div>
                 <div className="th-turn-display-inheritance">
                   <span>
                     {t(overridden ? "turnDisplay.resetHint" : "turnDisplay.currentValue", {
@@ -115,10 +131,11 @@ export function TurnDisplaySettingsEditor({
                     type="button"
                     className="th-btn th-btn--ghost th-turn-display-reset"
                     aria-label={t("turnDisplay.resetBlock", { block: t(BLOCK_LABEL_KEYS[block]) })}
+                    title={t(scope.kind === "user" ? "turnDisplay.resetDefault" : "turnDisplay.resetInheritance")}
                     disabled={readOnly || !overridden || state.loading || state.saving}
                     onClick={() => void state.setMode(block, undefined)}
                   >
-                    {t(scope.kind === "user" ? "turnDisplay.resetDefault" : "turnDisplay.resetInheritance")}
+                    <IconRefresh size={14} />
                   </button>
                 </div>
               </div>

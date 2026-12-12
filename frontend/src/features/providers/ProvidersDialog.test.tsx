@@ -182,11 +182,13 @@ describe("ProvidersDialog", () => {
       [...row.querySelectorAll(".th-provider-actions button")].map((button) => button.textContent),
     ]);
     expect(actions).toEqual([
-      ["GitHub Copilot", ["Connect"]],
-      ["OpenRouter", ["Add API key"]],
-      ["Anthropic", ["Add API key"]],
-      ["Anthropic Subscription", ["Connect", "Add API key"]],
+      ["GitHub Copilot", [""]],
+      ["OpenRouter", [""]],
+      ["Anthropic", [""]],
+      ["Anthropic Subscription", ["", ""]],
     ]);
+    expect(document.querySelector('.th-provider-actions button[aria-label="Connect"] svg')).not.toBeNull();
+    expect(document.querySelector('.th-provider-actions button[aria-label="Add API key"] svg')).not.toBeNull();
   });
 
   it("clears the API key form after the user-scoped save succeeds", async () => {
