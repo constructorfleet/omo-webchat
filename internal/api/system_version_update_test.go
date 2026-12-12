@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -45,7 +46,9 @@ func TestSystemVersionAndUpdateMultiUserUseSupervisor(t *testing.T) {
 				CanUpdate      bool   `json:"canUpdate"`
 				ManagedByImage bool   `json:"managedByImage"`
 			}
-			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Version != "5.4.1" || !result.CanUpdate || !result.ManagedByImage {
+			wantCanUpdate := runtime.GOOS != "windows"
+			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Version != "5.4.1" ||
+				result.CanUpdate != wantCanUpdate || !result.ManagedByImage {
 				t.Fatalf("version response %d %s", w.Code, w.Body.String())
 			}
 		} else {
