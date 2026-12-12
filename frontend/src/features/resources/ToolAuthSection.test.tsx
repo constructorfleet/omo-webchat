@@ -166,6 +166,35 @@ describe("ToolAuthSection", () => {
     await settle();
   }
 
+  it("shows an actionable load error and retry when the tool auth catalog fails", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/me/tool-auth") return jsonResponse({ error: "temporary_failure" }, 500);
+      if (path === "/api/me/ssh-keys") return jsonResponse({ keys: [] });
+      throw new Error(`Unexpected request: ${path}`);
+    });
+
+    await render();
+
+    expect(container.textContent).toContain("toolAuth.error.genericLoad");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("toolAuth.retry");
+    expect(container.textContent).not.toContain("toolAuth.empty");
+    const retry = [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent === "toolAuth.retry");
+    expect(retry).toBeDefined();
+
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/me/tool-auth") return jsonResponse(catalog);
+      if (String(input) === "/api/me/ssh-keys") return jsonResponse({ keys: [] });
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+    await act(async () => retry?.click());
+    await settle();
+
+    expect(container.textContent).toContain("toolAuth.tool.github");
+    expect(container.textContent).not.toContain("toolAuth.error.genericLoad");
+  });
+
   it("renders descriptors and submits a secret without returning it to the form", async () => {
     await render();
     expect(container.textContent).toContain("toolAuth.tool.github");

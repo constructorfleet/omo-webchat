@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { IconCheck, IconX, IconTrash } from "../../components/icons";
 import { useT } from "../../i18n";
 import { assertNever } from "../../lib/assertNever";
 import type { ResourceEntry, ResourceKind } from "./resources";
@@ -53,25 +54,27 @@ export function ResourceKindSection({
                 <div className="th-admin-actions">
                   {resource.name.startsWith("npm:") ? null : (
                     <button
-                      className="th-btn th-btn--ghost"
+                      className="th-btn th-btn--ghost th-resource-icon-action"
                       type="button"
                       disabled={busy}
                       aria-label={resource.enabled
                         ? t("admin.resources.disableFor", { name: resource.name })
                         : t("admin.resources.enableFor", { name: resource.name })}
+                      title={resource.enabled ? t("admin.resources.disable") : t("admin.resources.enable")}
                       onClick={() => void onToggle(resource)}
                     >
-                      {resource.enabled ? t("admin.resources.disable") : t("admin.resources.enable")}
+                      {resource.enabled ? <IconX size={14} /> : <IconCheck size={14} />}
                     </button>
                   )}
                   <button
-                    className="th-btn th-btn--danger-outline"
+                    className="th-btn th-btn--danger-outline th-resource-icon-action"
                     type="button"
                     disabled={busy}
                     aria-label={t("admin.resources.removeFor", { name: resource.name })}
+                    title={t("admin.resources.remove")}
                     onClick={() => void onRemove(resource)}
                   >
-                    {t("admin.resources.remove")}
+                    <IconTrash size={14} />
                   </button>
                 </div>
               ) : null}

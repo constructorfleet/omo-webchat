@@ -176,7 +176,7 @@ export function SkillsPluginsDialog({ open, onClose, user, teams, embedded = fal
                   onClick={() => setSelectedScope(scope.key)}
                 >
                   <span>{scope.label}</span>
-                  <span className="th-resources-role">{scope.roleLabel}</span>
+                  <span className="th-resources-role">{embedded && scope.key === "global" && !user.admin ? t("resources.role.readOnly") : scope.roleLabel}</span>
                 </button>
               ))}
             </div>
@@ -205,7 +205,7 @@ export function SkillsPluginsDialog({ open, onClose, user, teams, embedded = fal
                 <ResourceScopePanel
                   scope={scope.path}
                   scopeLabel={scope.label}
-                  canManage={scope.canManage}
+                  canManage={embedded ? false : scope.canManage}
                   active={selectedScope === scope.key}
                   hideTools={embedded}
                   onDirtyChange={(dirty) => reportDirty(scope.key, dirty)}

@@ -154,10 +154,13 @@ describe("SettingsDialog", () => {
   it("shows general preferences and admin actions only to administrators", async () => {
     await mount(<Harness user={member} />);
     expect(document.querySelector("#th-settings-panel-general")?.textContent).toContain("Language");
+    expect(document.querySelector("#th-settings-tab-turnDisplay")?.textContent).toContain("Transcript settings");
     expect(document.body.textContent).not.toContain("Server administration");
 
     await mount(<Harness user={admin} />);
     const adminPanel = document.querySelector("#th-settings-panel-general");
+    expect(adminPanel?.querySelectorAll(".th-settings-item-label")).toHaveLength(5);
+    expect(adminPanel?.querySelector('button[aria-label="System status"] svg')).not.toBeNull();
     expect(adminPanel?.textContent).toContain("Server administration");
     for (const label of ["Admin console", "System status", "Restart omo engine"]) {
       const found = [...(adminPanel?.querySelectorAll("button") ?? [])]
