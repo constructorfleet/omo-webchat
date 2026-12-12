@@ -42,6 +42,7 @@ func newChatCreateTestServer(t *testing.T) (*Server, *testMetadataStore, cursors
 	}
 	sessions := auth.NewSessionStore(t.Context(), "pw", logger)
 	server := New(context.Background(), &config.Config{Root: root}, st, sessions, nil, wsbridge.Unavailable("test"), logger)
+	server.installedVersion = func(context.Context) (string, error) { return "test-version", nil }
 	return server, &testMetadataStore{st}, ws
 }
 func TestDeleteChatRemovesOwnedQueueFromDisk(t *testing.T) {
