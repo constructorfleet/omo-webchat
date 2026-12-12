@@ -72,6 +72,9 @@ describe("SidebarFooter admin console access", () => {
     const trigger = container.querySelector<HTMLButtonElement>(".th-settings-menu > button");
     if (trigger === null) throw new Error("Missing settings trigger");
     act(() => trigger.click());
+    const general = document.querySelector<HTMLButtonElement>('[role="menuitem"][data-section="general"]');
+    if (general === null) throw new Error("Missing settings menu item");
+    act(() => general.click());
   }
 
   async function openAdminConsole(): Promise<void> {

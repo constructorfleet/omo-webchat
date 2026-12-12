@@ -7,17 +7,16 @@
   min-width: 0;
 }
 
-.th-user-menu-toggle {
+.th-user-menu-identity-inline {
   display: flex;
   align-items: center;
   gap: var(--th-space-2);
-  flex: none;
+  flex: 1;
   min-width: 0;
-  padding: var(--th-space-0-5);
-  border-radius: var(--th-radius-pill);
-  color: var(--th-text);
-  text-align: left;
-  transition: background-color var(--th-dur-fast) var(--th-ease);
+}
+
+.th-user-menu-toggle {
+  flex: none;
 }
 
 .th-user-menu-toggle:hover,

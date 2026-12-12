@@ -144,20 +144,3 @@ export function SidebarSettingsDialog({ onLogout, runningChats }: SidebarSetting
   );
 }
 
-export function SidebarSettingsButton() {
-  const { openSettings } = useSidebarAccess();
-  const { t } = useT();
-  return (
-    <div className="th-settings-menu">
-      <button
-        type="button"
-        className="th-btn-icon"
-        title={t("settings.title")}
-        aria-label={t("settings.title")}
-        onClick={() => openSettings("general")}
-      >
-        <IconSettings size={15} />
-      </button>
-    </div>
-  );
-}

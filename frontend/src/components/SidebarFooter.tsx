@@ -2,7 +2,6 @@ import { useT } from "../i18n";
 import type { AuthUser } from "../features/auth/auth";
 import { IconLogOut } from "./icons";
 import {
-  SidebarSettingsButton,
   SidebarSettingsDialog,
   SidebarUserMenu,
 } from "./SidebarAccess";
@@ -35,7 +34,6 @@ export function SidebarFooter({ user, onLogout, runningChats }: SidebarFooterPro
             </button>
           </>
         )}
-        {user ? <SidebarSettingsButton /> : null}
       </div>
       <SidebarSettingsDialog onLogout={onLogout} runningChats={runningChats} />
     </>

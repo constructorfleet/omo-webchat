@@ -71,7 +71,7 @@ describe("Sidebar user menu", () => {
     expect(toggle).not.toBeNull();
     expect(toggle?.getAttribute("aria-expanded")).toBe("false");
     expect(container.querySelector(".th-user-menu-name")?.textContent).toBe("Ada Lovelace");
-    expect(toggle?.getAttribute("aria-label")).toBe("sidebar.userMenu");
+    expect(toggle?.getAttribute("aria-label")).toBe("settings.title");
     expect(toggle?.textContent).not.toContain("Ada Lovelace");
     act(() => toggle?.click());
 

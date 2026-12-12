@@ -165,29 +165,35 @@ export function UserMenu({
 
   return (
     <div className="th-user-menu">
-      <button
-        ref={toggleRef}
-        id={toggleId}
-        className={`th-user-menu-toggle${open ? " th-user-menu-toggle--on" : ""}`}
-        type="button"
-        aria-label={t("sidebar.userMenu", { name: user.displayName })}
-        aria-haspopup={compact ? "dialog" : "menu"}
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() => {
-          if (open) {
-            closeMenu();
-          } else {
-            toggleRef.current?.focus();
-            setRendered(true);
-            setClosing(false);
-            setOpen(true);
-          }
-        }}
-      >
+      <span className="th-user-menu-identity-inline">
         <UserAvatar displayName={user.displayName} avatarUrl={user.avatarUrl} />
-      </button>
-      <span className="th-user-menu-name">{user.displayName}</span>
+        <span className="th-user-menu-name">{user.displayName}</span>
+      </span>
+      <div className="th-settings-menu">
+        <button
+          ref={toggleRef}
+          id={toggleId}
+          className={`th-btn-icon th-user-menu-toggle${open ? " th-user-menu-toggle--on" : ""}`}
+          type="button"
+          aria-label={t("settings.title")}
+          title={t("settings.title")}
+          aria-haspopup={compact ? "dialog" : "menu"}
+          aria-expanded={open}
+          aria-controls={menuId}
+          onClick={() => {
+            if (open) {
+              closeMenu();
+            } else {
+              toggleRef.current?.focus();
+              setRendered(true);
+              setClosing(false);
+              setOpen(true);
+            }
+          }}
+        >
+          <IconSettings size={15} />
+        </button>
+      </div>
 
       {!compact && rendered && (
         <div
