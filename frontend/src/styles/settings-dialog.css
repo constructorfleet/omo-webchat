@@ -437,18 +437,40 @@
   color: var(--th-text);
 }
 
-.th-settings-item {
+/* Out-specify .th-btn: form-controls.css loads after this file, so a bare
+ * .th-settings-item rule would lose its padding to .th-btn and crush the icon. */
+.th-btn.th-settings-item {
   display: inline-flex;
-  width: var(--th-space-9);
+  width: auto;
   min-width: var(--th-space-9);
-  height: var(--th-space-9);
+  height: 32px;
   align-items: center;
   justify-content: center;
-  padding: 0;
+  gap: var(--th-space-1);
+  padding: 0 var(--th-space-2);
+  flex: none;
+}
+
+.th-settings-item > svg {
+  flex: none;
 }
 
 .th-settings-item-label {
-  display: none;
+  display: inline;
+  color: inherit;
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+}
+
+@media (max-width: 480px) {
+  .th-btn.th-settings-item {
+    width: var(--th-space-9);
+    padding: 0;
+  }
+
+  .th-settings-item-label {
+    display: none;
+  }
 }
 
 @media (pointer: coarse) {
