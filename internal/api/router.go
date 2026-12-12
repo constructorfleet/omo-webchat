@@ -13,6 +13,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/config"
 	"github.com/DevNewbie1826/omo-webchat/internal/credentials"
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
+	"github.com/DevNewbie1826/omo-webchat/internal/defaults"
 	"github.com/DevNewbie1826/omo-webchat/internal/engines"
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
@@ -36,6 +37,7 @@ type Server struct {
 	cursors            *cursorstore.Store
 	sessions           *auth.SessionStore
 	sharedCredentials  *credentials.Store
+	defaultOmoConfig   *defaults.Store
 	providerLogins     *ProviderLoginManager
 	legacyImportReport *LegacyImportReport
 	oidc               *oidcLogin
@@ -116,6 +118,13 @@ func WithIdentity(store *identity.Store, authorizer *identity.Authorizer) Option
 func WithSharedCredentials(store *credentials.Store) Option {
 	return func(server *Server) {
 		server.sharedCredentials = store
+	}
+}
+
+// WithDefaultOmoConfig injects the admin-managed default user OmO config.
+func WithDefaultOmoConfig(store *defaults.Store) Option {
+	return func(server *Server) {
+		server.defaultOmoConfig = store
 	}
 }
 

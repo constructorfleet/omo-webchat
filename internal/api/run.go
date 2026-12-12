@@ -19,6 +19,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
 	"github.com/DevNewbie1826/omo-webchat/internal/config"
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
+	"github.com/DevNewbie1826/omo-webchat/internal/defaults"
 	"github.com/DevNewbie1826/omo-webchat/internal/engineext"
 	"github.com/DevNewbie1826/omo-webchat/internal/engines"
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
@@ -347,6 +348,10 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	if err != nil {
 		return fmt.Errorf("opening identity store: %w", err)
 	}
+	defaultsStore, err := defaults.NewStore(stateDir)
+	if err != nil {
+		return fmt.Errorf("initializing default OmO config: %w", err)
+	}
 	var sharedRuntime *sharedCredentialRuntime
 	if cfg.MultiUser {
 		sharedRuntime, err = startSharedCredentialRuntime(stateDir, identities, logger)
@@ -394,6 +399,14 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 			return fmt.Errorf("configuring multi-user accounts: %w", err)
 		}
 		accountManager.SetSharedProviderResolver(sharedProviderResolver(sharedRuntime.proxy, logger))
+		accountManager.SetDefaultOmoConfigResolver(func() (string, bool) {
+			config, err := defaultsStore.Get()
+			if err != nil {
+				logger.Error("reading default OmO config", "err", err)
+				return "", false
+			}
+			return config.Content, config.Exists
+		})
 		if err := accountManager.Startup(ctx); err != nil {
 			return fmt.Errorf("re-materializing multi-user accounts: %w", err)
 		}
@@ -508,6 +521,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	if sharedRuntime != nil {
 		options = append(options, WithSharedCredentials(sharedRuntime.store))
 	}
+	options = append(options, WithDefaultOmoConfig(defaultsStore))
 	if providerLogins != nil {
 		options = append(options, WithProviderLoginManager(providerLogins))
 	}

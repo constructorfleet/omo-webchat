@@ -526,6 +526,22 @@
   gap: var(--th-space-1);
 }
 
+.th-default-provider-row {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr) minmax(0, 0.8fr) auto;
+  align-items: end;
+  margin-top: var(--th-space-3);
+}
+
+.th-default-provider-action {
+  justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+  .th-default-provider-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .th-field--wide,
 .th-admin-form-footer {
   grid-column: 1 / -1;

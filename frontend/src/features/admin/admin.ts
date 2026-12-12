@@ -130,3 +130,24 @@ export async function putSharedCredential(
 export async function deleteSharedCredential(provider: SharedCredentialProvider): Promise<void> {
   await apiVoid(`/api/admin/shared-credentials/${encodeURIComponent(provider)}`, { method: "DELETE" });
 }
+
+export interface DefaultOmoConfig {
+  readonly exists: boolean;
+  readonly content: string;
+  readonly revision: string;
+}
+
+export async function getDefaultOmoConfig(): Promise<DefaultOmoConfig> {
+  return apiJson<DefaultOmoConfig>("/api/admin/default-omo-config");
+}
+
+export async function putDefaultOmoConfig(content: string, revision: string): Promise<DefaultOmoConfig> {
+  return apiJson<DefaultOmoConfig>("/api/admin/default-omo-config", {
+    method: "PUT",
+    body: { content, revision },
+  });
+}
+
+export async function deleteDefaultOmoConfig(): Promise<void> {
+  await apiVoid("/api/admin/default-omo-config", { method: "DELETE" });
+}

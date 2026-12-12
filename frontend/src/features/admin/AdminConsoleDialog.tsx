@@ -4,14 +4,15 @@ import type { AuthUser } from "../auth/auth";
 import { useT } from "../../i18n";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useConfirm } from "../../components/ConfirmDialog";
-import { IconGlobe, IconKey, IconUsers } from "../../components/icons";
+import { IconGlobe, IconKey, IconSettings, IconUsers } from "../../components/icons";
 import { AdminUsersPanel } from "./AdminUsersPanel";
 import { SharedCredentialsPanel } from "./SharedCredentialsPanel";
+import { DefaultOmoConfigPanel } from "./DefaultOmoConfigPanel";
 import { GlobalResourcesPanel } from "./GlobalResourcesPanel";
 import "../../styles/admin-console.css";
 
-type AdminTab = "users" | "credentials" | "resources";
-type DirtyPanel = "credentials" | "resources";
+type AdminTab = "users" | "credentials" | "defaults" | "resources";
+type DirtyPanel = "credentials" | "defaults" | "resources";
 
 export interface AdminConsoleDialogProps {
   readonly open: boolean;
@@ -27,6 +28,7 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<AdminTab>>(() => new Set(["users"]));
   const dirtyPanels = useRef<Record<DirtyPanel, boolean>>({
     credentials: false,
+    defaults: false,
     resources: false,
   });
   const tabRefs = useRef<Partial<Record<AdminTab, HTMLButtonElement>>>({});
@@ -36,6 +38,7 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
       ? [
         usersTab,
         { id: "credentials", label: t("admin.tabs.credentials"), icon: <IconKey /> },
+        { id: "defaults", label: t("admin.tabs.defaults"), icon: <IconSettings /> },
         { id: "resources", label: t("admin.tabs.resources"), icon: <IconGlobe /> },
       ]
       : [usersTab];
@@ -51,6 +54,10 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
   );
   const setResourcesDirty = useCallback(
     (dirty: boolean): void => setPanelDirty("resources", dirty),
+    [setPanelDirty],
+  );
+  const setDefaultsDirty = useCallback(
+    (dirty: boolean): void => setPanelDirty("defaults", dirty),
     [setPanelDirty],
   );
 
@@ -92,7 +99,7 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
   };
 
   const close = async (): Promise<void> => {
-    if (dirtyPanels.current.credentials || dirtyPanels.current.resources) {
+    if (dirtyPanels.current.credentials || dirtyPanels.current.defaults || dirtyPanels.current.resources) {
       const discard = await confirm({
         title: t("admin.drafts.discardTitle"),
         message: t("admin.drafts.discardMessage"),
@@ -102,7 +109,7 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
       });
       if (!discard) return;
     }
-    dirtyPanels.current = { credentials: false, resources: false };
+    dirtyPanels.current = { credentials: false, defaults: false, resources: false };
     onClose();
   };
 
@@ -157,7 +164,9 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
                 tab.id === "users" ? <AdminUsersPanel /> :
                   tab.id === "credentials" && user.mode === "multi-user"
                     ? <SharedCredentialsPanel onDirtyChange={setCredentialsDirty} />
-                    : tab.id === "resources" && user.mode === "multi-user"
+                    : tab.id === "defaults" && user.mode === "multi-user"
+                      ? <DefaultOmoConfigPanel onDirtyChange={setDefaultsDirty} />
+                      : tab.id === "resources" && user.mode === "multi-user"
                       ? <GlobalResourcesPanel onDirtyChange={setResourcesDirty} />
                       : null
               ) : null}
