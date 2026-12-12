@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FONT_SIZE_DEFAULT } from "../lib/font";
 
 /**
  * Proves the user's font-size setting drives rendered text, not merely that
@@ -34,9 +35,9 @@ const TIERS: Readonly<Record<TierName, TierSpec>> = {
   title: { factor: 1.2857, line: 1.25, tracking: "-0.018em" },
   input: { factor: 1.1429, line: 1.4, tracking: "-0.008em" },
   body: { factor: 1, line: 1.65, tracking: "-0.005em" },
-  secondary: { factor: 0.9286, line: 1.45, tracking: "0" },
-  label: { factor: 0.8571, line: 1.35, tracking: "0.01em" },
-  micro: { factor: 0.7857, line: 1.3, tracking: "0.02em" },
+  secondary: { factor: 0.9333, line: 1.45, tracking: "0" },
+  label: { factor: 0.8667, line: 1.35, tracking: "0.01em" },
+  micro: { factor: 0.8, line: 1.3, tracking: "0.02em" },
 };
 
 type Fixture = {
@@ -241,10 +242,30 @@ describe("type scale token block", () => {
   });
 
   it("keeps phone DAG chrome capped and graph text fixed without changing the List scale", () => {
-    expect(tokens).toContain("--th-type-dag-compact-details-size: min(var(--th-type-secondary-size), 12px);");
+    expect(tokens).toContain("--th-type-dag-compact-details-size: min(var(--th-type-secondary-size), 14px);");
     expect(tokens).toContain("--th-type-dag-compact-name-size: min(var(--th-type-label-size), 13px);");
-    expect(tokens).toContain("--th-type-dag-compact-counts-size: min(var(--th-type-micro-size), 11.1px);");
-    expect(tokens).toContain("--th-type-dag-compact-graph-title-size: 11px;");
-    expect(tokens).toContain("--th-type-dag-compact-graph-state-size: 11.1px;");
+    expect(tokens).toContain("--th-type-dag-compact-counts-size: min(var(--th-type-micro-size), 12px);");
+    expect(tokens).toContain("--th-type-dag-compact-graph-title-size: 12px;");
+    expect(tokens).toContain("--th-type-dag-compact-graph-state-size: 12px;");
+  });
+
+  // Issue #116: the smallest tiers must stay legible out of the box. The app's
+  // default font-size setting (not the pre-hydration fallback) decides what a
+  // first-run user reads, so the floor is proven against that default.
+  it("renders every tier at a readable size at the app's default font-size setting", () => {
+    const floors: Readonly<Record<TierName, number>> = {
+      display: 24,
+      title: 18,
+      input: 16,
+      body: 15,
+      secondary: 14,
+      label: 13,
+      micro: 12,
+    };
+    expect(FONT_SIZE_DEFAULT).toBeGreaterThanOrEqual(15);
+    for (const tier of Object.keys(TIERS) as TierName[]) {
+      const rendered = FONT_SIZE_DEFAULT * TIERS[tier].factor;
+      expect(rendered, `${tier} at the ${FONT_SIZE_DEFAULT}px default`).toBeGreaterThanOrEqual(floors[tier] - 0.05);
+    }
   });
 });

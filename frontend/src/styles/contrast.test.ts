@@ -765,6 +765,24 @@ describe("token contrast contracts (WCAG 2.1)", () => {
     expect(must(light).declaredTokens["--th-faint"]).toBe("#8b8b94");
   });
 
+  // Issue #116: muted is the tier that carries hints, captions, and secondary
+  // prose across the app. Clearing 4.5:1 is the accessibility floor, not a
+  // readability target, so both themes must keep a comfortable margin on the
+  // canvas and on the one-step-raised surface.
+  it("keeps muted prose well above the AA floor in both themes", () => {
+    const dark = must(scopes.find((scope) => scope.selector === ":root"));
+    const light = must(scopes.find((scope) => scope.selector === '[data-theme="light"]'));
+    const cases = [
+      ["dark canvas", dark, "--th-bg"],
+      ["dark surface", dark, "--th-surface"],
+      ["light canvas", light, "--th-bg"],
+      ["light surface", light, "--th-surface"],
+    ] as const;
+    for (const [label, scope, background] of cases) {
+      expect(pairRatio(scope, "--th-muted", background), `muted on ${label}`).toBeGreaterThanOrEqual(7);
+    }
+  });
+
   it("ships a light theme scope layered over :root", () => {
     expect(scopes.some((scope) => scope.selector === '[data-theme="light"]')).toBe(true);
   });
