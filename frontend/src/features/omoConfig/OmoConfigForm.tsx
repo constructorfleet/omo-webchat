@@ -281,7 +281,7 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
               </button>
             ) : null}
           </div>
-          {description === undefined ? null : <Desc id={descriptionId(fieldPathId)} description={description} schema={schema} registry={registry} />}
+          {description === undefined || !open ? null : <Desc id={descriptionId(fieldPathId)} description={description} schema={schema} registry={registry} />}
         </header>
       )}
       <div id={bodyId}>{body}</div>
