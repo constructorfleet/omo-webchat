@@ -20,6 +20,12 @@
   background: var(--th-active);
 }
 
+.th-btn-icon--sm {
+  width: 24px;
+  height: 24px;
+  border-radius: var(--th-radius-xs);
+}
+
 .th-btn-icon--on {
   color: var(--th-text);
   background: var(--th-active);

@@ -1328,5 +1328,17 @@
   "projectFiles.mediaError": "이 파일을 표시할 수 없습니다.",
   "projectFiles.downloadError": "파일을 다운로드하지 못했습니다.",
   "projectFiles.preview": "미리보기",
-  "projectFiles.edit": "편집"
+  "projectFiles.edit": "편집",
+  "omoConfig.addEntry": "항목 추가",
+  "omoConfig.moveUp": "위로 이동",
+  "omoConfig.moveDown": "아래로 이동",
+  "omoConfig.duplicate": "복제",
+  "omoConfig.clearValue": "값 지우기",
+  "omoConfig.key": "키",
+  "omoConfig.emptyArray": "아직 항목이 없습니다.",
+  "omoConfig.selectPlaceholder": "선택…",
+  "omoConfig.rootPath": "(루트)",
+  "omoConfig.itemActions": "항목 {index} 작업",
+  "omoConfig.problemsOne": "저장 전에 해결할 문제 {count}개",
+  "omoConfig.problemsMany": "저장 전에 해결할 문제 {count}개"
 }

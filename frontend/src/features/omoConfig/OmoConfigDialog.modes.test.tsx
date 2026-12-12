@@ -71,10 +71,15 @@ async function editInput(input: HTMLInputElement, value: string): Promise<void> 
 }
 
 function selectOptions(): readonly (readonly string[])[] {
-  return [...document.querySelectorAll<HTMLSelectElement>(".th-omo-config-rjsf select")]
+  const selects = [...document.querySelectorAll<HTMLSelectElement>(".th-omo-config-rjsf select")]
     .map((select) => [...select.options]
       .map((option) => option.textContent ?? "")
       .filter((label) => label !== ""));
+  const segmented = [...document.querySelectorAll(".th-omo-config-rjsf [role=\"radiogroup\"]")]
+    .map((group) => [...group.querySelectorAll('[role="radio"]')]
+      .map((option) => option.textContent ?? "")
+      .filter((label) => label !== ""));
+  return [...selects, ...segmented];
 }
 
 describe("OmoConfigDialog editor modes", () => {

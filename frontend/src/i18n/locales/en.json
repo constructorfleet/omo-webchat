@@ -1328,5 +1328,17 @@
   "projectFiles.mediaError": "This file could not be shown.",
   "projectFiles.downloadError": "Failed to download the file.",
   "projectFiles.preview": "Preview",
-  "projectFiles.edit": "Edit"
+  "projectFiles.edit": "Edit",
+  "omoConfig.addEntry": "Add entry",
+  "omoConfig.moveUp": "Move up",
+  "omoConfig.moveDown": "Move down",
+  "omoConfig.duplicate": "Duplicate",
+  "omoConfig.clearValue": "Clear value",
+  "omoConfig.key": "Key",
+  "omoConfig.emptyArray": "Nothing here yet.",
+  "omoConfig.selectPlaceholder": "Select…",
+  "omoConfig.rootPath": "(root)",
+  "omoConfig.itemActions": "Item {index} actions",
+  "omoConfig.problemsOne": "{count} problem to fix before saving",
+  "omoConfig.problemsMany": "{count} problems to fix before saving"
 }

@@ -8,10 +8,10 @@ import { I18nContext } from "../../i18n";
 import { OmoConfigForm } from "./OmoConfigForm";
 
 /**
- * Issue #115: the RJSF Form mode must speak the application's visual language
- * - sections as cards on the raised surface, labelled fields with a required
- * marker, array entries as their own cards, and ghost action buttons that use
- * the shared .th-btn primitives instead of raw Bootstrap classes.
+ * Issue #115: the Form mode follows the omo-ui reference theme - collapsible
+ * section cards with divided rows, label/control field rows, a switch for
+ * booleans, a segmented control for short enums, a stepper for integers, and
+ * icon-only actions with accessible names.
  */
 
 const SCHEMA = {
@@ -23,13 +23,16 @@ const SCHEMA = {
       properties: {
         api_key: { type: "string", title: "API key" },
         models: { type: "array", title: "Models", items: { type: "string" } },
+        enabled: { type: "boolean", title: "Enabled" },
+        retries: { type: "integer", title: "Retries" },
+        mode: { type: "string", title: "Mode", enum: ["fast", "deep"] },
       },
       required: ["api_key"],
     },
   },
 };
 
-const VALUE = { providers: { api_key: "sk-test", models: ["a"] } };
+const VALUE = { providers: { api_key: "sk-test", models: ["a"], enabled: true, retries: 2, mode: "fast" } };
 
 let root: Root;
 let container: HTMLDivElement;
@@ -62,55 +65,69 @@ afterEach(() => {
   container.remove();
 });
 
-describe("OmoConfigForm visual language", () => {
-  it("renders object sections as titled cards", async () => {
+describe("OmoConfigForm reference theme", () => {
+  it("renders collapsible section cards with divided rows", async () => {
     await mount();
     const sections = [...document.querySelectorAll(".th-omo-config-section")];
-    expect(sections).toHaveLength(1);
-    const title = sections[0]?.querySelector(".th-omo-config-section-title");
-    expect(title?.textContent).toBe("Providers");
-    expect(sections[0]?.querySelector(".th-omo-config-section-body")).not.toBeNull();
+    expect(sections.length).toBeGreaterThanOrEqual(2);
+    const section = sections.find((candidate) => candidate.querySelector(".th-omo-config-section-title")?.textContent === "Providers");
+    expect(section).toBeDefined();
+    expect(section?.querySelector(".th-omo-config-section-title")?.textContent).toBe("Providers");
+    const toggle = section?.querySelector<HTMLButtonElement>(".th-omo-config-section-toggle");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+    const bodyId = toggle?.getAttribute("aria-controls") ?? "";
+    expect(document.getElementById(bodyId)?.querySelector(".th-omo-config-card")).not.toBeNull();
+    expect(section?.querySelectorAll(".th-omo-config-row").length).toBeGreaterThanOrEqual(4);
   });
 
-  it("marks required fields and labels every control", async () => {
+  it("renders label and control as a row and marks required fields", async () => {
     await mount();
-    const required = [...document.querySelectorAll(".th-omo-config-required")];
+    const fields = [...document.querySelectorAll(".th-omo-config-field")];
+    expect(fields.length).toBeGreaterThanOrEqual(5);
+    const labelled = fields.filter((field) => field.querySelector("label.th-omo-config-label-text") !== null);
+    expect(labelled.length).toBeGreaterThanOrEqual(3);
+    const required = document.querySelectorAll(".th-omo-config-required");
     expect(required.length).toBeGreaterThanOrEqual(1);
-    const labels = [...document.querySelectorAll<HTMLLabelElement>("label.th-omo-config-label")];
-    expect(labels.length).toBeGreaterThanOrEqual(1);
-    for (const label of labels) {
-      expect(label.htmlFor, `label ${label.textContent} names a control`).not.toBe("");
-      expect(document.getElementById(label.htmlFor), `label ${label.textContent} targets a control`).not.toBeNull();
-    }
+    const apiKeyField = labelled.find((field) => (field.querySelector("label")?.textContent ?? "").includes("API key"));
+    expect(apiKeyField?.querySelector(".th-omo-config-required")).not.toBeNull();
+    expect(apiKeyField?.querySelector(".th-omo-config-control input")).not.toBeNull();
   });
 
-  it("renders array entries as cards with icon-only actions", async () => {
+  it("uses a switch for booleans, a segmented control for short enums, and a stepper for integers", async () => {
+    await mount();
+    expect(document.querySelector('[role="switch"]')).not.toBeNull();
+    const segmented = document.querySelector('[role="radiogroup"]');
+    expect(segmented?.querySelectorAll('[role="radio"]').length).toBe(2);
+    expect(segmented?.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe("fast");
+    const stepper = document.querySelector(".th-omo-config-stepper");
+    expect(stepper?.querySelectorAll("button").length).toBe(2);
+    expect(stepper?.querySelector<HTMLInputElement>(".th-omo-config-stepper-value")?.value).toBe("2");
+  });
+
+  it("keeps array entries in the card with icon-only actions and an add button", async () => {
     await mount();
     const items = [...document.querySelectorAll(".th-omo-config-array-item")];
     expect(items).toHaveLength(1);
     expect(items[0]?.querySelector(".th-omo-config-array-index")?.textContent).toBe("1");
-    const add = document.querySelector<HTMLButtonElement>(".th-omo-config-add");
-    const remove = document.querySelector<HTMLButtonElement>(".th-omo-config-remove");
-    expect(add?.className).toContain("th-btn-icon");
-    expect(remove?.className).toContain("th-btn-icon");
-    expect(remove?.className).toContain("th-btn-icon--danger");
-    for (const button of [add, remove]) {
-      expect(button?.textContent?.trim()).toBe("");
-      expect(button?.querySelector("svg")).not.toBeNull();
-      expect((button?.getAttribute("aria-label") ?? "").length).toBeGreaterThan(0);
-      expect(button?.getAttribute("title") ?? "").not.toBe("");
-    }
+    const tools = items[0]?.querySelector('.th-omo-config-array-item-tools[role="group"]');
+    expect(tools?.getAttribute("aria-label")).toContain("1");
+    const remove = items[0]?.querySelector<HTMLButtonElement>(".th-omo-config-remove");
+    expect(remove?.textContent?.trim()).toBe("");
+    expect(remove?.querySelector("svg")).not.toBeNull();
+    expect((remove?.getAttribute("aria-label") ?? "").length).toBeGreaterThan(0);
+    const add = document.querySelector<HTMLButtonElement>(".th-omo-config-card-foot button");
+    expect(add?.textContent).toContain("Add item");
   });
 
-  it("uses no word-carrying buttons anywhere in the form", async () => {
+  it("uses no word-carrying icon buttons anywhere in the form", async () => {
     await mount();
-    const wordy = [...document.querySelectorAll<HTMLButtonElement>(".th-omo-config-rjsf button")]
+    const wordy = [...document.querySelectorAll<HTMLButtonElement>(".th-omo-config-rjsf button.th-btn-icon")]
       .filter((button) => (button.textContent ?? "").trim() !== "")
       .map((button) => (button.textContent ?? "").trim());
     expect(wordy).toEqual([]);
   });
 
-  it("styles sections, fields, array cards, and focus in omo-config.css", () => {
+  it("styles rows, cards, and controls in omo-config.css", () => {
     const css = readFileSync("src/styles/omo-config.css", "utf8");
     const rule = (selector: string): string => {
       for (const match of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
@@ -119,11 +136,12 @@ describe("OmoConfigForm visual language", () => {
       }
       return "";
     };
-    const section = rule(".th-omo-config-section");
-    expect(section).toContain("background: var(--th-surface-raised)");
-    expect(section).toContain("border: 1px solid var(--th-border)");
-    expect(section).toContain("border-radius: var(--th-radius)");
-    expect(rule(".th-omo-config-array-item")).toContain("border-radius: var(--th-radius-sm)");
-    expect(rule(".th-omo-config-rjsf input.form-control:focus")).toContain("box-shadow: 0 0 0 3px var(--th-ring)");
+    expect(rule(".th-omo-config-card")).toContain("background: var(--th-surface-raised)");
+    expect(rule(".th-omo-config-card")).toContain("border-radius: var(--th-radius)");
+    expect(rule(".th-omo-config-field")).toContain("display: flex");
+    expect(rule(".th-omo-config-label")).toContain("flex: 1");
+    expect(rule(".th-omo-config-control")).toContain("max-width: 55%");
+    expect(rule(".th-omo-config-array-item-tools")).toContain("opacity: 0.6");
+    expect(css).toContain("@media (max-width: 640px)");
   });
 });
