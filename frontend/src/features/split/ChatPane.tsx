@@ -629,6 +629,7 @@ function ChatPaneContent({
           chatName={chatSession.name}
           taskId={openTaskId}
           focused={focused}
+          turnDisplay={turnDisplay.data?.resolved}
           onNavigate={setOpenTaskId}
         />
       )}
