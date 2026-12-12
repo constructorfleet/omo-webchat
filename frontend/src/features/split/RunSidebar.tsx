@@ -5,7 +5,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { useT } from "../../i18n";
-import { IconBranch, IconChevron, IconExternal, IconX } from "../../components/icons";
+import { IconBranch, IconChevron, IconExternal } from "../../components/icons";
 import { lifeSeenThisRunOf, runActivityMsByTaskOf } from "./activityState";
 import type { DagSource } from "./useCompleteDag";
 import { useTaskRoster } from "./useTaskRoster";
@@ -40,6 +40,8 @@ export interface RunSidebarProps {
   readonly engineConnected?: boolean;
   /** The parent chat's name, shown as the agent scope's parent context. */
   readonly chatName?: string;
+  readonly provider?: string;
+  readonly model?: string;
 }
 
 export const RUN_PANEL_MIN = 240;
@@ -68,6 +70,8 @@ export function RunSidebar({
   onScopeChat,
   engineConnected,
   chatName,
+  provider,
+  model: modelName,
 }: RunSidebarProps) {
   const { t } = useT();
   const asideRef = useRef<HTMLElement | null>(null);
@@ -223,6 +227,9 @@ export function RunSidebar({
     : activities.todo !== null
       ? <RunSummary phases={activities.todo} right={t("run.summaryRight", { agents: runningAgents, processes: processes.runningCount })} t={t} />
       : null;
+  const primaryTodo = activities.todo?.flatMap((phase) => phase.tasks).find((task) => task.status === "in_progress")
+    ?? activities.todo?.flatMap((phase) => phase.tasks).find((task) => task.status === "pending");
+  const primaryTask = agentTasks.find((task) => task.status === "running") ?? agentTasks[0];
 
   const section = (id: string, title: string, meta: string | null, body: React.ReactNode) => (
     <details className="th-run-section" data-run-section={id} open>
@@ -349,15 +356,6 @@ export function RunSidebar({
             {dagChip !== null && <span className="th-run-chip-count">{dagChip}</span>}
           </button>
         )}
-        <button
-          type="button"
-          className="th-btn-icon th-run-close"
-          title={t("run.collapse")}
-          aria-label={t("run.collapse")}
-          onClick={onClose}
-        >
-          <IconX size={14} />
-        </button>
       </header>
       <div className="th-run-tabs" role="tablist" aria-label={t("run.title")} data-run-chips>
         {RUN_TABS.map((id) => {
@@ -394,7 +392,21 @@ export function RunSidebar({
         })}
       </div>
       <div className="th-run-body" role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`} data-run-tabpanel={tab}>
-        {body}
+        {tab === "overview" ? <>
+          {scopeTask === undefined && (primaryTask !== undefined || primaryTodo !== undefined || provider !== undefined || modelName !== undefined) ? (
+            <div className="th-run-summary th-run-summary--primary" data-run-summary="primary">
+              {primaryTask !== undefined && <>
+                <span className="th-run-summary-category"><span className="th-run-summary-label">{t("run.summaryCategory")}</span>{primaryTask.agentType ?? primaryTask.category ?? primaryTask.name}</span>
+                <span className="th-run-summary-task"><span className="th-run-summary-label">{t("run.summaryTask")}</span>{primaryTask.taskSummary ?? primaryTask.name}</span>
+              </>}
+              {primaryTodo !== undefined && <span className="th-run-summary-task"><span className="th-run-summary-label">{t("run.summaryTask")}</span>{primaryTodo.content}</span>}
+              {(provider !== undefined || modelName !== undefined || primaryTask?.model !== undefined) && (
+                <span className="th-run-summary-model"><span className="th-run-summary-label">{t("run.summaryModel")}</span>{[provider, modelName ?? primaryTask?.model].filter((value) => value !== undefined).join(" · ")}</span>
+              )}
+            </div>
+          ) : null}
+          {body}
+        </> : body}
       </div>
       <RunSidebarDag
         activities={activities}

@@ -1,11 +1,10 @@
 .th-run {
   position: relative;
   flex: none;
-  /* Below the pane header, never over it (issue #60 P0): the region owns
-     the body band only, so every header action stays reachable. Its inline
-     placement keeps the chat column shrinkable instead of overlaying it. */
-  align-self: flex-end;
-  height: calc(100% - var(--th-topbar-h));
+  /* The run surface spans the full pane height; the parent toggle is its
+     single close affordance, not a competing header control. */
+  align-self: stretch;
+  height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -43,17 +42,10 @@
   outline: none;
 }
 
-/* Coarse header bands carry one extra pixel (terminal-header.css); the
-   region keeps starting exactly under the header. */
-@media (pointer: coarse) {
-  .th-run {
-    height: calc(100% - var(--th-topbar-h) - 1px);
-  }
-}
-
 @container chat-pane (max-width: 494px) {
   .th-run {
     position: absolute;
+    /* The parent header owns the only Run close toggle on narrow panes. */
     top: var(--th-topbar-h);
     right: 0;
     bottom: 0;
@@ -66,14 +58,6 @@
 
   .th-run-resize {
     display: none;
-  }
-}
-
-@media (pointer: coarse) {
-  @container chat-pane (max-width: 494px) {
-    .th-run {
-      top: calc(var(--th-topbar-h) + 1px);
-    }
   }
 }
 
@@ -125,6 +109,40 @@
 .th-run-chip-count {
   color: var(--th-text);
   font-weight: var(--th-weight-emphasize);
+}
+
+.th-run-summary--primary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  padding: var(--th-space-3) 0;
+  border-bottom: 1px solid var(--th-border-raised);
+}
+
+.th-run-summary-category {
+  color: var(--th-muted);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+}
+
+.th-run-summary-task {
+  color: var(--th-text);
+  font-size: var(--th-type-body-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-body-line);
+}
+
+.th-run-summary-model {
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+}
+
+.th-run-summary-label {
+  display: block;
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
 }
 
 .th-run-body {
