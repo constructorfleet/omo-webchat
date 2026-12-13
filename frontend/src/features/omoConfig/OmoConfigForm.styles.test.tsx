@@ -208,13 +208,16 @@ describe("OmoConfigForm reference theme", () => {
     expect(titleInput?.closest(".th-omo-config-kv")).toBeNull();
   });
 
-  it("hides the numeric input when a union const option is selected and restores it for the number option", async () => {
+  it("shows the number input inline with the toggle and renders nothing extra for Unlimited", async () => {
     await mount();
     const unionRow = [...document.querySelectorAll<HTMLElement>('.th-omo-config-seg')].pop()?.closest('.th-omo-config-field');
     if (!(unionRow instanceof HTMLElement)) throw new Error('Union row is missing');
     const stepperBefore = unionRow.querySelector('.th-omo-config-stepper');
     if (stepperBefore === null) throw new Error('Number option should render the stepper');
-    expect(unionRow.querySelector('.th-omo-config-const-value')).toBeNull();
+    const union = stepperBefore.closest('.th-omo-config-union');
+    expect(union).not.toBeNull();
+    expect(union?.querySelector('.th-omo-config-seg')).not.toBeNull();
+    expect(union?.querySelector('.th-omo-config-stepper')).not.toBeNull();
 
     const unlimited = [...unionRow.querySelectorAll<HTMLButtonElement>('.th-omo-config-seg-option')]
       .find((option) => option.textContent?.trim() === 'Unlimited');
@@ -223,7 +226,7 @@ describe("OmoConfigForm reference theme", () => {
       unlimited.click();
     });
     expect(unionRow.querySelector('.th-omo-config-stepper')).toBeNull();
-    expect(unionRow.querySelector('.th-omo-config-const-value')?.textContent).toBe('unlimited');
+    expect(unionRow.querySelector('.th-omo-config-const-value')).toBeNull();
     expect(unionRow.querySelector('input[type=number]')).toBeNull();
 
     const numberOption = [...unionRow.querySelectorAll<HTMLButtonElement>('.th-omo-config-seg-option')]
