@@ -132,7 +132,9 @@ it("does not jump to the last row when a row is appended after the reader scroll
   act(() => body.dispatchEvent(new WheelEvent("wheel", { deltaY: -100 })));
   body.scrollTop = 300;
   act(() => body.dispatchEvent(new Event("scroll")));
-  expect(container.querySelector(".th-chat-scroll-bottom")).not.toBeNull();
+  const button = container.querySelector(".th-chat-scroll-bottom");
+  expect(button).not.toBeNull();
+  expect(button?.closest(".th-chat-scrollport")).toBeNull();
   const parked = body.scrollTop;
   observed.scrollToIndexCalls = [];
 

@@ -27,7 +27,7 @@ export function computeGoalPanelAvailableSpace(
     if (
       child === selfPanel
       || child === content
-      || child.matches(".th-chat-scrollport, .th-goal-shelf, .th-goal-panel")
+      || child.matches(".th-chat-scrollport, .th-chat-transcript-frame, .th-goal-shelf, .th-goal-panel")
     ) continue;
     if (child.querySelector(".th-goal-shelf")) continue;
     fixed += outerHeight(child);
