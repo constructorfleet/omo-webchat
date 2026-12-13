@@ -52,6 +52,21 @@ describe("computeGoalPanelAvailableSpace", () => {
     expect(computeGoalPanelAvailableSpace(column, panel)).toBe(471);
   });
 
+  it("does not count the transcript overlay frame as a fixed band", () => {
+    const column = measured("th-chat-main", 800);
+    const content = measured("th-chat-main-content", 0);
+    const frame = measured("th-chat-transcript-frame", 400);
+    frame.append(measured("th-chat-scrollport", 400));
+    const composer = measured("th-chat-input", 100);
+    content.append(frame);
+    column.append(content, composer);
+    document.body.appendChild(column);
+
+    expect(computeGoalPanelAvailableSpace(column)).toBe(
+      800 - 100 - TRANSCRIPT_MIN_BAND_PX,
+    );
+  });
+
   it("counts a notice band as a fixed band above the composer", () => {
     const column = measured("th-chat-main", 800);
     const content = measured("th-chat-main-content", 0);

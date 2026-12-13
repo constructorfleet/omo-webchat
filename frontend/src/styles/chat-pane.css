@@ -47,7 +47,7 @@
   overflow-y: auto;
 }
 
-.th-chat-main-content > :not(.th-chat-scrollport) {
+.th-chat-main-content > :not(.th-chat-scrollport):not(.th-chat-transcript-frame) {
   flex-shrink: 0;
 }
 

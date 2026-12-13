@@ -1,3 +1,12 @@
+.th-chat-transcript-frame {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: var(--th-space-12);
+}
+
 .th-chat-scrollport {
   position: relative;
   flex: 1 1 auto;
@@ -584,7 +593,7 @@
    rows beneath it recede rather than being hard-clipped. The 44px hit area
    and the wide inline-end placement above stay untouched. */
 @container chat-pane (max-width: 600px) {
-   .th-chat-scrollport:has(> .th-chat-scroll-bottom) > .th-chat-transcript-content {
+   .th-chat-transcript-frame:has(> .th-chat-scroll-bottom) > .th-chat-scrollport > .th-chat-transcript-content {
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--th-space-11) - var(--th-space-4)), transparent);
     mask-image: linear-gradient(to bottom, #000 calc(100% - var(--th-space-11) - var(--th-space-4)), transparent);
   }
