@@ -1378,5 +1378,10 @@
   "editor.preview": "Preview",
   "editor.viewMode": "View mode",
   "editor.namePlaceholder": "file name",
-  "editor.nameRequired": "Enter a file name first"
+  "editor.nameRequired": "Enter a file name first",
+  "omoConfig.option.text": "Text",
+  "omoConfig.option.number": "Number",
+  "omoConfig.option.boolean": "Boolean",
+  "omoConfig.option.list": "List",
+  "omoConfig.option.object": "Object"
 }
