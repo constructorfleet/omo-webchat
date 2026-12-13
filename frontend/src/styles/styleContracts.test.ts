@@ -1487,6 +1487,9 @@ describe("scroll-to-bottom narrow placement contracts", () => {
 
   it("keeps the 44px hit area and the wide inline-end placement", () => {
     const base = ruleBody(chatTranscript, ".th-chat-scroll-bottom");
+    const frame = ruleBody(chatTranscript, ".th-chat-transcript-frame");
+    expect(declarationValue(frame, "position")).toBe("relative");
+    expect(declarationValue(base, "position")).toBe("absolute");
     expect(declarationValue(base, "width")).toBe("var(--th-space-11)");
     expect(declarationValue(base, "height")).toBe("var(--th-space-11)");
     expect(containsVarToken(declarationValue(base, "right"), "--th-chat-gutter")).toBe(true);
@@ -1497,7 +1500,7 @@ describe("scroll-to-bottom narrow placement contracts", () => {
   it("fades the scroll body over the button band instead of reserving a strip", () => {
     expect(narrowBlock, "narrow container block").not.toBe("");
     expect(narrowBlock, "no opaque reserved strip").not.toMatch(/padding-bottom/);
-    const fade = ruleBody(narrowBlock, ".th-chat-scrollport:has(> .th-chat-scroll-bottom) > .th-chat-transcript-content");
+    const fade = ruleBody(narrowBlock, ".th-chat-transcript-frame:has(> .th-chat-scroll-bottom) > .th-chat-scrollport > .th-chat-transcript-content");
     expect(fade, "bottom fade rule").not.toBe("");
     const mask = declarationValue(fade, "mask-image");
     expect(mask).toMatch(/^linear-gradient\(to bottom,/);

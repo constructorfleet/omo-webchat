@@ -1598,7 +1598,7 @@ export function ChatTranscript({
     else setSettleVersion((version) => version + 1);
   });
 
-  return (
+  const scrollport = (
     <div className="th-chat-scrollport th-chat-body" ref={scrollRef} tabIndex={0} onScroll={onTranscriptScroll}
       onClickCapture={onDisclosureClickCapture} onClick={onDisclosureClick}
       onTransitionEndCapture={onDisclosureTransitionEnd}>
@@ -1852,6 +1852,12 @@ export function ChatTranscript({
           </div>
         </div>
       </div>
+    </div>
+  );
+
+  return (
+    <div className="th-chat-transcript-frame">
+      {scrollport}
       {showScrollToBottom && (
         <button type="button" className="th-chat-scroll-bottom" aria-label={t("chat.scrollToBottom")} onClick={() => scrollToBottom()}>
           ↓
