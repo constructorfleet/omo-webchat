@@ -191,13 +191,28 @@
 .th-omo-config-control .th-omo-config-field {
   background: transparent;
   min-height: 0;
-  padding: 0 0 var(--th-space-1) 0;
-  align-self: stretch;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  flex: 0 0 auto;
   justify-content: flex-end;
 }
 
 .th-omo-config-control .th-omo-config-field .th-omo-config-label {
   display: none;
+}
+
+.th-omo-config-union {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--th-space-2);
+  min-width: 0;
+}
+
+.th-omo-config-union > * {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .th-omo-config-title-input {
@@ -225,19 +240,6 @@
 .th-omo-config-title-input:focus {
   border-color: var(--th-accent);
   background: var(--th-surface-raised);
-}
-
-.th-omo-config-const-value {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 var(--th-space-3);
-  border: 1px solid var(--th-border);
-  border-radius: var(--th-radius-pill);
-  background: var(--th-surface-raised);
-  color: var(--th-text-dim);
-  font-family: var(--th-font-mono);
-  font-size: var(--th-type-secondary-size);
 }
 
 .th-omo-config-section-tools {

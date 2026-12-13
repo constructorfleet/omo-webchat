@@ -21,6 +21,7 @@ import type {
   FieldHelpProps,
   FieldTemplateProps,
   IconButtonProps,
+  MultiSchemaFieldTemplateProps,
   ObjectFieldTemplateProps,
   RJSFSchema,
   RegistryWidgetsType,
@@ -207,13 +208,7 @@ function FieldTemplate(props: FieldTemplateProps) {
   const constLeaf = typeof schema.const === "string" && schema.type === "string"
     && schema.oneOf === undefined && schema.anyOf === undefined
     && schema.properties === undefined && schema.items === undefined && schema.enum === undefined;
-  if (constLeaf) {
-    return (
-      <div className="th-omo-config-field th-omo-config-field--bare">
-        <div className="th-omo-config-const-value">{String(schema.const)}</div>
-      </div>
-    );
-  }
+  if (constLeaf) return null;
   if (fieldPathId.path.length === 0) {
     return <div className="th-omo-config-rootfield">{children}{errors}{help}</div>;
   }
@@ -538,6 +533,15 @@ function SelectWidget(props: WidgetProps) {
   return <SegmentedWidget {...props} />;
 }
 
+function MultiSchemaFieldTemplate({ selector, optionSchemaField }: MultiSchemaFieldTemplateProps<RJSFSchema, S>) {
+  return (
+    <div className="th-omo-config-union">
+      {selector}
+      {optionSchemaField}
+    </div>
+  );
+}
+
 function StepperWidget({ id, value, disabled, readonly, onChange, schema, label }: WidgetProps) {
   const { t } = useT();
   const min = schema.minimum;
@@ -601,6 +605,7 @@ const templates: Partial<TemplatesType<RJSFSchema, S, Record<string, unknown>>> 
   ObjectFieldTemplate,
   ArrayFieldTemplate,
   ArrayFieldItemTemplate,
+  MultiSchemaFieldTemplate,
   BaseInputTemplate,
   TitleFieldTemplate: TitleField,
   DescriptionFieldTemplate: DescriptionField,
