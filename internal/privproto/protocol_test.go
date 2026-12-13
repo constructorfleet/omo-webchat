@@ -17,6 +17,18 @@ func Test_ParseRequest_accepts_a_well_formed_frame(t *testing.T) {
 	}
 }
 
+func Test_ParseRequest_accepts_update_installation_empty_args(t *testing.T) {
+	req, err := ParseRequest([]byte(`{"id":"update-1","op":"update-installation","args":{}}`))
+	if err != nil || req.Op != OpUpdateInstallation {
+		t.Fatalf("ParseRequest(update-installation) = %+v, %v", req, err)
+	}
+	for _, raw := range []string{`{"package":"omo-ai"}`, `{"version":"latest"}`, `{"command":"sh"}`} {
+		if _, err := DecodeArgs[UpdateInstallationArgs](json.RawMessage(raw)); !errors.Is(err, ErrRejected) {
+			t.Errorf("DecodeArgs(%s) error = %v, want rejection", raw, err)
+		}
+	}
+}
+
 func Test_ParseRequest_accepts_delete_group_operation(t *testing.T) {
 	req, err := ParseRequest([]byte(`{"id":"delete-1","op":"delete-group","args":{"name":"omo-p-abcdefghij"}}`))
 	if err != nil || req.Op != OpDeleteGroup {

@@ -132,6 +132,20 @@ func invokeFake[Args privproto.Validator, Result any](f *Fake, ctx context.Conte
 	return nil
 }
 
+func (f *Fake) UpdateInstallation(ctx context.Context) error {
+	return invokeFake(f, ctx, callRequest[privproto.UpdateInstallationArgs, struct{}]{op: privproto.OpUpdateInstallation, args: privproto.UpdateInstallationArgs{}})
+}
+
+func (f *Fake) InstallationVersion(ctx context.Context) (string, error) {
+	var result struct {
+		Version string `json:"version"`
+	}
+	err := invokeFake(f, ctx, callRequest[privproto.PingArgs, struct {
+		Version string `json:"version"`
+	}]{op: privproto.OpInstallationVersion, args: privproto.PingArgs{}, result: &result})
+	return result.Version, err
+}
+
 func (f *Fake) Ping(ctx context.Context) error {
 	return invokeFake(f, ctx, callRequest[privproto.PingArgs, struct{}]{op: privproto.OpPing, args: privproto.PingArgs{}})
 }

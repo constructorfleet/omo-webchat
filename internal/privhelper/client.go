@@ -19,6 +19,8 @@ type Client interface {
 	GCloudAuthAs(context.Context, privproto.GCloudAuthArgs) (privproto.GCloudAuthResult, error)
 	GitHubAuthAs(context.Context, privproto.GitHubAuthArgs) (privproto.GitHubAuthResult, error)
 	Ping(context.Context) error
+	UpdateInstallation(context.Context) error
+	InstallationVersion(context.Context) (string, error)
 	EnsureGroup(context.Context, privproto.EnsureGroupArgs) error
 	DeleteGroup(context.Context, privproto.DeleteGroupArgs) error
 	EnsureUser(context.Context, privproto.EnsureUserArgs) error

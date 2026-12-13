@@ -241,11 +241,11 @@ func TestRestartJobReportsPerEngineErrorsAndCapsConcurrency(t *testing.T) {
 	}
 }
 
-func TestMultiUserUpdateRequiresImageReplacement(t *testing.T) {
+func TestMultiUserUpdateRequiresSupervisor(t *testing.T) {
 	fixture := newAuthzFixture(t)
 	fixture.server.cfg.MultiUser = true
 	fixture.server.updateInstallation = func(context.Context) error {
-		t.Fatal("multi-user update attempted to mutate the running installation")
+		t.Fatal("multi-user update attempted through the unprivileged installer")
 		return nil
 	}
 	response := httptest.NewRecorder()
@@ -253,8 +253,8 @@ func TestMultiUserUpdateRequiresImageReplacement(t *testing.T) {
 	request.AddCookie(&http.Cookie{Name: "th_session", Value: fixture.tokens["admin"]})
 	fixture.server.Handler().ServeHTTP(response, request)
 	var result map[string]string
-	if response.Code != http.StatusConflict || json.Unmarshal(response.Body.Bytes(), &result) != nil ||
-		result["code"] != "update_via_image" || result["error"] != "update_via_image" {
-		t.Fatalf("multi-user update = %d %s, want 409 update_via_image", response.Code, response.Body.String())
+	if response.Code != http.StatusInternalServerError || json.Unmarshal(response.Body.Bytes(), &result) != nil ||
+		result["error"] != "installation supervisor unavailable" {
+		t.Fatalf("multi-user update = %d %s, want unavailable supervisor error", response.Code, response.Body.String())
 	}
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { ApiError } from "../../lib/api";
 import { assertNever } from "../../lib/assertNever";
@@ -16,8 +16,15 @@ import {
 import { AdminUserDeleteResolution } from "./AdminUserDeleteResolution";
 import type { AdminUserDeleteFlow } from "./AdminUserDeleteResolution";
 import { AdminUserRow } from "./AdminUserRow";
+import { getOmoVersion, restartEngine, startMultiUserRestart, updateOmo } from "../system/system";
+import type { OmoVersion } from "../system/system";
+import type { AuthMode } from "../auth/auth";
 
-export function AdminUsersPanel() {
+export interface AdminUsersPanelProps {
+  readonly mode?: AuthMode;
+}
+
+export function AdminUsersPanel({ mode = "password" }: AdminUsersPanelProps) {
   const { t, lang } = useT();
   const { confirm, dialog: confirmDialog } = useConfirm(t);
   const [users, setUsers] = useState<readonly AdminUser[]>([]);
@@ -28,6 +35,13 @@ export function AdminUsersPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [deleteFlow, setDeleteFlow] = useState<AdminUserDeleteFlow | null>(null);
+  const [omoVersion, setOmoVersion] = useState<OmoVersion | null>(null);
+  const [omoError, setOmoError] = useState<string | null>(null);
+  const [omoBusy, setOmoBusy] = useState<"update" | "restart" | null>(null);
+  const omoBusyRef = useRef(false);
+  const [updateVersion, setUpdateVersion] = useState<string | null>(null);
+  const [restartVersions, setRestartVersions] = useState<{ before: string; after: string } | null>(null);
+  const [restartJobId, setRestartJobId] = useState<string | null>(null);
   const dateFormatter = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: "medium" }), [lang]);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
@@ -55,6 +69,58 @@ export function AdminUsersPanel() {
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
+
+  const loadOmoVersion = useCallback(async (signal?: AbortSignal): Promise<void> => {
+    setOmoError(null);
+    try {
+      const version = await getOmoVersion(signal);
+      if (!signal?.aborted) setOmoVersion(version);
+    } catch (cause) {
+      if (!signal?.aborted && !(cause instanceof DOMException && cause.name === "AbortError")) {
+        setOmoError(cause instanceof Error ? cause.message : t("admin.omo.error"));
+      }
+    }
+  }, [t]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadOmoVersion(controller.signal);
+    return () => controller.abort();
+  }, [loadOmoVersion]);
+
+  const updateOmoInstall = async (): Promise<void> => {
+    if (omoBusyRef.current || !omoVersion?.canUpdate) return;
+    const accepted = await confirm({ title: t("admin.omo.confirmTitle"), message: t("admin.omo.confirmMessage"), confirmLabel: t("admin.omo.update"), cancelLabel: t("common.cancel") });
+    if (!accepted) return;
+    omoBusyRef.current = true; setOmoBusy("update"); setOmoError(null); setUpdateVersion(null);
+    try {
+      const result = await updateOmo();
+      setUpdateVersion(result.version);
+      setOmoVersion((current) => current === null ? current : { ...current, version: result.version });
+    } catch (cause) {
+      setOmoError(cause instanceof Error ? cause.message : t("admin.omo.error"));
+    } finally { omoBusyRef.current = false; setOmoBusy(null); }
+  };
+
+  const restartOmoEngine = async (): Promise<void> => {
+    if (omoBusyRef.current || updateVersion === null) return;
+    omoBusyRef.current = true;
+    setOmoBusy("restart");
+    setOmoError(null);
+    setRestartVersions(null);
+    setRestartJobId(null);
+    try {
+      if (mode === "multi-user") {
+        setRestartJobId(await startMultiUserRestart());
+      } else {
+        const result = await restartEngine();
+        setRestartVersions({ before: result.engineVersionBefore, after: result.engineVersionAfter });
+      }
+      setUpdateVersion(null);
+    } catch (cause) {
+      setOmoError(cause instanceof Error ? cause.message : t("admin.omo.error"));
+    } finally { omoBusyRef.current = false; setOmoBusy(null); }
+  };
 
   const updateUser = useCallback(async (
     user: AdminUser,
@@ -161,6 +227,19 @@ export function AdminUsersPanel() {
         </h3>
         <p className="th-admin-description">{t("admin.users.description")}</p>
       </header>
+      <section className="th-admin-omo" aria-labelledby="th-admin-omo-title" aria-busy={omoBusy !== null}>
+        <div><h4 id="th-admin-omo-title">{t("admin.omo.title")}</h4>
+          <p className="th-admin-description">{t("admin.omo.installed", { version: omoVersion?.version ?? "—" })}</p>
+          {omoVersion?.managedByImage ? <p className="th-admin-description">{t("admin.omo.managedWarning")}</p> : null}
+          {updateVersion !== null ? <p className="th-admin-notice" role="status">{t("admin.omo.updated", { version: updateVersion })}</p> : null}
+          {restartVersions !== null ? <p className="th-admin-notice" role="status">{t("admin.omo.restarted", restartVersions)}</p> : null}
+          {restartJobId !== null ? <p className="th-admin-notice" role="status">{t("admin.omo.restartStarted", { jobId: restartJobId })}</p> : null}
+          {omoError !== null ? <p className="th-alert th-alert--error" role="alert">{omoError}</p> : null}
+        </div>
+        {omoVersion === null ? <button className="th-btn th-btn--ghost" type="button" disabled={omoBusy !== null} onClick={() => void loadOmoVersion()}>{t("admin.retry")}</button> : null}
+        {omoVersion?.canUpdate ? <button className="th-btn th-btn--primary" type="button" disabled={omoBusy !== null} onClick={() => void updateOmoInstall()}>{omoBusy === "update" ? t("admin.omo.updating") : t("admin.omo.update")}</button> : null}
+        {updateVersion !== null ? <button className="th-btn th-btn--primary" type="button" disabled={omoBusy !== null} onClick={() => void restartOmoEngine()}>{omoBusy === "restart" ? t("admin.omo.restarting") : t("admin.omo.restart")}</button> : null}
+      </section>
       {loadError !== null ? (
         <div className="th-alert th-alert--error" role="alert">
           <span>{loadError}</span>

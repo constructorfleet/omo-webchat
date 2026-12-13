@@ -62,7 +62,8 @@ func TestSystemUpdateAuthenticationAndContract(t *testing.T) {
 			continue
 		}
 		var result struct {
-			RestartRequired bool `json:"restartRequired"`
+			RestartRequired bool   `json:"restartRequired"`
+			Version         string `json:"version"`
 		}
 		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &result) != nil || !result.RestartRequired {
 			t.Fatalf("success response = %d %s", w.Code, w.Body.String())
