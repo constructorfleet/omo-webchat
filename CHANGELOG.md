@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0](https://github.com/constructorfleet/omo-webchat/compare/v0.10.0...v0.11.0) (2026-12-13)
+
+
+### Features
+
+* **admin:** add secure omo update controls ([#152](https://github.com/constructorfleet/omo-webchat/issues/152)) ([fd9972f](https://github.com/constructorfleet/omo-webchat/commit/fd9972fda6ca175982d1e4c6d34ff30a2f9f02b5)), closes [#151](https://github.com/constructorfleet/omo-webchat/issues/151)
+* **frontend:** open the admin console straight from the account menu ([#127](https://github.com/constructorfleet/omo-webchat/issues/127)) ([c769eaa](https://github.com/constructorfleet/omo-webchat/commit/c769eaaa6c8f25ba1adacaa072d6668c77289368))
+
+
+### Bug Fixes
+
+* **api:** keep provider credential writes working without engine attachment commands ([#126](https://github.com/constructorfleet/omo-webchat/issues/126)) ([88c10d0](https://github.com/constructorfleet/omo-webchat/commit/88c10d06bc7c0e80fa2a37d805a064b2068f1d4b))
+
 ## [0.10.0](https://github.com/constructorfleet/omo-webchat/compare/v0.9.0...v0.10.0) (2026-12-12)
 
 
