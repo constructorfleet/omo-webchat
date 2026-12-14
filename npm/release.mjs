@@ -28,6 +28,7 @@ const ARCHIVES = TARGETS.map((target) => {
 });
 const SUPERVISOR_ARCHIVES = ['omo-webchat_supervisor_linux_amd64.tar.gz', 'omo-webchat_supervisor_linux_arm64.tar.gz'];
 const NAMES = [...TARGETS.map(npmName), WRAPPER];
+const publishTimeout = Number(process.env.RELEASE_NPM_PUBLISH_TIMEOUT_MS ?? 120_000);
 const digest = (bytes, algorithm, encoding) => createHash(algorithm).update(bytes).digest(encoding);
 const hashes = (bytes) => ({ sha256: digest(bytes, 'sha256', 'hex'), integrity: `sha512-${digest(bytes, 'sha512', 'base64')}` });
 function requireValue(condition, message) { if (!condition) throw new Error(message); }
@@ -245,8 +246,9 @@ async function publish(manifestFile, tag, registry, provenance) {
     for (const entry of pending) {
       const args = ['publish', path.join(staging, path.basename(entry.file)), '--access', 'public', '--tag', tag, '--registry', endpoint.href,
         '--ignore-scripts', '--fetch-retries=0', '--fetch-timeout=30000', provenance ? '--provenance' : '--provenance=false'];
+      const publishEnv = { ...process.env, npm_config_fetch_retries: '0', npm_config_audit: 'false', npm_config_fund: 'false' };
       let publishError;
-      try { await npm(args, { cwd: staging }); } catch (error) { publishError = error; }
+      try { await npm(args, { cwd: staging, env: publishEnv, timeout: publishTimeout }); } catch (error) { publishError = error; }
       const state = await settle(endpoint, entry, tag, await remoteState(endpoint, entry, tag));
       requireValue(state !== 'lagging', `Remote tarball HTTP 404: ${entry.name}`);
       if (state !== 'matched') {

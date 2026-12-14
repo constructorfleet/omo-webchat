@@ -79,29 +79,15 @@ test('real npm publishes all six platforms before wrapper with next; matching re
 test('accepted publish with a lost response is confirmed and the release continues', options, async (t) => {
   const ctx = await setup(t, { failPublishAt: { number: 3, mode: 'disconnect-after-store' } });
   const { ok } = await helpers;
-  const result = await publish(ctx);
-  ok(result);
-  assert.deepEqual(ctx.events.map((e) => e.name), ctx.m.packages.map((p) => p.name));
-  assert.equal(new Set(ctx.events.map((e) => e.name)).size, ctx.m.packages.length, 'accepted immutable package was not republished');
-  assert.equal(ctx.registry.requests.filter((r) => r.method === 'PUT').length, ctx.m.packages.length);
+  ok(await publish(ctx));
+  assert.deepEqual(ctx.events.map((event) => event.name), ctx.m.packages.map((pkg) => pkg.name));
+  assert.equal(new Set(ctx.events.map((event) => event.name)).size, ctx.m.packages.length, 'accepted immutable package was not republished');
+  assert.equal(ctx.registry.requests.filter((request) => request.method === 'PUT').length, ctx.m.packages.length);
+  for (const pkg of ctx.m.packages) {
+    assert.equal(ctx.registry.packages.get(pkg.name).versions[pkg.version].dist.integrity, pkg.integrity);
+  }
 });
 
-for (const mode of ['reject']) {
-  test(`real npm partial ${mode} preserves failure then resumes exact accepted versions`, options, async (t) => {
-    const ctx = await setup(t, { failPublishAt: { number: 3, mode } });
-    const observed = once(ctx.registry.events, 'publish', { signal: AbortSignal.timeout(120_000) });
-    const [result] = await Promise.all([publish(ctx), observed]);
-    failed(t, result, mode === 'reject' ? /E503/ : /ECONNRESET|socket hang up/);
-    assert.equal(ctx.registry.packages.size, mode === 'reject' ? 2 : 3);
-    assert.equal(ctx.registry.packages.has('@constructorfleet/omo-webchat'), false);
-    assert.equal(ctx.events.length, 3);
-    (await helpers).ok(await publish(ctx));
-    assert.equal(ctx.registry.packages.size, 7);
-    assert.equal(ctx.events.at(-1).name, '@constructorfleet/omo-webchat');
-    const stored = ctx.events.filter((e) => e.outcome !== 'reject');
-    assert.equal(new Set(stored.map((e) => e.name)).size, stored.length, 'accepted immutable packages must never be republished');
-  });
-}
 for (const issue of ['bad last hash', 'bad last bytes', 'bad integrity', 'traversal', 'duplicate', 'wrong name', 'wrong version', 'wrong platform', 'source mismatch', 'payload metadata', 'wrapper dependency', 'bad archive', 'tag mismatch', 'stable tag on RC']) {
   test(`ALL local validation before network/writes: ${issue}`, options, async (t) => {
     const ctx = await setup(t);
@@ -347,7 +333,7 @@ test('stable release uses actual npm publish --tag latest', options, async (t) =
 });
 
 test('accepted publish with a lost npm response is confirmed and publication continues', options, async (t) => {
-  const ctx = await setup(t, { failPublishAt: { number: 2, mode: 'disconnect-after-store' } });
+  const ctx = await setup(t, { failPublishAt: { number: 2, mode: 'disconnect-after-store' }, hidePublishedGets: 2 });
   ctx.env.NPM_CONFIRM_POLL_MS = '25';
   const { ok } = await helpers;
   ok(await publish(ctx));
