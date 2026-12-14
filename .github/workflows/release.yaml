@@ -4,6 +4,28 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      recovery-run-id:
+        description: Original failed release run ID
+        required: true
+        type: string
+      recovery-artifact-id:
+        description: Original immutable release-packages artifact ID
+        required: true
+        type: string
+      recovery-source-commit:
+        description: Exact source commit in the original manifest
+        required: true
+        type: string
+      recovery-tag:
+        description: Existing release tag, for example v0.11.2
+        required: true
+        type: string
+      recovery-confirm:
+        description: Type RESUME to confirm publication of missing exact package versions
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -13,7 +35,111 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  recover:
+    if: github.event_name == 'workflow_dispatch'
+    concurrency:
+      group: release-${{ inputs.recovery-tag }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: npm-release
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.15.0'
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.12.1
+      - name: Validate original failed run, release tag, artifact and successful gate receipt
+        id: receipt
+        uses: actions/github-script@v7
+        env:
+          ORIGINAL_RUN_ID: ${{ inputs.recovery-run-id }}
+          ORIGINAL_ARTIFACT_ID: ${{ inputs.recovery-artifact-id }}
+          ORIGINAL_SOURCE_COMMIT: ${{ inputs.recovery-source-commit }}
+          ORIGINAL_TAG: ${{ inputs.recovery-tag }}
+          CONFIRM: ${{ inputs.recovery-confirm }}
+        with:
+          script: |
+            const assert = require('node:assert/strict');
+            const { ORIGINAL_RUN_ID, ORIGINAL_ARTIFACT_ID, ORIGINAL_SOURCE_COMMIT, ORIGINAL_TAG, CONFIRM } = process.env;
+            assert.equal(CONFIRM, 'RESUME', 'manual confirmation must be RESUME');
+            assert.match(ORIGINAL_RUN_ID, /^[1-9][0-9]*$/);
+            assert.match(ORIGINAL_ARTIFACT_ID, /^[1-9][0-9]*$/);
+            assert.match(ORIGINAL_SOURCE_COMMIT, /^[0-9a-f]{40}$/);
+            assert.match(ORIGINAL_TAG, /^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/);
+            assert.equal(context.repo.owner.toLowerCase(), 'constructorfleet');
+            assert.equal(context.repo.repo.toLowerCase(), 'omo-webchat');
+            const run = (await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: Number(ORIGINAL_RUN_ID) })).data;
+            assert.equal(run.event, 'push', 'recovery source run must be a tag push');
+            assert.equal(run.head_sha, ORIGINAL_SOURCE_COMMIT, 'run/source commit mismatch');
+            assert.equal(run.head_branch, ORIGINAL_TAG, 'run/tag mismatch');
+            assert.equal(run.conclusion, 'failure', 'only a failed original release can be resumed');
+            const refs = await github.rest.git.getRef({ ...context.repo, ref: `tags/${ORIGINAL_TAG}` });
+            assert.equal(refs.data.object.sha, ORIGINAL_SOURCE_COMMIT, 'tag was moved; refusing immutable artifact recovery');
+            const artifact = (await github.rest.actions.getArtifact({ ...context.repo, artifact_id: Number(ORIGINAL_ARTIFACT_ID) })).data;
+            assert.equal(artifact.expired, false, 'original artifact expired; do not rebuild');
+            assert.equal(artifact.workflow_run.id, Number(ORIGINAL_RUN_ID), 'artifact/run mismatch');
+            assert.match(artifact.name, new RegExp(`^release-packages-${ORIGINAL_RUN_ID}-[1-9][0-9]*$`), 'unexpected source artifact');
+            const receipts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo, run_id: Number(ORIGINAL_RUN_ID), per_page: 100,
+            });
+            const receiptPattern = new RegExp(`^release-validation-${ORIGINAL_RUN_ID}-${ORIGINAL_ARTIFACT_ID}-([1-9][0-9]*)$`);
+            let validatedReceiptId;
+            let validated = false;
+            for (const receipt of receipts) {
+              const match = receipt.name.match(receiptPattern);
+              if (!match || receipt.expired !== false || receipt.workflow_run.id !== Number(ORIGINAL_RUN_ID)) continue;
+              const attempt = Number(match[1]);
+              const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
+                ...context.repo, run_id: Number(ORIGINAL_RUN_ID), attempt_number: attempt, per_page: 100,
+              });
+              if (jobs.some((job) => job.name === 'validate / gate' && job.conclusion === 'success')) {
+                validated = true;
+                validatedReceiptId = receipt.id;
+                break;
+              }
+            }
+            assert.equal(validated, true, 'original exact artifact has no successful six-native validation receipt');
+            core.setOutput('receipt-artifact-id', String(validatedReceiptId));
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.receipt.outputs.receipt-artifact-id }}
+          run-id: ${{ inputs.recovery-run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: recovery-receipt
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ inputs.recovery-artifact-id }}
+          run-id: ${{ inputs.recovery-run-id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-artifacts
+          merge-multiple: true
+      - name: Verify exact original release artifact before recovery
+        env:
+          ORIGINAL_SOURCE_COMMIT: ${{ inputs.recovery-source-commit }}
+          ORIGINAL_TAG: ${{ inputs.recovery-tag }}
+        run: |
+          set -eu
+          test "$(node -p "require('./release-artifacts/manifest.json').sourceCommit")" = "$ORIGINAL_SOURCE_COMMIT"
+          test "v$(node -p "require('./release-artifacts/manifest.json').version")" = "$ORIGINAL_TAG"
+          printf 'source-commit=%s\\nartifact-id=%s\\n' "$ORIGINAL_SOURCE_COMMIT" "${{ inputs.recovery-artifact-id }}" | diff -u - recovery-receipt/validation-receipt.txt
+          node npm/release.mjs verify --manifest release-artifacts/manifest.json
+      - name: Publish or resume only missing immutable packages
+        run: node npm/release.mjs publish --manifest release-artifacts/manifest.json --tag latest --provenance
+
+
+
   validate:
+    if: github.event_name == 'push'
     uses: ./.github/workflows/package-ci.yaml
     permissions:
       contents: read

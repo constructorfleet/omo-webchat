@@ -45,8 +45,51 @@ function enabled(job, results, context = {}) {
 }
 const render = (script, context) => script.replace(/\$\{\{.*?\}\}/g, (expression) => String(evaluate(expression, context)));
 
-test('release publication is downstream of local validation, npm, then all six public consumers', () => {
-  expect(release.on).toEqual({ push: { tags: ['v*'] } });
+test('release supports tag publication and a manually confirmed exact-artifact recovery', () => {
+  expect(release.on.workflow_dispatch.inputs['recovery-confirm'].required).toBe(true);
+  expect(release.on.push).toEqual({ tags: ['v*'] });
+  expect(release.on.workflow_dispatch.inputs).toMatchObject({
+    'recovery-run-id': { required: true, type: 'string' },
+    'recovery-artifact-id': { required: true, type: 'string' },
+    'recovery-source-commit': { required: true, type: 'string' },
+    'recovery-tag': { required: true, type: 'string' },
+    'recovery-confirm': { required: true, type: 'string' },
+  });
+  const recovery = release.jobs.recover;
+  expect(enabled(recovery, {}, { github: { event_name: 'workflow_dispatch' } })).toBe(true);
+  expect(enabled(release.jobs.validate, {}, { github: { event_name: 'workflow_dispatch' } })).toBe(false);
+  expect(recovery.environment).toBe('npm-release');
+  expect(recovery.permissions).toEqual({ contents: 'read', actions: 'read', 'id-token': 'write' });
+  expect(recovery.concurrency).toEqual({ group: 'release-${{ inputs.recovery-tag }}', 'cancel-in-progress': false });
+  const recoveryScript = recovery.steps.find((step) => step.uses === 'actions/github-script@v7').with.script;
+  expect(recoveryScript).toContain("assert.equal(CONFIRM, 'RESUME'");
+  expect(recoveryScript).toContain("assert.equal(run.conclusion, 'failure'");
+  expect(recoveryScript).toContain("assert.equal(refs.data.object.sha, ORIGINAL_SOURCE_COMMIT");
+  expect(recoveryScript).toContain('release-validation-${ORIGINAL_RUN_ID}-${ORIGINAL_ARTIFACT_ID}-');
+  expect(recoveryScript).toContain("assert.equal(run.event, 'push'");
+  expect(recoveryScript).toContain("assert.equal(artifact.workflow_run.id, Number(ORIGINAL_RUN_ID)");
+  expect(recoveryScript).toContain("core.setOutput('receipt-artifact-id', String(validatedReceiptId))");
+  expect(recoveryScript).toContain("assert.equal(run.conclusion, 'failure'");
+  const downloads = recovery.steps.filter((step) => step.uses === 'actions/download-artifact@v4');
+  expect(downloads).toHaveLength(2);
+  expect(downloads[0].with).toMatchObject({
+    'artifact-ids': '${{ steps.receipt.outputs.receipt-artifact-id }}',
+    'run-id': '${{ inputs.recovery-run-id }}',
+    path: 'recovery-receipt',
+  });
+  expect(downloads[1].with).toMatchObject({
+    'artifact-ids': '${{ inputs.recovery-artifact-id }}',
+    'run-id': '${{ inputs.recovery-run-id }}',
+    path: 'release-artifacts',
+  });
+  expect(runs(recovery)).toContain('recovery-receipt/validation-receipt.txt');
+  expect(runs(recovery)).toContain('node npm/release.mjs verify --manifest release-artifacts/manifest.json');
+  expect(runs(recovery)).toContain('node npm/release.mjs publish --manifest release-artifacts/manifest.json');
+});
+
+test('tag release publication remains downstream of validation and all six public consumers', () => {
+  expect(release.on.push).toEqual({ tags: ['v*'] });
+  expect(release.jobs.validate.if).toBe("github.event_name == 'push'");
   expect(release.concurrency['cancel-in-progress']).toBe(false);
   expect(release.jobs.validate.uses).toBe('./.github/workflows/package-ci.yaml');
   expect(release.jobs.publish.needs).toEqual(['validate']);
@@ -71,11 +114,12 @@ test('release publication is downstream of local validation, npm, then all six p
 test('PRs and absent/disabled bootstrap publication still validate, but cannot reach either publication surface', () => {
   for (const ref of ['refs/pull/123/merge', 'refs/heads/main', 'refs/tags/v0.1.0-rc.1', 'refs/tags/v0.1.0']) {
     for (const value of [undefined, '', 'false', 'true']) {
-      const context = { github: { ref }, vars: { RELEASE_PUBLISH_ENABLED: value } };
+      const context = { github: { ref, event_name: 'push' }, vars: { RELEASE_PUBLISH_ENABLED: value } };
       expect(enabled(release.jobs.validate, {}, context)).toBe(true);
       expect(enabled(packages.jobs.native, { build: 'success' }, context)).toBe(true);
       const results = { validate: 'success' };
       const shouldPublish = ref.startsWith('refs/tags/v') && value === 'true';
+      expect(enabled(release.jobs.recover, {}, { github: { event_name: 'push' } })).toBe(false);
       expect(enabled(release.jobs.publish, results, context)).toBe(shouldPublish);
       results.publish = shouldPublish ? 'success' : 'skipped';
       expect(enabled(release.jobs['public-native'], results, context)).toBe(shouldPublish);
@@ -198,7 +242,9 @@ test('manual verification is a read-only exact-input route and always selects th
     'artifact-ids': '${{ inputs.artifact-id }}', 'run-id': '${{ inputs.run-id }}',
     'github-token': '${{ secrets.GITHUB_TOKEN }}', path: 'release-artifacts', 'merge-multiple': true,
   });
-  expect(stepsWith(job, 'actions/checkout')[0].with).toEqual({ ref: '${{ inputs.source-commit }}', 'fetch-depth': 0, 'persist-credentials': false });
+  expect(stepsWith(job, 'actions/checkout')[0].with).toEqual({ ref: '${{ github.sha }}', 'fetch-depth': 0, 'persist-credentials': false });
+  const bindingStep = stepsWith(job, 'actions/github-script')[0];
+  expect(bindingStep.with.script).toContain('assert.equal(SOURCE_COMMIT, context.sha');
   const modeSteps = job.steps.filter((step) => step.env?.PUBLIC_REGISTRY);
   expect(modeSteps).toHaveLength(2);
   for (const step of modeSteps) {
