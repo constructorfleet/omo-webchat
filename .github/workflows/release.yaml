@@ -132,7 +132,11 @@ jobs:
           test "$(node -p "require('./release-artifacts/manifest.json').sourceCommit")" = "$ORIGINAL_SOURCE_COMMIT"
           test "v$(node -p "require('./release-artifacts/manifest.json').version")" = "$ORIGINAL_TAG"
           printf 'source-commit=%s\nartifact-id=%s\n' "$ORIGINAL_SOURCE_COMMIT" "${{ inputs.recovery-artifact-id }}" | diff -u - recovery-receipt/validation-receipt.txt
-          node npm/release.mjs verify --manifest release-artifacts/manifest.json
+          SOURCE_WORKTREE="$RUNNER_TEMP/recovery-source-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'git worktree remove --force "$SOURCE_WORKTREE" >/dev/null 2>&1 || rm -rf "$SOURCE_WORKTREE"' EXIT
+          git worktree add --detach "$SOURCE_WORKTREE" "$ORIGINAL_SOURCE_COMMIT"
+          cp -R release-artifacts "$SOURCE_WORKTREE/release-artifacts"
+          (cd "$SOURCE_WORKTREE" && env -i PATH="$PATH" HOME="$HOME" GITHUB_SHA="$ORIGINAL_SOURCE_COMMIT" GITHUB_REF="refs/tags/$ORIGINAL_TAG" node npm/release.mjs verify --manifest release-artifacts/manifest.json)
       - name: Publish or resume only missing immutable packages
         run: node npm/release.mjs publish --manifest release-artifacts/manifest.json --tag latest --provenance
 

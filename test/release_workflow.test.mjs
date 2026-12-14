@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { readFileSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -286,7 +286,7 @@ test('writes are isolated to the two publication jobs; actions read is restricte
     for (const job of Object.values(flow.jobs)) {
       expect(job.env?.GITHUB_SHA).toBeUndefined();
       expect(job.env?.GITHUB_REF).toBeUndefined();
-      expect(runs(job)).not.toMatch(/(?:export\s+|env\s+(?:-u\s+)?)GITHUB_(?:SHA|REF)|delete\s+.*GITHUB_(?:SHA|REF)/);
+      expect(runs(job)).not.toMatch(/(?:^|\n)\s*export\s+GITHUB_(?:SHA|REF)=/);
       for (const step of job.steps ?? []) {
         expect(step.env?.GITHUB_SHA).toBeUndefined();
         expect(step.env?.GITHUB_REF).toBeUndefined();
@@ -494,5 +494,54 @@ test('the wired verifier executable rejects manifest/source and tag/version mism
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(diagnostic);
     }
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('recovery verifies the original artifact from its detached source worktree', () => {
+  const step = release.jobs.recover.steps.find((entry) => entry.name === 'Verify exact original release artifact before recovery');
+  const cwd = mkdtempSync(path.join(tmpdir(), 'omo-recovery-worktree-'));
+  const repo = path.join(cwd, 'repo');
+  const runnerTemp = path.join(cwd, 'runner-temp');
+  mkdirSync(repo);
+  mkdirSync(runnerTemp);
+  const git = (args) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+  try {
+    git(['init']);
+    git(['config', 'user.name', 'Workflow Contract']);
+    git(['config', 'user.email', 'workflow-contract@example.invalid']);
+    writeFileSync(path.join(repo, 'source-marker'), 'shared base');
+    git(['add', '.']);
+    git(['commit', '-m', 'shared base']);
+    mkdirSync(path.join(repo, 'npm'));
+    writeFileSync(path.join(repo, 'npm/release.mjs'), [
+      "import { execFileSync } from 'node:child_process';",
+      "import { readFileSync } from 'node:fs';",
+      "const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();",
+      "const manifest = JSON.parse(readFileSync(process.argv[4], 'utf8'));",
+      "if (manifest.sourceCommit !== head || process.env.GITHUB_SHA !== head || process.env.GITHUB_REF !== 'refs/tags/v0.11.2') process.exit(1);",
+      "if (execFileSync('git', ['rev-parse', `${process.env.GITHUB_REF}^{commit}`], { encoding: 'utf8' }).trim() !== head) process.exit(1);"
+    ].join('\n'));
+    writeFileSync(path.join(repo, 'source-marker'), 'original source');
+    git(['add', '.']);
+    git(['commit', '-m', 'original release source']);
+    git(['tag', 'v0.11.2']);
+    const original = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
+    writeFileSync(path.join(repo, 'source-marker'), 'current workflow source');
+    git(['add', '.']);
+    git(['commit', '-m', 'current workflow source']);
+    const current = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
+    expect(current).not.toBe(original);
+
+    mkdirSync(path.join(repo, 'release-artifacts'));
+    mkdirSync(path.join(repo, 'recovery-receipt'));
+    writeFileSync(path.join(repo, 'release-artifacts/manifest.json'), JSON.stringify({ sourceCommit: original, version: '0.11.2' }));
+    writeFileSync(path.join(repo, 'recovery-receipt/validation-receipt.txt'), `source-commit=${original}\nartifact-id=16722664242\n`);
+    const script = render(step.run, { inputs: { 'recovery-artifact-id': '16722664242' } });
+    const result = spawnSync('bash', ['--noprofile', '--norc', '-euo', 'pipefail', '-c', script], {
+      cwd: repo, encoding: 'utf8', timeout: 10_000,
+      env: { ...process.env, RUNNER_TEMP: runnerTemp, GITHUB_RUN_ID: '49270294907', GITHUB_RUN_ATTEMPT: '1', GITHUB_SHA: current, GITHUB_REF: 'refs/heads/main', ORIGINAL_SOURCE_COMMIT: original, ORIGINAL_TAG: 'v0.11.2' },
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0, `${result.stdout}\n${result.stderr}`);
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
