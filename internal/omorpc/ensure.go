@@ -1142,7 +1142,20 @@ func launcherUpdateCommand(root, version string) string {
 
 func launcherNativeCommandFromRoot(root string) (string, error) {
 	for dir := root; ; dir = filepath.Dir(dir) {
-		candidate := filepath.Join(dir, "node_modules", "@code-yeongyu", "senpi", "dist", "cli.js")
+		senpiRoot := filepath.Join(dir, "node_modules", "@code-yeongyu", "senpi")
+		var manifest struct {
+			Bin map[string]string `json:"bin"`
+		}
+		if data, err := os.ReadFile(filepath.Join(senpiRoot, "package.json")); err == nil &&
+			json.Unmarshal(data, &manifest) == nil && manifest.Bin["senpi"] != "" {
+			candidate := filepath.Join(senpiRoot, filepath.FromSlash(manifest.Bin["senpi"]))
+			if info, err := os.Stat(candidate); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+				return candidate, nil
+			}
+		}
+		// Older Senpi releases shipped the executable here without declaring
+		// the package bin path used by newer releases.
+		candidate := filepath.Join(senpiRoot, "dist", "cli.js")
 		if info, err := os.Stat(candidate); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
 			return candidate, nil
 		}
