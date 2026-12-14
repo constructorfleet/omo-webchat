@@ -242,7 +242,9 @@ test('manual verification is a read-only exact-input route and always selects th
     'artifact-ids': '${{ inputs.artifact-id }}', 'run-id': '${{ inputs.run-id }}',
     'github-token': '${{ secrets.GITHUB_TOKEN }}', path: 'release-artifacts', 'merge-multiple': true,
   });
-  expect(stepsWith(job, 'actions/checkout')[0].with).toEqual({ ref: '${{ inputs.source-commit }}', 'fetch-depth': 0, 'persist-credentials': false });
+  expect(stepsWith(job, 'actions/checkout')[0].with).toEqual({ ref: '${{ github.sha }}', 'fetch-depth': 0, 'persist-credentials': false });
+  const bindingStep = stepsWith(job, 'actions/github-script')[0];
+  expect(bindingStep.with.script).toContain('assert.equal(SOURCE_COMMIT, context.sha');
   const modeSteps = job.steps.filter((step) => step.env?.PUBLIC_REGISTRY);
   expect(modeSteps).toHaveLength(2);
   for (const step of modeSteps) {
