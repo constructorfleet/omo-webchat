@@ -102,8 +102,8 @@ func TestEngineLauncherAuthenticatesRealEngine(t *testing.T) {
 }
 
 // newRealEngineLauncher brokers the real engine's socket through the fake
-// supervisor and serves recordBytes as the user's key record. The spawned PID
-// is the engine's real PID, so the record's pid check runs against reality.
+// supervisor and serves recordBytes as the user's key record. The supervised
+// launcher PID may differ from the RPC host PID published in the key record.
 func newRealEngineLauncher(t *testing.T, engine *realEngine, recordBytes []byte) *omorpc.EngineLauncher {
 	t.Helper()
 	var record struct {

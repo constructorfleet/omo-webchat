@@ -25,10 +25,13 @@ func (l *EngineLauncher) connect(ctx context.Context, engine *launchedEngine) (*
 	location := engineKeyLocation{
 		username: engine.account.Username,
 		rpcDir:   filepath.Join(agentDir, "rpc"),
-		pid:      engine.pid,
 	}
-	cfg.AuthKey = func(ctx context.Context, launchID string) ([]byte, bool, error) {
-		return l.engineKey(ctx, location, launchID)
+	cfg.AuthKey = func(ctx context.Context, launchID string, peer net.Conn) ([]byte, bool, error) {
+		peerPID, err := connectionPeerPID(peer)
+		if err != nil {
+			return nil, false, fmt.Errorf("omorpc: resolve RPC peer PID: %w", err)
+		}
+		return l.engineKey(ctx, location, launchID, peerPID)
 	}
 	cfg.Dial = func(ctx context.Context) (net.Conn, error) {
 		connectCtx, cancel := context.WithTimeout(ctx, l.ready)
@@ -61,7 +64,6 @@ func (l *EngineLauncher) connect(ctx context.Context, engine *launchedEngine) (*
 type engineKeyLocation struct {
 	username string
 	rpcDir   string
-	pid      int
 }
 
 type engineRPCKeyRecord struct {
@@ -74,7 +76,7 @@ type engineRPCKeyRecord struct {
 	CreatedAt    string          `json:"created_at"`
 }
 
-func (l *EngineLauncher) engineKey(ctx context.Context, location engineKeyLocation, launchID string) ([]byte, bool, error) {
+func (l *EngineLauncher) engineKey(ctx context.Context, location engineKeyLocation, launchID string, peerPID int) ([]byte, bool, error) {
 	if !validRPCLaunchID(launchID) {
 		return nil, false, errors.New("omorpc: invalid RPC launch ID")
 	}
@@ -130,7 +132,7 @@ func (l *EngineLauncher) engineKey(ctx context.Context, location engineKeyLocati
 	if err != nil {
 		return nil, false, fmt.Errorf("omorpc: decode engine RPC key record: %w", err)
 	}
-	key, err := decodeEngineRPCKey(recordBytes, launchID, location.pid)
+	key, err := decodeEngineRPCKey(recordBytes, launchID, peerPID)
 	if err != nil {
 		return nil, false, err
 	}

@@ -72,7 +72,6 @@ func (l *EngineLauncher) Restart(ctx context.Context, account identity.Account) 
 	l.mu.Lock()
 	engine.restarting, engine.replacedExited = false, false
 	engine.id = result.EngineID
-	engine.pid = result.PID
 	l.mu.Unlock()
 	client, err := l.connect(ctx, engine)
 	if err != nil {
