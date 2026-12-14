@@ -83,6 +83,7 @@ test('release supports tag publication and a manually confirmed exact-artifact r
     path: 'release-artifacts',
   });
   expect(runs(recovery)).toContain('recovery-receipt/validation-receipt.txt');
+  expect(runs(recovery)).toContain("printf 'source-commit=%s\\nartifact-id=%s\\n'");
   expect(runs(recovery)).toContain('node npm/release.mjs verify --manifest release-artifacts/manifest.json');
   expect(runs(recovery)).toContain('node npm/release.mjs publish --manifest release-artifacts/manifest.json');
 });

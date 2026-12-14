@@ -131,7 +131,7 @@ jobs:
           set -eu
           test "$(node -p "require('./release-artifacts/manifest.json').sourceCommit")" = "$ORIGINAL_SOURCE_COMMIT"
           test "v$(node -p "require('./release-artifacts/manifest.json').version")" = "$ORIGINAL_TAG"
-          printf 'source-commit=%s\\nartifact-id=%s\\n' "$ORIGINAL_SOURCE_COMMIT" "${{ inputs.recovery-artifact-id }}" | diff -u - recovery-receipt/validation-receipt.txt
+          printf 'source-commit=%s\nartifact-id=%s\n' "$ORIGINAL_SOURCE_COMMIT" "${{ inputs.recovery-artifact-id }}" | diff -u - recovery-receipt/validation-receipt.txt
           node npm/release.mjs verify --manifest release-artifacts/manifest.json
       - name: Publish or resume only missing immutable packages
         run: node npm/release.mjs publish --manifest release-artifacts/manifest.json --tag latest --provenance
