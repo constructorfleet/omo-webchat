@@ -154,7 +154,7 @@ func TestEngineLauncherAuthenticatesChallengeWithUserKeyRecord(t *testing.T) {
 	cleanupWithError(t, "supervisor", supervisor.Close)
 	if err := supervisor.SetResult(privproto.OpSpawnEngine, privproto.SpawnEngineResult{
 		EngineID: "0123456789abcdef0123456789abcdef",
-		PID:      os.Getpid(),
+		PID:      os.Getpid() + 1, // The supervisor's wrapper PID can differ from the RPC peer PID.
 	}); err != nil {
 		t.Fatal(err)
 	}

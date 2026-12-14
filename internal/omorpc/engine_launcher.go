@@ -48,7 +48,6 @@ type EngineLauncher struct {
 
 type launchedEngine struct {
 	id      string
-	pid     int
 	account identity.Account
 	client  *Client
 	// restarting is set while the supervisor replaces this engine. The
@@ -107,7 +106,7 @@ func (l *EngineLauncher) Ensure(ctx context.Context, account identity.Account) (
 	if err != nil {
 		return nil, fmt.Errorf("omorpc: spawn engine for %s: %w", account.Username, err)
 	}
-	engine := &launchedEngine{id: result.EngineID, pid: result.PID, account: account}
+	engine := &launchedEngine{id: result.EngineID, account: account}
 	l.mu.Lock()
 	l.engines[account.Username] = engine
 	l.mu.Unlock()
@@ -140,7 +139,7 @@ func (l *EngineLauncher) DialAttach(ctx context.Context, account identity.Accoun
 		l.mu.Unlock()
 		return nil, ErrDaemonNotOwned
 	}
-	attached := &launchedEngine{id: engine.id, pid: engine.pid, account: engine.account}
+	attached := &launchedEngine{id: engine.id, account: engine.account}
 	l.mu.Unlock()
 	client, err := l.connect(ctx, attached)
 	if err != nil {

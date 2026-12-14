@@ -18,7 +18,7 @@ type Config struct {
 	Dial                 func(ctx context.Context) (net.Conn, error)
 	// AuthKey loads the key record for one RPC launch; found=false permits the
 	// protocol's compatibility path when the host has no matching record.
-	AuthKey func(ctx context.Context, launchID string) ([]byte, bool, error)
+	AuthKey func(ctx context.Context, launchID string, peer net.Conn) ([]byte, bool, error)
 
 	// OnDialNotExist, when non-nil, runs at most once per reconnect flight
 	// after a dial attempt failed because the socket path does not exist.

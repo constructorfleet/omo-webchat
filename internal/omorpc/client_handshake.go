@@ -92,7 +92,7 @@ func (c *Client) authenticate(ctx context.Context, ep *connectionEpoch, auth rpc
 	if err != nil {
 		return errors.New("omorpc: malformed RPC server proof")
 	}
-	key, found, err := c.cfg.AuthKey(ctx, auth.challenge.LaunchID)
+	key, found, err := c.cfg.AuthKey(ctx, auth.challenge.LaunchID, ep.conn)
 	if err != nil {
 		return fmt.Errorf("omorpc: read RPC authentication key: %w", err)
 	}

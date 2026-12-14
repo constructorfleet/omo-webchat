@@ -119,7 +119,7 @@ func TestClientRejectsRPCChallengeWithInvalidServerProof(t *testing.T) {
 
 	client, err := DialWithConfig(ctx, "brokered", Config{
 		Dial: func(context.Context) (net.Conn, error) { return clientConn, nil },
-		AuthKey: func(context.Context, string) ([]byte, bool, error) {
+		AuthKey: func(context.Context, string, net.Conn) ([]byte, bool, error) {
 			return key, true, nil
 		},
 	})
