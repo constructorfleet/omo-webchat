@@ -1,0 +1,51 @@
+name: container-e2e
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - docker/**
+      - docker-compose.example.yml
+      - .github/workflows/container-e2e.yaml
+      - cmd/server/**
+      - cmd/omo-webchat-supervisor/**
+      - frontend/**
+      - internal/**
+      - test/container/**
+      - test/fakemodel/**
+      - test/mock-pi/**
+      - go.mod
+      - go.sum
+  push:
+    branches:
+      - main
+    paths:
+      - Dockerfile
+      - docker/**
+      - docker-compose.example.yml
+      - .github/workflows/container-e2e.yaml
+      - cmd/server/**
+      - cmd/omo-webchat-supervisor/**
+      - frontend/**
+      - internal/**
+      - test/container/**
+      - test/fakemodel/**
+      - test/mock-pi/**
+      - go.mod
+      - go.sum
+
+permissions:
+  contents: read
+
+jobs:
+  row37:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - uses: docker/setup-buildx-action@v3
+      - name: Run multi-user image and chat end-to-end suite
+        run: bun test --isolate test/container/row37.test.mjs
