@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.0](https://github.com/constructorfleet/omo-webchat/compare/v0.11.3...v0.12.0) (2026-12-14)
+
+
+### Features
+
+* **release:** add exact-artifact recovery dispatch ([#159](https://github.com/constructorfleet/omo-webchat/issues/159)) ([8bb3f12](https://github.com/constructorfleet/omo-webchat/commit/8bb3f12a06ac9098b89a58675913b009c8c2597b))
+
+
+### Bug Fixes
+
+* **release:** compare recovery receipt with real newlines ([#161](https://github.com/constructorfleet/omo-webchat/issues/161)) ([343a8b6](https://github.com/constructorfleet/omo-webchat/commit/343a8b6b7298d7e023fe03276e6a6685b7a2d747))
+* **release:** verify recovery in original source worktree ([#162](https://github.com/constructorfleet/omo-webchat/issues/162)) ([03f6967](https://github.com/constructorfleet/omo-webchat/commit/03f696706bcabdf9f8226e4fabce56003e7282ab))
+
 ## [0.11.3](https://github.com/constructorfleet/omo-webchat/compare/v0.11.2...v0.11.3) (2026-12-14)
 
 
