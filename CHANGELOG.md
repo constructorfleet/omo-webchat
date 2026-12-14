@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.2](https://github.com/constructorfleet/omo-webchat/compare/v0.11.1...v0.11.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **omorpc:** validate key record against RPC peer ([#155](https://github.com/constructorfleet/omo-webchat/issues/155)) ([5c51f7a](https://github.com/constructorfleet/omo-webchat/commit/5c51f7ab060b1b9b8a20e438c634c24b1f8ccfc4))
+
 ## [0.11.1](https://github.com/constructorfleet/omo-webchat/compare/v0.11.0...v0.11.1) (2026-12-14)
 
 
