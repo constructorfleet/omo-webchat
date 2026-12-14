@@ -10,7 +10,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await fixture?.suite.stop();
-});
+}, 900000);
 
 test("multi-user image authenticates its owner engine and completes chat", async () => {
   const owner = person(fixture, "A");
