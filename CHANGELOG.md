@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.3](https://github.com/constructorfleet/omo-webchat/compare/v0.11.2...v0.11.3) (2026-12-14)
+
+
+### Bug Fixes
+
+* **release:** resume after ambiguous npm publish ([#157](https://github.com/constructorfleet/omo-webchat/issues/157)) ([e306c4c](https://github.com/constructorfleet/omo-webchat/commit/e306c4ceae6ce18b7145cfd81a7341c34f088dbe))
+
 ## [0.11.2](https://github.com/constructorfleet/omo-webchat/compare/v0.11.1...v0.11.2) (2026-12-14)
 
 
