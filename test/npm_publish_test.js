@@ -76,7 +76,17 @@ test('real npm publishes all six platforms before wrapper with next; matching re
   assert.deepEqual(ctx.registry.requests.slice(resumeStart).filter((r) => r.path.includes('/-/')).map((r) => decodeURIComponent(r.path)),
     ctx.m.packages.map(registryTarball), 'resume must fetch every existing tarball');
 });
-for (const mode of ['reject', 'disconnect-after-store']) {
+test('accepted publish with a lost response is confirmed and the release continues', options, async (t) => {
+  const ctx = await setup(t, { failPublishAt: { number: 3, mode: 'disconnect-after-store' } });
+  const { ok } = await helpers;
+  const result = await publish(ctx);
+  ok(result);
+  assert.deepEqual(ctx.events.map((e) => e.name), ctx.m.packages.map((p) => p.name));
+  assert.equal(new Set(ctx.events.map((e) => e.name)).size, ctx.m.packages.length, 'accepted immutable package was not republished');
+  assert.equal(ctx.registry.requests.filter((r) => r.method === 'PUT').length, ctx.m.packages.length);
+});
+
+for (const mode of ['reject']) {
   test(`real npm partial ${mode} preserves failure then resumes exact accepted versions`, options, async (t) => {
     const ctx = await setup(t, { failPublishAt: { number: 3, mode } });
     const observed = once(ctx.registry.events, 'publish', { signal: AbortSignal.timeout(120_000) });
@@ -334,6 +344,17 @@ test('stable release uses actual npm publish --tag latest', options, async (t) =
   fs.writeFileSync(ctx.env.npm_config_userconfig, `//${new URL(registry.url).host}/:_authToken=fixture-local-only\n`);
   ok(await publish(ctx, 'latest'));
   for (const doc of registry.packages.values()) assert.deepEqual(doc['dist-tags'], { latest: '1.2.3' });
+});
+
+test('accepted publish with a lost npm response is confirmed and publication continues', options, async (t) => {
+  const ctx = await setup(t, { failPublishAt: { number: 2, mode: 'disconnect-after-store' } });
+  ctx.env.NPM_CONFIRM_POLL_MS = '25';
+  const { ok } = await helpers;
+  ok(await publish(ctx));
+  assert.deepEqual(ctx.events.map((event) => event.name), ctx.m.packages.map((pkg) => pkg.name));
+  assert.equal(ctx.registry.requests.filter((request) => request.method === 'PUT').length, ctx.m.packages.length);
+  assert.equal(new Set(ctx.events.map((event) => event.name)).size, ctx.m.packages.length,
+    'each immutable package is submitted once, even when the accepted response is lost');
 });
 
 test('publication confirmation polls through delayed registry visibility', options, async (t) => {

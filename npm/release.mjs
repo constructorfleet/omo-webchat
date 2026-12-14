@@ -245,11 +245,15 @@ async function publish(manifestFile, tag, registry, provenance) {
     for (const entry of pending) {
       const args = ['publish', path.join(staging, path.basename(entry.file)), '--access', 'public', '--tag', tag, '--registry', endpoint.href,
         '--ignore-scripts', '--fetch-retries=0', '--fetch-timeout=30000', provenance ? '--provenance' : '--provenance=false'];
-      await npm(args, { cwd: staging });
+      let publishError;
+      try { await npm(args, { cwd: staging }); } catch (error) { publishError = error; }
       const state = await settle(endpoint, entry, tag, await remoteState(endpoint, entry, tag));
       requireValue(state !== 'lagging', `Remote tarball HTTP 404: ${entry.name}`);
-      requireValue(state === 'matched', `Publication was not confirmed: ${entry.name}`);
-      console.log(`published: ${entry.name}@${entry.version} (${tag})`);
+      if (state !== 'matched') {
+        if (publishError) throw publishError;
+        requireValue(false, `Publication was not confirmed: ${entry.name}`);
+      }
+      console.log(`${publishError ? 'confirmed after npm error' : 'published'}: ${entry.name}@${entry.version} (${tag})`);
     }
   } finally { await fs.rm(staging, { recursive: true, force: true }); }
 }
