@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/constructorfleet/omo-webchat/compare/v0.11.0...v0.11.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **omorpc:** resolve Senpi host from package bin ([#153](https://github.com/constructorfleet/omo-webchat/issues/153)) ([0e6e8b5](https://github.com/constructorfleet/omo-webchat/commit/0e6e8b579c0391bb3e1b19ba54d94c487924f070))
+
 ## [0.11.0](https://github.com/constructorfleet/omo-webchat/compare/v0.10.0...v0.11.0) (2026-12-13)
 
 
