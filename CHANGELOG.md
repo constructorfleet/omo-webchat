@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.1](https://github.com/constructorfleet/omo-webchat/compare/v0.12.0...v0.12.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **frontend:** redesign the omo config form ([#128](https://github.com/constructorfleet/omo-webchat/issues/128)) ([#165](https://github.com/constructorfleet/omo-webchat/issues/165)) ([af9bf1a](https://github.com/constructorfleet/omo-webchat/commit/af9bf1ac1f7ae6bf62f94fc1bba78859779df01e))
+* **tool-auth:** load the catalog and move it to Settings &gt; Tooling ([#167](https://github.com/constructorfleet/omo-webchat/issues/167)) ([e94c9e1](https://github.com/constructorfleet/omo-webchat/commit/e94c9e1037cd0651b4f98bbed165841ac89d62bb)), refs [#164](https://github.com/constructorfleet/omo-webchat/issues/164)
+
 ## [0.12.0](https://github.com/constructorfleet/omo-webchat/compare/v0.11.3...v0.12.0) (2026-12-14)
 
 
