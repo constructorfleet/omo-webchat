@@ -261,7 +261,7 @@ export function createChatFrameHandler(bindings: ChatFrameHandlerBindings): (fra
         return;
       case "tool": {
         bindings.setError("");
-        bindings.replaceToolCalls(chatState.nextToolEntry(bindings.toolCallsRef.current, frame));
+        bindings.replaceToolCalls(chatState.nextToolEntry(bindings.toolCallsRef.current, frame, Date.now()));
         return;
       }
       case "chat.todo": {

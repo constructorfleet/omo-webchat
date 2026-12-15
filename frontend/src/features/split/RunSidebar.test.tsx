@@ -78,11 +78,13 @@ describe("RunSidebar", () => {
     expect(dialog.textContent).toContain("Ship");
   });
 
-  it("leaves panel visibility to the single parent run toggle", () => {
+  it("closes itself from its own close button", () => {
+    let closed = 0;
     renderSidebar(harness, activityState({
       todo: [{ name: "Work", tasks: [{ content: "Item", status: "pending" }] }],
-    }));
-    expect(harness.container.querySelector(".th-run-close")).toBeNull();
+    }), { onClose: () => { closed += 1; } });
+    act(() => requireElement(harness.container.querySelector<HTMLButtonElement>("[data-run-close]"), "run close").click());
+    expect(closed).toBe(1);
   });
 
   it("resizes from keyboard arrows on the grip", () => {

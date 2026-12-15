@@ -21,7 +21,7 @@ export function SendErrorBanner({ detail, onDismiss }: SendErrorBannerProps) {
         <strong className="th-send-error-banner-title">{t("chat.sendErrorTitle")}</strong>
         <span className="th-send-error-banner-detail">{detail}</span>
       </span>
-      <button type="button" className="th-btn th-btn--ghost th-send-error-banner-actions" onClick={onDismiss}>
+      <button type="button" className="th-btn th-btn--primary th-send-error-banner-actions" onClick={onDismiss}>
         {t("chat.sendErrorDismiss")}
       </button>
     </div>

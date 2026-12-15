@@ -71,10 +71,13 @@ function entryHasImage(entry: ToolEntry, image: ToolResultImage): boolean {
   return (entry.media ?? []).some((existing) => sameImage(existing, image));
 }
 
-/** Fold a live tool frame into the per-call tool entry map. */
+/** Fold a live tool frame into the per-call tool entry map. `nowMs` is the
+ * frame's receipt time: the first frame of a call stamps its start, the end
+ * frame its finish, so the detail dialog can show a run time. */
 export function nextToolEntry(
   current: Readonly<Record<string, ToolEntry>>,
   frame: ToolFrame,
+  nowMs: number,
 ): Readonly<Record<string, ToolEntry>> {
   const previous = current[frame.toolCallId];
   const text =
@@ -91,6 +94,8 @@ export function nextToolEntry(
       details: details !== undefined ? details : previous?.details,
       args: frame.args !== undefined ? frame.args : previous?.args,
       ...(media.length > 0 ? { media } : previous?.media !== undefined ? { media: previous.media } : {}),
+      startedAtMs: previous?.startedAtMs ?? nowMs,
+      ...(frame.phase === "end" ? { endedAtMs: previous?.endedAtMs ?? nowMs } : {}),
     },
   };
 }

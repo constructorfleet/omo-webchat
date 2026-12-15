@@ -57,6 +57,12 @@ describe("pane header anatomy (issue #60 board S)", () => {
     expect(chip.dataset["engineState"]).toBe("connected");
     act(() => deliver({ type: "ready", sessionId: chatSession.id, piSessionId: "p", bindingId: "b", resumed: false }));
     expect(chip.dataset["engineState"]).toBe("connected");
+    expect(chip.querySelector(".th-termhead-engine-label")).toBeNull();
+  });
+
+  it("drops the provider label from the header", () => {
+    renderChatPane(root);
+    expect(container.querySelector(".th-termhead")?.textContent).not.toContain(chatSession.provider);
   });
 
   it("opens the shared project files dialog from the Files header action", () => {
@@ -69,16 +75,24 @@ describe("pane header anatomy (issue #60 board S)", () => {
     expect(onOpenProjectFiles).toHaveBeenCalledTimes(1);
   });
 
-  it("labels Files and Run and shows the exact to-do progress on the Run action", () => {
+  it("hides the info action while the Run panel is open and restores it, with to-do progress, once closed", () => {
     const { deliver } = renderChatPane(root);
     act(() => deliver({ type: "ready", sessionId: chatSession.id, piSessionId: "durable-a", bindingId: "binding-a", resumed: false }));
     const files = requireElement(container.querySelector<HTMLButtonElement>(".th-files-toggle"), "files action");
-    expect(files.querySelector(".th-termhead-action-label")).not.toBeNull();
+    expect(files.getAttribute("aria-label")).not.toBe("");
+    expect(container.querySelector("[data-run-sidebar]")).not.toBeNull();
+    expect(container.querySelector("[data-run-toggle]")).toBeNull();
+
+    act(() => requireElement(container.querySelector<HTMLButtonElement>("[data-run-close]"), "run close").click());
+    expect(container.querySelector("[data-run-sidebar]")).toBeNull();
     const run = requireElement(container.querySelector<HTMLButtonElement>("[data-run-toggle]"), "run action");
-    expect(run.querySelector(".th-termhead-action-label")).not.toBeNull();
     expect(run.querySelector("[data-run-toggle-badge]")).toBeNull();
     act(() => deliver(todoFrame(1, 8)));
     expect(run.querySelector("[data-run-toggle-badge]")?.textContent).toBe("1/8");
+
+    act(() => run.click());
+    expect(container.querySelector("[data-run-sidebar]")).not.toBeNull();
+    expect(container.querySelector("[data-run-toggle]")).toBeNull();
   });
 
   it("keeps the Run region a sibling below the header so the header actions stay in the pane header", () => {
@@ -90,7 +104,7 @@ describe("pane header anatomy (issue #60 board S)", () => {
     expect(header.contains(run)).toBe(false);
     expect(run.contains(header)).toBe(false);
     expect(header.compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const selector of [".th-files-toggle", "[data-run-toggle]", ".th-termhead-more"]) {
+    for (const selector of [".th-files-toggle", ".th-termhead-more"]) {
       expect(header.querySelector(selector), selector).not.toBeNull();
     }
   });
@@ -153,5 +167,18 @@ describe("pane header anatomy (issue #60 board S)", () => {
       "This chat scope",
     ).click());
     expect(container.querySelector("[data-subagent-task]")).toBeNull();
+
+    act(() => requireElement(
+      container.querySelector<HTMLButtonElement>("[data-run-scope-trigger]"),
+      "scope trigger",
+    ).click());
+    act(() => requireElement(
+      container.querySelector<HTMLButtonElement>('[data-run-scope-option="task-a"]'),
+      "agent scope",
+    ).click());
+    expect(container.querySelector("[data-subagent-close]")).not.toBeNull();
+    act(() => requireElement(container.querySelector<HTMLButtonElement>("[data-subagent-close]"), "subagent close").click());
+    expect(container.querySelector("[data-subagent-task]")).toBeNull();
+    expect(container.querySelector("[data-subagent-close]")).toBeNull();
   });
 });

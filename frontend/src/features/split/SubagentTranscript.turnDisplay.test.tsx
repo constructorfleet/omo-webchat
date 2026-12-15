@@ -51,7 +51,7 @@ describe("SubagentTranscript turn display settings", () => {
     await act(async () => {
       root.render(
         <I18nContext.Provider value={i18n}>
-          <SubagentTranscript wsId="ws1" chatId="chat1" chatName="Parent" taskId="st_agent"
+          <SubagentTranscript wsId="ws1" chatId="chat1" taskId="st_agent"
             focused onNavigate={() => undefined} turnDisplay={expanded} />
         </I18nContext.Provider>,
       );

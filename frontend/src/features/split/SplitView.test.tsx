@@ -577,9 +577,7 @@ describe("SplitView empty pane", () => {
 		]);
 		render(node, makeActions(), true, sessions);
 
-		expect(container.querySelector(".th-provider-badge")?.textContent).toBe(
-			"omo",
-		);
+		expect(container.querySelector(".th-termhead-name")?.textContent).toBe("One");
 		const firstClient = vi.mocked(connectChat).mock.results[0]?.value;
 		expect(firstClient.send).toHaveBeenCalledWith({
 			type: "chat.create",
@@ -589,9 +587,7 @@ describe("SplitView empty pane", () => {
 		expect(JSON.stringify(firstClient.send.mock.calls)).not.toContain("model");
 
 		render(leaf("chat-two"), makeActions(), true, sessions);
-		expect(container.querySelector(".th-provider-badge")?.textContent).toBe(
-			"omo",
-		);
+		expect(container.querySelector(".th-termhead-name")?.textContent).toBe("Two");
 		const secondClient = vi.mocked(connectChat).mock.results[1]?.value;
 		expect(secondClient.send).toHaveBeenCalledWith({
 			type: "chat.create",

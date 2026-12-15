@@ -381,3 +381,113 @@
   content: "";
   pointer-events: none;
 }
+
+.th-tool-status--stopped {
+  background: var(--th-hover);
+  color: var(--th-text-dim);
+}
+
+/* The call-out opens the run detail dialog. It sits in the card's top-right
+   corner as a sibling of the disclosure button (buttons cannot nest), and the
+   head reserves that corner so the status word never runs under it. */
+.th-tool:has(> .th-tool-callout) {
+  position: relative;
+}
+
+.th-tool:has(> .th-tool-callout) > .th-tool-head {
+  padding-right: calc(var(--th-space-3) + var(--th-space-8));
+}
+
+.th-tool > .th-tool-callout {
+  position: absolute;
+  top: var(--th-space-2);
+  right: var(--th-space-2);
+}
+
+.th-run-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-4);
+  min-height: 0;
+  padding: var(--th-space-6);
+  overflow: auto;
+}
+
+.th-run-detail-title {
+  margin: 0;
+  padding-right: var(--th-space-8);
+  color: var(--th-text);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-title-size);
+  font-weight: var(--th-weight-announce);
+  line-height: var(--th-type-title-line);
+  letter-spacing: var(--th-type-title-tracking);
+}
+
+.th-run-detail-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--th-space-2) var(--th-space-6);
+  margin: 0;
+}
+
+.th-run-detail-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-0-5);
+  min-width: 0;
+}
+
+.th-run-detail-facts dt {
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-micro-line);
+  letter-spacing: var(--th-type-micro-tracking);
+}
+
+.th-run-detail-facts dd {
+  margin: 0;
+  color: var(--th-text);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+}
+
+.th-run-detail-error-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  min-width: 0;
+}
+
+.th-run-detail-error-detail {
+  color: var(--th-text);
+  font-family: var(--th-font-mono);
+  white-space: pre-wrap;
+}
+
+.th-run-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  min-width: 0;
+}
+
+.th-run-detail-invocation,
+.th-run-detail-output {
+  padding: var(--th-space-2) var(--th-space-3);
+  border-radius: var(--th-radius-xs);
+  background: var(--th-bg);
+}
+
+.th-run-detail-invocation {
+  max-height: min(240px, 30dvh);
+  overflow: auto;
+}
+
+.th-run-detail-output {
+  min-height: var(--th-space-12);
+  max-height: min(480px, 50dvh);
+  overflow: auto;
+}

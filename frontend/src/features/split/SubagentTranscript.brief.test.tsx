@@ -43,14 +43,14 @@ describe("SubagentTranscript parent brief", () => {
     await act(async () => {
       root.render(
         <I18nContext.Provider value={i18n}>
-          <SubagentTranscript wsId="ws1" chatId="chat1" chatName="Parent" taskId="st_b" focused onNavigate={() => undefined} />
+          <SubagentTranscript wsId="ws1" chatId="chat1" taskId="st_b" focused onNavigate={() => undefined} />
         </I18nContext.Provider>,
       );
       for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
     });
     // When the reader activates the header's View Brief action.
     const trigger = requireElement([...container.querySelectorAll<HTMLButtonElement>("button")]
-      .find(button => button.textContent?.includes(i18n.t("subagent.viewBrief"))), "view brief trigger");
+      .find(button => button.getAttribute("aria-label") === i18n.t("subagent.viewBrief")), "view brief trigger");
     act(() => trigger.click());
     // Then the full markdown is rendered in an accessible dialog and can be copied.
     const dialog = requireElement(document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]'), "brief dialog");

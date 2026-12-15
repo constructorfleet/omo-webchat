@@ -1,7 +1,7 @@
 // allow: SIZE_OK — one pane composition owns the session hook and its composer, transcript, approval, and activity surfaces.
 import type { ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { IconFolder, IconMenu, IconMore, IconPanel, IconPower, IconRefresh, IconSettings, IconSplitH, IconSplitV, IconX } from "../../components/icons";
+import { IconFolder, IconInfo, IconMenu, IconMore, IconPower, IconRefresh, IconSettings, IconSplitH, IconSplitV, IconX } from "../../components/icons";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
 import { ModalDialog } from "../../components/ModalDialog";
 import type { ToastKind } from "../../components/SessionTree";
@@ -507,7 +507,6 @@ function ChatPaneContent({
           <span className="th-termhead-crumb-sep" aria-hidden="true">/</span>
           <span className="th-termhead-name" title={chatSession.cwd} aria-current="page">{chatSession.name}</span>
         </nav>
-        <span className="th-provider-badge" data-provider={chatSession.provider}>{chatSession.provider}</span>
         <span
           className={`th-termhead-engine${chat.connected ? " th-termhead-engine--on" : " th-termhead-engine--off"}`}
           data-engine-state={chat.connected ? "connected" : "disconnected"}
@@ -516,36 +515,37 @@ function ChatPaneContent({
         >
           <span className="th-termhead-engine-dot" aria-hidden="true" />
           <span className="th-visually-hidden">{engineLabel}</span>
-          <span className="th-termhead-engine-label" aria-hidden="true">{engineLabel}</span>
+          {chat.connected ? null : <span className="th-termhead-engine-label" aria-hidden="true">{engineLabel}</span>}
         </span>
         <div className="th-termhead-group">
           {access.canReadFiles ? (
             <button
               type="button"
-              className="th-btn th-btn--ghost th-termhead-action th-files-toggle"
+              className="th-btn th-btn--ghost th-btn-icon th-termhead-action th-files-toggle"
               title={t("chat.header.files")}
               aria-label={t("chat.header.files")}
               onClick={() => onOpenProjectFiles?.(chatSession.wsId)}
             >
-              <IconFolder size={14} />
-              <span className="th-termhead-action-label">{t("chat.header.files")}</span>
+              <IconFolder size={16} />
             </button>
           ) : null}
-          <button
-            type="button"
-            className={`th-btn th-btn--ghost th-termhead-action th-run-toggle${showRun ? " th-run-toggle--on" : ""}`}
-            title={runToggleLabel}
-            aria-label={runProgress === null ? runToggleLabel : `${runToggleLabel} ${runProgress}`}
-            aria-pressed={showRun}
-            data-run-toggle
-            onClick={() => setShowRun((visible) => !visible)}
-          >
-            <IconPanel size={14} />
-            <span className="th-termhead-action-label">{t("run.title")}</span>
-            {runProgress !== null ? (
-              <span className="th-run-toggle-badge" aria-hidden="true" data-run-toggle-badge>{runProgress}</span>
-            ) : null}
-          </button>
+          {/* The open Run panel closes itself (its close button or Escape), so
+              the header offers the info action only while the panel is shut. */}
+          {showRun ? null : (
+            <button
+              type="button"
+              className="th-btn th-btn--ghost th-btn-icon th-termhead-action th-run-toggle"
+              title={runToggleLabel}
+              aria-label={runProgress === null ? runToggleLabel : `${runToggleLabel} ${runProgress}`}
+              data-run-toggle
+              onClick={() => setShowRun(true)}
+            >
+              <IconInfo size={16} />
+              {runProgress !== null ? (
+                <span className="th-run-toggle-badge" aria-hidden="true" data-run-toggle-badge>{runProgress}</span>
+              ) : null}
+            </button>
+          )}
         </div>
         <span className="th-termhead-divider" aria-hidden="true" />
         <div className="th-termhead-actions" ref={moreRef}>
@@ -612,7 +612,6 @@ function ChatPaneContent({
           key={openTaskId}
           wsId={chatSession.wsId}
           chatId={chatSession.id}
-          chatName={chatSession.name}
           taskId={openTaskId}
           focused={focused}
           turnDisplay={turnDisplay.data?.resolved}
@@ -853,7 +852,7 @@ function ChatPaneContent({
             if (narrow) setShowRun(false);
           }}
           onScopeChat={() => setOpenTaskId(null)}
-          chatName={chatSession.name}
+         
           provider={currentModel?.provider ?? chatSession.provider}
           {...(currentModel?.name !== undefined
             ? { model: currentModel.name }

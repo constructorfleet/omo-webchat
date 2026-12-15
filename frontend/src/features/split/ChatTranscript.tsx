@@ -788,6 +788,8 @@ export function ChatTranscript({
           details: live?.details,
           resultDetails: block.details,
           args: live?.args ?? block.arguments,
+          startedAtMs: live?.startedAtMs,
+          endedAtMs: live?.endedAtMs,
           continuesRail: continuesRailAt(blockIndex),
         }, blockType);
         // Every result image of this call — the one folded onto the tool
@@ -1801,6 +1803,8 @@ export function ChatTranscript({
                     isError: entry.isError,
                     details: entry.details,
                     args: entry.args,
+                    startedAtMs: entry.startedAtMs,
+                    endedAtMs: entry.endedAtMs,
                     // The live timeline runs thinking, then calls in order:
                     // a call continues the rail when thinking is above it or
                     // an earlier live call precedes it.
@@ -1817,6 +1821,8 @@ export function ChatTranscript({
                     isError: entry.isError,
                     details: entry.details,
                     args: entry.args,
+                    startedAtMs: entry.startedAtMs,
+                    endedAtMs: entry.endedAtMs,
                     continuesRail: thinking !== "" || toolIndex > 0,
                     className: liveEnterClass,
                   }, blockType);
@@ -1831,6 +1837,8 @@ export function ChatTranscript({
                       isError: entry.isError,
                       details: entry.details,
                       args: entry.args,
+                      startedAtMs: entry.startedAtMs,
+                      endedAtMs: entry.endedAtMs,
                       continuesRail: thinking !== "" || toolIndex > 0,
                     }, blockType)}
                     {media.map((image, mediaIndex) => renderMedia(image, `live:${id}:${mediaIndex}`, `media:${id}:${mediaIndex}`))}

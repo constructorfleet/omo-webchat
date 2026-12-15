@@ -609,6 +609,10 @@
   color: var(--th-error);
 }
 
+.th-process-callout {
+  flex: none;
+}
+
 .th-process-detail {
   display: flex;
   flex-direction: column;

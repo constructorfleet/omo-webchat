@@ -35,24 +35,6 @@
   text-overflow: ellipsis;
 }
 
-/* Provider identity is quiet Label-tier metadata beside the title, never an
-   uppercase pill outranking the session name, and never mono (mono is
-   code/paths only). This selector must outrank the legacy pill rule in
-   chat-pane.css, which imports later. */
-.th-termhead .th-provider-badge {
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--th-muted);
-  font-family: var(--th-font-sans);
-  font-size: var(--th-type-label-size);
-  font-weight: var(--th-weight-emphasize);
-  line-height: var(--th-type-label-line);
-  letter-spacing: var(--th-type-label-tracking);
-  text-transform: none;
-  white-space: nowrap;
-}
-
 .th-termhead-group {
   flex: none;
   display: flex;
@@ -107,8 +89,10 @@
   white-space: nowrap;
 }
 
+/* A connected engine shows only its dot; the word appears when it drops. */
 .th-termhead-engine--on {
-  background: var(--th-success-bg);
+  padding: 0;
+  background: transparent;
   color: var(--th-success);
 }
 

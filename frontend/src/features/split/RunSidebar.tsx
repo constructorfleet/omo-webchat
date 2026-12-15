@@ -5,7 +5,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { useT } from "../../i18n";
-import { IconBranch, IconChevron, IconExternal } from "../../components/icons";
+import { IconBranch, IconChevron, IconExternal, IconX } from "../../components/icons";
 import { lifeSeenThisRunOf, runActivityMsByTaskOf } from "./activityState";
 import type { DagSource } from "./useCompleteDag";
 import { useTaskRoster } from "./useTaskRoster";
@@ -356,6 +356,9 @@ export function RunSidebar({
             {dagChip !== null && <span className="th-run-chip-count">{dagChip}</span>}
           </button>
         )}
+        <button type="button" className="th-btn-icon th-run-close" title={t("run.close")} aria-label={t("run.close")} data-run-close onClick={onClose}>
+          <IconX size={14} />
+        </button>
       </header>
       <div className="th-run-tabs" role="tablist" aria-label={t("run.title")} data-run-chips>
         {RUN_TABS.map((id) => {

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useT } from "../../i18n";
-import { IconCheck, IconChevron } from "../../components/icons";
+import { IconCheck, IconChevron, IconExternal } from "../../components/icons";
 import type { JsonValue } from "../../lib/chatWs";
 import type { TurnDisplayMode } from "../../lib/turnDisplaySettings";
 import { subagentTaskIds, useOpenSubagent } from "./subagentNavigation";
 import { ToolCardBody } from "./ToolCardBody";
 import { SubagentCard } from "./SubagentCard";
+import { RunDetailDialog } from "./RunDetailDialog";
 
 export interface ToolCardProps {
   readonly toolCallId: string;
@@ -17,6 +18,8 @@ export interface ToolCardProps {
   /** A restored call's persisted result details; only consulted for the subagent task ids it names. */
   readonly resultDetails?: unknown;
   readonly args?: unknown;
+  readonly startedAtMs?: number | undefined;
+  readonly endedAtMs?: number | undefined;
   readonly open?: boolean | undefined;
   readonly onOpenChange?: (open: boolean) => void;
   readonly displayMode?: TurnDisplayMode | undefined;
@@ -154,6 +157,7 @@ export function ToolCard(props: ToolCardProps) {
   // controlled `open` prop (user choice recorded by the transcript) takes
   // precedence over both.
   const [userChoice, setUserChoice] = useState<boolean | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
   const open = props.open ?? userChoice ?? (props.displayMode === "expanded" || (
     props.displayMode === undefined && status === "error"
   ));
@@ -272,6 +276,29 @@ export function ToolCard(props: ToolCardProps) {
           </span>
         )}
       </button>
+      <button
+        type="button"
+        className="th-btn th-btn--ghost th-btn-icon th-tool-callout"
+        aria-label={t("runDetail.open", { name: evalSummary ?? name })}
+        title={t("runDetail.openShort")}
+        data-tool-callout
+        onClick={() => setDetailOpen(true)}
+      >
+        <IconExternal size={14} />
+      </button>
+      <RunDetailDialog
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        title={evalSummary ?? name}
+        kind={toolName}
+        tone={status}
+        statusLabel={label}
+        invocation={evalCode ?? command ?? (record ? `${toolName} ${JSON.stringify(record, null, 2)}` : toolName)}
+        output={text}
+        error={status === "error" ? latestOutputLine(text) || label : undefined}
+        startedAtMs={props.startedAtMs}
+        endedAtMs={props.endedAtMs}
+      />
       {subagentLinks}
       {open && hasBody && (
         <ToolCardBody

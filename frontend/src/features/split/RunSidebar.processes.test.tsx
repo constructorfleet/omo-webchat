@@ -132,3 +132,35 @@ describe("RunSidebar processes", () => {
     expect(harness.container.querySelector("[data-processes-unavailable]")).not.toBeNull();
   });
 });
+
+describe("RunSidebar process call-out", () => {
+  let harness: RunSidebarHarness;
+
+  beforeEach(() => {
+    harness = mountRunSidebar();
+  });
+
+  afterEach(async () => {
+    await unmountRunSidebar(harness);
+    vi.restoreAllMocks();
+  });
+
+  it("opens a failed process in the detail dialog with its kind, status, run time, exit banner and output", async () => {
+    const peek = vi.fn<ChatProcesses["peek"]>().mockResolvedValue({ id: "bash_4", running: false, output: "make: *** [verifier] Error 2\n" });
+    renderSidebar(harness, activityState({ tasks: [makeTask({ taskId: "t-patch", name: "patch" })] }), { processes: processesWith({ peek }) });
+
+    await act(async () => {
+      requireElement(harness.container.querySelector<HTMLButtonElement>("[data-process-callout='bash_4']"), "call-out").click();
+      await Promise.resolve();
+    });
+
+    const dialog = requireElement(document.body.querySelector<HTMLElement>("[data-run-detail]"), "detail dialog");
+    expect(peek).toHaveBeenCalledWith("child", "bash_4");
+    expect(dialog.querySelector("[data-run-detail-invocation]")?.textContent).toBe("make verifier");
+    expect(dialog.querySelector("[data-run-detail-kind]")?.textContent).toBe("processes.kind.shell");
+    expect(dialog.querySelector("[data-run-detail-status]")?.getAttribute("data-run-detail-status")).toBe("error");
+    expect(dialog.querySelector("[data-run-detail-duration]")?.textContent).toBe("19s");
+    expect(dialog.querySelector("[data-run-detail-error]")?.textContent).toContain("processes.exitCode");
+    expect(dialog.querySelector("[data-run-detail-output]")?.textContent).toBe("make: *** [verifier] Error 2\n");
+  });
+});
