@@ -17,7 +17,6 @@ function render(root: Root, imageSupported: boolean, retryImage = false): void {
 					onSubmit={() => true}
 					onSteer={() => true}
 					onStop={() => undefined}
-					provider="omo"
 					cwd="/tmp"
 					imageSupported={imageSupported}
 				/>

@@ -27,12 +27,21 @@ describe("ChatPane thinking level selector", () => {
     return requireElement(container.querySelector<HTMLButtonElement>(".th-model-picker-btn"), "model trigger");
   }
 
-  function level(value: string): HTMLButtonElement {
-    return requireElement(Array.from(document.querySelectorAll<HTMLButtonElement>(".th-thinking-level"))
-      .find(button => button.textContent === value), "thinking " + value);
+  function thinking(): HTMLSelectElement {
+    return requireElement(container.querySelector<HTMLSelectElement>(".th-thinking-picker-select"), "thinking control");
   }
 
-  it("keeps one bottom model and reported-thinking control at every pane width", () => {
+  function offered(): string[] {
+    return Array.from(thinking().options).filter(option => !option.disabled).map(option => option.value);
+  }
+
+  function choose(level: string): void {
+    const select = thinking();
+    select.value = level;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  it("keeps separate model and thinking controls in the footer below the input at every pane width", () => {
     // Given a catalog and authoritative high state.
     vi.stubGlobal("ResizeObserver", ControlledResizeObserver);
     const { deliver } = renderChatPane(root, chatSession);
@@ -43,22 +52,26 @@ describe("ChatPane thinking level selector", () => {
       deliver({ type: "state", sessionId: "chat-1", isStreaming: false, isCompacting: false,
         model: { provider: "openai", modelId: "gpt-5" }, thinkingLevel: "high" });
     });
+    const input = requireElement(container.querySelector("textarea"), "composer input");
     for (const width of [375, 800, 390]) {
       // When the same pane crosses the compact boundary.
       const entry: ResizeObserverEntry = { target: pane, contentRect: new DOMRect(0, 0, width, 740),
         borderBoxSize: [], contentBoxSize: [], devicePixelContentBoxSize: [] };
       act(() => observer.callback([entry], { observe() {}, unobserve() {}, disconnect() {} }));
-      // Then one bottom control retains both visible and accessible state.
+      // Then each control has its own name and state, after the input.
       expect(container.querySelectorAll(".th-model-picker-btn")).toHaveLength(1);
-      expect(container.querySelectorAll(".th-thinking-select")).toHaveLength(0);
-      expect(trigger().closest(".th-chat-controls")).toBeNull();
-      expect(trigger().closest(".th-chat-input")).not.toBeNull();
-      expect(trigger().closest(".th-chat-input-inner")).not.toBeNull();
-      expect(trigger().closest(".th-termhead")).toBeNull();
+      expect(container.querySelectorAll(".th-thinking-picker-select")).toHaveLength(1);
+      for (const control of [trigger(), thinking()]) {
+        expect(control.closest(".th-chat-composer-controls")?.closest(".th-chat-input-inner")).not.toBeNull();
+        expect(control.closest(".th-chat-controls")).toBeNull();
+        expect(control.closest(".th-termhead")).toBeNull();
+        expect(input.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+      }
       expect(trigger().textContent).toContain("GPT-5");
-      expect(trigger().querySelector(".th-model-picker-thinking")?.textContent).toBe("high");
-      expect(trigger().getAttribute("aria-label")).toContain("GPT-5");
-      expect(trigger().getAttribute("aria-label")).toContain("high");
+      expect(trigger().textContent).not.toContain("high");
+      expect(trigger().getAttribute("aria-label")).toBe("chat.model: GPT-5");
+      expect(thinking().getAttribute("aria-label")).toBe("chat.thinkingLevel");
+      expect(thinking().value).toBe("high");
     }
   });
 
@@ -71,56 +84,48 @@ describe("ChatPane thinking level selector", () => {
       if (catalogState === "failed") deliver({ type: "error", sessionId: "chat-1", code: "provider_error",
         command: "get_available_models", message: "catalog unavailable" });
     });
-    // When opening the sole bottom control.
-    act(() => trigger().click());
     // Then every level is offered without a fabricated selection or request.
-    const levels = Array.from(document.querySelectorAll<HTMLButtonElement>(".th-thinking-level"));
-    expect(levels.map(button => button.textContent)).toEqual(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
-    expect(levels.every(button => button.getAttribute("aria-pressed") === "false")).toBe(true);
-    expect(trigger().querySelector(".th-model-picker-thinking")).toBeNull();
+    expect(offered()).toEqual(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+    expect(thinking().value).toBe("");
+    expect(thinking().disabled).toBe(false);
     expect(sent.filter(frame => frame.type === "chat.set")).toEqual([]);
   });
 
-  it("preserves reported identity and high when the catalog arrives after opening", () => {
+  it("preserves reported identity, high and focus when the catalog arrives", () => {
     // Given a known model and high reasoning before catalog hydration.
     const { deliver, sent } = renderChatPane(root, chatSession);
     act(() => deliver({ type: "state", sessionId: "chat-1", isStreaming: false, isCompacting: false,
       model: { provider: "openai", modelId: "gpt-5" }, thinkingLevel: "high" }));
     expect(trigger().textContent).toContain("openai/gpt-5");
-    act(() => trigger().click());
-    const high = level("high");
-    act(() => high.focus());
+    const select = thinking();
+    act(() => select.focus());
     // When the catalog arrives.
     act(() => deliver({ type: "models", sessionId: "chat-1",
       models: [{ provider: "openai", modelId: "gpt-5", name: "GPT-5" }] }));
     // Then state and focus survive without implicit changes.
     expect(trigger().textContent).toContain("GPT-5");
-    expect(trigger().querySelector(".th-model-picker-thinking")?.textContent).toBe("high");
-    expect(high.getAttribute("aria-pressed")).toBe("true");
-    expect(document.activeElement).toBe(high);
+    expect(thinking()).toBe(select);
+    expect(select.value).toBe("high");
+    expect(document.activeElement).toBe(select);
     expect(sent.filter(frame => frame.type === "chat.set")).toEqual([]);
   });
 
-  it("retains authoritative ultra as a visible selected control without a catalog", () => {
+  it("retains authoritative ultra as a visible selected level without a catalog", () => {
     // Given an unknown but authoritative level.
     const { deliver, sent } = renderChatPane(root, chatSession);
     act(() => deliver({ type: "state", sessionId: "chat-1", isStreaming: false,
       isCompacting: false, thinkingLevel: "ultra" }));
-    // When opening the picker.
-    act(() => trigger().click());
     // Then ultra is selected instead of normalizing to a known level.
-    expect(trigger().querySelector(".th-model-picker-thinking")?.textContent).toBe("ultra");
-    expect(level("ultra").getAttribute("aria-pressed")).toBe("true");
-    expect(level("off").getAttribute("aria-pressed")).toBe("false");
+    expect(thinking().value).toBe("ultra");
+    expect(offered()).toContain("ultra");
     expect(sent.filter(frame => frame.type === "chat.set")).toEqual([]);
   });
 
   it.each(["off", "minimal", "low", "medium", "high", "xhigh", "max"])("sends exactly one explicit %s change", chosen => {
-    // Given an open bottom picker without a catalog.
+    // Given the footer control without a catalog.
     const { sent } = renderChatPane(root, chatSession);
-    act(() => trigger().click());
-    // When choosing an offered level by pointer.
-    act(() => level(chosen).click());
+    // When choosing an offered level.
+    act(() => choose(chosen));
     // Then the exact level is transmitted once, without a model change.
     expect(sent.filter(frame => frame.type === "chat.set")).toEqual([
       { type: "chat.set", sessionId: "chat-1", requestId: expect.any(String), thinkingLevel: chosen },
@@ -128,13 +133,12 @@ describe("ChatPane thinking level selector", () => {
   });
 
   it.each(["confirm", "reject"])("restores the confirmed baseline when a follow-up to %s is rejected without a catalog", outcome => {
-    // Given confirmed high and an open picker.
+    // Given confirmed high.
     const { deliver, sent } = renderChatPane(root, chatSession);
     act(() => deliver({ type: "state", sessionId: "chat-1", isStreaming: false,
       isCompacting: false, thinkingLevel: "high" }));
-    act(() => trigger().click());
     // When max is explicitly requested and its authoritative result arrives.
-    act(() => level("max").click());
+    act(() => choose("max"));
     const request = sent.find(frame => frame.type === "chat.set");
     if (request?.type !== "chat.set" || !request.requestId) throw new Error("missing thinking request");
     const requestId = request.requestId;
@@ -148,14 +152,12 @@ describe("ChatPane thinking level selector", () => {
       else deliver({ type: "error", sessionId: "chat-1", requestId,
         command: "set_thinking_level", code: "provider_error", message: "thinking rejected" });
     });
-    // Then badge and selected chip reflect confirmation or rollback.
+    // Then the control reflects confirmation or rollback.
     const expected = outcome === "confirm" ? "max" : "high";
-    expect(trigger().querySelector(".th-model-picker-thinking")?.textContent).toBe(expected);
-    expect(level(expected).getAttribute("aria-pressed")).toBe("true");
-    expect(level(expected === "max" ? "high" : "max").getAttribute("aria-pressed")).toBe("false");
+    expect(thinking().value).toBe(expected);
 
     // When a subsequent explicit change is accepted and then rejected.
-    act(() => level("low").click());
+    act(() => choose("low"));
     const requests = sent.filter(frame => frame.type === "chat.set");
     expect(requests).toHaveLength(2);
     const followup = requests[1];
@@ -173,44 +175,39 @@ describe("ChatPane thinking level selector", () => {
     });
 
     // Then rollback uses the prior confirmed value, not initial high or optimistic low.
-    expect(trigger().querySelector(".th-model-picker-thinking")?.textContent).toBe(expected);
-    expect(level(expected).getAttribute("aria-pressed")).toBe("true");
-    expect(level("low").getAttribute("aria-pressed")).toBe("false");
+    expect(thinking().value).toBe(expected);
   });
 
-  it("reaches desktop max by forward Tab before search and preserves native activation and Escape", () => {
-    // Given a desktop catalog and reported high state.
+  it("changes model and thinking independently of each other", () => {
+    // Given a catalog with two models and reported high state.
     const { deliver, sent } = renderChatPane(root, chatSession);
     act(() => {
-      deliver({ type: "models", sessionId: "chat-1", models: [{ provider: "provider-b", modelId: "model-b" }] });
-      deliver({ type: "state", sessionId: "chat-1", isStreaming: false, isCompacting: false, thinkingLevel: "high" });
+      deliver({ type: "models", sessionId: "chat-1", models: [
+        { provider: "provider-a", modelId: "model-a", name: "Model A" },
+        { provider: "provider-b", modelId: "model-b", name: "Model B" },
+      ] });
+      deliver({ type: "state", sessionId: "chat-1", isStreaming: false, isCompacting: false,
+        model: { provider: "provider-a", modelId: "model-a" }, thinkingLevel: "high" });
     });
-    // jsdom has no layout: this case explicitly exercises normal desktop space.
-    Object.defineProperty(trigger().parentElement, "getBoundingClientRect", {
-      value: () => new DOMRect(0, 500, 100, 24), configurable: true,
-    });
+    // When the model alone changes.
     act(() => trigger().click());
-    const popup = requireElement(container.querySelector<HTMLElement>(".th-model-picker-popover"), "popup");
-    expect(document.activeElement).toBe(popup);
-    // When traversing in DOM order to max and activating the native button.
-    for (const value of ["off", "minimal", "low", "medium", "high", "xhigh", "max"]) {
-      const focused = document.activeElement;
-      if (!(focused instanceof HTMLElement)) throw new Error("missing keyboard focus");
-      act(() => pressKey(focused, "Tab"));
-      expect(document.activeElement).toBe(level(value));
-    }
-    expect(document.activeElement).toBe(level("max"));
-    act(() => {
-      expect(pressKey(level("max"), "Enter").defaultPrevented).toBe(false);
-      level("max").click(); // jsdom does not synthesize native Enter activation.
-    });
-    // Then only reasoning changes; Escape restores the trigger.
-    expect(sent.filter(frame => frame.type === "chat.set")).toEqual([
-      expect.objectContaining({ type: "chat.set", sessionId: "chat-1", thinkingLevel: "max" }),
-    ]);
-    act(() => pressKey(level("max"), "Escape"));
-    expect(container.querySelector(".th-model-picker-popover")).toBeNull();
+    const option = requireElement(Array.from(document.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+      .find(item => item.textContent?.includes("Model B")), "model B option");
+    act(() => option.click());
+    // Then thinking keeps its level and the request carries no level.
+    const modelRequests = sent.filter(frame => frame.type === "chat.set");
+    expect(modelRequests).toHaveLength(1);
+    expect(modelRequests[0]).not.toHaveProperty("thinkingLevel");
+    expect(thinking().value).toBe("high");
     expect(document.activeElement).toBe(trigger());
+    // When thinking alone changes.
+    const modelLabel = trigger().getAttribute("aria-label");
+    act(() => choose("max"));
+    // Then the model control is untouched and the request carries only the level.
+    expect(sent.filter(frame => frame.type === "chat.set").at(-1)).toEqual(
+      { type: "chat.set", sessionId: "chat-1", requestId: expect.any(String), thinkingLevel: "max" });
+    expect(trigger().getAttribute("aria-label")).toBe(modelLabel);
+    expect(container.querySelector(".th-model-picker-popover")).toBeNull();
   });
 });
 

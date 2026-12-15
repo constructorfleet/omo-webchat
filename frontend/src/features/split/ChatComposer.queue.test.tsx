@@ -50,7 +50,6 @@ describe("ChatComposer queue / steer / stop", () => {
 						}}
 						onSteer={(text) => { steered.push(text); return true; }}
 						onStop={() => stopped.push(true)}
-						provider="omo"
 						cwd="/tmp"
 					/>
 				</I18nContext.Provider>,

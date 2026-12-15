@@ -823,7 +823,6 @@ function ChatPaneContent({
           onSteer={ownerSendGuard.steer}
           onStop={chat.stop}
           {...(onNewChat && access.canCreateChat ? { onNewChat } : {})}
-          provider={chatSession.provider}
           cwd={chatSession.cwd}
           imageSupported={imageSupported}
           models={chat.models}

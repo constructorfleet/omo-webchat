@@ -20,10 +20,6 @@ interface ModelPickerProps {
   readonly placeholder: string;
   readonly searchPlaceholder: string;
   readonly onSelect: (value: string) => void;
-  readonly thinkingLevels?: readonly string[];
-  readonly thinkingLevel?: string;
-  readonly thinkingLabel?: string;
-  readonly onThinkingChange?: (level: string) => void;
 }
 
 const keyOf = (model: ModelOption): string => `${model.provider}/${model.modelId}`;
@@ -39,19 +35,18 @@ function revealInList(list: HTMLElement, option: HTMLElement): void {
   }
 }
 
-export function ModelPicker({ compact = false, models, currentModelKey, placeholder, searchPlaceholder, onSelect, thinkingLevels, thinkingLevel, thinkingLabel, onThinkingChange }: ModelPickerProps) {
+export function ModelPicker({ compact = false, models, currentModelKey, placeholder, searchPlaceholder, onSelect }: ModelPickerProps) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const navigationKey = useRef<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const normalMinimum = useRef(0);
-  const pendingFocus = useRef<string | null>(null);
+  const pendingFocus = useRef(false);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const reactId = useId();
   const listboxId = `${reactId}-listbox`;
@@ -68,9 +63,12 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
     const popup = popoverRef.current;
     const column = picker?.closest<HTMLElement>(".th-chat-main");
     if (!picker || !popup) return;
+    // In the composer footer the popup anchors to the whole capsule, so it
+    // opens above the input instead of covering it.
+    const anchor = picker.closest<HTMLElement>(".th-chat-input-inner") ?? picker;
     const measure = (): void => {
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-      const above = picker.getBoundingClientRect().top - (column?.getBoundingClientRect().top ?? 0) - 4;
+      const above = anchor.getBoundingClientRect().top - (column?.getBoundingClientRect().top ?? 0) - 4;
       const bound = Math.max(0, Math.floor(Math.min(480, viewportHeight * 0.7, above)));
       // Measure nonshrinking chrome and a natural option, not the already
       // squeezed list. Keep the normal requirement while dense controls render.
@@ -82,12 +80,7 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
       }
       const needsPanel = bound < normalMinimum.current;
       const needsDense = needsPanel && viewportHeight - 8 < normalMinimum.current;
-      if (panel !== needsPanel || dense !== needsDense) {
-        const focused = document.activeElement;
-        pendingFocus.current = focused === searchRef.current ? "search"
-          : focused instanceof HTMLElement && focused.matches(".th-thinking-level, .th-thinking-in-picker select")
-            ? `thinking:${focused instanceof HTMLSelectElement ? focused.value : focused.textContent}` : null;
-      }
+      if (panel !== needsPanel || dense !== needsDense) pendingFocus.current = document.activeElement === searchRef.current;
       setFitMaxHeight(bound);
       setPanel(needsPanel);
       setDense(needsDense);
@@ -95,7 +88,7 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
     measure();
     const observer = new ResizeObserver(measure);
     if (column) observer.observe(column);
-    observer.observe(picker);
+    observer.observe(anchor);
     for (const child of popup.children) if (child !== listRef.current) observer.observe(child);
     window.visualViewport?.addEventListener("resize", measure);
     window.addEventListener("resize", measure);
@@ -104,15 +97,12 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
       window.visualViewport?.removeEventListener("resize", measure);
       window.removeEventListener("resize", measure);
     };
-  }, [compact, open, panel, dense, models, thinkingLevels]);
+  }, [compact, open, panel, dense, models]);
   const matches = useMemo(() => matchModels(models, query), [models, query]);
 
   const activeIndex = matches.length === 0 ? -1 : Math.max(0, matches.findIndex((model) => keyOf(model) === activeKey));
   const activeModel = matches[activeIndex];
   const resolvedActiveKey = activeModel ? keyOf(activeModel) : null;
-
-  // A no-op key update cannot leave intent for a later passive reconciliation.
-  const navigate = (key: string): void => { navigationKey.current = key === resolvedActiveKey ? null : key; setActiveKey(key); };
 
   useEffect(() => {
     // Commit the fallback so a removed key cannot become active again on hydration.
@@ -121,24 +111,16 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
 
   useEffect(() => {
     if (!open) return;
-    const focus = pendingFocus.current;
-    pendingFocus.current = null;
-    const target = focus === "search" ? searchRef.current
-      : focus?.startsWith("thinking:") ? popoverRef.current?.querySelector<HTMLSelectElement>("select")
-        ?? Array.from(popoverRef.current?.querySelectorAll<HTMLButtonElement>(".th-thinking-level") ?? []).find(button => button.textContent === focus.slice(9))
-        : popoverRef.current;
+    const target = pendingFocus.current ? searchRef.current : popoverRef.current;
+    pendingFocus.current = false;
     target?.focus({ preventScroll: true });
   }, [open, compact, panel, dense]);
 
   useLayoutEffect(() => {
-    const deliberateNavigation = navigationKey.current === resolvedActiveKey && resolvedActiveKey !== null;
-    navigationKey.current = null;
     const option = optionRefs.current[activeIndex];
     if (!open) return;
     if (compact) option?.scrollIntoView?.({ block: "nearest" });
-    else if (listRef.current && option && (deliberateNavigation || !popoverRef.current?.querySelector(".th-thinking-level:focus, select:focus"))) {
-      revealInList(listRef.current, option);
-    }
+    else if (listRef.current && option) revealInList(listRef.current, option);
   }, [activeIndex, resolvedActiveKey, open, compact, fitMaxHeight, panel, dense]);
 
   useEffect(() => {
@@ -192,10 +174,10 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
     if (matches.length === 0) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      navigate(keyOf(matches[(activeIndex + 1) % matches.length]!));
+      setActiveKey(keyOf(matches[(activeIndex + 1) % matches.length]!));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
-      navigate(keyOf(matches[activeIndex <= 0 ? matches.length - 1 : activeIndex - 1]!));
+      setActiveKey(keyOf(matches[activeIndex <= 0 ? matches.length - 1 : activeIndex - 1]!));
     } else if (event.key === "Enter") {
       event.preventDefault();
       const model = matches[activeIndex] ?? matches[0];
@@ -204,30 +186,9 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
   };
 
   const buttonLabel = current ? labelOf(current) : currentModelKey || placeholder;
-  const triggerLabel = thinkingLevel ? `${buttonLabel}, ${thinkingLevel}` : buttonLabel;
-  const thinking = thinkingLevels && onThinkingChange ? (
-    <div className="th-thinking-in-picker" role="group" aria-label={thinkingLabel}>
-      <span className="th-thinking-in-picker-label">{thinkingLabel}</span>
-      {dense && !compact ? <select aria-label={thinkingLabel} value={thinkingLevel ?? ""}
-        onChange={event => onThinkingChange(event.target.value)}>
-        {!thinkingLevel && <option value="" disabled>{thinkingLabel}</option>}
-        {thinkingLevels.map(level => <option key={level} value={level}>{level}</option>)}
-      </select> : <div className="th-thinking-in-picker-levels">
-        {thinkingLevels.map((level) => (
-          <button
-            key={level}
-            type="button"
-            className={`th-thinking-level${level === thinkingLevel ? " th-thinking-level--active" : ""}`}
-            aria-pressed={level === thinkingLevel}
-            onMouseDown={compact ? undefined : (event) => event.preventDefault()}
-            onClick={() => onThinkingChange(level)}
-          >
-            {level}
-          </button>
-        ))}
-      </div>}
-    </div>
-  ) : null;
+  // The control's role stays in its accessible name beside the separate
+  // thinking control.
+  const triggerLabel = buttonLabel === placeholder ? placeholder : `${placeholder}: ${buttonLabel}`;
 
   const popover = (
     <div ref={popoverRef} tabIndex={-1} onKeyDown={onKeyDown}
@@ -238,7 +199,6 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
         <div><strong>{buttonLabel}</strong><span>{current?.provider ?? currentModelKey}</span></div>
         {portalled && <button type="button" className="th-btn-icon" aria-label={t("common.close")} onClick={close}><IconX size={16} /></button>}
       </div>
-      {thinking}
       <input
         ref={searchRef}
         className="th-model-picker-search"
@@ -251,7 +211,6 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
         placeholder={searchPlaceholder}
         value={query}
         onChange={(event) => {
-          navigationKey.current = null;
           setQuery(event.target.value);
           setActiveKey(null);
         }}
@@ -269,7 +228,7 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
               tabIndex={compact ? 0 : -1}
               aria-selected={keyOf(model) === currentModelKey}
               data-active={active || undefined}
-              onMouseMove={() => navigate(keyOf(model))}
+              onMouseMove={() => setActiveKey(keyOf(model))}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => select(model)}
             >
@@ -304,7 +263,6 @@ export function ModelPicker({ compact = false, models, currentModelKey, placehol
           <IconSettings size={14} />
         </span>
         <span className="th-model-picker-label">{buttonLabel}</span>
-        {thinkingLevel && <span className="th-model-picker-thinking">{thinkingLevel}</span>}
         <IconChevron size={14} />
       </button>
       {open && (portalled ? createPortal(popover, document.body) : popover)}

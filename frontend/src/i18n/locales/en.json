@@ -500,7 +500,7 @@
   "chat.goal.blockedReason": "Blocked reason",
   "chat.goal.expand": "Expand goal",
   "chat.goal.collapse": "Collapse goal",
-  "chat.placeholder": "Message {provider}…",
+  "chat.placeholder": "Message…",
   "chat.send": "Send",
   "chat.followingProject": "You are following this project. You can read messages, but you cannot send messages or edit files.",
   "chat.accessRemoved": "Access removed. Ask a project owner to restore access or close this pane.",

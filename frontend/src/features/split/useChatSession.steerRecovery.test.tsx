@@ -26,7 +26,7 @@ describe("useChatSession steer summary recovery", () => {
     current = useChatSession(session, connect);
     return <ChatComposer session={session} commands={[]} running={current.running}
       isCompacting={current.isCompacting} retryDraft={current.retryDraft} onSubmit={current.submit}
-      onSteer={current.steer} onStop={current.stop} provider="omo" cwd="/work" />;
+      onSteer={current.steer} onStop={current.stop} cwd="/work" />;
   }
   const render = () => act(() => root.render(<SessionDraftProvider sessions={sessions}><Probe />{observing && <Observer />}</SessionDraftProvider>));
   const emit = (frame: ChatServerFrame) => act(() => handlers.onFrame(frame));

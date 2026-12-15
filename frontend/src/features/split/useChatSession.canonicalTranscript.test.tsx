@@ -55,7 +55,7 @@ describe("canonical transcript and request outcomes", () => {
     function Probe() {
       current = useChatSession(session, connect);
       return <ChatComposer commands={[]} running={current.running} isCompacting={false} retryDraft={current.retryDraft}
-        onSubmit={current.submit} onSteer={current.steer} onStop={() => undefined} provider="omo" cwd="/work" />;
+        onSubmit={current.submit} onSteer={current.steer} onStop={() => undefined} cwd="/work" />;
     }
     act(() => root.render(<Probe />));
   });

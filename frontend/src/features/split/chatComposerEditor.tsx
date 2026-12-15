@@ -1,4 +1,4 @@
-import type { ClipboardEventHandler, KeyboardEventHandler, RefObject } from "react";
+import type { ClipboardEventHandler, KeyboardEventHandler, ReactNode, RefObject } from "react";
 import { IconArrowUp, IconMessage, IconX } from "../../components/icons";
 
 interface ChatComposerEditorProps {
@@ -30,6 +30,8 @@ interface ChatComposerEditorProps {
   readonly onPaste?: ClipboardEventHandler<HTMLTextAreaElement> | undefined;
   readonly onSteer: () => void;
   readonly onStop: () => void;
+  /** Footer controls placed below the textarea, before the send slot. */
+  readonly footer?: ReactNode;
 }
 
 export function ChatComposerEditor({
@@ -54,6 +56,7 @@ export function ChatComposerEditor({
   onPaste,
   onSteer,
   onStop,
+  footer,
 }: ChatComposerEditorProps) {
   const stopMode = running && !stopSuppressed;
   return (
@@ -78,6 +81,7 @@ export function ChatComposerEditor({
         onKeyDown={onKeyDown}
         onPaste={onPaste}
       />
+      {footer}
       {/* A blocking question keeps its separate send-as-message action. */}
       {(steerVisible && stopSuppressed) && (
         <button

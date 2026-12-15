@@ -29,10 +29,9 @@ it("keeps dynamic queue and recovery controls in the bounded content scroll shel
   for (const selector of [".th-queue", ".th-queue-clear", ".th-send-error-banner", ".th-chat-scrollport"]) {
     expect(content.contains(requireElement(container.querySelector(selector), selector))).toBe(true);
   }
-  // The merged status/model row is the fixed band between the content shell
-  // and the composer (DESIGN.md "Model control placement"): outside the
-  // scroll shell, so the desktop popup keeps the column-wide clip topology.
-  const row = requireElement(container.querySelector<HTMLElement>(".th-chat-controls"), "status/model row");
+  // The status row is the fixed band between the content shell and the
+  // composer (DESIGN.md "Composer controls"): outside the scroll shell.
+  const row = requireElement(container.querySelector<HTMLElement>(".th-chat-controls"), "status row");
   expect(content.contains(row)).toBe(false);
   expect(content.nextElementSibling).toBe(row);
   expect(row.nextElementSibling).toBe(input.closest(".th-chat-input"));

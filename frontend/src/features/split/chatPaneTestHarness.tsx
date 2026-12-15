@@ -233,7 +233,6 @@ export function renderTwoChatComposers(
 								onSubmit={() => true}
 								onSteer={() => true}
 								onStop={() => undefined}
-								provider="omo"
 								cwd="/tmp"
 							/>
 						</section>

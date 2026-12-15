@@ -37,7 +37,7 @@ describe("request/recovery ownership through the real hook and composer", () => 
     draft = useSessionDraft(session);
     return <ChatComposer key={composerKey} session={session} commands={[command]} running={current.running}
       isCompacting={current.isCompacting} retryDraft={current.retryDraft} onSubmit={current.submit}
-      onSteer={current.steer} onStop={current.stop} provider="omo" cwd="/work" />;
+      onSteer={current.steer} onStop={current.stop} cwd="/work" />;
   }
   const render = () => act(() => root.render(<SessionDraftProvider sessions={sessions}><Probe />{observing && <Observer />}</SessionDraftProvider>));
   const input = () => container.querySelector<HTMLTextAreaElement>("textarea")!;

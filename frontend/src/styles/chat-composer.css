@@ -52,8 +52,10 @@
   box-shadow: var(--th-shadow-surface), var(--th-highlight), 0 0 0 3px var(--th-ring);
 }
 
+/* The textarea is the capsule's first, full-width row; the footer controls
+   and the send slot wrap onto the row beneath it. */
 .th-chat-input textarea {
-  flex: 1 1 0;
+  flex: 1 1 100%;
   min-width: 0;
   min-height: 36px;
   /* Leave room for the capsule/model chrome and a reachable auxiliary band
@@ -82,29 +84,64 @@
   color: var(--th-muted);
 }
 
-.th-chat-composer-context {
-  flex: 1 1 100%;
+/* Quiet footer (DESIGN.md "Composer controls"): attachment, model and
+   thinking controls lead the row under the textarea; send/stop keeps the
+   row's right edge. The row never overflows: the model label truncates down
+   to a readable minimum, then the controls wrap onto a second line. */
+.th-chat-composer-controls {
+  flex: 1 1 0;
   display: flex;
-  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--th-space-2);
-  padding: var(--th-space-1) var(--th-space-2) 0;
-}
-
-.th-chat-composer-provider {
+  gap: var(--th-space-0-5);
   min-width: 0;
-  overflow: hidden;
-  color: var(--th-muted);
-  font-size: var(--th-type-label-size);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  align-self: center;
 }
 
-.th-chat-composer-context .th-model-picker {
+/* Static, so the model popup anchors to the capsule and opens above it. The
+   minimum keeps a few characters of the model name visible. */
+.th-chat-composer-controls .th-model-picker {
+  position: static;
   flex: 0 1 auto;
-  min-width: 0;
-  max-width: 70%;
+  min-width: min(100%, 7.5rem);
+}
+
+.th-thinking-picker {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.th-thinking-picker-select {
+  appearance: none;
+  padding: var(--th-space-0-5) var(--th-space-5) var(--th-space-0-5) var(--th-space-2);
+  border: 0;
+  border-radius: var(--th-radius-pill);
+  background: transparent;
+  color: var(--th-text-dim);
+  font: inherit;
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+  cursor: pointer;
+  transition: background var(--th-dur-fast) var(--th-ease),
+    color var(--th-dur-fast) var(--th-ease);
+}
+
+.th-thinking-picker-select:hover {
+  background: var(--th-hover);
+  color: var(--th-text);
+}
+
+.th-thinking-picker-chevron {
+  position: absolute;
+  right: var(--th-space-2);
+  display: inline-flex;
+  color: var(--th-muted);
+  pointer-events: none;
+  transform: rotate(90deg);
 }
 
 /* Send and Stop share one fixed circular slot; only the glyph swaps, so the

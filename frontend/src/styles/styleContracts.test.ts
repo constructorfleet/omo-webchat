@@ -458,12 +458,13 @@ describe("visual accessibility contracts", () => {
     expect(wide).toMatch(/\.th-model-picker-icon\s*\{[^}]*display:\s*none/);
     expect(wide).not.toMatch(/\.th-model-picker-label\s*\{[^}]*display:\s*none/);
 
-    // The model control lives in the composer band at every width
-    // (DESIGN.md "Model control placement"); the named control keeps its
-    // label visible while the compact tier swaps in the settings affordance.
+    // The model control lives in the composer footer at every width
+    // (DESIGN.md "Composer controls"); the named control keeps its label
+    // visible while the compact tier swaps in the settings affordance, and
+    // both footer controls keep 44px touch targets.
     const compact = chatPane.match(/@container chat-pane \(max-width: 600px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
     expect(compact).toMatch(/\.th-chat-pane \.th-model-picker-icon\s*\{[^}]*display:\s*inline-flex/);
-    expect(declarationValue(ruleBody(compact, ".th-chat-pane .th-model-picker-btn"), "min-height")).toBe("var(--th-space-11)");
+    expect(compact).toMatch(/\.th-chat-pane \.th-model-picker-btn,\s*\.th-chat-pane \.th-thinking-picker-select\s*\{[^}]*min-height:\s*var\(--th-space-11\)/);
     expect(compact).not.toMatch(/\.th-model-picker-label\s*\{[^}]*display:\s*none/);
 
     // Files is an independently labelled action, not prose to discard. No
@@ -481,11 +482,10 @@ describe("visual accessibility contracts", () => {
     expect(chatPane).toMatch(/@media \(pointer: coarse\)[\s\S]*?\.th-chat-pane \.th-files-toggle,[\s\S]*?height:\s*var\(--th-space-11\)/);
   });
 
-  it("anchors the model control in the shared status row with an upward bounded desktop popup", () => {
-    // DESIGN.md "Model control placement": the control shares one compact row
-    // with the status strip — statuses lead on the left and the model is
-    // pinned to the row's right edge within the reading column, at every pane
-    // width.
+  it("anchors the model control in the composer footer with an upward bounded desktop popup", () => {
+    // DESIGN.md "Composer controls": the status row stays a separate band in
+    // the reading column; the textarea takes the capsule's first full row and
+    // the shrinkable footer holds the model and thinking controls beneath it.
     const row = ruleBody(chatPane, ".th-chat-controls");
     expect(declarationValue(row, "display")).toBe("flex");
     expect(declarationValue(row, "align-items")).toBe("center");
@@ -493,10 +493,18 @@ describe("visual accessibility contracts", () => {
     const rowStatus = ruleBody(chatPane, ".th-chat-controls .th-chat-status");
     expect(declarationValue(rowStatus, "flex")).toMatch(/^1 1 /);
     expect(declarationValue(rowStatus, "min-width")).toBe("0");
-    const slotPicker = ruleBody(chatPane, ".th-chat-controls .th-model-picker");
-    expect(declarationValue(slotPicker, "flex")).toBe("0 0 auto");
-    expect(declarationValue(slotPicker, "min-width")).toBe("0");
-    expect(declarationValue(slotPicker, "max-width")).toBe("45%");
+    expect(chatPane).not.toContain(".th-chat-controls .th-model-picker");
+    expect(declarationValue(ruleBody(chatComposer, ".th-chat-input textarea"), "flex")).toBe("1 1 100%");
+    const footer = ruleBody(chatComposer, ".th-chat-composer-controls");
+    expect(declarationValue(footer, "flex")).toBe("1 1 0");
+    expect(declarationValue(footer, "min-width")).toBe("0");
+    // Narrow footers wrap instead of collapsing the model name or overflowing.
+    expect(declarationValue(footer, "flex-wrap")).toBe("wrap");
+    const footerPicker = ruleBody(chatComposer, ".th-chat-composer-controls .th-model-picker");
+    // Static, so the popup's containing block is the capsule, not the trigger.
+    expect(declarationValue(footerPicker, "position")).toBe("static");
+    expect(declarationValue(footerPicker, "min-width")).toBe("min(100%, 7.5rem)");
+    expect(declarationValue(ruleBody(chatComposer, ".th-chat-input-inner"), "position")).toBe("relative");
     expect(declarationValue(ruleBody(chatPane, ".th-chat-status"), "flex-wrap")).toBe("wrap");
     expect(declarationValue(ruleBody(chatPane, ".th-chat-status-metrics"), "display")).toBe("contents");
 
@@ -521,7 +529,7 @@ describe("visual accessibility contracts", () => {
     // viewport-based and the list scrolls inside the clamped popup.
     const popup = ruleBody(chatPane, ".th-model-picker-popover");
     expect(declarationValue(popup, "bottom")).toBe("calc(100% + var(--th-space-1))");
-    expect(declarationValue(popup, "right")).toBe("0");
+    expect(declarationValue(popup, "left")).toBe("0");
     expect(declarationValue(popup, "max-height")).toBe("min(480px, 70dvh)");
     expect(popup).not.toMatch(/(?:^|;)\s*top\s*:/);
     // Desktop always keeps chrome fixed and only the list scrolls.
@@ -535,6 +543,7 @@ describe("visual accessibility contracts", () => {
     expect(declarationValue(ruleBody(chatPane, ".th-model-picker-list > button"), "flex")).toBe("none");
     const panel = ruleBody(chatPane, ".th-model-picker-popover--panel");
     expect(declarationValue(panel, "position")).toBe("fixed");
+    expect(declarationValue(panel, "left")).toBe("auto");
     expect(declarationValue(panel, "max-height")).toBe("calc(var(--th-vh-unit, 1dvh) * 100 - 8px)");
     const sheet = ruleBody(chatPane, ".th-model-picker-popover--sheet");
     expect(declarationValue(sheet, "position")).toBe("fixed");
@@ -649,7 +658,6 @@ describe("visual accessibility contracts", () => {
     // Ellipsis on the label is effective only when each outer flex item can
     // shrink. Model prose has no intrinsic minimum.
     const modelButton = ruleBody(chatPane, ".th-model-picker-btn");
-    expect(declarationValue(ruleBody(chatPane, ".th-model-picker-thinking"), "flex")).toBe("none");
     expect(declarationValue(modelButton, "min-width")).toBe("0");
     expect(declarationValue(modelButton, "overflow")).toBe("hidden");
   });
@@ -898,7 +906,6 @@ describe("chat reading rhythm and tool width contracts", () => {
       .toBe("var(--th-border-visible)");
     for (const [css, selector] of [
       [chatPane, '.th-model-picker-list > button[aria-selected="true"]'],
-      [chatPane, ".th-thinking-level--active"],
       [chatComposer, '.th-chat-slash > button[aria-selected="true"]'],
     ] as const) {
       expect(declarationValue(ruleBody(css, selector), "background")).toBe("var(--th-accent-select)");
@@ -906,7 +913,7 @@ describe("chat reading rhythm and tool width contracts", () => {
   });
 
   it("aligns model, composer, status, and transcript rows to one reading-column lane", () => {
-    // DESIGN.md "Model control placement": every band resolves to
+    // DESIGN.md "Composer controls": every band resolves to
     // min(max, 100% - 2 gutters) in its own container; transcript rows add
     // the scrollport's two reserved scrollbar gutters back so the resolved
     // absolute lane is identical.
