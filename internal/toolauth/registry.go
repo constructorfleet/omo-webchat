@@ -53,6 +53,12 @@ func (registry *Registry) Catalog() []ToolDescriptor {
 	for _, tool := range registry.order {
 		descriptor := registry.adapters[tool].Descriptor()
 		descriptor.Methods = slices.Clone(descriptor.Methods)
+		for index := range descriptor.Methods {
+			// Clients parse fields as an array; a field-less method must not encode as null.
+			if descriptor.Methods[index].Fields == nil {
+				descriptor.Methods[index].Fields = []FieldSpec{}
+			}
+		}
 		catalog = append(catalog, descriptor)
 	}
 	return catalog

@@ -130,10 +130,10 @@ export function ResourceScopePanel({
           ) : null}
         </>
       ) : null}
-      {personal ? (
+      {personal && !hideTools ? (
         <>
           <ToolAuthSection active={active} onDirtyChange={reportToolAuthDirty} />
-          {!hideTools ? <ToolsSection active={active} onDirtyChange={reportToolsDirty} /> : null}
+          <ToolsSection active={active} onDirtyChange={reportToolsDirty} />
         </>
       ) : null}
       {state.confirmDialog}
