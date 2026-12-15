@@ -81,10 +81,13 @@ type Options struct {
 	// ResolveResume can map an engine-only tip onto the validated disk leaf.
 	ResolveResume func(Metadata) (*ResumeCursor, error)
 	Resume        *ResumeCursor
-	ChunkBytes    int
-	MaxLineBytes  int
-	PageBytes     int
-	PageEntries   int
+	// BoundResume declines continuity when the missing range is larger
+	// than the fresh tail. Never echo a cursor across a gap.
+	BoundResume  bool
+	ChunkBytes   int
+	MaxLineBytes int
+	PageBytes    int
+	PageEntries  int
 	// TailBytes limits the aggregate entry JSON in a fresh StreamTailFirst
 	// tail. Zero leaves the count-only tail unchanged; resume ranges and warm
 	// pages are not truncated.
@@ -119,10 +122,13 @@ type Header struct {
 // Metadata describes the complete active branch. It is available on every
 // callback, including the empty final page of a header-only file.
 type Metadata struct {
-	Resume *ResumeCursor
-	Header Header
-	LeafID string
-	Total  int
+	// FileCompactions counts physical records through the leaf, including
+	// abandoned branches, matching the notice journal's file-order scan.
+	FileCompactions int
+	Resume          *ResumeCursor
+	Header          Header
+	LeafID          string
+	Total           int
 }
 
 // Page is one ordered segment of the active branch. Start is the zero-based
@@ -292,7 +298,8 @@ func tailFirst(ctx context.Context, source io.ReadSeeker, opts normalizedOptions
 				last = i
 			}
 		}
-		if first >= 0 && last >= first && (!cursor.HistoryComplete || first == 0) {
+		if first >= 0 && last >= first && (!cursor.HistoryComplete || first == 0) &&
+			(!opts.boundResume || fitsTail(branch[last+1:], tailEntries, opts.tailBytes)) {
 			metadata.Resume = cursor
 			final := opts.skipWarm || first == 0
 			// An empty callback still validates the session and fetches the engine tail.
@@ -319,7 +326,25 @@ func tailFirst(ctx context.Context, source io.ReadSeeker, opts normalizedOptions
 	return metadata, nil
 }
 
+// Indexed lengths include JSONL delimiters, so this check is conservative.
+func fitsTail(gap []entryRef, count, budget int) bool {
+	if len(gap) > count {
+		return false
+	}
+	if budget == 0 || len(gap) <= 1 {
+		return true
+	}
+	for _, ref := range gap {
+		budget -= int(ref.length)
+		if budget < 0 {
+			return false
+		}
+	}
+	return true
+}
+
 type normalizedOptions struct {
+	boundResume   bool
 	resolveResume func(Metadata) (*ResumeCursor, error)
 	resume        *ResumeCursor
 	chunkBytes    int
@@ -336,6 +361,7 @@ type normalizedOptions struct {
 func normalizeOptions(options Options) (normalizedOptions, error) {
 	opts := normalizedOptions{
 		resolveResume: options.ResolveResume,
+		boundResume:   options.BoundResume,
 		resume:        options.Resume,
 		chunkBytes:    options.ChunkBytes,
 		maxLineBytes:  options.MaxLineBytes,
@@ -455,7 +481,8 @@ func index(ctx context.Context, r io.Reader, opts normalizedOptions) (Metadata, 
 				metadata.Header = header
 				headerSeen = true
 			} else {
-				ref, err := parseEntry(meaningful, start, consumed, lineNumber)
+				var wire entryEnvelope
+				ref, err := wire.parse(meaningful, start, consumed, lineNumber)
 				if err != nil {
 					if !terminated && errors.Is(readErr, io.EOF) {
 						break // A malformed unterminated final line is a torn append.
@@ -470,6 +497,9 @@ func index(ctx context.Context, r io.Reader, opts normalizedOptions) (Metadata, 
 				}
 				byID[ref.id] = len(refs)
 				refs = append(refs, ref)
+				if wire.Type == "compaction" {
+					metadata.FileCompactions++
+				}
 			}
 		}
 		if readErr != nil {
@@ -536,7 +566,11 @@ func parseHeader(raw []byte) (Header, error) {
 
 func parseEntry(raw []byte, offset, length int64, line int) (entryRef, error) {
 	var wire entryEnvelope
-	if err := json.Unmarshal(raw, &wire); err != nil {
+	return wire.parse(raw, offset, length, line)
+}
+
+func (wire *entryEnvelope) parse(raw []byte, offset, length int64, line int) (entryRef, error) {
+	if err := json.Unmarshal(raw, wire); err != nil {
 		return entryRef{}, err
 	}
 	if wire.Type == "" || wire.Type == "session" || wire.ID == "" || len(wire.ParentID) == 0 {
@@ -555,8 +589,10 @@ func lineError(kind error, line int, offset int64, cause error) error {
 	return fmt.Errorf("%w at line %d (byte %d): %v", kind, line, offset, cause)
 }
 
+// The returned bytes are valid until the next read. Only records spanning
+// multiple reader chunks require a separate allocation.
 func readLine(reader *bufio.Reader, maxBytes int) ([]byte, bool, int64, error) {
-	line := make([]byte, 0, min(reader.Size(), maxBytes))
+	var line []byte
 	var consumed int64
 	for {
 		fragment, err := reader.ReadSlice('\n')
@@ -568,6 +604,9 @@ func readLine(reader *bufio.Reader, maxBytes int) ([]byte, bool, int64, error) {
 		}
 		if len(content) > maxBytes-len(line) {
 			return nil, terminated, consumed, ErrLineTooLong
+		}
+		if line == nil && !errors.Is(err, bufio.ErrBufferFull) {
+			return content, terminated, consumed, err
 		}
 		line = append(line, content...)
 		if errors.Is(err, bufio.ErrBufferFull) {
@@ -728,12 +767,11 @@ func readRecord(file io.ReadSeeker, ref entryRef, chunkBytes int) (json.RawMessa
 		return nil, err
 	}
 	remaining := ref.length
-	raw := make([]byte, 0, ref.length)
-	buffer := make([]byte, min(int64(chunkBytes), remaining))
+	raw := make([]byte, ref.length)
 	for remaining > 0 {
-		want := min(int64(len(buffer)), remaining)
-		n, err := io.ReadFull(file, buffer[:want])
-		raw = append(raw, buffer[:n]...)
+		start := ref.length - remaining
+		want := min(int64(chunkBytes), remaining)
+		n, err := io.ReadFull(file, raw[start:start+want])
 		remaining -= int64(n)
 		if err != nil {
 			return nil, err

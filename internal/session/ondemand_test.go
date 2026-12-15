@@ -150,6 +150,54 @@ func TestOnDemandAttachBoundsFreshTailByEntryBytes(t *testing.T) {
 	}
 }
 
+func TestOnDemandResumeReplacesOversizedGapWithRefetchableTail(t *testing.T) {
+	for _, tc := range []struct {
+		name                 string
+		count, padding, keep int
+	}{
+		{"long", 3000, 0, hydrationTailBudget},
+		{"wide", 8, 300 << 10, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newDaemon(t)
+			store := newMemStore()
+			mgr := testManager(t, dial(t, d), store, 64)
+			path, leaf := writeProgressiveFixture(t, t.TempDir(), "gap.jsonl", tc.count, tc.padding, 1)
+			sum := sha256.Sum256([]byte(path))
+			cursor := &coldhistory.ResumeCursor{
+				SessionID:    "durable-" + hex.EncodeToString(sum[:4]) + "-7d24-4b1e-resume",
+				FirstEntryID: "entry-0000", LastEntryID: "entry-0002", HistoryComplete: true,
+			}
+			sess, sub, detach := attachOnDemandTail(t, d, mgr, store, "gap", path, leaf, cursor)
+			defer detach()
+			pages, notices := collectMarkedHydration(t, sess, sub.capabilityRecorder)
+			var ids []string
+			for _, page := range pages {
+				if page.Resume != nil || page.HistorySessionID != cursor.SessionID {
+					t.Fatal("replacement claimed continuity or lost durable identity")
+				}
+				ids = append(ids, pageEntryIDs(t, page)...)
+			}
+			assertIDs(t, ids, wantIDs(tc.count-tc.keep, tc.count))
+			last := pages[len(pages)-1]
+			if !last.Final || last.HistoryComplete == nil || *last.HistoryComplete {
+				t.Fatal("replacement must terminate with partial coverage")
+			}
+			if len(notices) != 1 || notices[0] != "Session compacted 1 time" {
+				t.Fatalf("notices = %v", notices)
+			}
+			if since := d.LastRequest(omorpc.CmdGetEntries)["since"]; since != leaf {
+				t.Fatalf("get_entries since = %v, want disk leaf %s", since, leaf)
+			}
+			_, older, err := coldhistory.StreamBefore(t.Context(), path, coldhistory.Options{}, ids[0], 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertIDs(t, pageEntryIDs(t, EntriesFrame{Entries: older.Entries}), wantIDs(tc.count-tc.keep-1, tc.count-tc.keep))
+		})
+	}
+}
+
 func TestOnDemandResumeUsesCursorFirstIndexForCompletion(t *testing.T) {
 	for _, tc := range []struct {
 		name, first string

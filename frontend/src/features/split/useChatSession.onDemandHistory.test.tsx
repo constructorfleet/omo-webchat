@@ -73,6 +73,71 @@ it("requests one bounded page per pane and prepends without changing committed m
   expect(requests).toHaveLength(1);
 });
 
+it("trims the snapshot and resume cursor together and can refetch the prefix", async () => {
+  tail();
+  for (let page = 0; page < 3; page++) {
+    load();
+    await respond(page, 200, {
+      sessionId: "durable", historyComplete: page === 2,
+      entries: Array.from({ length: 100 }, (_, i) => entry(`e${200 - page * 100 + i}`)),
+    });
+  }
+  expect(state.messages).toHaveLength(301);
+  const latest = state.messages.at(-1);
+  act(() => state.olderHistory.trimHistory());
+  expect(state.messages).toHaveLength(300);
+  expect(state.messages.at(-1)).toBe(latest);
+  expect(state.historyRootKnown).toBe(false);
+  expect(state.olderHistory.state).toBe("idle");
+  act(() => { handlers.onClose?.(1006); handlers.onOpen?.(); });
+  const resume = { sessionId: "durable", firstEntryId: "e1", lastEntryId: "tail", historyComplete: false };
+  expect(sent.filter(frame => frame.type === "chat.create").at(-1)).toMatchObject({ resume });
+  ready();
+  deliver({ type: "entries", sessionId: session.id, historySessionId: "durable",
+    entries: [], historyComplete: false, final: true, resume });
+  expect(state.messages[0]?.id).toBe("e1");
+  load();
+  expect(requests[3]?.url).toContain("before=e1&limit=100");
+  await respond(3, 200, { ...olderPage(true), entries: [entry("e0")] });
+  expect(state.messages[0]?.id).toBe("e0");
+  expect(state.messages).toHaveLength(301);
+});
+
+it("accepts the same socket's pre-eviction echo without reclaiming the evicted root", () => {
+  deliver({ type: "entries", sessionId: session.id, historySessionId: "durable",
+    entries: Array.from({ length: 301 }, (_, i) => entry(`e${i}`)), historyComplete: true, final: true });
+  const resume = handlers.getHistoryResume?.();
+  if (!resume) throw new Error("missing server range");
+  act(() => state.olderHistory.trimHistory());
+  ready();
+  deliver({ type: "entries", sessionId: session.id, historySessionId: "durable",
+    entries: [entry("new")], historyComplete: true, final: true, resume });
+  expect(state.messages[0]?.id).toBe("e1");
+  expect(state.messages.at(-1)?.id).toBe("new");
+  expect(state.historyRootKnown).toBe(false);
+  expect(handlers.getHistoryResume?.()).toEqual({ ...resume, firstEntryId: "e1", lastEntryId: "new", historyComplete: false });
+});
+
+it("refetches from a persisted live boundary without claiming raw resume coverage", async () => {
+  tail();
+  act(() => {
+    for (let i = 0; i < 301; i++) {
+      handlers.onFrame({ type: "message", sessionId: session.id,
+        message: { role: "user", blocks: [{ kind: "text", text: `live${i}` }] } });
+      handlers.onFrame({ type: "entry.appended", sessionId: session.id,
+        id: `e${i}`, role: "user", textPrefix: `live${i}`, parentId: i ? `e${i - 1}` : "tail" });
+    }
+    state.olderHistory.trimHistory();
+  });
+  expect(state.messages).toHaveLength(300);
+  expect(handlers.getHistoryResume?.()).toBeUndefined();
+  load();
+  expect(requests[0]?.url).toContain("before=e1&limit=100");
+  await respond(0, 200, { ...olderPage(true), entries: [entry("tail"), entry("e0")] });
+  expect(state.messages).toHaveLength(302);
+  expect(state.messages.at(-1)?.id).toBe("e300");
+});
+
 it("advances the before cursor only after a page commits", async () => {
   tail();
   load();

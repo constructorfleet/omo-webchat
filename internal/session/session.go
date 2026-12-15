@@ -2375,7 +2375,12 @@ func (s *Session) hydrateEntriesValidated(ctx context.Context, sessionPath strin
 				noticeCandidate.checkpointSource = s.transcriptNotices.source
 			}
 			s.lifecycleMu.Unlock()
-			persistedCompactions = s.countPersistedCompactions(ctx, sessionPath, metadata.LeafID, &noticeCandidate)
+			// The index already counted physical compactions. Only a restored
+			// checkpoint needs the separate file-order source/boundary scan.
+			persistedCompactions = metadata.FileCompactions
+			if noticeCandidate.checkpointSource != "" {
+				persistedCompactions = s.countPersistedCompactions(ctx, sessionPath, metadata.LeafID, &noticeCandidate)
+			}
 			cursor := metadata.LeafID
 			if cursor == "" {
 				cursor = metadata.Header.ID
@@ -2480,6 +2485,7 @@ func (s *Session) hydrateEntriesValidated(ctx context.Context, sessionPath strin
 			Resume:        resume,
 			PageEntries:   entriesPageMaxCount,
 			SkipWarm:      onDemand,
+			BoundResume:   onDemand,
 		}
 		if onDemand {
 			options.TailBytes = hydrationTailBytes

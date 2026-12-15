@@ -118,11 +118,12 @@ function askUserToolSummary(toolName: string, args: unknown, details: JsonValue 
 
 /** Latest non-empty line of an output stream, trimmed for the one-line preview. */
 function latestOutputLine(text: string): string {
-  for (const line of text.split("\n").reverse()) {
-    const trimmed = line.trim();
-    if (trimmed.length > 0) return trimmed;
-  }
-  return "";
+  const output = text.trimEnd();
+  return output.slice(output.lastIndexOf("\n") + 1).trimStart();
+}
+
+function headerPreview(text: string): string {
+  return text.length > 512 ? `${text.slice(0, 512)}…` : text;
 }
 
 /**
@@ -181,7 +182,7 @@ export function ToolCard(props: ToolCardProps) {
   const invocation = askUser === undefined && toolName !== "eval"
     ? command ?? nonEmptyString(record?.["path"]) ?? nonEmptyString(record?.["pattern"]) ?? (record ? JSON.stringify(record) : undefined)
     : undefined;
-  const inputJson = record && command === undefined && toolName !== "eval" ? JSON.stringify(record, null, 2) : undefined;
+  const inputJson = open && record && command === undefined && toolName !== "eval" ? JSON.stringify(record, null, 2) : undefined;
   const preview = latestOutputLine(text);
   const hasBody = evalCode !== undefined || command !== undefined || inputJson !== undefined || text.length > 0;
 
@@ -267,12 +268,12 @@ export function ToolCard(props: ToolCardProps) {
         </span>
         {(invocation !== undefined || askUserLine !== undefined || preview.length > 0) && (
           <span className="th-tool-summary">
-            {invocation !== undefined && <span className="th-tool-cmd">{invocation}</span>}
+            {invocation !== undefined && <span className="th-tool-cmd">{headerPreview(invocation)}</span>}
             {askUserLine !== undefined && <span className="th-tool-cmd">{askUserLine}</span>}
             {(invocation !== undefined || askUserLine !== undefined) && preview.length > 0 && (
               <span className="th-tool-sep" aria-hidden="true"> · </span>
             )}
-            {preview.length > 0 && <span className="th-tool-preview">{preview}</span>}
+            {preview.length > 0 && <span className="th-tool-preview">{headerPreview(preview)}</span>}
           </span>
         )}
       </button>
@@ -293,9 +294,9 @@ export function ToolCard(props: ToolCardProps) {
         kind={toolName}
         tone={status}
         statusLabel={label}
-        invocation={evalCode ?? command ?? (record ? `${toolName} ${JSON.stringify(record, null, 2)}` : toolName)}
+        invocation={evalCode ?? command ?? (detailOpen && record ? `${toolName} ${JSON.stringify(record, null, 2)}` : toolName)}
         output={text}
-        error={status === "error" ? latestOutputLine(text) || label : undefined}
+        error={status === "error" ? preview || label : undefined}
         startedAtMs={props.startedAtMs}
         endedAtMs={props.endedAtMs}
       />
