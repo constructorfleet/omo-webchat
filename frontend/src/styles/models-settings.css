@@ -1,0 +1,31 @@
+/* Settings > Models: per-model enable switches backed by exclude_models. */
+
+.th-models-path,
+.th-models-note {
+  margin: 0;
+  color: var(--th-muted);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  overflow-wrap: anywhere;
+}
+
+.th-models-filters {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--th-space-2);
+}
+
+.th-models-search {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.th-models-key {
+  min-width: 0;
+  color: var(--th-muted);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  overflow-wrap: anywhere;
+}

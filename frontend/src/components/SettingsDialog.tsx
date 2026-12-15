@@ -20,12 +20,14 @@ import { TurnDisplaySettingsEditor } from "../features/turnDisplay/TurnDisplaySe
 import { useTurnDisplaySettings } from "../features/turnDisplay/useTurnDisplaySettings";
 import { AgentSettingsDialog } from "../features/agentSettings/AgentSettingsDialog";
 import { HomeFilesDialog } from "../features/homeFiles/HomeFilesDialog";
+import { ModelsSection } from "../features/models/ModelsSection";
 import type { TeamsManagementState } from "../features/teams/useTeamsManagement";
 import { TeamsDialog } from "./TeamsDialog";
 import {
   IconActivity,
   IconChevron,
   IconFile,
+  IconFilter,
   IconFolder,
   IconGlobe,
   IconKey,
@@ -44,6 +46,7 @@ import "../styles/settings-dialog.css";
 export type SettingsSection =
   | "general"
   | "turnDisplay"
+  | "models"
   | "theming"
   | "providers"
   | "sshKeys"
@@ -142,6 +145,8 @@ export function SettingsDialog({
   const canOpenAdminConsole = isAdmin && user.mode !== "password";
   // Only multi-user accounts own a home; the break-glass local admin has none.
   const hasHome = isMultiUser && user.userId !== "local";
+  // Same audience as the personal omo config editor whose file the Models tab edits.
+  const canEditOmoConfig = isMultiUser || isAdmin;
   const items: readonly SettingsNavItem[] = [
     {
       id: "general",
@@ -157,6 +162,17 @@ export function SettingsDialog({
       icon: <IconActivity size={15} />,
       badge: null,
     },
+    ...(canEditOmoConfig
+      ? [
+        {
+          id: "models" as const,
+          label: t("settings.section.models"),
+          description: t("settings.section.modelsDesc"),
+          icon: <IconFilter size={15} />,
+          badge: null,
+        },
+      ]
+      : []),
     ...(isMultiUser
       ? [
         {
@@ -525,6 +541,18 @@ export function SettingsDialog({
                 hidden={section !== "turnDisplay"}
               >
                 <UserTurnDisplaySettings />
+              </div>
+            ) : null}
+
+            {canEditOmoConfig && visited.has("models") ? (
+              <div
+                className="th-settings-pane-body"
+                id={panelId("models")}
+                role="tabpanel"
+                aria-labelledby={tabId("models")}
+                hidden={section !== "models"}
+              >
+                <ModelsSection />
               </div>
             ) : null}
 
