@@ -1376,5 +1376,10 @@
   "nativeConfig.form.command": "명령",
   "nativeConfig.form.args": "인수",
   "nativeConfig.form.env": "환경 변수 (줄마다 KEY=VALUE)",
-  "nativeConfig.form.invalid": "선택한 형식으로 유효하지 않은 파일입니다. 코드 모드에서 수정하세요."
+  "nativeConfig.form.invalid": "선택한 형식으로 유효하지 않은 파일입니다. 코드 모드에서 수정하세요.",
+  "omoConfig.option.text": "텍스트",
+  "omoConfig.option.number": "숫자",
+  "omoConfig.option.boolean": "불리언",
+  "omoConfig.option.list": "목록",
+  "omoConfig.option.object": "객체"
 }

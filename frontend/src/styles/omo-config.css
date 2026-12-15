@@ -68,6 +68,10 @@
  * section cards with divided rows, label-left/control-right field rows, icon
  * actions, a switch for booleans, segmented short enums and a stepper for
  * integers - expressed entirely in the app's tokens. */
+#th-omo-config-dialog.th-modal--media {
+  width: min(96vw, 1400px);
+}
+
 .th-omo-config-form {
   display: flex;
   flex-direction: column;
@@ -109,7 +113,7 @@
 .th-omo-config-section--root > div > .th-omo-config-card {
   display: flex;
   flex-direction: column;
-  gap: var(--th-space-4);
+  gap: var(--th-space-2);
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -149,7 +153,7 @@
   padding: 0 var(--th-space-1);
   border-radius: var(--th-radius-pill);
   background: var(--th-active);
-  color: var(--th-text-dim);
+  color: var(--th-text);
   font-family: var(--th-font-mono);
   font-size: var(--th-type-micro-size);
   line-height: var(--th-space-4);
@@ -184,6 +188,77 @@
   transition: transform var(--th-dur-fast) var(--th-ease);
 }
 
+.th-omo-config-control .th-omo-config-field {
+  background: transparent;
+  min-height: 0;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+
+.th-omo-config-control .th-omo-config-field .th-omo-config-label {
+  display: none;
+}
+
+.th-omo-config-union {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--th-space-2);
+  min-width: 0;
+}
+
+.th-omo-config-union > * {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.th-omo-config-title-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 28px;
+  padding-inline: var(--th-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--th-radius-xs);
+  background: transparent;
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+  color: var(--th-text);
+}
+
+.th-omo-config-title-input:hover:enabled {
+  border-color: var(--th-border-strong);
+  background: var(--th-surface-raised);
+}
+
+.th-omo-config-title-input:focus {
+  border-color: var(--th-accent);
+  background: var(--th-surface-raised);
+}
+
+.th-omo-config-section-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-1);
+}
+
+.th-omo-config-section-tools .th-omo-config-array-item-tools {
+  padding-top: 0;
+}
+
+.th-omo-config-rootfield {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-2);
+  min-width: 0;
+}
+
 .th-omo-config-section-title {
   font-size: var(--th-type-label-size);
   font-weight: var(--th-weight-emphasize);
@@ -201,7 +276,7 @@
 
 .th-omo-config-card {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--th-space-0-5);
   background: var(--th-border);
   border: 1px solid var(--th-border);
@@ -219,7 +294,12 @@
 
 .th-omo-config-card > .th-omo-config-array-item {
   grid-column: 1 / -1;
-  background: var(--th-surface-raised);
+  padding: var(--th-space-0-5) 0;
+  background: transparent;
+}
+
+.th-omo-config-card > .th-omo-config-array-item + .th-omo-config-array-item {
+  border-block-start: 1px solid var(--th-border);
 }
 
 .th-omo-config-card .th-omo-config-card .th-omo-config-card {
@@ -255,11 +335,13 @@
 }
 
 .th-omo-config-empty {
-  padding: var(--th-space-4);
-  font-size: var(--th-type-secondary-size);
-  line-height: var(--th-type-secondary-line);
+  grid-column: 1 / -1;
+  padding: var(--th-space-1) var(--th-space-3);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
   color: var(--th-muted);
-  text-align: center;
+  text-align: start;
+  background: var(--th-surface-raised);
 }
 
 .th-omo-config-field {
@@ -292,6 +374,7 @@
 .th-omo-config-field--wide {
   display: block;
   grid-column: 1 / -1;
+  max-width: none;
   min-height: 0;
   padding: 0;
   background: transparent;
@@ -299,13 +382,14 @@
 
 .th-omo-config-field--bare {
   min-height: 0;
+  max-width: none;
   padding: var(--th-space-1) var(--th-space-2);
   background: transparent;
 }
 
 /* Nested containers reuse the parent grid instead of stacking another card. */
 .th-omo-config-field--wide .th-omo-config-card {
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -502,10 +586,8 @@
 }
 
 .th-omo-config-array-item {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--th-space-2);
-  padding-inline-end: var(--th-space-2);
+  display: block;
+  min-width: 0;
 }
 
 .th-omo-config-array-item-body {
@@ -519,6 +601,10 @@
   align-items: center;
   gap: var(--th-space-1);
   padding-top: var(--th-space-3);
+}
+
+.th-omo-config-field > .th-omo-config-array-item-tools {
+  padding-top: 0;
 }
 
 .th-omo-config-array-item-tools .th-btn-icon,
@@ -570,6 +656,7 @@
 .th-omo-config-kv-key {
   flex: none;
   width: 160px;
+  height: 28px;
 }
 
 .th-omo-config-kv-value {
@@ -723,13 +810,6 @@
   line-height: var(--th-type-secondary-line);
 }
 
-.th-omo-config-rjsf .rjsf-field {
-  display: grid;
-  min-width: 0;
-  gap: var(--th-space-2);
-  margin-block-end: var(--th-space-3);
-}
-
 .th-omo-config-rjsf .field-description,
 .th-omo-config-rjsf .help-block {
   color: var(--th-muted);
@@ -777,13 +857,6 @@
   margin: 0;
 }
 
-.th-omo-config-rjsf .array-item,
-.th-omo-config-rjsf .row {
-  display: grid;
-  min-width: 0;
-  gap: var(--th-space-2);
-}
-
 .th-omo-config-rjsf .btn {
   min-height: var(--th-space-11);
   white-space: nowrap;
@@ -823,4 +896,10 @@
   .th-omo-config-code-format .th-input {
     flex: 1;
   }
+}
+
+.th-omo-config-rjsf .th-omo-config-field > .th-omo-config-control {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  align-items: center;
 }

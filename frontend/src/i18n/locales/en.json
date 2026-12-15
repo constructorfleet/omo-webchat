@@ -1376,5 +1376,10 @@
   "nativeConfig.form.command": "Command",
   "nativeConfig.form.args": "Arguments",
   "nativeConfig.form.env": "Environment (KEY=VALUE per line)",
-  "nativeConfig.form.invalid": "This file is not valid in the selected format. Switch to Code to fix it."
+  "nativeConfig.form.invalid": "This file is not valid in the selected format. Switch to Code to fix it.",
+  "omoConfig.option.text": "Text",
+  "omoConfig.option.number": "Number",
+  "omoConfig.option.boolean": "Boolean",
+  "omoConfig.option.list": "List",
+  "omoConfig.option.object": "Object"
 }
