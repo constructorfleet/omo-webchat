@@ -41,6 +41,12 @@ const (
 // multi-user platform gate can be exercised on any host.
 var goos = runtime.GOOS
 
+// filesystemRoot is the root of the filesystem the server runs on: "/", or
+// the system drive's root on Windows, where "/" is not an absolute path.
+func filesystemRoot() string {
+	return filepath.VolumeName(os.TempDir()) + string(filepath.Separator)
+}
+
 // PathMapping maps a path prefix from an old host install onto this container.
 type PathMapping struct {
 	HostPrefix      string
@@ -150,7 +156,7 @@ func Load(ctx context.Context, args []string) (*Config, error) {
 	homesDir := fs.String("homes-dir", "/home/omo", "directory holding per-user home directories (multi-user mode)")
 	uidRange := fs.String("uid-range", defaultUIDRange, "UID/GID range allocated to users as min-max (multi-user mode)")
 	supervisorSocket := fs.String("supervisor-socket", "/run/omo-webchat/supervisor.sock", "privileged supervisor socket path (multi-user mode)")
-	systemFilesRoot := fs.String("system-files-root", "/", "absolute directory the admin console's system file browser is rooted at")
+	systemFilesRoot := fs.String("system-files-root", filesystemRoot(), "absolute directory the admin console's system file browser is rooted at")
 	legacyAgentDir := fs.String("legacy-agent-dir", "", "read-only mount of an old host agent directory (legacy import)")
 	legacyStateDir := fs.String("legacy-state-dir", "", "read-only mount of an old host state directory (legacy import)")
 	legacyPathMap := &repeatedFlag{}

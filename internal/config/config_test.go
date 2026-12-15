@@ -107,6 +107,19 @@ func TestLoadHostDefaultLoopback(t *testing.T) {
 	}
 }
 
+func TestLoadSystemFilesRootDefaultsToTheFilesystemRoot(t *testing.T) {
+	cfg, err := Load(context.Background(), []string{"--password", "x", "--root", t.TempDir()})
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !filepath.IsAbs(cfg.SystemFilesRoot) || filepath.Dir(cfg.SystemFilesRoot) != cfg.SystemFilesRoot {
+		t.Fatalf("Config.SystemFilesRoot = %q, want an absolute filesystem root", cfg.SystemFilesRoot)
+	}
+	if _, err := Load(context.Background(), []string{"--password", "x", "--root", t.TempDir(), "--system-files-root", "relative"}); err == nil || !strings.Contains(err.Error(), "--system-files-root must be an absolute path") {
+		t.Fatalf("Load() with a relative --system-files-root error = %v, want the absolute-path error", err)
+	}
+}
+
 func TestLoadHostEnvAndFlagOverride(t *testing.T) {
 	for _, key := range []string{"TH_PASSWORD", "TH_PORT", "TH_HOST", "TH_ROOT", "TH_DAEMON_CHILD", "OMO_PROVIDER", "GAJAE_PROVIDER"} {
 		t.Setenv(key, "")
