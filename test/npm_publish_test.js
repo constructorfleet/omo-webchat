@@ -369,6 +369,7 @@ test('recovery tag preserves newer latest pointers and publishes only missing ve
   const seed = manifest(base).packages.slice(0, 2).map((pkg) => path.join(base.out, pkg.file));
   const ctx = await setup(t, { tarballs: seed });
   const recoveryTag = `recovery-${ctx.m.version}`;
+  const seeded = new Set(ctx.m.packages.slice(0, 2).map((pkg) => pkg.name));
   for (const pkg of ctx.m.packages.slice(0, 2)) {
     ctx.registry.packages.get(pkg.name)['dist-tags'] = { latest: '1.2.4' };
   }
@@ -379,7 +380,7 @@ test('recovery tag preserves newer latest pointers and publishes only missing ve
   for (const pkg of ctx.m.packages) {
     const document = ctx.registry.packages.get(pkg.name);
     assert.equal(document.versions[pkg.version].dist.integrity, pkg.integrity);
-    assert.deepEqual(document['dist-tags'], pkg.platform
+    assert.deepEqual(document['dist-tags'], seeded.has(pkg.name)
       ? { latest: '1.2.4' }
       : { [recoveryTag]: pkg.version });
   }
