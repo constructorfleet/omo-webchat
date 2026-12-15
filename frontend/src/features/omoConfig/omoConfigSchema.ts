@@ -35,26 +35,55 @@ function optionBranchTitle(branch: Record<string, unknown>, t: Translate): strin
   return t(key);
 }
 
-export function deriveMissingTitles(schema: Record<string, unknown>, t: Translate): Record<string, unknown> {
+function plainDescription(text: string): string {
+  return text
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function deriveDescription(schema: Record<string, unknown>): void {
+  const markdown = schema["markdownDescription"];
+  const source = typeof markdown === "string" ? markdown : schema["description"];
+  if (typeof source !== "string") return;
+  const plain = plainDescription(source);
+  if (plain === "") delete schema["description"];
+  else schema["description"] = plain;
+}
+
+export function deriveFieldLabels(schema: Record<string, unknown>, t: Translate): Record<string, unknown> {
+  deriveDescription(schema);
   const branches = schema["oneOf"] ?? schema["anyOf"];
   if (Array.isArray(branches)) {
     schema["oneOf" in schema ? "oneOf" : "anyOf"] = branches.map((branch) => {
-      if (!isRecord(branch) || typeof branch["title"] === "string") return branch;
-      return { ...branch, title: optionBranchTitle(branch, t) };
+      if (!isRecord(branch)) return branch;
+      const titled = typeof branch["title"] === "string" ? branch : { ...branch, title: optionBranchTitle(branch, t) };
+      return deriveFieldLabels(titled, t);
     });
+  }
+  const allOf = schema["allOf"];
+  if (Array.isArray(allOf)) {
+    for (const branch of allOf) if (isRecord(branch)) deriveFieldLabels(branch, t);
+  }
+  for (const key of ["definitions", "$defs"]) {
+    const definitions = schema[key];
+    if (!isRecord(definitions)) continue;
+    for (const definition of Object.values(definitions)) if (isRecord(definition)) deriveFieldLabels(definition, t);
   }
   const properties = schema["properties"];
   if (isRecord(properties)) {
     for (const [key, property] of Object.entries(properties)) {
       if (!isRecord(property)) continue;
       if (typeof property["title"] !== "string") property["title"] = titleFromKey(key);
-      deriveMissingTitles(property, t);
+      deriveFieldLabels(property, t);
     }
   }
   const additional = schema["additionalProperties"];
-  if (isRecord(additional)) deriveMissingTitles(additional, t);
+  if (isRecord(additional)) deriveFieldLabels(additional, t);
   const items = schema["items"];
-  if (isRecord(items)) deriveMissingTitles(items, t);
+  if (isRecord(items)) deriveFieldLabels(items, t);
   return schema;
 }
 

@@ -272,6 +272,7 @@
   font-size: var(--th-type-secondary-size);
   line-height: var(--th-type-secondary-line);
   color: var(--th-muted);
+  overflow-wrap: anywhere;
 }
 
 .th-omo-config-card {
@@ -443,6 +444,7 @@
   font-size: var(--th-type-secondary-size);
   line-height: var(--th-type-secondary-line);
   color: var(--th-muted);
+  overflow-wrap: anywhere;
 }
 
 .th-omo-config-required {

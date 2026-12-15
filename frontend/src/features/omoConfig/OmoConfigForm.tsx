@@ -36,7 +36,7 @@ import validator from "@rjsf/validator-ajv8";
 import { useT } from "../../i18n";
 import { isRecord } from "../../lib/chatWsParseFields";
 import { IconAlert, IconArrowDown, IconArrowUp, IconChevron, IconCopy, IconMinus, IconPlus, IconTrash, IconX } from "../../components/icons";
-import { deriveMissingTitles, schemaObject } from "./omoConfigSchema";
+import { deriveFieldLabels, schemaObject } from "./omoConfigSchema";
 
 type S = StrictRJSFSchema;
 
@@ -54,6 +54,15 @@ const SectionHeaderExtrasContext = createContext<SectionHeaderExtras | null>(nul
 
 function useSectionHeaderExtras(): SectionHeaderExtras | null {
   return useContext(SectionHeaderExtrasContext);
+}
+
+/** Id of the description FieldTemplate rendered for the control it wraps, or null when there is none. */
+const FieldDescriptionContext = createContext<string | null>(null);
+
+function useDescribedBy(id: string, invalid: boolean): string | undefined {
+  const description = useContext(FieldDescriptionContext);
+  const ids = [description, invalid ? errorId(id) : null].filter((part): part is string => part !== null);
+  return ids.length > 0 ? ids.join(" ") : undefined;
 }
 
 function IconAction({ icon, label, className, onClick, disabled }: IconButtonProps & { icon: React.ReactNode; label: string; className: string }) {
@@ -228,7 +237,12 @@ function FieldTemplate(props: FieldTemplateProps) {
     bare ? "th-omo-config-field--bare" : "",
     invalid ? "th-omo-config-field--bad" : "",
   ].filter((part) => part !== "").join(" ");
-  const description = rawDescription ?? (typeof schema.description === "string" ? schema.description : undefined);
+  const rawText = rawDescription ?? schema.description;
+  const description = !bare && typeof rawText === "string" && rawText !== "" ? rawText : undefined;
+  const fieldDescriptionId = description === undefined ? null : descriptionId(id);
+  const descriptionText = fieldDescriptionId === null ? null : (
+    <div id={fieldDescriptionId} className="th-omo-config-label-desc">{description}</div>
+  );
   const showLabel = !bare && (displayLabel === true || schema.type === "boolean") && Boolean(label);
   return (
     <Wrap
@@ -258,17 +272,19 @@ function FieldTemplate(props: FieldTemplateProps) {
                 {label}
                 {required === true ? <span className="th-omo-config-required" aria-hidden="true">*</span> : null}
               </label>
-              {description === undefined ? null : <div className="th-omo-config-label-desc">{description}</div>}
+              {descriptionText}
               {errors}
               {help}
             </div>
           ) : null}
-          <div className="th-omo-config-control">{children}</div>
+          <FieldDescriptionContext.Provider value={fieldDescriptionId}>
+            <div className="th-omo-config-control">{children}</div>
+          </FieldDescriptionContext.Provider>
           {itemTools === null || itemTools.tools === null ? null : (
             <div className="th-omo-config-array-item-tools">{itemTools.tools}</div>
           )}
-          {!showLabel && (rawErrors.length > 0 || props.rawHelp !== undefined) ? (
-            <div className="th-omo-config-label th-omo-config-label--below">{errors}{help}</div>
+          {!showLabel && (descriptionText !== null || rawErrors.length > 0 || props.rawHelp !== undefined) ? (
+            <div className="th-omo-config-label th-omo-config-label--below">{descriptionText}{errors}{help}</div>
           ) : null}
         </>
       )}
@@ -417,6 +433,7 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
   const step = type === "integer" || type === "number"
     ? String(schema.multipleOf ?? (type === "integer" ? 1 : "any"))
     : undefined;
+  const describedBy = useDescribedBy(id, rawErrors.length > 0);
   return (
     <div className="th-omo-config-input-wrap">
       <input
@@ -433,7 +450,7 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
         readOnly={readonly}
         autoFocus={autofocus}
         aria-invalid={rawErrors.length > 0 || undefined}
-        aria-describedby={rawErrors.length > 0 ? errorId(id) : undefined}
+        aria-describedby={describedBy}
         onChange={handleChange}
         onBlur={(event) => onBlur(id, event.target.value)}
         onFocus={(event) => onFocus(id, event.target.value)}
@@ -445,6 +462,7 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
 
 function SwitchWidget({ id, value, disabled, readonly, onChange, label }: WidgetProps) {
   const on = Boolean(value);
+  const describedBy = useDescribedBy(id, false);
   return (
     <button
       id={id}
@@ -452,6 +470,7 @@ function SwitchWidget({ id, value, disabled, readonly, onChange, label }: Widget
       role="switch"
       aria-checked={on}
       aria-label={label}
+      aria-describedby={describedBy}
       disabled={disabled === true || readonly === true}
       className="th-omo-config-switch"
       onClick={() => onChange(!on)}
@@ -463,8 +482,9 @@ function SwitchWidget({ id, value, disabled, readonly, onChange, label }: Widget
 
 function SegmentedWidget({ id, options, value, disabled, readonly, onChange, schema }: WidgetProps) {
   const list = options.enumOptions ?? [];
+  const describedBy = useDescribedBy(id, false);
   return (
-    <div id={id} className="th-omo-config-seg" role="radiogroup" aria-label={schema.title}>
+    <div id={id} className="th-omo-config-seg" role="radiogroup" aria-label={schema.title} aria-describedby={describedBy}>
       {list.map((option) => (
         <button
           key={String(option.value)}
@@ -486,10 +506,11 @@ function SelectWidget(props: WidgetProps) {
   const { t } = useT();
   const { id, options, value, disabled, readonly, onChange, onBlur, onFocus, placeholder, multiple, schema, rawErrors = [] } = props;
   const list = optionsList<S>(schema, options as never) ?? options.enumOptions ?? [];
+  const describedBy = useDescribedBy(id, rawErrors.length > 0);
   if (multiple === true) {
     const current = Array.isArray(value) ? value : [];
     return (
-      <div className="th-omo-config-chips" role="group" aria-label={schema.title}>
+      <div className="th-omo-config-chips" role="group" aria-label={schema.title} aria-describedby={describedBy}>
         {list.map((option) => {
           const on = current.includes(option.value);
           return (
@@ -517,6 +538,7 @@ function SelectWidget(props: WidgetProps) {
           value={typeof value === "string" || typeof value === "number" ? value : ""}
           disabled={disabled === true || readonly === true}
           aria-invalid={rawErrors.length > 0 || undefined}
+          aria-describedby={describedBy}
           onChange={(event) => onChange(event.target.value === "" ? options.emptyValue : event.target.value)}
           onBlur={(event) => onBlur(id, event.target.value)}
           onFocus={(event) => onFocus(id, event.target.value)}
@@ -550,6 +572,7 @@ function StepperWidget({ id, value, disabled, readonly, onChange, schema, label 
   const numeric = typeof value === "number" ? value : min ?? 0;
   const set = (next: number) => onChange(Math.min(max ?? Number.POSITIVE_INFINITY, Math.max(min ?? Number.NEGATIVE_INFINITY, next)));
   const blocked = disabled === true || readonly === true;
+  const describedBy = useDescribedBy(id, false);
   return (
     <div className="th-omo-config-stepper" role="group" aria-label={label}>
       <button type="button" className="th-btn-icon th-btn-icon--sm" aria-label={t("omoConfig.decrease", { label })} disabled={blocked || (min !== undefined && numeric <= min)} onClick={() => set(numeric - step)}>
@@ -564,6 +587,7 @@ function StepperWidget({ id, value, disabled, readonly, onChange, schema, label 
         value={typeof value === "number" ? String(value) : ""}
         disabled={blocked}
         aria-label={label}
+        aria-describedby={describedBy}
         onChange={(event) => {
           const raw = event.target.value;
           if (raw === "") onChange(undefined);
@@ -586,6 +610,7 @@ function TextWidget(props: WidgetProps) {
 }
 
 function TextareaWidget({ id, value, disabled, readonly, onChange, options, rawErrors = [] }: WidgetProps) {
+  const describedBy = useDescribedBy(id, rawErrors.length > 0);
   return (
     <textarea
       id={id}
@@ -595,6 +620,7 @@ function TextareaWidget({ id, value, disabled, readonly, onChange, options, rawE
       disabled={disabled === true}
       readOnly={readonly === true}
       aria-invalid={rawErrors.length > 0 || undefined}
+      aria-describedby={describedBy}
       onChange={(event) => onChange(event.target.value === "" ? options.emptyValue : event.target.value)}
     />
   );
@@ -635,7 +661,7 @@ export function OmoConfigForm({ value, schema, onChange }: OmoConfigFormProps) {
   const { t } = useT();
   const rootSchema = schemaObject(schema);
   const decoratedSchema = useMemo(
-    () => rootSchema === null ? null : deriveMissingTitles(structuredClone(rootSchema), t),
+    () => rootSchema === null ? null : deriveFieldLabels(structuredClone(rootSchema), t),
     [rootSchema, t],
   );
   if (rootSchema === null || decoratedSchema === null) {
