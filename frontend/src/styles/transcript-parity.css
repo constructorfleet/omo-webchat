@@ -8,8 +8,6 @@
 .th-subagent-card-summary { margin: 0; color: var(--th-text-dim); overflow-wrap: anywhere; }
 .th-subagent-card > .th-tool-preview { margin: 0; }
 .th-subagent-card > .th-tool-subagent-links { display: flex; justify-content: flex-end; margin: 0; }
-.th-subagent-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--th-space-2); min-height: var(--th-space-12); padding: var(--th-space-2) var(--th-space-4); background: var(--th-surface); }
-.th-subagent-meta strong { color: var(--th-text); }
 .th-subagent-parent { margin-left: auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .th-subagent-brief { flex: none; min-height: var(--th-space-8); gap: var(--th-space-2); }
 .th-task-brief-dialog { display: flex; flex-direction: column; gap: var(--th-space-3); padding: var(--th-space-6); }

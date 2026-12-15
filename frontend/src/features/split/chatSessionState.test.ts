@@ -100,7 +100,7 @@ describe("nextToolEntry", () => {
       toolName: "bash",
       phase: "start",
       args: { command: "pwd" },
-    });
+    }, 0);
     const ended = nextToolEntry(started, {
       type: "tool",
       sessionId: "chat-1",
@@ -108,7 +108,7 @@ describe("nextToolEntry", () => {
       toolName: "bash",
       phase: "end",
       result: { content: [{ text: "/work" }] },
-    });
+    }, 0);
 
     expect(ended["t1"]?.args).toEqual({ command: "pwd" });
   });
@@ -121,7 +121,7 @@ describe("nextToolEntry", () => {
       toolName: "bash",
       phase: "update",
       partial: { details: { progress: 1 } },
-    });
+    }, 0);
     const ended = nextToolEntry(updated, {
       type: "tool",
       sessionId: "chat-1",
@@ -129,9 +129,19 @@ describe("nextToolEntry", () => {
       toolName: "bash",
       phase: "end",
       result: { content: [{ text: "/work" }] },
-    });
+    }, 0);
 
     expect(ended["t1"]?.details).toEqual({ progress: 1 });
+  });
+
+  it("stamps the first frame's receipt as the start and the end frame's as the finish", () => {
+    const frame = { type: "tool" as const, sessionId: "chat-1", toolCallId: "t1", toolName: "bash" };
+    const started = nextToolEntry({}, { ...frame, phase: "start" }, 1_000);
+    const updated = nextToolEntry(started, { ...frame, phase: "update" }, 2_000);
+    expect(updated["t1"]).toMatchObject({ startedAtMs: 1_000 });
+    expect(updated["t1"]?.endedAtMs).toBeUndefined();
+    const ended = nextToolEntry(updated, { ...frame, phase: "end", result: { content: [{ text: "ok" }] } }, 5_000);
+    expect(ended["t1"]).toMatchObject({ startedAtMs: 1_000, endedAtMs: 5_000 });
   });
 });
 
@@ -149,7 +159,7 @@ describe("nextToolEntry result media", () => {
           { type: "image_ref", mimeType: "image/jpeg", byteLength: 2048, ref: { toolCallId: "t1", contentIndex: 1 } },
         ],
       },
-    });
+    }, 0);
     expect(ended["t1"]?.media).toEqual([
       { data: "iVBORw0KGgo=", mimeType: "image/png" },
       { mimeType: "image/jpeg", byteLength: 2048, ref: { toolCallId: "t1", contentIndex: 1 } },
@@ -161,7 +171,7 @@ describe("nextToolEntry result media", () => {
       ...base,
       phase: "end",
       result: { content: [{ kind: "image", data: "iVBORw0KGgo=", mimeType: "image/png" }] },
-    });
+    }, 0);
     expect(ended["t1"]?.media).toEqual([{ data: "iVBORw0KGgo=", mimeType: "image/png" }]);
   });
 
@@ -170,11 +180,11 @@ describe("nextToolEntry result media", () => {
       ...base,
       phase: "update",
       partial: { content: [{ kind: "image", data: "YWJj", mimeType: "image/png" }] },
-    });
+    }, 0);
     expect(updated["t1"]?.media).toEqual([{ data: "YWJj", mimeType: "image/png" }]);
-    const ended = nextToolEntry(updated, { ...base, phase: "end", result: { content: [{ text: "done" }] } });
+    const ended = nextToolEntry(updated, { ...base, phase: "end", result: { content: [{ text: "done" }] } }, 0);
     expect(ended["t1"]?.media).toEqual([{ data: "YWJj", mimeType: "image/png" }]);
-    const never = nextToolEntry({}, { ...base, phase: "end", result: { content: [{ text: "plain" }] } });
+    const never = nextToolEntry({}, { ...base, phase: "end", result: { content: [{ text: "plain" }] } }, 0);
     expect(never["t1"]?.media).toBeUndefined();
   });
 });

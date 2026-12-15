@@ -4,7 +4,7 @@ import { activityState, makeTask, mountRunSidebar, renderSidebar, unmountRunSide
 import { requireElement } from "./chatPaneTestHarness";
 
 describe("issue #88 run panel presentation", () => {
-  it("leads with useful task text, shows model and subagent todos, and has no competing close control", async () => {
+  it("leads with useful task text, shows model and subagent todos, and closes itself", async () => {
     const harness = mountRunSidebar();
     try {
       renderSidebar(harness, activityState({
@@ -16,7 +16,9 @@ describe("issue #88 run panel presentation", () => {
       expect(panel.querySelector(".th-run-summary-category")?.textContent).toContain("Explore");
       expect(panel.querySelector(".th-run-summary-model")?.textContent).toContain("claude-sonnet-4");
       expect(panel.querySelector("[data-run-tabpanel]")?.textContent).toContain("Trace panel layout");
-      expect(panel.querySelector(".th-run-close")).toBeNull();
+      // The header hides its Run action while the panel is open (#147), so
+      // the panel's own close button is the pointer path back out.
+      expect(panel.querySelector("[data-run-close]")).not.toBeNull();
     } finally {
       await unmountRunSidebar(harness);
     }

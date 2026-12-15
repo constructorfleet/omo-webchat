@@ -421,7 +421,6 @@ describe("visual accessibility contracts", () => {
 
   it("keeps provider identity visible outside the compact chat header", () => {
     const regularChatPane = chatPane.slice(0, chatPane.indexOf("@container"));
-    expect(regularChatPane).not.toMatch(/\.th-provider-badge\s*\{[^}]*display:\s*none/);
     expect(newChat).toMatch(/\.th-provider-card-name\s*\{[^}]*white-space:\s*normal/);
     expect(newChat).not.toMatch(/\.th-provider-card-name\s*\{[^}]*text-overflow:\s*ellipsis/);
   });
@@ -449,24 +448,20 @@ describe("visual accessibility contracts", () => {
     expect(mobileRules).toMatch(/\.th-files-dl\s*\{[^}]*opacity:\s*1/);
   });
 
-  it("retains model prose and Files while compacting header provider metadata", () => {
-    // Above the actual narrow/expanded breakpoint, provider and model prose use
+  it("retains model prose and Files across the compact breakpoint", () => {
+    // Above the actual narrow/expanded breakpoint, model prose uses
     // their base display and the settings icon stays hidden.
     const wide = chatPane.slice(
       0,
       chatPane.indexOf("@container chat-pane (max-width: 600px)"),
     );
     expect(wide).toMatch(/\.th-model-picker-icon\s*\{[^}]*display:\s*none/);
-    expect(wide).not.toMatch(/\.th-provider-badge\s*\{[^}]*display:\s*none/);
     expect(wide).not.toMatch(/\.th-model-picker-label\s*\{[^}]*display:\s*none/);
 
     // The model control lives in the composer band at every width
     // (DESIGN.md "Model control placement"); the named control keeps its
     // label visible while the compact tier swaps in the settings affordance.
     const compact = chatPane.match(/@container chat-pane \(max-width: 600px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
-    expect(compact).toMatch(
-      /\.th-chat-pane \.th-provider-badge\s*\{[^}]*display:\s*none/,
-    );
     expect(compact).toMatch(/\.th-chat-pane \.th-model-picker-icon\s*\{[^}]*display:\s*inline-flex/);
     expect(declarationValue(ruleBody(compact, ".th-chat-pane .th-model-picker-btn"), "min-height")).toBe("var(--th-space-11)");
     expect(compact).not.toMatch(/\.th-model-picker-label\s*\{[^}]*display:\s*none/);
@@ -632,7 +627,6 @@ describe("visual accessibility contracts", () => {
 
   it("makes every prose-bearing chat header item shrink and ellipsize", () => {
     const proseRules = [
-      [".th-provider-badge", chatPane],
       [".th-model-picker-label", chatPane],
     ] as const;
     for (const [selector, css] of proseRules) {
@@ -654,9 +648,7 @@ describe("visual accessibility contracts", () => {
 
     // Ellipsis on the label is effective only when each outer flex item can
     // shrink. Model prose has no intrinsic minimum.
-    const provider = ruleBody(chatPane, ".th-provider-badge");
     const modelButton = ruleBody(chatPane, ".th-model-picker-btn");
-    expect(declarationValue(provider, "flex")).toMatch(/^0 1 /);
     expect(declarationValue(ruleBody(chatPane, ".th-model-picker-thinking"), "flex")).toBe("none");
     expect(declarationValue(modelButton, "min-width")).toBe("0");
     expect(declarationValue(modelButton, "overflow")).toBe("hidden");
@@ -664,9 +656,6 @@ describe("visual accessibility contracts", () => {
 
   it("fits the header minimum on both sides of the 600px breakpoint", () => {
     const compact = chatPane.match(/@container chat-pane \(max-width: 600px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
-    expect(compact).toMatch(
-      /\.th-chat-pane \.th-provider-badge\s*\{[^}]*display:\s*none/,
-    );
     expect(compact).toMatch(/\.th-chat-pane \.th-termhead-split-btn\s*\{[^}]*display:\s*none/);
 
     const header = ruleBody(chatPane, ".th-chat-pane .th-termhead");
@@ -1011,13 +1000,6 @@ describe("sidebar density and top-bar hierarchy contracts", () => {
     // The cwd is no longer rendered as visible header text (G6); it travels
     // with the session name as its title tooltip.
     expect(termhead).not.toMatch(/\.th-termhead-path/);
-    // Provider metadata joins the header as quiet Label text: sans, never an
-    // uppercase mono pill that outranks the session name (G16).
-    const provider = termhead.match(/\.th-termhead \.th-provider-badge\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(provider).toMatch(/text-transform:\s*none/);
-    expect(provider).not.toMatch(/text-transform:\s*uppercase/);
-    expect(provider).toMatch(/font-family:\s*var\(--th-font-sans\)/);
-    expect(provider).not.toMatch(/font-family:\s*var\(--th-font-mono\)/);
   });
 
   it("scopes KaTeX output to the surrounding tier and theme tokens", () => {
@@ -1487,6 +1469,9 @@ describe("scroll-to-bottom narrow placement contracts", () => {
 
   it("keeps the 44px hit area and the wide inline-end placement", () => {
     const base = ruleBody(chatTranscript, ".th-chat-scroll-bottom");
+    const frame = ruleBody(chatTranscript, ".th-chat-transcript-frame");
+    expect(declarationValue(frame, "position")).toBe("relative");
+    expect(declarationValue(base, "position")).toBe("absolute");
     expect(declarationValue(base, "width")).toBe("var(--th-space-11)");
     expect(declarationValue(base, "height")).toBe("var(--th-space-11)");
     expect(containsVarToken(declarationValue(base, "right"), "--th-chat-gutter")).toBe(true);
@@ -1497,7 +1482,7 @@ describe("scroll-to-bottom narrow placement contracts", () => {
   it("fades the scroll body over the button band instead of reserving a strip", () => {
     expect(narrowBlock, "narrow container block").not.toBe("");
     expect(narrowBlock, "no opaque reserved strip").not.toMatch(/padding-bottom/);
-    const fade = ruleBody(narrowBlock, ".th-chat-scrollport:has(> .th-chat-scroll-bottom) > .th-chat-transcript-content");
+    const fade = ruleBody(narrowBlock, ".th-chat-transcript-frame:has(> .th-chat-scroll-bottom) > .th-chat-scrollport > .th-chat-transcript-content");
     expect(fade, "bottom fade rule").not.toBe("");
     const mask = declarationValue(fade, "mask-image");
     expect(mask).toMatch(/^linear-gradient\(to bottom,/);

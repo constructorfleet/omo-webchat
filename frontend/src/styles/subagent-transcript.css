@@ -12,62 +12,22 @@
   border-bottom: 1px solid var(--th-border);
 }
 
-.th-subagent-crumbs {
+.th-subagent-task {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.th-subagent-crumbs ol {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--th-space-1);
   margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--th-type-secondary-size);
-  line-height: var(--th-type-secondary-line);
-}
-
-.th-subagent-crumbs li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--th-space-1);
-  min-width: 0;
-  color: var(--th-text-dim);
-}
-
-.th-subagent-crumb {
-  max-width: 28ch;
   overflow: hidden;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
+  color: var(--th-text);
+  font-size: var(--th-type-secondary-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-secondary-line);
+  letter-spacing: var(--th-type-secondary-tracking);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-button.th-subagent-crumb {
-  cursor: pointer;
-}
-
-button.th-subagent-crumb:hover,
-button.th-subagent-crumb:focus-visible {
-  color: var(--th-text);
-  text-decoration: underline;
-}
-
-@media (pointer: coarse) {
-  button.th-subagent-crumb {
-    min-height: var(--th-space-11);
-  }
-}
-
-.th-subagent-crumb--current {
-  color: var(--th-text);
-  font-weight: var(--th-weight-emphasize);
+.th-subagent-close {
+  margin-left: auto;
 }
 
 .th-subagent-banner {
@@ -84,29 +44,6 @@ button.th-subagent-crumb:focus-visible {
 .th-subagent-banner-text {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.th-subagent-meta {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--th-space-0-5) var(--th-space-3);
-  margin: 0;
-  padding: var(--th-space-2) var(--th-space-5);
-  border-bottom: 1px solid var(--th-border);
-  color: var(--th-text-dim);
-  font-size: var(--th-type-secondary-size);
-  line-height: var(--th-type-secondary-line);
-}
-
-.th-subagent-meta dt {
-  font-weight: var(--th-weight-emphasize);
-}
-
-.th-subagent-meta dd {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--th-text);
 }
 
 .th-subagent-state,

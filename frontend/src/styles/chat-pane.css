@@ -47,7 +47,7 @@
   overflow-y: auto;
 }
 
-.th-chat-main-content > :not(.th-chat-scrollport) {
+.th-chat-main-content > :not(.th-chat-scrollport):not(.th-chat-transcript-frame) {
   flex-shrink: 0;
 }
 
@@ -90,19 +90,15 @@
   height: 44px;
 }
 
-/* Labelled topbar actions (issue #60 board S): Files and Run are 32px
-   ghost buttons with a glyph plus a visible word; the pressed Run action
-   wears the running wash and its exact progress chip. */
+/* Topbar actions (issue #147): Files and Run are 32px icon buttons; the Run
+   action shows only while its panel is shut and carries the exact to-do
+   progress as a corner badge. */
 .th-termhead-action {
+  position: relative;
   flex: none;
+  width: 32px;
   height: 32px;
-  gap: var(--th-space-1);
-  padding: 0 var(--th-space-2);
-  white-space: nowrap;
-}
-
-.th-termhead-action-label {
-  flex: none;
+  padding: 0;
 }
 
 .th-files-toggle,
@@ -115,22 +111,10 @@
   color: var(--th-text);
 }
 
-.th-files-toggle--on,
-.th-run-toggle--on,
-.th-chat-pane .th-btn--ghost.th-run-toggle--on,
-.th-chat-pane .th-btn--ghost.th-files-toggle--on {
-  background: var(--th-active);
-  color: var(--th-text);
-}
-
-.th-chat-pane .th-btn--ghost.th-run-toggle--on {
-  background: var(--th-accent-bg);
-  border-color: transparent;
-  color: var(--th-accent-ink);
-}
-
 .th-run-toggle-badge {
-  flex: none;
+  position: absolute;
+  top: calc(var(--th-space-1) * -1);
+  right: calc(var(--th-space-1) * -1);
   min-width: 14px;
   padding: 0 var(--th-space-1);
   border-radius: var(--th-radius-pill);
@@ -143,11 +127,6 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   pointer-events: none;
-}
-
-.th-run-toggle--on .th-run-toggle-badge {
-  background: var(--th-accent-solid);
-  color: var(--th-accent-fg);
 }
 
 /* Coarse pointers grow the pane-header controls to the 44px touch target
@@ -166,19 +145,6 @@
   .th-chat-pane .th-termhead-menu-item {
     min-height: var(--th-space-11);
   }
-}
-
-.th-provider-badge {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--th-text-dim);
-  font-size: var(--th-type-label-size);
-  font-weight: var(--th-weight-emphasize);
-  line-height: var(--th-type-label-line);
-  letter-spacing: var(--th-type-label-tracking);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .th-chat-status {
@@ -879,55 +845,32 @@
   color: var(--th-text-dim);
 }
 
-/* The recoverable external-write banner stacks its copy against one action. */
-.th-external-write-banner {
+/* The recoverable chat banners (external write, session active, send error)
+   stack a title over its detail against one action that never wraps. */
+:is(.th-external-write-banner, .th-session-active-banner, .th-send-error-banner) {
   gap: var(--th-space-3);
 }
 
-.th-external-write-banner-body {
+:is(.th-external-write-banner-body, .th-session-active-banner-body, .th-send-error-banner-body) {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--th-space-1);
   min-width: 0;
 }
 
-.th-external-write-banner-title {
+:is(.th-external-write-banner-title, .th-session-active-banner-title, .th-send-error-banner-title) {
   font-weight: var(--th-weight-announce);
 }
 
-.th-external-write-banner-detail {
+:is(.th-external-write-banner-detail, .th-session-active-banner-detail, .th-send-error-banner-detail) {
   color: var(--th-text-dim);
 }
 
-.th-external-write-banner-actions {
+:is(.th-external-write-banner-actions, .th-session-active-banner-actions, .th-send-error-banner-actions) {
   flex: none;
   align-self: center;
-}
-
-/* The session-active banner stacks its copy against one force-open action,
-   mirroring the external-write banner layout. */
-.th-session-active-banner {
-  gap: var(--th-space-3);
-}
-
-.th-session-active-banner-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--th-space-1);
-  min-width: 0;
-}
-
-.th-session-active-banner-title {
-  font-weight: var(--th-weight-announce);
-}
-
-.th-session-active-banner-detail {
-  color: var(--th-text-dim);
-}
-
-.th-session-active-banner-actions {
-  flex: none;
-  align-self: center;
+  white-space: nowrap;
 }
 
 .th-notice-body {
@@ -957,17 +900,10 @@
     display: inline-flex;
   }
 
-  /* Provider metadata yields to the named composer model control. */
-  .th-chat-pane .th-provider-badge {
-    display: none;
-  }
-
   /* Narrow topbar (issue #60): the workspace crumb and action words yield;
-     the engine chip keeps its dot and accessible label, and Files / Run
-     stay as glyph targets with the Run progress chip. */
+     the engine chip keeps its dot and accessible label. */
   .th-chat-pane .th-termhead-crumb,
-  .th-chat-pane .th-termhead-crumb-sep,
-  .th-chat-pane .th-termhead-action-label {
+  .th-chat-pane .th-termhead-crumb-sep {
     display: none;
   }
 

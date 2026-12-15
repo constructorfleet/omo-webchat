@@ -44,6 +44,10 @@ export interface ToolEntry {
   readonly args?: JsonValue | undefined;
   /** Result images in content order; absent until a result delivers media. */
   readonly media?: readonly ToolResultImage[];
+  /** Receipt time of the call's first live frame (epoch ms). */
+  readonly startedAtMs?: number;
+  /** Receipt time of the call's end frame (epoch ms); absent while running. */
+  readonly endedAtMs?: number;
 }
 
 /** One webchat-owned queued send from the server's queue snapshot (head-first). */
