@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0](https://github.com/constructorfleet/omo-webchat/compare/v0.12.1...v0.13.0) (2026-12-15)
+
+
+### Features
+
+* **files:** home files in Settings and system files in the admin console ([#139](https://github.com/constructorfleet/omo-webchat/issues/139)) ([#169](https://github.com/constructorfleet/omo-webchat/issues/169)) ([43526dd](https://github.com/constructorfleet/omo-webchat/commit/43526dd1ac3415602f5549356a7138118b70fdab))
+* **frontend:** tool call-out dialog, two-row chat header, styled send-error banner ([#150](https://github.com/constructorfleet/omo-webchat/issues/150), [#166](https://github.com/constructorfleet/omo-webchat/issues/166), [#147](https://github.com/constructorfleet/omo-webchat/issues/147)) ([#172](https://github.com/constructorfleet/omo-webchat/issues/172)) ([23cef70](https://github.com/constructorfleet/omo-webchat/commit/23cef70934abf5db1fd92cd1de1463c78f0849e5))
+
 ## [0.12.1](https://github.com/constructorfleet/omo-webchat/compare/v0.12.0...v0.12.1) (2026-12-15)
 
 
