@@ -90,6 +90,8 @@ test('release supports tag publication and a manually confirmed exact-artifact r
   expect(verification.run).toContain('RELEASE_VERIFIED_SOURCE_ROOT="$SOURCE_WORKTREE"');
   expect(verification.run).toContain('GITHUB_SHA="$ORIGINAL_SOURCE_COMMIT"');
   expect(verification.run).toContain('node "$GITHUB_WORKSPACE/npm/release.mjs" publish --manifest release-artifacts/manifest.json');
+  expect(verification.run).toContain('RECOVERY_TAG="recovery-$(node -p "require(\'./release-artifacts/manifest.json\').version")"');
+  expect(verification.run).toContain('--tag "$RECOVERY_TAG" --provenance');
 });
 
 test('tag release publication remains downstream of validation and all six public consumers', () => {
@@ -539,7 +541,7 @@ test('recovery verifies and publishes the original artifact from its detached so
       "const root = process.env.RELEASE_VERIFIED_SOURCE_ROOT;",
       "const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();",
       "const manifest = JSON.parse(readFileSync(args[2], 'utf8'));",
-      "if (args[0] !== 'publish' || manifest.sourceCommit !== head || process.env.GITHUB_SHA !== head) process.exit(1);",
+      "if (args[0] !== 'publish' || args[3] !== '--tag' || args[4] !== `recovery-${manifest.version}` || manifest.sourceCommit !== head || process.env.GITHUB_SHA !== head) process.exit(1);",
       "process.stdout.write(head);"
     ].join('\n'));
     git(['add', '.']);

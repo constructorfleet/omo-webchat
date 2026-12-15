@@ -137,7 +137,8 @@ jobs:
           git worktree add --detach "$SOURCE_WORKTREE" "$ORIGINAL_SOURCE_COMMIT"
           cp -R release-artifacts "$SOURCE_WORKTREE/release-artifacts"
           (cd "$SOURCE_WORKTREE" && env -i PATH="$PATH" HOME="$HOME" GITHUB_SHA="$ORIGINAL_SOURCE_COMMIT" node npm/release.mjs verify --manifest release-artifacts/manifest.json)
-          (cd "$SOURCE_WORKTREE" && RELEASE_VERIFIED_SOURCE_ROOT="$SOURCE_WORKTREE" GITHUB_SHA="$ORIGINAL_SOURCE_COMMIT" node "$GITHUB_WORKSPACE/npm/release.mjs" publish --manifest release-artifacts/manifest.json --tag latest --provenance)
+          RECOVERY_TAG="recovery-$(node -p "require('./release-artifacts/manifest.json').version")"
+          (cd "$SOURCE_WORKTREE" && RELEASE_VERIFIED_SOURCE_ROOT="$SOURCE_WORKTREE" GITHUB_SHA="$ORIGINAL_SOURCE_COMMIT" node "$GITHUB_WORKSPACE/npm/release.mjs" publish --manifest release-artifacts/manifest.json --tag "$RECOVERY_TAG" --provenance)
 
 
 

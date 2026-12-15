@@ -187,7 +187,14 @@ async function matching(document, entry, tag) {
   if (!stored) return 'absent';
   requireValue(stored.name === entry.name && stored.version === entry.version && stored.dist?.integrity === entry.integrity, `Remote immutable integrity/identity mismatch: ${entry.name}`);
   for (const field of ['os', 'cpu', 'optionalDependencies', 'bin']) requireValue(isDeepStrictEqual(stored[field], entry.payload[field]), `Remote payload metadata mismatch: ${entry.name}`);
-  requireValue(document['dist-tags']?.[tag] === entry.version, `Existing ${entry.name}@${entry.version} does not have tag ${tag}; no dist-tag mutation was performed`);
+  const taggedVersion = document['dist-tags']?.[tag];
+  if (tag === `recovery-${entry.version}`) {
+    // Recovery tags cannot move an existing package's current tag.
+    requireValue(taggedVersion === undefined || taggedVersion === entry.version,
+      `Existing ${entry.name}@${entry.version} has a conflicting recovery tag ${tag}`);
+  } else {
+    requireValue(taggedVersion === entry.version, `Existing ${entry.name}@${entry.version} does not have tag ${tag}; no dist-tag mutation was performed`);
+  }
   requireValue(typeof stored.dist.tarball === 'string' && URL.canParse(stored.dist.tarball), `Invalid remote tarball URL: ${entry.name}`);
   const url = new URL(stored.dist.tarball);
   requireValue(['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.hash, `Invalid remote tarball URL: ${entry.name}`);
@@ -220,7 +227,10 @@ async function settle(endpoint, entry, tag, state) {
 }
 async function publish(manifestFile, tag, registry, provenance) {
   const { manifest, packages } = await validate(manifestFile);
-  requireValue(tag === (manifest.version.includes('-') ? 'next' : 'latest'), 'Release version/tag mismatch: prereleases use next, stable uses latest');
+  const releaseTag = manifest.version.includes('-') ? 'next' : 'latest';
+  const recoveryTag = `recovery-${manifest.version}`;
+  requireValue(tag === releaseTag || tag === recoveryTag,
+    `Release version/tag mismatch: expected ${releaseTag} or ${recoveryTag}`);
   const endpoint = new URL(registry);
   requireValue(['https:', 'http:'].includes(endpoint.protocol) && !endpoint.username && !endpoint.password && !endpoint.search && !endpoint.hash, 'Invalid registry URL');
   if (!endpoint.pathname.endsWith('/')) endpoint.pathname += '/';
@@ -262,7 +272,7 @@ async function publish(manifestFile, tag, registry, provenance) {
 function args(argv) {
   const [command, ...rest] = argv;
   const allowed = command === 'pack' ? ['--out'] : command === 'verify' ? ['--manifest'] : command === 'publish' ? ['--manifest', '--tag', '--registry', '--provenance'] : [];
-  requireValue(allowed.length, 'Usage: release.mjs pack --out DIR | verify --manifest FILE | publish --manifest FILE --tag next|latest [--registry URL] [--provenance]');
+  requireValue(allowed.length, 'Usage: release.mjs pack --out DIR | verify --manifest FILE | publish --manifest FILE --tag next|latest|recovery-<version> [--registry URL] [--provenance]');
   const values = {};
   for (let i = 0; i < rest.length; i++) {
     const key = rest[i];
@@ -271,7 +281,11 @@ function args(argv) {
     else { requireValue(rest[i + 1] && !rest[i + 1].startsWith('--'), `Missing value: ${key}`); values[key] = rest[++i]; }
   }
   requireValue(command === 'pack' ? values['--out'] : values['--manifest'], 'Missing required artifact path');
-  if (command === 'publish') requireValue(['next', 'latest'].includes(values['--tag']), 'Expected --tag next|latest');
+  if (command === 'publish') {
+    requireValue(['next', 'latest'].includes(values['--tag']) ||
+      /^recovery-(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?$/.test(values['--tag']),
+    'Expected --tag next|latest|recovery-<version>');
+  }
   return { command, values };
 }
 try {

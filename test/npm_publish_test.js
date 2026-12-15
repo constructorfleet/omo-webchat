@@ -364,6 +364,45 @@ test('publisher uses the explicitly verified source worktree for a recovered art
   assert.equal(ctx.registry.requests.filter((request) => request.method === 'PUT').length, ctx.m.packages.length);
 });
 
+test('recovery tag preserves newer latest pointers and publishes only missing versions', options, async (t) => {
+  const { manifest, ok } = await helpers;
+  const seed = manifest(base).packages.slice(0, 2).map((pkg) => path.join(base.out, pkg.file));
+  const ctx = await setup(t, { tarballs: seed });
+  const recoveryTag = `recovery-${ctx.m.version}`;
+  for (const pkg of ctx.m.packages.slice(0, 2)) {
+    ctx.registry.packages.get(pkg.name)['dist-tags'] = { latest: '1.2.4' };
+  }
+
+  ok(await publish(ctx, recoveryTag));
+  assert.deepEqual(ctx.events.map((event) => event.name), ctx.m.packages.slice(2).map((pkg) => pkg.name));
+  assert.equal(ctx.registry.requests.filter((request) => request.method === 'PUT').length, 5);
+  for (const pkg of ctx.m.packages) {
+    const document = ctx.registry.packages.get(pkg.name);
+    assert.equal(document.versions[pkg.version].dist.integrity, pkg.integrity);
+    assert.deepEqual(document['dist-tags'], pkg.platform
+      ? { latest: '1.2.4' }
+      : { [recoveryTag]: pkg.version });
+  }
+});
+
+test('conflicting recovery tag blocks every package write', options, async (t) => {
+  const { manifest } = await helpers;
+  const last = manifest(base).packages.at(-1);
+  const ctx = await setup(t, { tarballs: [path.join(base.out, last.file)] });
+  const recoveryTag = `recovery-${ctx.m.version}`;
+  ctx.registry.packages.get(ctx.m.packages.at(-1).name)['dist-tags'] = { [recoveryTag]: '1.2.4' };
+
+  failed(t, await publish(ctx, recoveryTag), /conflicting recovery tag/);
+  assert.equal(ctx.registry.requests.some((request) => request.method === 'PUT'), false);
+});
+
+test('recovery tag must match the exact artifact version before registry access', options, async (t) => {
+  const ctx = await setup(t);
+
+  failed(t, await publish(ctx, `recovery-${ctx.m.version}.1`), /Release version\/tag mismatch/);
+  assert.deepEqual(ctx.registry.requests, []);
+});
+
 test('publication confirmation polls through delayed registry visibility', options, async (t) => {
   const ctx = await setup(t, { hidePublishedGets: 2 });
   const { ok } = await helpers;
