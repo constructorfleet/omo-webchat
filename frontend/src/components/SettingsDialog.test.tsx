@@ -246,6 +246,16 @@ describe("SettingsDialog", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 
+  it("offers the Models tab only to accounts that can edit their omo config", async () => {
+    await mount(<Harness user={member} initialSection="models" />);
+    expect(requests).toContain("/api/me/omo-config");
+    expect(tab("models").getAttribute("aria-selected")).toBe("true");
+    expect(document.querySelector("#th-settings-panel-models")?.textContent).toContain("Available models");
+
+    await mount(<Harness user={{ ...member, mode: "password" }} />);
+    expect(document.querySelector("#th-settings-tab-models")).toBeNull();
+  });
+
   it("keeps the admin console available to single sign-on admins", async () => {
     await mount(<Harness user={{ ...admin, mode: "sso-dev" }} />);
     expect(document.querySelector("#th-settings-panel-general")?.textContent).toContain("Admin console");

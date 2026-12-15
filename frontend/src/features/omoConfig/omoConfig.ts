@@ -1,4 +1,5 @@
-import { apiJson } from "../../lib/api";
+import type { Translate } from "../../i18n";
+import { apiErrorCode, apiJson } from "../../lib/api";
 import { isRecord } from "../../lib/chatWsParseFields";
 
 export interface OmoConfig {
@@ -47,6 +48,26 @@ export async function loadOmoConfig(scope: OmoConfigScope, signal?: AbortSignal)
 
 export async function saveOmoConfig(scope: OmoConfigScope, content: string, revision: string): Promise<OmoConfig> {
   return parseOmoConfig(await apiJson<unknown>(scopePath(scope), { method: "PUT", body: { content, revision } }));
+}
+
+/** Maps an omo config load or save failure to its user-facing message. */
+export function omoConfigErrorMessage(error: unknown, t: Translate): string {
+  switch (apiErrorCode(error)) {
+    case "invalid_config":
+      return t("omoConfig.error.invalid");
+    case "config_too_large":
+      return t("omoConfig.error.tooLarge");
+    case "config_changed":
+      return t("omoConfig.error.changed");
+    case "config_not_a_file":
+      return t("omoConfig.error.notAFile");
+    case "no_account":
+      return t("omoConfig.error.noAccount");
+    case "account_not_ready":
+      return t("omoConfig.error.accountNotReady");
+    default:
+      return t("omoConfig.error.generic");
+  }
 }
 
 export async function loadOmoSchema(signal?: AbortSignal): Promise<unknown> {

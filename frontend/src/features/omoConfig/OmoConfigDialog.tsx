@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
-import type { Translate } from "../../i18n";
 import { apiErrorCode } from "../../lib/api";
 import { useAvailableModelCatalog } from "../../lib/chatModelCatalog";
-import { loadOmoConfig, loadOmoSchema, OMO_CONFIG_TEMPLATE, saveOmoConfig } from "./omoConfig";
+import { loadOmoConfig, loadOmoSchema, OMO_CONFIG_TEMPLATE, omoConfigErrorMessage, saveOmoConfig } from "./omoConfig";
 import type { OmoConfig, OmoConfigScope } from "./omoConfig";
 import { OmoConfigEditorPanel } from "./OmoConfigEditorPanel";
 import { parseOmoConfig } from "./omoConfigFormat";
@@ -26,25 +25,6 @@ function scopeKeyOf(scope: OmoConfigScope | null): string | null {
 
 function baselineOf(config: OmoConfig): string {
   return config.exists ? config.content : OMO_CONFIG_TEMPLATE;
-}
-
-function saveErrorMessage(error: unknown, t: Translate): string {
-  switch (apiErrorCode(error)) {
-    case "invalid_config":
-      return t("omoConfig.error.invalid");
-    case "config_too_large":
-      return t("omoConfig.error.tooLarge");
-    case "config_changed":
-      return t("omoConfig.error.changed");
-    case "config_not_a_file":
-      return t("omoConfig.error.notAFile");
-    case "no_account":
-      return t("omoConfig.error.noAccount");
-    case "account_not_ready":
-      return t("omoConfig.error.accountNotReady");
-    default:
-      return t("omoConfig.error.generic");
-  }
 }
 
 export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
@@ -86,7 +66,7 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
     } catch (failure) {
       if (signal?.aborted || !(failure instanceof Error)) return;
       setConfig(null);
-      setLoadError(saveErrorMessage(failure, t));
+      setLoadError(omoConfigErrorMessage(failure, t));
     }
   }, [draft.reset, t]);
 
@@ -148,7 +128,7 @@ export function OmoConfigDialog({ scope, onClose }: OmoConfigDialogProps) {
     } catch (failure) {
       if (!(failure instanceof Error)) throw failure;
       setConflict(apiErrorCode(failure) === "config_changed");
-      setError(saveErrorMessage(failure, t));
+      setError(omoConfigErrorMessage(failure, t));
     } finally {
       setSaving(false);
     }
