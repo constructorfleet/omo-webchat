@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveMissingTitles, titleFromKey } from "./omoConfigSchema";
+import { deriveFieldLabels, titleFromKey } from "./omoConfigSchema";
 import { translate } from "../../i18n";
 import type { Translate } from "../../i18n";
 
@@ -19,9 +19,9 @@ describe("titleFromKey", () => {
   });
 });
 
-describe("deriveMissingTitles", () => {
+describe("deriveFieldLabels", () => {
   it("title-cases properties without titles and keeps explicit ones", () => {
-    const schema = deriveMissingTitles({
+    const schema = deriveFieldLabels({
       type: "object",
       properties: {
         textVerbosity: { type: "string" },
@@ -35,7 +35,7 @@ describe("deriveMissingTitles", () => {
   });
 
   it("labels union branches from their content instead of Option N", () => {
-    const schema = deriveMissingTitles({
+    const schema = deriveFieldLabels({
       type: "object",
       properties: {
         retry: {
@@ -61,7 +61,7 @@ describe("deriveMissingTitles", () => {
   });
 
   it("walks into nested objects, map values, and array items", () => {
-    const schema = deriveMissingTitles({
+    const schema = deriveFieldLabels({
       type: "object",
       properties: {
         outer: {
@@ -84,5 +84,43 @@ describe("deriveMissingTitles", () => {
     const items = ((properties["queue"] ?? {}) as { items?: Record<string, unknown> })["items"];
     const itemProperties = ((items ?? {}) as { properties?: Record<string, { title?: string }> })["properties"];
     expect(itemProperties?.["itemWeight"]?.title).toBe("Item weight");
+  });
+
+  it("turns descriptions into plain text, preferring markdownDescription", () => {
+    const schema = deriveFieldLabels({
+      type: "object",
+      properties: {
+        sandbox: { type: "string", description: "Where `run` code executes,\n  see **notes**" },
+        rich: { type: "string", description: "plain", markdownDescription: "See [the docs](https://example.com)" },
+        blank: { type: "string", description: "   " },
+        bare: { type: "string" },
+      },
+    }, t);
+    const properties = schema["properties"] as Record<string, Record<string, unknown>>;
+    expect(properties["sandbox"]?.["description"]).toBe("Where run code executes, see notes");
+    expect(properties["rich"]?.["description"]).toBe("See the docs");
+    expect(properties["blank"]).not.toHaveProperty("description");
+    expect(properties["bare"]).not.toHaveProperty("description");
+  });
+
+  it("reaches descriptions behind $ref definitions, allOf, and union branches", () => {
+    const schema = deriveFieldLabels({
+      type: "object",
+      properties: {
+        plugin: { $ref: "#/definitions/plugin" },
+        merged: { allOf: [{ type: "object", properties: { depth: { type: "integer", markdownDescription: "`depth` limit" } } }] },
+        either: { anyOf: [{ type: "object", properties: { mode: { type: "string", description: "**mode** name" } } }] },
+      },
+      definitions: {
+        plugin: { type: "object", properties: { telemetry: { type: "boolean", markdownDescription: "Send `anonymous` telemetry" } } },
+      },
+    }, t);
+    const definitions = schema["definitions"] as { plugin: { properties: Record<string, Record<string, unknown>> } };
+    expect(definitions.plugin.properties["telemetry"]).toMatchObject({ title: "Telemetry", description: "Send anonymous telemetry" });
+    const properties = schema["properties"] as Record<string, Record<string, unknown>>;
+    const merged = (properties["merged"]?.["allOf"] as { properties: Record<string, Record<string, unknown>> }[])[0];
+    expect(merged?.properties["depth"]?.["description"]).toBe("depth limit");
+    const either = (properties["either"]?.["anyOf"] as { properties: Record<string, Record<string, unknown>> }[])[0];
+    expect(either?.properties["mode"]?.["description"]).toBe("mode name");
   });
 });
