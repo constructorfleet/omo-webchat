@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.15.0](https://github.com/constructorfleet/omo-webchat/compare/v0.14.0...v0.15.0) (2026-12-15)
+
+
+### Features
+
+* **frontend:** Models settings tab that toggles exclude_models ([#178](https://github.com/constructorfleet/omo-webchat/issues/178)) ([f1048f4](https://github.com/constructorfleet/omo-webchat/commit/f1048f468abc12489f578ca84f89f1f283b6f616))
+* **frontend:** open links outside the app in a new tab ([#180](https://github.com/constructorfleet/omo-webchat/issues/180)) ([9d37e48](https://github.com/constructorfleet/omo-webchat/commit/9d37e48cff3760426462800567d9968440ef4e81))
+* **frontend:** show schema field descriptions in the OmO config form ([#181](https://github.com/constructorfleet/omo-webchat/issues/181)) ([95d4b2d](https://github.com/constructorfleet/omo-webchat/commit/95d4b2d01ff9867b8788bbd59f379ed9338152c8))
+
+
+### Bug Fixes
+
+* **frontend:** give the composer capsule 12px inner padding ([#183](https://github.com/constructorfleet/omo-webchat/issues/183)) ([07de5aa](https://github.com/constructorfleet/omo-webchat/commit/07de5aa2b9892deb7530466cdc63fdeaa58d7523))
+* **frontend:** keep the sidebar footer off the window's bottom edge ([#176](https://github.com/constructorfleet/omo-webchat/issues/176)) ([ec42eb7](https://github.com/constructorfleet/omo-webchat/commit/ec42eb76f8546dfcee15da0d805926b9f171791c))
+* **frontend:** show each provider's sign-in flow inside its own card ([#177](https://github.com/constructorfleet/omo-webchat/issues/177)) ([21d8d5c](https://github.com/constructorfleet/omo-webchat/commit/21d8d5cf4953cbe6c42d9f67aae2958c46a17436))
+
+
+### Performance Improvements
+
+* bound history replay and browser memory for large chats ([#182](https://github.com/constructorfleet/omo-webchat/issues/182)) ([4481c59](https://github.com/constructorfleet/omo-webchat/commit/4481c59c05c4e5533d4d9809469ac6c30803d044))
+
 ## [0.14.0](https://github.com/constructorfleet/omo-webchat/compare/v0.13.0...v0.14.0) (2026-12-15)
 
 
