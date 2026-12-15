@@ -200,12 +200,14 @@ html[data-th-standalone]:not([data-th-keyboard-open]) .th-sidebar-inner::after {
   color: var(--th-muted);
 }
 
+/* Symmetric 8px block padding keeps the avatar and footer buttons off the
+   window's bottom edge at every pointer type. */
 .th-sidebar-footer {
   flex: none;
   display: flex;
   align-items: center;
   gap: var(--th-space-1);
-  padding: var(--th-space-2) var(--th-space-3) 0;
+  padding: var(--th-space-2) var(--th-space-3);
 }
 
 /* Do not let the inherited text line box add space below the icon at large
@@ -215,12 +217,9 @@ html[data-th-standalone]:not([data-th-keyboard-open]) .th-sidebar-inner::after {
 }
 
 /* Coarse pointers (G40): icon-button.css grows the nav-actions and footer
-   buttons to real 44x44px boxes and adds an 8px nav-action gap. The footer
-   buttons previously sat
-   on the inner column's bottom
-   edge with zero reserve; the 8px bottom padding keeps the in-flow 44px
-   buttons clear of the safe-area inset band the shell reserves below it.
-   Fine-pointer geometry is untouched.
+   buttons to real 44x44px boxes and adds an 8px nav-action gap; the base
+   footer rule's 8px bottom padding keeps them clear of the safe-area inset
+   band the shell reserves below it.
    E33: the drawer's fixed 44px chevron and kebab squeeze the workspace label
    column until the trailing number ellipsizes away. Coarse sections use a
    12px inset so the absolute folder glyph retains an 8px edge gutter while
@@ -232,10 +231,6 @@ html[data-th-standalone]:not([data-th-keyboard-open]) .th-sidebar-inner::after {
 
   .th-sidebar-body {
     padding: var(--th-space-2) var(--th-space-3);
-  }
-
-  .th-sidebar-footer {
-    padding-bottom: var(--th-space-2);
   }
 }
 

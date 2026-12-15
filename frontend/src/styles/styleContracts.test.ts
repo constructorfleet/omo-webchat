@@ -1643,9 +1643,11 @@ describe("coarse-pointer shell hit-area contracts (G40)", () => {
     // Adjacency: the nav cluster carries no gap override on coarse pointers —
     // the default 2px dead band between two 44px boxes never overlaps.
     expect(coarseRule(sidebar, ".th-sidebar-nav-actions")).toBe("");
-    // The footer's coarse bottom reserve survives so the 44px buttons stay
-    // clear of the safe-area band.
-    expect(declarationValue(coarseRule(sidebar, ".th-sidebar-footer"), "padding-bottom")).toBe("var(--th-space-2)");
+    // The footer's bottom reserve lives in the base rule, so the 44px buttons
+    // stay clear of the safe-area band and fine pointers keep the avatar off
+    // the window edge.
+    expect(declarationValue(ruleBody(sidebar, ".th-sidebar-footer"), "padding")).toBe("var(--th-space-2) var(--th-space-3)");
+    expect(coarseRule(sidebar, ".th-sidebar-footer")).toBe("");
   });
 
   it("grows the session-tree chevron, row actions, and load-more button to 44px on coarse pointers", () => {
