@@ -26,7 +26,9 @@ export function assertPressure(g) {
   assert(g.items.every(i => i.glyphs.every(r => r.left >= i.rect.left - .5 && r.right <= i.rect.right + .5
     && r.top >= i.rect.top - .5 && r.bottom <= i.rect.bottom + .5)), 'State, action and metric glyphs stay inside their own boxes');
   assert(g.items.filter(i => i.metric).every(i => Math.abs(i.font - g.expectedMicro) < .01), 'Metrics retain Micro');
-  assert(Math.abs(g.model.right - g.capsule.right) <= 2 && (g.status.right <= g.model.left + .5 || g.status.bottom <= g.model.top + .5) && g.pageWidth <= g.width);
+  // The model control sits in the composer footer, below the status row (DESIGN.md "Composer controls").
+  assert(g.model.left >= g.capsule.left - .5 && g.model.right <= g.capsule.right + .5
+    && g.status.bottom <= g.model.top + .5 && g.pageWidth <= g.width);
 }
 export async function pressureScenario(page, fixture, shot) {
   await transition(page, () => document.querySelector('.th-chat-send-btn')?.type === 'submit', async () => fixture.deliver('stored-a', { type: 'run.done', reason: 'stop' }));

@@ -15,6 +15,16 @@ export async function transition(page, predicate, action) {
   await Promise.all([complete(page), action()]);
 }
 
+/** Await the selected element's finite animations and transitions (overlay enter
+ *  motion included) so measurements see the settled layout. */
+export async function settleFinite(page, selector) {
+  await page.locator(selector).first().evaluate(async element => {
+    const animations = element.getAnimations({ subtree: true })
+      .filter(animation => animation.effect?.getComputedTiming()?.iterations !== Infinity);
+    await Promise.allSettled(animations.map(animation => animation.finished));
+  });
+}
+
 export async function setupComposer(browser, options = {}) {
   const fixture = startComposerFixture({ layout: options.paneWidth ? 'two' : 'single' });
   let context;

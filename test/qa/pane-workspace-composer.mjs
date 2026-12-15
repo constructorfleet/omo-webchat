@@ -20,22 +20,18 @@ export async function composerAndPersistenceScenarios(q) {
       await q.armWire("set_model");
       const selected = fixture.wait('frame', f => f.type === 'chat.set' && !!f.model);
       await page.keyboard.press('Enter'); assert.deepEqual((await selected).model, { provider: 'provider-b', modelId: 'model-b' }); await q.wireDone();
-      const levels = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+      // The separate thinking control is the next tab stop after the model trigger.
+      // A select emits no change for its current value, so the starting level is skipped.
+      const thinking = page.locator('.th-thinking-picker-select');
+      const levels = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].filter(level => level !== 'low');
+      assert.equal(await thinking.inputValue(), 'low');
       for (const level of levels) {
-        await trigger.focus(); await arm(() => !!document.querySelector('.th-model-picker-popover'));
-        await page.keyboard.press('Enter'); await done();
-        assert(await page.locator('.th-model-picker-popover').evaluate(e => e === document.activeElement));
-        const button = page.locator('.th-thinking-level').filter({ hasText: new RegExp(`^${level}$`) });
-        for (let i = 0; i < 12; i++) {
-          await page.keyboard.press('Tab');
-          if (await button.evaluate(e => e === document.activeElement)) break;
-        }
-        assert(await button.evaluate(e => e === document.activeElement), `Tab must reach thinking ${level}`);
+        await trigger.focus(); await page.keyboard.press('Tab');
+        assert(await thinking.evaluate(e => e === document.activeElement), `Tab from the model trigger must reach thinking`);
         await q.armWire('set_thinking_level');
         const changed = fixture.wait('frame', f => f.type === 'chat.set' && f.thinkingLevel === level);
-        await page.keyboard.press('Enter'); await changed; await q.wireDone();
-        await page.keyboard.press('Escape');
-        assert(await trigger.evaluate(e => e === document.activeElement));
+        await thinking.selectOption(level); await changed; await q.wireDone();
+        assert.equal(await thinking.inputValue(), level);
       }
       const modelFrames = fixture.frames.slice(baseline).filter(f => f.type === 'chat.set' && f.model);
       const thinkingFrames = fixture.frames.slice(baseline).filter(f => f.type === 'chat.set' && f.thinkingLevel);

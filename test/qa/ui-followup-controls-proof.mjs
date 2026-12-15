@@ -18,8 +18,10 @@ export async function run({ phase, out }) {
   assert(['red', 'green'].includes(phase)); assert(out?.startsWith('/'));
   await mkdir(out, { recursive: true });
   const save = (name, data) => writeFile(resolve(out, name), JSON.stringify(data, null, 2) + '\n');
+  // An unstaged deletion stays in the index listing but has no bytes to hash.
+  const deleted = new Set(git('ls-files', '--deleted').split('\n'));
   const paths = [...new Set([...git('ls-files').split('\n'), ...(await readdir('test/qa')).filter(p => p.endsWith('.mjs')).map(p => `test/qa/${p}`)])]
-    .filter(p => /^(frontend\/src\/.*\.(tsx?|css)|test\/qa\/.*\.mjs)$/.test(p));
+    .filter(p => /^(frontend\/src\/.*\.(tsx?|css)|test\/qa\/.*\.mjs)$/.test(p) && !deleted.has(p));
   const receipt = { phase, cwd: process.cwd(), command: process.argv.join(' '), startedAt: new Date().toISOString(),
     head: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}'), dirty: git('status', '--short'),
     sources: Object.fromEntries(await Promise.all(paths.map(async p => [p, hash(await readFile(p))]))),
@@ -62,17 +64,16 @@ export async function run({ phase, out }) {
           if (command === 'set_model') result.confirmation = await mixedInputScenario({ fixture, reset, shot, save: async (name, value) => result.saved.push({ name, value }) });
           else {
             await reset({ layout: 'single' }, { width: 1440, height: 700 });
-            await page.evaluate(() => window.qaSignal(() => document.querySelector('.th-model-picker-thinking')?.textContent === 'low'));
-            await transition(page, () => !!document.querySelector('.th-model-picker-popover'), () => page.locator('.th-model-picker-btn').click());
-            result.confirmation = await confirmControl(page, fixture, { thinkingLevel: 'max' }, () => page.locator('.th-thinking-level').filter({ hasText: /^max$/ }).click());
+            await page.evaluate(() => window.qaSignal(() => document.querySelector('.th-thinking-picker-select')?.value === 'low'));
+            result.confirmation = await confirmControl(page, fixture, { thinkingLevel: 'max' }, () => page.locator('.th-thinking-picker-select').selectOption('max'));
           }
         } catch (error) { failure = error; result.failure = String(error); }
         if (mode === 'success') assert.ifError(failure);
         else { assert(failure instanceof assert.AssertionError, `Expected confirmation assertion, got ${failure}`); assert.equal(result.transformed.length, 1); }
         if (mode === 'rejected') await page.evaluate(command => window.qaSignal(() => command === 'set_model'
           ? document.querySelector('.th-model-picker-label')?.textContent === 'Model A'
-          : document.querySelector('.th-model-picker-thinking')?.textContent === 'low'), command);
-        result.finalUI = { model: await page.locator('.th-model-picker-label').textContent(), thinking: await page.locator('.th-model-picker-thinking').textContent(),
+          : document.querySelector('.th-thinking-picker-select')?.value === 'low'), command);
+        result.finalUI = { model: await page.locator('.th-model-picker-label').textContent(), thinking: await page.locator('.th-thinking-picker-select').inputValue(),
           popup: await page.locator('.th-model-picker-popover').count() };
         await shot('final'); assert.deepEqual(result.errors, []); assert.deepEqual(fixture.unexpected, []);
         result.pass = true;

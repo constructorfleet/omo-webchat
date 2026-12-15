@@ -3,7 +3,7 @@ import { layouts, leaf, models } from './pane-workspace-ui.mjs';
 import { mixedInputScenario } from './model-control-mixed-input.mjs';
 import { focusedFitScenarios } from './model-control-fit.mjs';
 import { wheel } from './design-workbench-fixture.mjs';
-import { transition } from './ui-composer-fixture.mjs';
+import { settleFinite, transition } from './ui-composer-fixture.mjs';
 import { confirmControl } from './model-control-confirmation.mjs';
 
 /** Fixed desktop chrome with list-owned wheel/reveal, including short local panes. */
@@ -17,10 +17,15 @@ export async function shortMenuScenarios(q) {
   ]) {
     await q.scenario(`bounded-open-menu-${name}`, async () => {
       const page = await q.reset({ layout }, { width, height });
-      await page.evaluate(() => window.qaSignal(() => document.querySelector('[data-pane-id="a"] .th-model-picker-thinking')?.textContent === 'low'));
+      await page.evaluate(() => window.qaSignal(() => document.querySelector('[data-pane-id="a"] .th-thinking-picker-select')?.value === 'low'));
       const trigger = page.locator('[data-pane-id="a"] .th-model-picker-btn');
+      const thinking = page.locator('[data-pane-id="a"] .th-thinking-picker-select');
       const shot = state => q.shot(`model-${name}-${state}.png`, { scenario: `bounded-open-menu-${name}`, state });
-      const open = () => transition(page, () => !!document.querySelector('.th-model-picker-popover'), () => trigger.click());
+      // Measure only after the overlay enter motion settles.
+      const open = async () => {
+        await transition(page, () => !!document.querySelector('.th-model-picker-popover'), () => trigger.click());
+        await settleFinite(page, '.th-model-picker-popover');
+      };
       const measure = () => page.evaluate(() => {
         const pane = document.querySelector('[data-pane-id="a"]'), popup = document.querySelector('.th-model-picker-popover');
         const list = popup?.querySelector('.th-model-picker-list'), bounds = list?.getBoundingClientRect();
@@ -37,18 +42,19 @@ export async function shortMenuScenarios(q) {
       });
       if (name === 'v4-700') {
         const baseline = fixture.frames.length;
-        await transition(page, () => document.querySelector('.th-model-picker-thinking')?.textContent === 'high' && document.querySelector('.th-model-picker-label')?.textContent === 'provider-a/model-a', async () => {
+        await transition(page, () => document.querySelector('.th-thinking-picker-select')?.value === 'high' && document.querySelector('.th-model-picker-label')?.textContent === 'provider-a/model-a', async () => {
           fixture.deliver('stored-a', { type: 'models', models: [] });
           fixture.deliver('stored-a', { type: 'state', model: models[0], thinkingLevel: 'high', isStreaming: false, isCompacting: false });
         });
         await open();
-        const high = page.locator('.th-thinking-level').filter({ hasText: /^high$/ }); await high.focus();
+        const search = page.locator('.th-model-picker-search'); await search.focus();
         await page.evaluate(() => { window.qaHydrationFocus = document.activeElement; });
         await shot('before-hydration');
         await transition(page, () => document.querySelectorAll('.th-model-picker-list [role="option"]').length === 53,
           async () => fixture.deliver('stored-a', { type: 'models', models }));
-        assert(await high.evaluate(e => e === document.activeElement && e === window.qaHydrationFocus));
-        const box = await high.boundingBox(), popup = await page.locator('.th-model-picker-popover').boundingBox();
+        assert(await search.evaluate(e => e === document.activeElement && e === window.qaHydrationFocus));
+        assert.equal(await thinking.inputValue(), 'high');
+        const box = await search.boundingBox(), popup = await page.locator('.th-model-picker-popover').boundingBox();
         assert(box.y >= popup.y && box.y + box.height <= popup.y + popup.height);
         assert.deepEqual(fixture.frames.slice(baseline).filter(f => f.type === 'chat.set'), []);
         await shot('after-hydration'); await page.keyboard.press('Escape');
@@ -69,20 +75,18 @@ export async function shortMenuScenarios(q) {
       const last = bottom.rows.at(-1).rect;
       const selected = await confirmControl(page, fixture, { model: { provider: 'long-provider', modelId: 'long-49' } }, () =>
         transition(page, () => !document.querySelector('.th-model-picker-popover'), () => page.mouse.click(last.x + last.width / 2, last.y + last.height / 2)));
-      await open();
-      // All reasoning controls remain complete pointer targets, without scrolling chrome.
+      // Every reasoning level stays reachable on the separate footer control, which
+      // never shares the model popup. A select emits no change for its current value.
       const thinkingResults = [];
-      for (const level of ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
-        const button = page.locator('.th-thinking-level').filter({ hasText: new RegExp(`^${level}$`) });
-        const r = await button.boundingBox(), p = await page.locator('.th-model-picker-popover').boundingBox();
-        assert(r.y >= p.y && r.y + r.height <= p.y + p.height);
-        thinkingResults.push(await confirmControl(page, fixture, { thinkingLevel: level }, () => page.mouse.click(r.x + r.width / 2, r.y + r.height / 2)));
+      const initialLevel = await thinking.inputValue();
+      for (const level of ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].filter(level => level !== initialLevel)) {
+        thinkingResults.push(await confirmControl(page, fixture, { thinkingLevel: level }, () => thinking.selectOption(level)));
+        assert.equal(await page.locator('.th-model-picker-popover').count(), 0);
       }
-      await page.keyboard.press('Escape'); assert(await trigger.evaluate(e => e === document.activeElement));
       await open(); const panel = await page.locator('.th-model-picker-popover--panel').count();
-      if (panel) await page.keyboard.press('Tab');
-      for (const level of ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
-        await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.textContent), level);
+      if (panel) {
+        await page.keyboard.press('Tab');
+        assert(await page.locator('.th-model-picker-current .th-btn-icon').evaluate(e => e === document.activeElement));
       }
       await page.keyboard.press('Tab'); assert(await page.locator('.th-model-picker-search').evaluate(e => e === document.activeElement));
       await page.keyboard.press('Tab');
@@ -90,14 +94,15 @@ export async function shortMenuScenarios(q) {
         assert(await page.locator('.th-model-picker-current .th-btn-icon').evaluate(e => e === document.activeElement));
         await page.keyboard.press('Escape');
       } else {
+        // Forward exit continues natively from the trigger to the thinking control.
         assert.equal(await page.locator('.th-model-picker-popover').count(), 0);
-        assert(await page.locator('.th-chat-attach-btn').evaluate(e => e === document.activeElement));
+        assert(await thinking.evaluate(e => e === document.activeElement));
       }
       await open(); await page.locator('.th-model-picker-search').fill('provider-b');
       const searched = await confirmControl(page, fixture, { model: { provider: 'provider-b', modelId: 'model-b' } }, () =>
         transition(page, () => !document.querySelector('.th-model-picker-popover'), () => page.keyboard.press('Enter')));
       assert(await trigger.evaluate(e => e === document.activeElement));
-      const receipt = { name, before, opened, bottom, selected, searched, thinkingResults, tabExit: panel ? 'panel-close' : 'attachment' };
+      const receipt = { name, before, opened, bottom, selected, searched, thinkingResults, tabExit: panel ? 'panel-close' : 'thinking' };
       await q.save(`model-${name}.json`, receipt); return receipt;
     });
   }

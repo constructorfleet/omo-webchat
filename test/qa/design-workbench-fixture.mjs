@@ -154,6 +154,8 @@ export async function wheel(page, locator, delta, gutter = false) {
     });
   });
   const box = await locator.boundingBox();
-  await page.mouse.move(box.x + (gutter ? box.width - 2 : box.width / 2), box.y + (gutter ? box.height - 2 : box.height / 2));
+  // The gutter is the right edge at mid-height: a bottom corner can fall outside
+  // a rounded, clipping owner and hit-test to whatever lies underneath.
+  await page.mouse.move(box.x + (gutter ? box.width - 2 : box.width / 2), box.y + box.height / 2);
   await page.mouse.wheel(0, delta); await complete(page);
 }

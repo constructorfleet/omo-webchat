@@ -1,4 +1,4 @@
-/** C3 compact right model row + C4 safe model sheet bounds: actual production App.
+/** C3 composer footer controls (DESIGN.md "Composer controls") + C4 safe model sheet bounds: actual production App.
  * Isolated in-memory HTTP/WS fixture (design workbench seed), ephemeral ports.
  * QA_PLAYWRIGHT=/Users/mirage/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright-core/index.mjs \
  *   bun test/qa/ui-composer-polish.mjs EVIDENCE [c3|c4|all]
@@ -63,42 +63,39 @@ const record = (id, pass, actual) => {
   if (!pass) failures.push({ id, actual });
 };
 
-/** Shared geometry readout for the compact status/model control row. */
+/** Shared geometry readout for the status row and the composer footer controls. */
 const rowGeometry = () => {
   const rect = (element) => element ? element.getBoundingClientRect().toJSON() : null;
+  const row = document.querySelector(".th-chat-controls"), status = document.querySelector(".th-chat-status");
+  const trigger = document.querySelector(".th-model-picker-btn"), thinking = document.querySelector(".th-thinking-picker-select");
+  const textarea = document.querySelector(".th-chat-input textarea");
   return {
     pane: rect(document.querySelector('[data-pane-id="a"]') ?? document.querySelector(".th-pane")),
-    row: rect(document.querySelector(".th-chat-controls")),
-    status: rect(document.querySelector(".th-chat-status")),
-    trigger: rect(document.querySelector(".th-model-picker-btn")),
+    row: rect(row),
+    status: rect(status),
+    trigger: rect(trigger),
+    thinking: rect(thinking),
+    textarea: rect(textarea),
     capsule: rect(document.querySelector(".th-chat-input-inner")),
     metrics: [...document.querySelectorAll('.th-chat-status-num')].map(el => ({ text: el.textContent, rect: rect(el), visible: el.checkVisibility() })),
-    sameRow: (() => {
-      const row = document.querySelector(".th-chat-controls");
-      const status = document.querySelector(".th-chat-status");
-      const trigger = document.querySelector(".th-model-picker-btn");
-      return !!row && !!status && !!trigger && row.contains(status) && row.contains(trigger);
-    })(),
-    order: (() => {
-      const status = document.querySelector(".th-chat-status");
-      const trigger = document.querySelector(".th-model-picker-btn");
-      return !!status && !!trigger
-        && !!(status.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING);
-    })(),
-    liveScope: (() => {
-      const status = document.querySelector(".th-chat-status");
-      const trigger = document.querySelector(".th-model-picker-btn");
-      return !!status && !!trigger && !status.contains(trigger)
-        && status.getAttribute("role") === "status" && status.getAttribute("aria-live") === "polite";
-    })(),
-    composerDetached: (() => {
-      const trigger = document.querySelector(".th-model-picker-btn");
-      return !document.querySelector(".th-composer-model") && !!trigger && trigger.closest(".th-chat-input") === null;
-    })(),
+    // The status row is its own band; it holds no model or thinking control.
+    statusRow: !!row && !!status && row.contains(status) && !!trigger && !row.contains(trigger) && !!thinking && !row.contains(thinking),
+    // Both controls share the capsule footer, after the textarea in DOM order.
+    footer: !!trigger && !!thinking && !!textarea
+      && !!trigger.closest(".th-chat-composer-controls")?.closest(".th-chat-input-inner")
+      && trigger.closest(".th-chat-composer-controls") === thinking.closest(".th-chat-composer-controls")
+      && !!(textarea.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && !!(trigger.compareDocumentPosition(thinking) & Node.DOCUMENT_POSITION_FOLLOWING),
+    liveScope: !!status && !!trigger && !status.contains(trigger) && !status.contains(thinking)
+      && status.getAttribute("role") === "status" && status.getAttribute("aria-live") === "polite",
     overflow: document.documentElement.scrollWidth - window.innerWidth,
     viewport: { width: innerWidth, height: innerHeight },
   };
 };
+/** Both footer controls lie below the textarea and inside the capsule. */
+const inFooter = geometry => !!geometry.trigger && !!geometry.thinking && !!geometry.textarea && !!geometry.capsule
+  && [geometry.trigger, geometry.thinking].every(box => box.top >= geometry.textarea.bottom - 1
+    && box.left >= geometry.capsule.left - 1 && box.right <= geometry.capsule.right + 1 && box.bottom <= geometry.capsule.bottom + 1);
 const within = (value, bound) => Math.abs(value - bound) <= 2;
 
 /** Status geometry and ancestor offsets must remain stable on request focus. */
@@ -187,7 +184,7 @@ async function c3Scenario(browser, { width, height, coarse, paneWidth, label, ke
     record(`c3-${label}-reconnecting-priority`, !offline.online && offline.urgent.length > 0
       && offline.urgent.every(item => item.hit && item.contained)
       && disconnected.trigger.left >= disconnected.pane.left && disconnected.trigger.right <= disconnected.pane.right
-      && within(disconnected.trigger.right, disconnected.capsule.right), { offline, geometry: disconnected });
+      && inFooter(disconnected), { offline, geometry: disconnected });
     await shot(page, `c3-${label}-reconnecting.png`);
     const reattached = fixture.wait('subscription', event => event.sessionId === 'stored-a' && event.action === 'attach');
     await Promise.all([reattached, transition(page,
@@ -226,15 +223,12 @@ async function c3Scenario(browser, { width, height, coarse, paneWidth, label, ke
     const metrics = geometry.metrics;
     record(`c3-${label}-inline-metrics-visible`, metrics.length === 2 && metrics.every(m => m.visible)
       && metrics.some(m => m.text === '42%') && metrics.some(m => m.text === '70%'), metrics);
-    record(`c3-${label}-shared-row`, geometry.sameRow && geometry.order && geometry.liveScope && geometry.composerDetached, geometry);
-    record(`c3-${label}-right-edge`, !!geometry.trigger && !!geometry.capsule
-      && within(geometry.trigger.right, geometry.capsule.right), geometry);
-    record(`c3-${label}-one-row`, !!geometry.status && !!geometry.trigger
-      && geometry.trigger.top < geometry.status.bottom && geometry.status.top < geometry.trigger.bottom
-      && geometry.trigger.left >= geometry.status.right - 1, geometry);
-    record(`c3-${label}-model-visible`, !!geometry.trigger && geometry.trigger.width > 0
-      && geometry.trigger.right <= width && geometry.trigger.left >= 0
-      && geometry.trigger.height >= (coarse ? 44 : 20), geometry);
+    record(`c3-${label}-separate-status-row`, geometry.statusRow && geometry.footer && geometry.liveScope, geometry);
+    record(`c3-${label}-footer-below-input`, inFooter(geometry), geometry);
+    record(`c3-${label}-status-above-capsule`, !!geometry.row && !!geometry.capsule
+      && geometry.row.bottom <= geometry.capsule.top + 1, geometry);
+    record(`c3-${label}-controls-visible`, [geometry.trigger, geometry.thinking].every(box => !!box && box.width > 0
+      && box.right <= width && box.left >= 0 && box.height >= (coarse ? 44 : 20)), geometry);
     record(`c3-${label}-no-overflow`, geometry.overflow <= 0, geometry);
 
     const modelIdentity = await page.locator('.th-model-picker-label').evaluate(el => ({
@@ -258,14 +252,16 @@ async function c3Scenario(browser, { width, height, coarse, paneWidth, label, ke
       () => page.locator('.th-model-picker-btn').click());
     const current = await page.locator('.th-model-picker-list [aria-selected=true]').allTextContents();
     record(`c3-${label}-current-selection`, current.length === 1 && current[0].includes('provider-b'), current);
-    const thinking = fixture.wait('frame', f => f.type === 'chat.set' && f.thinkingLevel === 'high');
-    await transition(page, "() => [...document.querySelectorAll('.th-thinking-level[aria-pressed=true]')].some(el => el.textContent === 'high')",
-      () => page.locator('.th-thinking-level').getByText('high', { exact: true }).click());
-    const thinkingFrame = await thinking;
-    record(`c3-${label}-thinking`, thinkingFrame.thinkingLevel === 'high'
-      && fixture.frames.filter(f => f.type === 'chat.set' && f.thinkingLevel).length === 1, thinkingFrame);
     await transition(page, "() => !document.querySelector('.th-model-picker-popover')",
       () => page.keyboard.press('Escape'));
+    // Reasoning is the separate footer control, outside the model popup.
+    const thinking = fixture.wait('frame', f => f.type === 'chat.set' && f.thinkingLevel === 'high');
+    await transition(page, "() => document.querySelector('.th-thinking-picker-select')?.value === 'high'",
+      () => page.locator('.th-thinking-picker-select').selectOption('high'));
+    const thinkingFrame = await thinking;
+    record(`c3-${label}-thinking`, thinkingFrame.thinkingLevel === 'high'
+      && fixture.frames.filter(f => f.type === 'chat.set' && f.thinkingLevel).length === 1
+      && await page.locator('.th-model-picker-btn').textContent().then(text => text.includes('Model B')), thinkingFrame);
     await shot(page, `c3-${label}-selected.png`);
 
     // Finish the exact steer, clear the fixture-owned queue, and end the seeded
@@ -340,7 +336,7 @@ async function c3Scenario(browser, { width, height, coarse, paneWidth, label, ke
         () => page.setViewportSize({ width, height: keyboardHeight }));
       const short = await page.evaluate(rowGeometry);
       record(`c3-${label}-keyboard-fixed-band`, short.row.top >= 0 && short.row.bottom <= keyboardHeight
-        && short.capsule.top >= 0 && short.capsule.bottom <= keyboardHeight && within(short.trigger.right, short.capsule.right), short);
+        && short.capsule.top >= 0 && short.capsule.bottom <= keyboardHeight && inFooter(short), short);
       const held = { ...await page.evaluate(viewportState), keyboardOpen: true };
       assert.equal(held.vv.height, keyboardHeight);
       await shot(page, `c3-${label}-keyboard-row.png`);

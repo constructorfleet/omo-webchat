@@ -45,11 +45,12 @@ function pickerGeometry() {
     list: rect(list), listScroll: list.scrollTop, listClient: list.clientHeight, listHeight: list.scrollHeight,
     sheet: popup.classList.contains('th-model-picker-popover--sheet'), panel: popup.classList.contains('th-model-picker-popover--panel'),
     dense: popup.classList.contains('th-model-picker-popover--dense'),
-    chrome: ['.th-model-picker-current', '.th-thinking-in-picker', '.th-model-picker-search'].map(s => rect(popup.querySelector(s))),
+    chrome: ['.th-model-picker-current', '.th-model-picker-search'].map(s => rect(popup.querySelector(s))),
     options: [...list.children].map(el => ({ rect: rect(el), text: el.textContent, selected: el.getAttribute('aria-selected') })),
-    thinking: popup.querySelector('select') ? [...popup.querySelector('select').options].map(o => o.value)
-      : [...popup.querySelectorAll('.th-thinking-level')].map(el => el.textContent),
+    popupReasoning: popup.querySelectorAll('select, [aria-pressed]').length,
+    thinking: [...(document.querySelector('.th-thinking-picker-select')?.options ?? [])].filter(o => !o.disabled).map(o => o.value),
     close: rect(popup.querySelector('.th-model-picker-current .th-btn-icon')),
+    capsule: rect(document.querySelector('.th-chat-input-inner')),
     ancestorScroll: [...document.querySelectorAll('.th-chat-main,.th-chat-scrollport,.th-chat-body,.th-chat-pane')].map(el => [el.scrollTop, el.scrollLeft]),
   };
 }
@@ -57,8 +58,10 @@ export async function run({ phase, out, scenarios = inventory }) {
   if (!['red', 'green'].includes(phase) || !out || !out.startsWith('/')) throw new Error('Use --phase red|green --out ABSOLUTE_E');
   await mkdir(out, { recursive: true });
   const save = (name, value) => writeFile(resolve(out, name), JSON.stringify(value, null, 2) + '\n');
+  // An unstaged deletion stays in the index listing but has no bytes to hash.
+  const deleted = new Set(git('ls-files', '--deleted').split('\n'));
   const sourceFiles = [...new Set([...git('ls-files').split('\n'), ...(await readdir('test/qa')).filter(p => p.endsWith('.mjs')).map(p => `test/qa/${p}`)])]
-    .filter(p => /^(frontend\/src\/.*\.(tsx?|css)|test\/qa\/.*\.mjs|DESIGN.md)$/.test(p));
+    .filter(p => /^(frontend\/src\/.*\.(tsx?|css)|test\/qa\/.*\.mjs|DESIGN.md)$/.test(p) && !deleted.has(p));
   const sources = Object.fromEntries(await Promise.all(sourceFiles.map(async p => [p, hash(await readFile(p))])));
   const assets = Object.fromEntries(await Promise.all((await readdir('frontend/dist/assets')).map(async p => [p, hash(await readFile(`frontend/dist/assets/${p}`))])));
   const receipt = { phase, startedAt: new Date().toISOString(), command: process.argv.join(' '), head: git('rev-parse', 'HEAD'), tree: git('rev-parse', 'HEAD^{tree}'),
@@ -119,7 +122,8 @@ export async function run({ phase, out, scenarios = inventory }) {
           const draft = page.locator('.th-chat-input textarea'); await draft.fill('preserved unsent draft');
           const before = await page.evaluate(statusGeometry); result.observations.idle = before;
           check('metrics-visible-at-rest', !before.details && before.metrics.length === 2 && before.metrics.every(m => m.visible && !m.clipped));
-          check('model-right-and-no-page-overflow', Math.abs(before.model.right - before.capsule.right) <= 2 && before.pageWidth <= before.viewport);
+          check('model-in-footer-and-no-page-overflow', before.model.left >= before.capsule.left - 1 && before.model.right <= before.capsule.right + 1
+            && before.row.bottom <= before.model.top + 1 && before.pageWidth <= before.viewport);
           check('whole-items-contained', before.metrics.every(m => m.item.left >= before.row.left && m.item.right <= before.model.left && m.item.bottom <= before.row.bottom));
           await shot(page, 'idle');
           await transition(page, () => !!document.querySelector('.th-chat-status-item--live'), async () => fixture.deliver('stored-a', { type: 'run.started' }));
@@ -156,13 +160,15 @@ export async function run({ phase, out, scenarios = inventory }) {
           await trigger.evaluate(el => el.focus({ preventScroll: true }));
           await transition(page, () => !!document.querySelector('.th-model-picker-popover'), () => page.keyboard.press('Enter'));
           const initial = await page.evaluate(pickerGeometry); result.observations.initial = initial;
-          check('53-models-seven-thinking-levels', initial.options.length === 53 && initial.thinking.length === 7);
+          check('53-models-seven-thinking-levels', initial.options.length === 53 && initial.thinking.length === 7 && initial.popupReasoning === 0);
           check('viewport-contained', initial.popup.top >= 0 && initial.popup.bottom <= scenario.height + 1 && initial.popup.left >= 0 && initial.popup.right <= scenario.width);
           await shot(page, 'open');
           if (!initial.sheet) {
             check('fixed-chrome-and-whole-option', initial.popupHeight <= initial.popupClient + 1 && initial.chrome.every(r => r.top >= initial.popup.top && r.bottom <= initial.list.top + 1)
               && initial.options.some(o => o.rect.top >= initial.list.top && o.rect.bottom <= initial.list.bottom));
-            if (scenario.layout || scenario.height === 150) check('short-pane-desktop-panel', initial.panel);
+            // The anchored popup opens above the whole capsule; a pane too short for that uses the fixed panel.
+            check('popup-clear-of-input', initial.panel || initial.popup.bottom <= initial.capsule.top + 1);
+            if (scenario.height === 150) check('short-viewport-desktop-panel', initial.panel);
             const owner = initial.popupHeight > initial.popupClient + 1 ? page.locator('.th-model-picker-popover') : page.locator('.th-model-picker-list');
             await wheel(page, owner, 500, true);
             const scrolled = await page.evaluate(pickerGeometry); result.observations.scrolled = scrolled;
@@ -186,13 +192,14 @@ export async function run({ phase, out, scenarios = inventory }) {
             result.observations.selection = selected;
             check('query-exact-selection', selected.result.success);
             check('selection-focus-restored', await trigger.evaluate(el => document.activeElement === el));
-            await transition(page, () => !!document.querySelector('.th-model-picker-popover'), () => page.keyboard.press('Enter'));
-            const thinking = await confirmControl(page, fixture, { thinkingLevel: 'max' }, async () => {
-              if (await page.locator('.th-thinking-in-picker select').count()) await page.locator('.th-thinking-in-picker select').selectOption('max');
-              else await page.locator('.th-thinking-level').filter({ hasText: /^max$/ }).click();
-            });
+            // Reasoning changes on the separate footer control and never touches the model.
+            const thinking = await confirmControl(page, fixture, { thinkingLevel: 'max' }, () =>
+              page.locator('.th-thinking-picker-select').first().selectOption('max'));
             result.observations.thinking = thinking;
-            check('thinking-confirmed', thinking.result.success);
+            check('thinking-confirmed', thinking.result.success
+              && (await page.locator('.th-model-picker-label').first().textContent()) === 'Model B');
+            await trigger.focus();
+            await transition(page, () => !!document.querySelector('.th-model-picker-popover'), () => page.keyboard.press('Enter'));
             await page.keyboard.press('Escape');
             check('escape-focus-restored', await trigger.evaluate(el => document.activeElement === el) && await page.locator('.th-model-picker-popover').count() === 0);
             if (scenario.height === 900 && !scenario.layout && scenario.fontSize === 24) result.observations.regression = await pickerRegression(page, fixture, state => shot(page, state));

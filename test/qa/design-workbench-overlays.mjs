@@ -15,8 +15,10 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 async function identity() {
   const files = [];
+  // An unstaged deletion stays in the index listing but has no bytes to hash.
+  const deleted = new Set(git('ls-files', '--deleted', '-z').split('\0').filter(Boolean));
   for (const path of git('ls-files', '--cached', '--others', '--exclude-standard', '-z').split('\0').filter(Boolean).sort()) {
-    files.push({ path, sha256: hash(await readFile(resolve(root, path))) });
+    files.push(deleted.has(path) ? { path, deleted: true } : { path, sha256: hash(await readFile(resolve(root, path))) });
   }
   const assets = [];
   for (const path of (await readdir(resolve(root, 'frontend/dist'), { recursive: true })).sort()) {

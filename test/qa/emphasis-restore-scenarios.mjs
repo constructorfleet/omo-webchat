@@ -14,6 +14,7 @@ import { shellLiveFrame } from './visual-redesign-scenarios-t3.mjs';
 import { colorEquals, parseColor, contrastRatio, compositeOver } from './visual-redesign-probes.mjs';
 import { designSeed, installSignals, output as fixtureOutput, seedLive } from './design-workbench-fixture.mjs';
 import { startTaskFixture } from './task-state-fixture.mjs';
+import { settleFinite } from './ui-composer-fixture.mjs';
 
 const CHAT = 'stored-a';
 const errorLine = error => error instanceof Error ? error.message.split('\n')[0] : String(error);
@@ -704,7 +705,6 @@ export function probeOverlayEmphasis() {
       mask: getComputedStyle(toast, '::before').maskImage }] : [],
     picker: pick('.th-model-picker-popover'),
     models: pick('.th-model-picker-list > button'),
-    thinking: pick('.th-model-picker-popover [aria-pressed], .th-thinking-level [aria-pressed]'),
     secondary: pick('.th-modal .th-btn--ghost, .th-confirm .th-btn--ghost, .th-file-browser .th-btn--ghost'),
     controls,
     palettes: pick('.th-chat-slash [role="option"]'),
@@ -732,7 +732,7 @@ export function overlayVerdict(facts, required = [], requiredControls = []) {
   'Q8 success toast lacks semantic tint/glyph', failures);
   for (const picker of facts.picker ?? []) fail(parseColor(picker.background)?.a >= .92,
     'Q8 model picker is translucent without proven effective blur', failures);
-  for (const group of ['models', 'thinking']) {
+  for (const group of ['models']) {
     const rows = facts[group] ?? [], active = rows.find(row => row.selected);
     if (rows.length) fail(active && rows.some(row => !row.selected
       && contrastRatio(compositeOver(parseColor(active.background), parseColor(facts.tokens['--th-surface-overlay'])),
@@ -972,14 +972,6 @@ async function dismissDrawer(page) {
     const animations = document.querySelector('.th-sidebar')?.getAnimations({ subtree: true })
       .filter(a => a.effect?.getComputedTiming()?.iterations !== Infinity) ?? [];
     await Promise.allSettled(animations.map(a => a.finished));
-  });
-}
-
-async function settleFinite(page, selector) {
-  await page.locator(selector).first().evaluate(async element => {
-    const animations = element.getAnimations({ subtree: true })
-      .filter(animation => animation.effect?.getComputedTiming()?.iterations !== Infinity);
-    await Promise.allSettled(animations.map(animation => animation.finished));
   });
 }
 
@@ -1827,7 +1819,7 @@ async function driveQ8(ctx) {
     await settleFinite(page, '.th-model-picker-popover');
     let facts = await ctx.probe(page, probeOverlayEmphasis);
     measurements.picker = facts;
-    failures.push(...overlayVerdict(facts, ['picker', 'models', 'thinking', 'segments']).failures);
+    failures.push(...overlayVerdict(facts, ['picker', 'models', 'segments']).failures);
     await save('-picker');
     await page.keyboard.press('Escape');
     await page.locator('.th-chat-input textarea').fill('/');
