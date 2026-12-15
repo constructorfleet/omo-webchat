@@ -63,8 +63,10 @@ describe("task 31 responsive visual contracts", () => {
       "font-size: var(--th-type-secondary-size)",
     );
     expect(ruleBody(sidebar, ".th-sidebar-section-label")).toContain("white-space: normal");
-    expect(ruleBody(sidebarLive, ".th-sidebar-live-label")).toContain(
-      "font-size: var(--th-type-secondary-size)",
+    // Both section headings share the one heading rule and its divider.
+    expect(sidebarLive).not.toContain(".th-sidebar-live-label");
+    expect(ruleBody(sidebar, ".th-sidebar-section-heading")).toContain(
+      "border-bottom: 1px solid var(--th-border-strong)",
     );
 
     const row = ruleBody(sidebarLive, ".th-sidebar-live-list .th-overview-card");

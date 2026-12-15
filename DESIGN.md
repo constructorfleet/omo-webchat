@@ -1048,12 +1048,31 @@ The column is the fixed Surface shell in Geometry. Its chrome:
 - Section captions (`.th-sidebar-section-label` and live-session captions)
   are sentence-case at emphasize weight in `--th-muted` or stronger, with
   at least 4.5:1 against the shell. No label uses uppercase transformation.
+- The Workspaces and Sessions headings are one treatment: an `<h2>`
+  `.th-sidebar-section-label` inside a `.th-sidebar-section-heading` row,
+  left-aligned to the same edge, with the add button or running total on
+  the far edge. Each heading row ends in one `--th-border-strong` hairline
+  that spans the content column before its list; the headings move, the
+  project and session lists keep their own alignment. The Sessions heading
+  and its hairline render only when at least one live card is visible.
+- Session state vocabulary is Running (main-session work or child agents),
+  Idle (live, no running work) and Offline (stored, no live process), plus
+  the Missing original marker for dangling rows. Row state words and filter
+  options use these same labels; there is no Completed state because the
+  session payload cannot distinguish one.
+- The funnel button beside session search opens a checkbox menu
+  (`menuitemcheckbox`) with one option per state plus Missing original and
+  a Show all reset. It filters the pinned cards and the per-workspace
+  session rows (AND with search), never the workspace rows, and persists
+  under the fixed `th-session-filter` key. While any option is off, the
+  button takes the accent wash, a badge dot and a "some sessions hidden"
+  name. An expanded workspace whose sessions are all hidden keeps its row
+  and shows "No sessions match".
 - The add-workspace control (`.th-btn-add`) is a borderless ghost button at row height and `--th-radius-sm`; text buttons are never pills, which read as status chips. Hover and press are washes (`--th-hover`, `--th-active`), not a dashed outline.
 - Session rows are Secondary. Selection is one `.th-tree-indicator` that slides
   with `transform` and fills `--th-active`; the selected label takes emphasize
-  weight and a visible selected wash. Connected-but-idle, running and
-  disconnected/idle rows differ by glyph, word and treatment, never by a
-  coloured border.
+  weight and a visible selected wash. Running, Idle and Offline rows differ
+  by glyph, word and treatment, never by a coloured border.
 - Running sessions use a legible accent glyph moving on `--th-dur-run`,
   not a tiny slow-breathing dot. When agents are running, `.th-tree-count`
   and live-card counts have tabular `--th-accent-ink` numerals on

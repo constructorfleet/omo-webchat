@@ -79,7 +79,6 @@
     overflow-wrap: anywhere;
   }
 
-  .th-sidebar-live-label,
   .th-sidebar-live-list .th-overview-card-name,
   .th-project-role {
     font-size: var(--sidebar-mobile-secondary-size);
