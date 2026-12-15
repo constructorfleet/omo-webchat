@@ -126,4 +126,36 @@ export async function thinkingScenarios(q) {
         wire: await page.evaluate(() => window.qaConfirmationWire) });
     }
   }
+
+  for (const narrow of [false, true]) {
+    const scenario = `thinking-follows-model-${narrow ? 'mobile' : 'desktop'}`;
+    // Given a catalog where each model reports its own levels, sorted as the server sends them.
+    await q.reset(narrow ? 390 : 1440, narrow ? 844 : 900, { reported: 'high', catalog: [
+      { provider: 'provider-a', modelId: 'model-a', name: 'Model A', reasoning: true, thinkingLevels: ['high', 'low', 'medium'] },
+      { provider: 'provider-b', modelId: 'model-b', name: 'Model B', reasoning: true, thinkingLevels: ['max', 'minimal', 'xhigh'] },
+      { provider: 'provider-c', modelId: 'model-c', name: 'Model C', reasoning: false },
+    ] });
+    const select = async name => {
+      await trigger.click();
+      await page.evaluate(() => { window.qaControlPending = window.qaControl('set_model'); });
+      await page.locator('.th-model-picker-popover [role="option"]', { hasText: name }).click();
+      await page.evaluate(() => window.qaControlPending);
+      await page.evaluate(name => window.qaSignal(() =>
+        document.querySelector('.th-chat-composer-controls .th-model-picker-btn')?.textContent.includes(name)), name);
+    };
+    // Then the thinking control offers model A's levels in canonical order.
+    assert.deepEqual(await offered(), ['off', 'low', 'medium', 'high']);
+    assert.equal(await thinking.inputValue(), 'high');
+    await q.shot(`${scenario}-model-a.png`, { scenario, state: 'model-a-levels' });
+    // When model B is selected, the options follow it; high stays listed as the reported level.
+    await select('Model B');
+    assert.deepEqual(await offered(), ['off', 'minimal', 'xhigh', 'max', 'high']);
+    await q.shot(`${scenario}-model-b.png`, { scenario, state: 'model-b-levels' });
+    // When a non-reasoning model is selected, the thinking control is gone.
+    await select('Model C');
+    await page.evaluate(selector => window.qaSignal(() => !document.querySelector(selector)), thinkingSelector);
+    assert.equal(await thinking.count(), 0);
+    await q.shot(`${scenario}-model-c.png`, { scenario, state: 'non-reasoning-no-thinking' });
+    q.results.push({ scenario, pass: true });
+  }
 }

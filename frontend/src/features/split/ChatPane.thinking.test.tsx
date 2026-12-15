@@ -178,6 +178,64 @@ describe("ChatPane thinking level selector", () => {
     expect(thinking().value).toBe(expected);
   });
 
+  it("offers only the levels the selected model supports and follows a model change", () => {
+    // Given two reasoning models with different supported levels, sorted as the server sends them.
+    const { deliver, sent } = renderChatPane(root, chatSession);
+    act(() => {
+      deliver({ type: "models", sessionId: "chat-1", models: [
+        { provider: "provider-a", modelId: "model-a", name: "Model A", reasoning: true, thinkingLevels: ["high", "low", "medium"] },
+        { provider: "provider-b", modelId: "model-b", name: "Model B", reasoning: true, thinkingLevels: ["max", "minimal", "turbo"] },
+      ] });
+      deliver({ type: "state", sessionId: "chat-1", isStreaming: false, isCompacting: false,
+        model: { provider: "provider-a", modelId: "model-a" }, thinkingLevel: "high" });
+    });
+    // Then the thinking control lists model A's levels in canonical order, with off first.
+    expect(offered()).toEqual(["off", "low", "medium", "high"]);
+    expect(thinking().value).toBe("high");
+    // When the confirmed model becomes model B.
+    act(() => deliver({ type: "state", sessionId: "chat-1", isStreaming: false, isCompacting: false,
+      model: { provider: "provider-b", modelId: "model-b" }, thinkingLevel: "minimal" }));
+    // Then the options follow model B, keeping its unknown level last.
+    expect(offered()).toEqual(["off", "minimal", "max", "turbo"]);
+    expect(thinking().value).toBe("minimal");
+    expect(sent.filter(frame => frame.type === "chat.set")).toEqual([]);
+  });
+
+  it("keeps a reported level the selected model does not list", () => {
+    // Given a model without xhigh while the engine reports xhigh.
+    const { deliver } = renderChatPane(root, chatSession);
+    act(() => {
+      deliver({ type: "models", sessionId: "chat-1", models: [
+        { provider: "openai", modelId: "gpt-5", name: "GPT-5", reasoning: true, thinkingLevels: ["low", "high"] },
+      ] });
+      deliver({ type: "state", sessionId: "chat-1", isStreaming: false, isCompacting: false,
+        model: { provider: "openai", modelId: "gpt-5" }, thinkingLevel: "xhigh" });
+    });
+    // Then the authoritative level stays visible and selected.
+    expect(offered()).toEqual(["off", "low", "high", "xhigh"]);
+    expect(thinking().value).toBe("xhigh");
+  });
+
+  it("removes the thinking control for a model without reasoning", () => {
+    // Given a reasoning model and a non-reasoning model.
+    const { deliver } = renderChatPane(root, chatSession);
+    act(() => {
+      deliver({ type: "models", sessionId: "chat-1", models: [
+        { provider: "provider-a", modelId: "model-a", name: "Model A", reasoning: true, thinkingLevels: ["low", "high"] },
+        { provider: "provider-b", modelId: "model-b", name: "Model B", reasoning: false },
+      ] });
+      deliver({ type: "state", sessionId: "chat-1", isStreaming: false, isCompacting: false,
+        model: { provider: "provider-a", modelId: "model-a" } });
+    });
+    expect(thinking()).not.toBeNull();
+    // When the confirmed model has no reasoning.
+    act(() => deliver({ type: "state", sessionId: "chat-1", isStreaming: false, isCompacting: false,
+      model: { provider: "provider-b", modelId: "model-b" } }));
+    // Then only the model control remains.
+    expect(container.querySelector(".th-thinking-picker-select")).toBeNull();
+    expect(trigger().textContent).toContain("Model B");
+  });
+
   it("changes model and thinking independently of each other", () => {
     // Given a catalog with two models and reported high state.
     const { deliver, sent } = renderChatPane(root, chatSession);

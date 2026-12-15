@@ -8,6 +8,7 @@ import type { ToastKind } from "../../components/SessionTree";
 import type { AuthUser } from "../auth/auth";
 import { useT } from "../../i18n";
 import type { ChatConnector } from "../../lib/chatWs";
+import type { ModelInfo } from "../../lib/contract/types_gen";
 import type { ChatSessionRef, WorkspaceParticipant } from "../workspace/workspace";
 import { QuestionNoticeBand } from "./QuestionNoticeBand";
 import { QuestionWindow } from "./QuestionWindow";
@@ -42,6 +43,23 @@ import { useTurnDisplaySettings } from "../turnDisplay/useTurnDisplaySettings";
 
 /** Every thinking level; an authoritative unknown value is still listed. */
 const THINKING_LEVELS: readonly string[] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+/** Reasoning levels the selected model offers, in canonical order. A model
+ *  the catalog marks as non-reasoning gets no thinking control; an unknown
+ *  model or one without reported levels offers every level. The reported
+ *  level always stays listed so an authoritative value is never hidden. */
+function thinkingOptionsFor(model: ModelInfo | undefined, reported: string): readonly string[] | undefined {
+  if (model?.reasoning === false) return undefined;
+  const supported = model?.thinkingLevels;
+  const levels = supported && supported.length > 0
+    ? [
+        // Turning reasoning off is always possible on a reasoning model.
+        ...THINKING_LEVELS.filter(level => level === "off" || supported.includes(level)),
+        ...supported.filter(level => !THINKING_LEVELS.includes(level)),
+      ]
+    : THINKING_LEVELS;
+  return reported !== "" && !levels.includes(reported) ? [...levels, reported] : levels;
+}
 const NARROW_PANE_MAX_WIDTH = 600;
 const RUN_PANEL_DEFAULT = 360;
 const RECOVERY_LABEL_KEYS = {
@@ -462,9 +480,7 @@ function ChatPaneContent({
   }, [chat.messages, chat.notices, chat.historyStatus, chat.historyRootKnown]);
   const currentModel = chat.models.find((model) => `${model.provider}/${model.modelId}` === chat.currentModelKey);
   const imageSupported = currentModel ? (currentModel.input?.includes("image") ?? true) : true;
-  const thinkingOptions = chat.thinkingLevel !== "" && !THINKING_LEVELS.includes(chat.thinkingLevel)
-    ? [...THINKING_LEVELS, chat.thinkingLevel]
-    : THINKING_LEVELS;
+  const thinkingOptions = thinkingOptionsFor(currentModel, chat.thinkingLevel);
 
   const runState = !chat.connected ? "reconnecting" : chat.serverRunning ? "responding" : "idle";
   const runLabel = runState === "idle" ? undefined : t(`chat.${runState}`);
@@ -828,7 +844,7 @@ function ChatPaneContent({
           models={chat.models}
           currentModelKey={chat.currentModelKey}
           onModelSelect={chat.changeModel}
-          thinkingLevels={thinkingOptions}
+          {...(thinkingOptions === undefined ? {} : { thinkingLevels: thinkingOptions })}
           thinkingLevel={chat.thinkingLevel}
           onThinkingChange={chat.changeThinkingLevel}
           resetVersion={ownerSendGuard.resetVersion}
