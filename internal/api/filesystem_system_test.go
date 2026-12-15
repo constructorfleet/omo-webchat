@@ -15,7 +15,12 @@ import (
 func newSystemFSFixture(t *testing.T) (authzFixture, string, string) {
 	t.Helper()
 	fixture := newAuthzFixture(t)
-	base := t.TempDir()
+	// The server answers with the canonical root (no 8.3 names or symlinked
+	// temp dirs), so the expected paths start from the same form.
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	root, outside := filepath.Join(base, "system"), filepath.Join(base, "outside")
 	for _, dir := range []string{filepath.Join(root, "etc"), outside} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
