@@ -9,6 +9,7 @@ import remarkMath from "remark-math";
 import "katex/dist/katex.min.css";
 import "../../styles/math.css";
 import { useT } from "../../i18n";
+import { MarkdownLink } from "../../lib/externalLink";
 import {
   fetchChatMediaObjectUrl,
   formatByteLength,
@@ -211,6 +212,7 @@ const Markdown = memo(({ text }: { readonly text: string }) => (
     remarkPlugins={[remarkGfm, remarkMath, remarkBackslashMath, remarkStandaloneDisplayMath]}
     rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false }]]}
     components={{
+      a: MarkdownLink,
       pre({ children, node }) {
         if (node === undefined) return <pre>{children}</pre>;
         const code = node.children.find((child) => child.type === "element" && child.tagName === "code");

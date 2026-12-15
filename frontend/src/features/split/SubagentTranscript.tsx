@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { ModalDialog } from "../../components/ModalDialog";
 import { IconFile, IconX } from "../../components/icons";
 import { useT } from "../../i18n";
+import { MarkdownLink } from "../../lib/externalLink";
 import { TERMINAL_TASK_STATUSES } from "./activityShelfModel";
 import { parseEntries } from "./chatEntries";
 import { ChatTranscript } from "./ChatTranscript";
@@ -62,7 +63,7 @@ export function SubagentTranscript({ wsId, chatId, taskId, focused, turnDisplay,
           labelledBy="th-subagent-brief-title" closeLabel={t("common.close")} variant="wide">
           <div className="th-task-brief-dialog">
             <h2 id="th-subagent-brief-title" className="th-modal-title">{t("subagent.viewBrief")}</h2>
-            <div className="th-task-brief-content"><ReactMarkdown remarkPlugins={[remarkGfm]}>{brief}</ReactMarkdown></div>
+            <div className="th-task-brief-content"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: MarkdownLink }}>{brief}</ReactMarkdown></div>
             <CopyControl label={t("subagent.copyBrief")} text={brief} />
           </div>
         </ModalDialog>}

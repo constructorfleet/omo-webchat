@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { IconAlert, IconDownload } from "../../components/icons";
 import { useT } from "../../i18n";
+import { MarkdownLink } from "../../lib/externalLink";
 import { FileTypeIcon } from "./fileIcons";
 
 // Monaco is large; load it only when a text file opens.
@@ -89,7 +90,7 @@ export function FileViewerBody({ file, rawUrl, modelPrefix, readOnly, preview, o
     }
     case "text":
       if (preview && (file.name.toLowerCase().endsWith(".md") || file.name.toLowerCase().endsWith(".markdown"))) {
-        return <article className="th-pfiles-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]}>{view.draft}</ReactMarkdown></article>;
+        return <article className="th-pfiles-markdown"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: MarkdownLink }}>{view.draft}</ReactMarkdown></article>;
       }
       if (preview && (file.name.toLowerCase().endsWith(".html") || file.name.toLowerCase().endsWith(".htm"))) {
         return <iframe className="th-pfiles-html-preview" title={file.name} sandbox="" srcDoc={view.draft} />;
