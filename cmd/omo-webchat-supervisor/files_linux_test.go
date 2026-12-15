@@ -145,8 +145,16 @@ func Test_file_ops_run_as_the_dropped_user_and_stay_inside_the_home(t *testing.T
 	}
 	var listing privproto.ListDirResult
 	decode(t, fx.ok(t, privproto.OpListDirAs, privproto.ListDirAsArgs{Username: alice, Path: filepath.Join(home, "skills")}), &listing)
-	if len(listing.Entries) != 1 || listing.Entries[0] != (privproto.DirEntry{Name: "a.txt", Type: "file", Size: 2}) {
+	if len(listing.Entries) != 1 {
 		t.Fatalf("listing = %+v", listing)
+	}
+	entry := listing.Entries[0]
+	info, err := os.Lstat(filepath.Join(home, "skills", "a.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Name != "a.txt" || entry.Type != "file" || entry.Size != 2 || !entry.ModTime.Equal(info.ModTime()) {
+		t.Fatalf("listing = %+v, want mtime %v", listing, info.ModTime())
 	}
 	zipData := base64.StdEncoding.EncodeToString(buildZip(t, map[string]string{"skill/SKILL.md": "# s", "skill/run.sh": "x"}))
 	fx.ok(t, privproto.OpExtractZipAs, privproto.ExtractZipAsArgs{Username: alice, ZipBase64: zipData, Dst: filepath.Join(home, "skills", "skill-a")})

@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 )
 
-func (s *Server) handleProjectWriteFile(w http.ResponseWriter, r *http.Request) {
-	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
+func (f fileSurface) write(w http.ResponseWriter, r *http.Request) {
+	target, err := f.open(r, r.URL.Query().Get("path"))
 	if err != nil {
-		s.writeScopedPathError(w, err)
+		f.s.writeScopedPathError(w, err)
 		return
 	}
 	defer target.root.Close()
@@ -36,28 +36,28 @@ func (s *Server) handleProjectWriteFile(w http.ResponseWriter, r *http.Request) 
 	}
 	parent, err := target.root.OpenRoot(filepath.Dir(target.relative))
 	if err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	defer parent.Close()
 	leaf := filepath.Base(target.relative)
-	mode := s.newFileMode()
+	mode := f.s.newFileMode()
 	if info, err := parent.Stat(leaf); err == nil {
 		mode = info.Mode().Perm()
 	} else if !errors.Is(err, os.ErrNotExist) {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	if err := writeFileAtomicAt(atomicFileDestination{
-		root: parent, path: leaf, mode: mode, inheritDefaultACL: s.cfg != nil && s.cfg.MultiUser,
+		root: parent, path: leaf, mode: mode, inheritDefaultACL: f.s.cfg != nil && f.s.cfg.MultiUser,
 	}, []byte(request.Content)); err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) handleProjectMakeDir(w http.ResponseWriter, r *http.Request) {
+func (f fileSurface) mkdir(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Path string `json:"path"`
 		Name string `json:"name"`
@@ -66,9 +66,9 @@ func (s *Server) handleProjectMakeDir(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	parent, err := s.openProjectFS(r, request.Path)
+	parent, err := f.open(r, request.Path)
 	if err != nil {
-		s.writeScopedPathError(w, err)
+		f.s.writeScopedPathError(w, err)
 		return
 	}
 	defer parent.root.Close()
@@ -78,7 +78,7 @@ func (s *Server) handleProjectMakeDir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	relative := filepath.Join(parent.relative, leaf)
-	mode := s.newDirectoryMode()
+	mode := f.s.newDirectoryMode()
 	if err := parent.root.Mkdir(relative, mode); err != nil {
 		switch {
 		case errors.Is(err, os.ErrExist):
@@ -86,7 +86,7 @@ func (s *Server) handleProjectMakeDir(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, os.ErrNotExist):
 			writeError(w, http.StatusNotFound, "parent directory not found")
 		default:
-			s.writeFsError(w, err)
+			f.s.writeFsError(w, err)
 		}
 		return
 	}
@@ -95,6 +95,30 @@ func (s *Server) handleProjectMakeDir(w http.ResponseWriter, r *http.Request) {
 		path = relative
 	}
 	writeJSON(w, http.StatusCreated, map[string]string{"path": path})
+}
+
+// remove deletes a file, a symlink itself, or a whole directory; the
+// surface root itself is never removable.
+func (f fileSurface) remove(w http.ResponseWriter, r *http.Request) {
+	target, err := f.open(r, r.URL.Query().Get("path"))
+	if err != nil {
+		f.s.writeScopedPathError(w, err)
+		return
+	}
+	defer target.root.Close()
+	if target.relative == "." {
+		writeError(w, http.StatusBadRequest, "the root cannot be deleted")
+		return
+	}
+	if _, err := target.root.Lstat(target.relative); err != nil {
+		f.s.writeFsError(w, err)
+		return
+	}
+	if err := target.root.RemoveAll(target.relative); err != nil {
+		f.s.writeFsError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func saveUploadScoped(root *os.Root, header *multipart.FileHeader, mode os.FileMode) error {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 )
 
 // UpdateInstallationArgs is deliberately empty: only the configured installation may be updated.
@@ -270,6 +271,25 @@ func (a RemoveAsArgs) Validate() error {
 	return errors.Join(validateUsername(a.Username), validatePath("path", a.Path))
 }
 
+// HomeUsageAsArgs walks Path inside Username's home without following
+// symlinks and reports its size and its Limit largest regular files.
+type HomeUsageAsArgs struct {
+	Username string `json:"username"`
+	Path     string `json:"path"`
+	Limit    int    `json:"limit"`
+}
+
+// MaxHomeUsageLimit caps how many largest files one walk reports.
+const MaxHomeUsageLimit = 200
+
+func (a HomeUsageAsArgs) Validate() error {
+	var limitErr error
+	if a.Limit < 1 || a.Limit > MaxHomeUsageLimit {
+		limitErr = fmt.Errorf("limit must be within [1, %d]", MaxHomeUsageLimit)
+	}
+	return errors.Join(validateUsername(a.Username), validatePath("path", a.Path), limitErr)
+}
+
 // ExtractZipAsArgs extracts a validated zip into Dst inside Username's home.
 // Exactly one of ZipBase64 and SrcPath (beneath <stateDir>/uploads) is set.
 type ExtractZipAsArgs struct {
@@ -380,9 +400,26 @@ type ReadFileResult struct {
 
 // DirEntry is one list-dir-as entry; Type is dir, file, or symlink.
 type DirEntry struct {
-	Name string `json:"name"`
-	Type string `json:"type"`
+	Name    string    `json:"name"`
+	Type    string    `json:"type"`
+	Size    int64     `json:"size"`
+	ModTime time.Time `json:"modTime"`
+}
+
+// UsageFile is one regular file in a home-usage-as answer; Path is relative
+// to the walked directory.
+type UsageFile struct {
+	Path string `json:"path"`
 	Size int64  `json:"size"`
+}
+
+// HomeUsageResult answers home-usage-as. Truncated is set when the walk hit
+// its entry or depth budget, so TotalBytes is a lower bound.
+type HomeUsageResult struct {
+	TotalBytes int64       `json:"totalBytes"`
+	Files      int64       `json:"files"`
+	Largest    []UsageFile `json:"largest"`
+	Truncated  bool        `json:"truncated"`
 }
 
 // ListDirResult answers list-dir-as.

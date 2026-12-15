@@ -4,15 +4,16 @@ import type { AuthUser } from "../auth/auth";
 import { useT } from "../../i18n";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useConfirm } from "../../components/ConfirmDialog";
-import { IconGlobe, IconKey, IconSettings, IconUsers } from "../../components/icons";
+import { IconFolder, IconGlobe, IconKey, IconSettings, IconUsers } from "../../components/icons";
 import { AdminUsersPanel } from "./AdminUsersPanel";
 import { SharedCredentialsPanel } from "./SharedCredentialsPanel";
 import { DefaultOmoConfigPanel } from "./DefaultOmoConfigPanel";
 import { GlobalResourcesPanel } from "./GlobalResourcesPanel";
+import { SystemFilesPanel } from "./SystemFilesPanel";
 import "../../styles/admin-console.css";
 
-type AdminTab = "users" | "credentials" | "defaults" | "resources";
-type DirtyPanel = "credentials" | "defaults" | "resources";
+type AdminTab = "users" | "credentials" | "defaults" | "resources" | "files";
+type DirtyPanel = "credentials" | "defaults" | "resources" | "files";
 
 export interface AdminConsoleDialogProps {
   readonly open: boolean;
@@ -30,9 +31,11 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
     credentials: false,
     defaults: false,
     resources: false,
+    files: false,
   });
   const tabRefs = useRef<Partial<Record<AdminTab, HTMLButtonElement>>>({});
   const usersTab = { id: "users", label: t("admin.tabs.users"), icon: <IconUsers /> } as const;
+  const filesTab = { id: "files", label: t("admin.tabs.files"), icon: <IconFolder /> } as const;
   const tabs: readonly { readonly id: AdminTab; readonly label: string; readonly icon: ReactElement }[] =
     user.mode === "multi-user"
       ? [
@@ -40,8 +43,9 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
         { id: "credentials", label: t("admin.tabs.credentials"), icon: <IconKey /> },
         { id: "defaults", label: t("admin.tabs.defaults"), icon: <IconSettings /> },
         { id: "resources", label: t("admin.tabs.resources"), icon: <IconGlobe /> },
+        filesTab,
       ]
-      : [usersTab];
+      : [usersTab, filesTab];
   const tabId = (tab: string): string => `th-admin-tab-${tab}`;
   const panelId = (tab: string): string => `th-admin-panel-${tab}`;
 
@@ -58,6 +62,10 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
   );
   const setDefaultsDirty = useCallback(
     (dirty: boolean): void => setPanelDirty("defaults", dirty),
+    [setPanelDirty],
+  );
+  const setFilesDirty = useCallback(
+    (dirty: boolean): void => setPanelDirty("files", dirty),
     [setPanelDirty],
   );
 
@@ -99,7 +107,7 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
   };
 
   const close = async (): Promise<void> => {
-    if (dirtyPanels.current.credentials || dirtyPanels.current.defaults || dirtyPanels.current.resources) {
+    if (Object.values(dirtyPanels.current).some(Boolean)) {
       const discard = await confirm({
         title: t("admin.drafts.discardTitle"),
         message: t("admin.drafts.discardMessage"),
@@ -109,7 +117,7 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
       });
       if (!discard) return;
     }
-    dirtyPanels.current = { credentials: false, defaults: false, resources: false };
+    dirtyPanels.current = { credentials: false, defaults: false, resources: false, files: false };
     onClose();
   };
 
@@ -162,6 +170,7 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
             >
               {visitedTabs.has(tab.id) ? (
                 tab.id === "users" ? <AdminUsersPanel mode={user.mode} /> :
+                  tab.id === "files" ? <SystemFilesPanel onDirtyChange={setFilesDirty} /> :
                   tab.id === "credentials" && user.mode === "multi-user"
                     ? <SharedCredentialsPanel onDirtyChange={setCredentialsDirty} />
                     : tab.id === "defaults" && user.mode === "multi-user"

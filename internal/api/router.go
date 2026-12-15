@@ -48,6 +48,7 @@ type Server struct {
 	resources          ResourceController
 	resourceRestarter  ResourceRestarter
 	sshKeys            SSHKeyController
+	homeFiles          HomeFileController
 	omoConfigs         OmoConfigController
 	agentSettings      AgentSettingsController
 	nativeConfigs      NativeConfigController
@@ -172,6 +173,12 @@ func WithResourceController(resources ResourceController, restarter ResourceRest
 		server.resources = resources
 		server.resourceRestarter = restarter
 	}
+}
+
+// WithHomeFiles injects the multi-user home browser; password-only mode
+// leaves it nil and the home routes answer 404.
+func WithHomeFiles(homeFiles HomeFileController) Option {
+	return func(server *Server) { server.homeFiles = homeFiles }
 }
 
 func WithSSHKeys(keys SSHKeyController) Option {

@@ -270,6 +270,14 @@ func (f *Fake) RemoveAs(ctx context.Context, args privproto.RemoveAsArgs) error 
 	return invokeFake(f, ctx, callRequest[privproto.RemoveAsArgs, struct{}]{op: privproto.OpRemoveAs, args: args})
 }
 
+func (f *Fake) HomeUsageAs(ctx context.Context, args privproto.HomeUsageAsArgs) (privproto.HomeUsageResult, error) {
+	var result privproto.HomeUsageResult
+	err := invokeFake(f, ctx, callRequest[privproto.HomeUsageAsArgs, privproto.HomeUsageResult]{
+		op: privproto.OpHomeUsageAs, args: args, result: &result,
+	})
+	return result, err
+}
+
 func (f *Fake) ExtractZipAs(ctx context.Context, args privproto.ExtractZipAsArgs) error {
 	return invokeFake(f, ctx, callRequest[privproto.ExtractZipAsArgs, struct{}]{op: privproto.OpExtractZipAs, args: args})
 }

@@ -294,6 +294,53 @@
   width: min(100%, 480px);
 }
 
+.th-pfiles-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  padding: var(--th-space-2);
+  border-bottom: 1px solid var(--th-border-strong);
+  background: var(--th-surface);
+}
+
+.th-pfiles-toolbar-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  color: var(--th-muted);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+}
+
+.th-pfiles-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--th-space-1);
+}
+
+.th-pfiles-folder-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.th-pfiles-feedback {
+  margin: 0;
+  padding: 0 var(--th-space-4);
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-pfiles-feedback--error {
+  color: var(--th-error);
+}
+
 @media (max-width: 768px) {
   .th-pfiles-body {
     grid-template-columns: minmax(0, 1fr);

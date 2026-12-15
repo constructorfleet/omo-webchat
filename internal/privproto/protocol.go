@@ -49,6 +49,7 @@ const (
 	OpListDirAs           Op = "list-dir-as"
 	OpMkdirAs             Op = "mkdir-as"
 	OpRemoveAs            Op = "remove-as"
+	OpHomeUsageAs         Op = "home-usage-as"
 	OpExtractZipAs        Op = "extract-zip-as"
 	OpCloneAs             Op = "clone-as"
 	OpCloneProjectAs      Op = "clone-project-as"
@@ -64,7 +65,7 @@ var knownOps = map[Op]struct{}{
 	OpUnlockUser: {}, OpDeleteUser: {}, OpSetGroupMembers: {}, OpApplyACL: {}, OpProbeACL: {},
 	OpSpawnEngine: {}, OpStopEngine: {}, OpRestartEngine: {}, OpConnectEngine: {},
 	OpKillUserProcesses: {}, OpCopyFileAs: {}, OpWriteFileAs: {}, OpReadFileAs: {},
-	OpListDirAs: {}, OpMkdirAs: {}, OpRemoveAs: {}, OpExtractZipAs: {}, OpCloneAs: {},
+	OpListDirAs: {}, OpMkdirAs: {}, OpRemoveAs: {}, OpHomeUsageAs: {}, OpExtractZipAs: {}, OpCloneAs: {},
 	OpCloneProjectAs: {}, OpUpdateInstallation: {}, OpInstallationVersion: {},
 	OpGiteaAuthAs: {}, OpGCloudAuthAs: {}, OpGitHubAuthAs: {},
 }

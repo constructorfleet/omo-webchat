@@ -41,15 +41,19 @@ func (s *Server) handleProjectList(w http.ResponseWriter, r *http.Request) {
 		s.handleProjectListMention(w, r)
 		return
 	}
-	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
+	s.projectFiles().list(w, r)
+}
+
+func (f fileSurface) list(w http.ResponseWriter, r *http.Request) {
+	target, err := f.open(r, r.URL.Query().Get("path"))
 	if err != nil {
-		s.writeScopedPathError(w, err)
+		f.s.writeScopedPathError(w, err)
 		return
 	}
 	defer target.root.Close()
 	entries, err := fs.ReadDir(target.root.FS(), target.relative)
 	if err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	list := make([]dirEntry, 0, len(entries))
@@ -73,16 +77,16 @@ func (s *Server) handleProjectList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"path": scopedDisplayPath(r, target), "parent": parent, "entries": list})
 }
 
-func (s *Server) handleProjectDownload(w http.ResponseWriter, r *http.Request) {
-	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
+func (f fileSurface) download(w http.ResponseWriter, r *http.Request) {
+	target, err := f.open(r, r.URL.Query().Get("path"))
 	if err != nil {
-		s.writeScopedPathError(w, err)
+		f.s.writeScopedPathError(w, err)
 		return
 	}
 	defer target.root.Close()
 	info, err := target.root.Stat(target.relative)
 	if err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	if info.IsDir() {
@@ -91,7 +95,7 @@ func (s *Server) handleProjectDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	file, err := target.root.Open(target.relative)
 	if err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	defer file.Close()
@@ -101,17 +105,17 @@ func (s *Server) handleProjectDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, name, info.ModTime(), file)
 }
 
-func (s *Server) handleProjectReadFile(w http.ResponseWriter, r *http.Request) {
-	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
+func (f fileSurface) read(w http.ResponseWriter, r *http.Request) {
+	target, err := f.open(r, r.URL.Query().Get("path"))
 	if err != nil {
-		s.writeScopedPathError(w, err)
+		f.s.writeScopedPathError(w, err)
 		return
 	}
 	defer target.root.Close()
 
 	info, err := target.root.Stat(target.relative)
 	if err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	if info.IsDir() {
@@ -120,13 +124,13 @@ func (s *Server) handleProjectReadFile(w http.ResponseWriter, r *http.Request) {
 	}
 	file, err := target.root.Open(target.relative)
 	if err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, maxReadBytes+1))
 	if err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	if len(data) > maxReadBytes {

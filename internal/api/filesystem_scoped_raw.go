@@ -37,16 +37,16 @@ var inlineMediaTypes = map[string]string{
 const rawFileCSP = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'"
 
 // Streams a project file with Range support; only allowlisted media renders inline.
-func (s *Server) handleProjectRawFile(w http.ResponseWriter, r *http.Request) {
-	target, err := s.openProjectFS(r, r.URL.Query().Get("path"))
+func (f fileSurface) raw(w http.ResponseWriter, r *http.Request) {
+	target, err := f.open(r, r.URL.Query().Get("path"))
 	if err != nil {
-		s.writeScopedPathError(w, err)
+		f.s.writeScopedPathError(w, err)
 		return
 	}
 	defer target.root.Close()
 	info, err := target.root.Lstat(target.relative)
 	if err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	if !info.Mode().IsRegular() {
@@ -56,7 +56,7 @@ func (s *Server) handleProjectRawFile(w http.ResponseWriter, r *http.Request) {
 	// O_NONBLOCK keeps a FIFO swapped in after Lstat from hanging the open.
 	file, err := target.root.OpenFile(target.relative, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		s.writeFsError(w, err)
+		f.s.writeFsError(w, err)
 		return
 	}
 	defer file.Close()
@@ -65,6 +65,12 @@ func (s *Server) handleProjectRawFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := filepath.Base(target.relative)
+	setRawFileHeaders(w, name)
+	http.ServeContent(w, r, name, info.ModTime(), file)
+}
+
+// setRawFileHeaders renders only allowlisted media inline, sandboxed.
+func setRawFileHeaders(w http.ResponseWriter, name string) {
 	contentType, inline := inlineMediaTypes[strings.ToLower(filepath.Ext(name))]
 	disposition := "attachment"
 	if inline {
@@ -78,5 +84,4 @@ func (s *Server) handleProjectRawFile(w http.ResponseWriter, r *http.Request) {
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Content-Security-Policy", rawFileCSP)
 	header.Set("Cache-Control", "private, no-cache")
-	http.ServeContent(w, r, name, info.ModTime(), file)
 }
