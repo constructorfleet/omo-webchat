@@ -52,8 +52,8 @@ describe("mobile sidebar footer bounds", () => {
     expect(standaloneBody).not.toMatch(/\bheight\s*:/);
   });
 
-  test("keeps top and inline spacing but removes extra bottom reserve at every width", () => {
-    expect(footerBody).toMatch(/padding:\s*var\(--th-space-2\)\s+var\(--th-space-3\)\s+0\s*;/);
+  test("keeps the footer off the bottom edge with symmetric block padding at every width", () => {
+    expect(footerBody).toMatch(/padding:\s*var\(--th-space-2\)\s+var\(--th-space-3\)\s*;/);
     expect(footerCss).toMatch(/\.th-sidebar-footer-spacer \{\s*flex:\s*1;\s*\}/);
   });
 
