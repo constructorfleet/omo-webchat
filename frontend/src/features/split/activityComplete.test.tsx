@@ -1,6 +1,6 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activityState, click, expandDag, makeDag, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness } from "./RunSidebar.support";
+import { activityState, click, commitWhen, expandDag, makeDag, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness } from "./RunSidebar.support";
 import { renderChatPane, requireElement } from "./chatPaneTestHarness";
 import { applyActivityEvent, applyActivityHistorySnapshot } from "./activityState";
 import type { ActivityState } from "./activityTypes";
@@ -12,6 +12,11 @@ const base = "/api/workspaces/ws/chats/chat/dag-runs";
  *  fixed page size of ten newest-first runs, one page per sentinel reveal. */
 const firstPage = `${base}?limit=10`;
 const pageAfter = (cursor: string) => `${base}?limit=10&cursor=${encodeURIComponent(cursor)}`;
+/** Budget for the tests that render ten to twenty full runs. That work is
+ *  bounded and waits on no clock (about 1.3-2.2 s alone), but each render
+ *  cascades jsdom styles for every run's graph, and under full-suite CPU
+ *  contention it ran up to 5x slower than alone, past the 5 s default. */
+const MULTI_PAGE_TIMEOUT_MS = 20_000;
 const states = ["pending", "blocked", "scheduled", "running", "completed", "failed", "cancelled", "skipped"] as const;
 function full(runId = "r1", updatedAt = revision, size = 3) {
   const nodes = Array.from({ length: size }, (_, index) => ({
@@ -108,35 +113,21 @@ describe("complete DAG dashboard", () => {
   async function reply(item: Request, body: unknown, status = 200) {
     await act(async () => { item.resolve(new Response(JSON.stringify(body), { status })); });
   }
-  async function commitWhen(committed: () => boolean, trigger: () => Promise<void>) {
-    let observer: MutationObserver | undefined;
-    let deadline: ReturnType<typeof setTimeout> | undefined;
-    const commit = new Promise<void>(resolve => {
-      observer = new MutationObserver(() => {
-        if (committed()) resolve();
-      });
-      observer.observe(document.body, { subtree: true, attributes: true });
-    });
-    try {
-      await trigger();
-      if (!committed()) {
-        await Promise.race([commit, new Promise<never>((_resolve, reject) => {
-          deadline = setTimeout(() => reject(new Error("DAG response commit deadline")), 4000);
-        })]);
-      }
-    } finally {
-      clearTimeout(deadline);
-      observer?.disconnect();
-    }
-  }
   async function replyRuns(ids: readonly string[], index = 0) {
     await commitWhen(
-      () => ids.every(id => status(id) === "complete"),
+      () => {
+        // One document pass per check: a per-id status() would rescan the
+        // whole tree twice for every id.
+        const statuses = new Map([...dialog().querySelectorAll("[data-activity-dag-run]")]
+          .map(row => [row.getAttribute("data-activity-dag-run"), row.getAttribute("data-activity-dag-status")]));
+        return ids.every(id => statuses.get(id) === "complete");
+      },
       async () => {
         await act(async () => {
           for (const id of ids) request(`${base}/${id}`, index).resolve(new Response(JSON.stringify(full(id))));
         });
       },
+      ["data-activity-dag-status"],
     );
   }
   async function load() {
@@ -167,7 +158,7 @@ describe("complete DAG dashboard", () => {
       expect(row.querySelector("details[data-activity-dag-total]")?.getAttribute("data-activity-dag-total")).toBe("3");
       expect([...row.querySelectorAll("[data-view]")].map(button => button.getAttribute("data-view"))).toEqual(["list", "graph"]);
     }
-  });
+  }, MULTI_PAGE_TIMEOUT_MS);
 
   it("renders the run list without any run picker", async () => {
     await load();
@@ -210,7 +201,7 @@ describe("complete DAG dashboard", () => {
     expect(rowIds()).toEqual([...firstTen, ...secondTen]);
     expect(requests.filter(item => item.url === pageAfter("cursor-2"))).toHaveLength(1);
     expect(requests.filter(item => item.url === pageAfter("cursor-3"))).toHaveLength(1);
-  });
+  }, MULTI_PAGE_TIMEOUT_MS);
 
   it("holds the opening fetch budget at the newest ten while all originals are slow", async () => {
     const slow = Array.from({ length: 10 }, (_unused, index) => `slow-${index}`);
@@ -255,13 +246,14 @@ describe("complete DAG dashboard", () => {
     expect(reads("deeper")).toBe(10);
     expect(rowIds()).toEqual(newest);
     expect(requests.filter(item => item.url === pageAfter("cursor-2"))).toHaveLength(1);
-  });
+  }, MULTI_PAGE_TIMEOUT_MS);
 
   it("surfaces catalog retrieval errors explicitly and recovers through the refresh button", async () => {
     render(); open();
     await commitWhen(
       () => catalogStatus() === "error",
       () => reply(request(firstPage), { error: "catalog unavailable" }, 500),
+      ["data-activity-dag-catalog"],
     );
     expect(catalogStatus()).toBe("error");
     expect(rowIds()).toEqual([]);

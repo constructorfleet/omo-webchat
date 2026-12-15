@@ -63,7 +63,6 @@ describe("ChatComposer mobile Enter behavior", () => {
 							return true;
 						}}
 						onStop={() => undefined}
-						provider="omo"
 						cwd="/tmp"
 					/>
 				</I18nContext.Provider>,

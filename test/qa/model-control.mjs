@@ -1,4 +1,5 @@
-/** C4 model control placement: actual production App, isolated in-memory HTTP/WS fixture.
+/** Composer model and thinking controls (DESIGN.md "Composer controls"): actual production App,
+ * isolated in-memory HTTP/WS fixture.
  * QA_PLAYWRIGHT=/absolute/path/to/playwright-core/index.mjs bun test/qa/model-control.mjs EVIDENCE
  * Uses an already installed browser driver; adds no project dependency.
  */
@@ -24,7 +25,10 @@ const server = Bun.serve({ hostname: "127.0.0.1", port: 0,
     const url = new URL(req.url), path = url.pathname;
     requests.push({ method: req.method, path: path + url.search });
     if (path === "/api/v2/ws" && server.upgrade(req)) return;
-    if (path === "/api/auth/check") return new Response(null, { status: 204 });
+    if (path === "/api/auth/check") return Response.json({
+      status: "ok", userId: "qa-user", displayName: "QA User", admin: true, mode: "password",
+    });
+    if (path === "/api/auth/methods") return Response.json({ oidc: false, password: true });
     if (path === "/api/providers") return Response.json([{ id: "omo", label: "omo", available: true }]);
     if (path === "/api/workspaces") return Response.json([{ id: "ws", name: "Workspace", path: "/fixture", chats: [stored] }]);
     if (path === "/api/layout") { if (req.method === "PUT") layout = await req.json(); return Response.json({ layout }); }
@@ -132,12 +136,13 @@ try {
       document.querySelector(".th-model-picker-label")?.textContent === expected), seed.catalog?.length ? "Model A" : "provider-a/model-a");
   }
   const geometry = () => page.evaluate(() => {
-    const control = document.querySelector(".th-chat-controls .th-model-picker-btn").getBoundingClientRect();
+    const control = document.querySelector(".th-chat-composer-controls .th-model-picker-btn").getBoundingClientRect();
+    const thinking = document.querySelector(".th-chat-composer-controls .th-thinking-picker-select").getBoundingClientRect();
     const form = document.querySelector(".th-chat-input").getBoundingClientRect();
     const capsule = document.querySelector(".th-chat-input-inner").getBoundingClientRect();
     const textarea = document.querySelector(".th-chat-input textarea").getBoundingClientRect();
     const popup = document.querySelector(".th-model-picker-popover")?.getBoundingClientRect();
-    return { control: control.toJSON(), form: form.toJSON(), capsule: capsule.toJSON(),
+    return { control: control.toJSON(), thinking: thinking.toJSON(), form: form.toJSON(), capsule: capsule.toJSON(),
       textarea: textarea.toJSON(), popup: popup?.toJSON(),
       viewport: { width: innerWidth, height: innerHeight },
       scrollWidth: document.documentElement.scrollWidth };
@@ -148,51 +153,51 @@ try {
     const width = narrow ? 390 : 1440, height = narrow ? 844 : 900;
     await reset(width, height);
     const before = modelSets().length, beforeThinking = thinkingSets().length;
-    const trigger = page.locator(".th-chat-controls .th-model-picker-btn");
-    assert.equal(await trigger.count(), 1, "model trigger inside the merged status row");
+    const trigger = page.locator(".th-chat-composer-controls .th-model-picker-btn");
+    const thinking = page.locator(".th-chat-composer-controls .th-thinking-picker-select");
+    assert.equal(await trigger.count(), 1, "model trigger inside the composer footer");
+    assert.equal(await thinking.count(), 1, "separate thinking control inside the composer footer");
+    assert.equal(await page.locator(".th-chat-controls .th-model-picker").count(), 0, "no model control in the status row");
     assert.equal(await page.locator(".th-termhead .th-model-picker").count(), 0, "no header model picker");
     assert((await trigger.textContent()).includes("Model A"), "exact current model identity on the trigger");
-    assert.equal(await page.locator(".th-thinking-select").count(), 0, "no duplicate header select");
-    assert((await trigger.textContent()).includes("high"), "trigger shows reported thinking at every width");
-    assert((await trigger.getAttribute("aria-label")).includes("high"), "accessible thinking state");
+    assert(!(await trigger.textContent()).includes("high"), "the model trigger carries no reasoning state");
+    assert.equal(await trigger.getAttribute("aria-label"), "Model: Model A", "distinct model accessible name");
+    assert.equal(await thinking.getAttribute("aria-label"), "Thinking", "distinct thinking accessible name");
+    assert.equal(await thinking.inputValue(), "high", "thinking shows the reported level at every width");
+    assert.equal(await page.locator(".th-chat-input textarea").getAttribute("placeholder"), "Message…");
     const closed = await geometry();
-    assert(closed.control.bottom <= closed.capsule.top + 1, "control above the capsule");
-    assert(closed.control.bottom <= closed.textarea.top + 1, "control above the textarea");
-    // Right-aligned at the reading-column right edge; the capsule keeps an
-    // additional internal gutter, so the control may extend past it by that
-    // gutter but never past the form edge.
-    assert(closed.control.right >= closed.capsule.right - 1.5, "control reaches the reading-column right edge");
-    assert(closed.control.right <= closed.form.right + 1, "control stays inside the composer band");
-    if (narrow) assert(closed.control.height >= 44, "compact control keeps its 44px touch target");
+    for (const [name, box] of [["model", closed.control], ["thinking", closed.thinking]]) {
+      assert(box.top >= closed.textarea.bottom - 1, `${name} control below the textarea`);
+      assert(box.left >= closed.capsule.left - 1 && box.right <= closed.capsule.right + 1
+        && box.bottom <= closed.capsule.bottom + 1, `${name} control inside the capsule`);
+      if (narrow) assert(box.height >= 44, `compact ${name} control keeps its 44px touch target`);
+    }
+    assert(closed.control.right <= closed.thinking.left + 1, "model precedes thinking in the footer");
     await shot(`${scenario}-initial-closed.png`, { scenario, state: "initial-closed-high" });
 
-    // Keyboard-only: open, traverse reasoning before search, select, then thinking max.
+    // Keyboard-only: open, reach search, select a model; then thinking max.
     await trigger.focus();
     await arm(`() => !!document.querySelector('.th-model-picker-popover')`);
     await page.keyboard.press("Enter"); await complete();
     assert(await page.locator(".th-model-picker-popover").evaluate(e => document.activeElement === e),
-      "both presentations open with non-text container focus");
+      "the popup opens with non-text container focus");
+    assert.equal(await page.locator(".th-model-picker-popover [aria-pressed], .th-model-picker-popover select").count(), 0,
+      "no reasoning controls inside the model popup");
     await shot(`${scenario}-initial-open.png`, { scenario, state: "initial-open-high" });
-    if (narrow) {
-      await page.keyboard.press("Tab");
-      assert(await page.locator(".th-model-picker-current .th-btn-icon").evaluate(e => document.activeElement === e));
-    }
-    for (const expected of ["off", "minimal", "low", "medium", "high", "xhigh", "max"]) {
-      await page.keyboard.press("Tab");
-      assert.equal(await page.evaluate(() => document.activeElement.textContent), expected);
-    }
     await page.keyboard.press("Tab");
     assert(await page.locator(".th-model-picker-search").evaluate(e => document.activeElement === e),
-      "forward Tab reaches search after reasoning");
+      "forward Tab reaches search");
     await page.keyboard.type("provider-b");
     await page.evaluate(() => { window.qaControlPending = window.qaControl('set_model'); });
     await page.keyboard.press("Enter");
     await page.evaluate(() => window.qaControlPending);
     await page.evaluate(() => window.qaSignal(() =>
-      document.querySelector(".th-chat-controls .th-model-picker-btn")?.textContent.includes("Model B")));
+      document.querySelector(".th-chat-composer-controls .th-model-picker-btn")?.textContent.includes("Model B")));
     assert.equal(await page.locator(".th-model-picker-popover").count(), 0, "popup closed after selection");
     assert.deepEqual(modelSets().slice(before).map(f => f.model),
       [{ provider: "provider-b", modelId: "model-b" }], "exactly one exact-identity model request");
+    assert.equal(thinkingSets().length, beforeThinking, "a model change sends no reasoning request");
+    assert.equal(await thinking.inputValue(), "high", "a model change keeps the thinking level");
 
     await trigger.focus();
     await arm(`() => !!document.querySelector('.th-model-picker-popover')`);
@@ -208,28 +213,22 @@ try {
     assert.equal(await page.locator(".th-model-picker-current").evaluate(e => e.textContent.includes("provider-b")), true,
       "current provider/model identity pinned in the popup");
     await shot(`model-popup-${narrow ? "narrow" : "desktop"}.png`, { scenario, state: "model-b-confirmed-open-high" });
-    const max = page.locator(".th-model-picker-popover .th-thinking-level", { hasText: /^max$/ });
-    for (let i = 0; i < 12; i++) {
-      await page.keyboard.press("Tab");
-      if (await max.evaluate(e => e === document.activeElement)) break;
-    }
-    assert(await max.evaluate(e => e === document.activeElement), "thinking max reachable from trigger using Tab");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".th-model-picker-popover").count(), 0);
+    assert(await trigger.evaluate(e => document.activeElement === e), "Escape restores focus to the trigger");
+    // The thinking control is the next tab stop after the model trigger.
+    await page.keyboard.press("Tab");
+    assert(await thinking.evaluate(e => e === document.activeElement), "thinking reachable from the trigger using Tab");
+    const modelLabel = await trigger.getAttribute("aria-label");
     await page.evaluate(() => { window.qaControlPending = window.qaControl("set_thinking_level"); });
-    await page.keyboard.press("Enter");
+    await thinking.selectOption("max");
     await page.evaluate(() => window.qaControlPending);
-    await page.evaluate(() => window.qaSignal(() => !document.querySelector(".th-model-picker-popover")
-      || !!document.querySelector(".th-model-picker-popover .th-thinking-level--active")?.textContent?.includes("max")));
     assert.deepEqual(thinkingSets().slice(beforeThinking).map(f => f.thinkingLevel), ["max"],
       "exactly one thinking request for max");
+    assert.equal(modelSets().slice(before).length, 1, "a thinking change sends no model request");
+    assert.equal(await thinking.inputValue(), "max");
+    assert.equal(await trigger.getAttribute("aria-label"), modelLabel, "a thinking change keeps the model");
     await shot(`${scenario}-confirmed-max.png`, { scenario, state: "keyboard-confirmed-max" });
-    // The picker stays open after a thinking change; dismiss and verify focus restoration.
-    if (narrow) {
-      await page.locator(".th-model-picker-popover--sheet .th-model-picker-current .th-btn-icon").click();
-    } else {
-      await page.keyboard.press("Escape");
-    }
-    assert.equal(await page.locator(".th-model-picker-popover").count(), 0);
-    assert(await trigger.evaluate(e => document.activeElement === e), "close restores focus to the trigger");
 
     // Composer remains functional: type and send a prompt, exactly once.
     // Mobile reserves Enter for newlines, so submission goes through the send action.

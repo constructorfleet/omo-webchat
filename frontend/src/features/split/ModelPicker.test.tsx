@@ -71,11 +71,10 @@ describe("ModelPicker", () => {
     expect(selected).toEqual(["other/gpt-5"]);
   });
 
-  it.each([false, true])("shows model and reported thinking with reasoning before search (compact=%s)", compact => {
-    // Given the same identity and reasoning state in each presentation.
+  it.each([false, true])("shows the model identity before search without reasoning controls (compact=%s)", compact => {
+    // Given the same identity in each presentation.
     act(() => root.render(<ModelPicker models={models} currentModelKey="openai/gpt-5"
-      placeholder="Model" searchPlaceholder="Search" compact={compact} thinkingLevel="high"
-      thinkingLevels={["off", "high", "max"]} onThinkingChange={() => undefined}
+      placeholder="Model" searchPlaceholder="Search" compact={compact}
       onSelect={(value) => selected.push(value)} />));
     const trigger = container.querySelector<HTMLButtonElement>(".th-model-picker-btn")!;
     act(() => trigger.click());
@@ -85,31 +84,26 @@ describe("ModelPicker", () => {
     const popup = document.querySelector(".th-model-picker-popover");
     expect(document.activeElement).toBe(popup);
     expect(Array.from(popup?.children ?? []).map(child => child.className)).toEqual([
-      "th-model-picker-current", "th-thinking-in-picker", "th-model-picker-search", "th-model-picker-list",
+      "th-model-picker-current", "th-model-picker-search", "th-model-picker-list",
     ]);
     expect(document.querySelector(".th-model-picker-current")?.textContent).toContain("openai");
-    expect(trigger.textContent).toContain("high");
-    expect(trigger.getAttribute("aria-label")).toContain("GPT-5");
-    expect(trigger.getAttribute("aria-label")).toContain("high");
+    expect(trigger.getAttribute("aria-label")).toBe("Model: GPT-5");
     act(() => pressKey(document.activeElement as HTMLElement, "Escape"));
     expect(document.querySelector('[role="listbox"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
   it.each([false, true])("cycles compact keyboard focus through every control (reverse=%s)", (reverse) => {
-    const changed: string[] = [];
     act(() => root.render(<ModelPicker models={models} currentModelKey="openai/gpt-5"
       placeholder="Model" searchPlaceholder="Search" compact
-      thinkingLevels={["off", "high"]} thinkingLevel="high" thinkingLabel="Thinking"
-      onThinkingChange={(level) => changed.push(level)} onSelect={(value) => selected.push(value)} />));
+      onSelect={(value) => selected.push(value)} />));
     const trigger = container.querySelector<HTMLButtonElement>(".th-model-picker-btn")!;
     act(() => trigger.click());
     const sheet = document.querySelector<HTMLElement>(".th-model-picker-popover--sheet")!;
     const close = sheet.querySelector<HTMLButtonElement>(".th-btn-icon")!;
-    const levels = Array.from(sheet.querySelectorAll<HTMLButtonElement>(".th-thinking-level"));
     const search = sheet.querySelector<HTMLInputElement>("input")!;
     const options = Array.from(sheet.querySelectorAll<HTMLButtonElement>('[role="option"]'));
-    const controls = [close, ...levels, search, ...options];
+    const controls = [close, search, ...options];
     const order = reverse ? [...controls].reverse() : controls;
     expect(document.activeElement).toBe(sheet);
     for (const target of [...order, order[0]!]) {
@@ -119,36 +113,22 @@ describe("ModelPicker", () => {
       expect(options[1]!.getAttribute("aria-selected")).toBe("true");
     }
     expect(selected).toEqual([]);
-    expect(changed).toEqual([]);
     act(() => pressKey(document.activeElement as HTMLElement, "Escape"));
     expect(sheet.isConnected).toBe(false);
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("keeps compact thinking activation independent from active model navigation and restores explicit close", () => {
-    const changed: string[] = [];
+  it("restores the trigger from the compact close control without selecting", () => {
     act(() => root.render(<ModelPicker models={models} currentModelKey="openai/gpt-5"
-      placeholder="Model" searchPlaceholder="Search" compact
-      thinkingLevels={["off", "high"]} thinkingLevel="high" thinkingLabel="Thinking"
-      onThinkingChange={(level) => changed.push(level)} onSelect={(value) => selected.push(value)} />));
+      placeholder="Model" searchPlaceholder="Search" compact onSelect={(value) => selected.push(value)} />));
     const trigger = container.querySelector<HTMLButtonElement>(".th-model-picker-btn")!;
     act(() => trigger.click());
     const sheet = document.querySelector<HTMLElement>(".th-model-picker-popover--sheet")!;
     act(() => pressKey(sheet, "ArrowDown"));
-    act(() => pressKey(sheet, "Tab"));
-    act(() => pressKey(document.activeElement as HTMLElement, "Tab"));
-    const off = sheet.querySelector<HTMLButtonElement>(".th-thinking-level")!;
-    expect(document.activeElement).toBe(off);
-    act(() => {
-      expect(pressKey(off, "Enter").defaultPrevented).toBe(false);
-      off.click(); // jsdom does not synthesize native button activation from Enter.
-    });
-    expect(changed).toEqual(["off"]);
-    expect(selected).toEqual([]);
-    expect(sheet.querySelector('[aria-selected="true"]')?.textContent).toContain("GPT-5");
     act(() => sheet.querySelector<HTMLButtonElement>(".th-btn-icon")!.click());
     expect(sheet.isConnected).toBe(false);
     expect(document.activeElement).toBe(trigger);
+    expect(selected).toEqual([]);
   });
 
   it("keeps compact search and close reachable when filtering has no matches", () => {
@@ -167,11 +147,10 @@ describe("ModelPicker", () => {
     expect(selected).toEqual([]);
   });
 
-  it.each(["search", "thinking"])("preserves compact %s interaction across equivalent catalog replacement", (focusedControl) => {
+  it("preserves compact search interaction across equivalent catalog replacement", () => {
     const render = (catalog: readonly ModelOption[]): void => {
       root.render(<ModelPicker compact models={catalog} currentModelKey="openai/gpt-5"
-        placeholder="Model" searchPlaceholder="Search" thinkingLevels={["off", "high"]}
-        thinkingLevel="high" onThinkingChange={() => undefined} onSelect={(value) => selected.push(value)} />);
+        placeholder="Model" searchPlaceholder="Search" onSelect={(value) => selected.push(value)} />);
     };
     act(() => render(models));
     act(() => container.querySelector<HTMLButtonElement>(".th-model-picker-btn")!.click());
@@ -179,11 +158,9 @@ describe("ModelPicker", () => {
     act(() => setInputValue(search, "gpt"));
     act(() => pressKey(search, "ArrowDown"));
     const active = document.getElementById(search.getAttribute("aria-activedescendant")!)!;
-    if (focusedControl === "thinking") act(() => pressKey(search, "Tab", true));
-    const focused = document.activeElement;
     act(() => render(models.map((model) => ({ ...model }))));
     expect(search.value).toBe("gpt");
-    expect(document.activeElement).toBe(focused);
+    expect(document.activeElement).toBe(search);
     expect(document.getElementById(search.getAttribute("aria-activedescendant")!)).toBe(active);
     expect(active.textContent).toContain("gpt-4o");
     expect(document.querySelector('[aria-selected="true"]')?.textContent).toContain("GPT-5");
@@ -220,7 +197,7 @@ describe("ModelPicker", () => {
     expect(document.activeElement).toBe(search);
     expect(activeOption(search)?.textContent).toContain("other");
     expect(document.querySelector('[aria-selected="true"]')).toBeNull();
-    expect(trigger.getAttribute("aria-label")).toBe("Opus");
+    expect(trigger.getAttribute("aria-label")).toBe("Model: Opus");
 
     // Removing the active key falls back to the first remaining match.
     act(() => render(models, "anthropic/claude-opus"));
@@ -355,37 +332,6 @@ describe("ModelPicker", () => {
     act(() => pressKey(search, "Escape"));
     expect(container.querySelector('[role="listbox"]')).toBeNull();
   });
-  it("renders thinking levels inside the popover and reports changes", () => {
-    const changed: string[] = [];
-    act(() => {
-      root.render(
-        <ModelPicker
-          models={models}
-          currentModelKey=""
-          placeholder="Model"
-          searchPlaceholder="Search models"
-          onSelect={(value) => selected.push(value)}
-          thinkingLevels={["off", "low", "medium", "high", "max"]}
-          thinkingLevel="medium"
-          thinkingLabel="Thinking"
-          onThinkingChange={(level) => changed.push(level)}
-        />,
-      );
-    });
-
-    const button = container.querySelector<HTMLButtonElement>(".th-model-picker-btn");
-    if (!button) throw new Error("missing picker button");
-    act(() => button.click());
-
-    const levels = Array.from(container.querySelectorAll<HTMLButtonElement>(".th-thinking-level"));
-    expect(levels.map((b) => b.textContent)).toEqual(["off", "low", "medium", "high", "max"]);
-    expect(levels.find((b) => b.textContent === "medium")?.getAttribute("aria-pressed")).toBe("true");
-
-    const high = levels.find((b) => b.textContent === "high");
-    if (!high) throw new Error("missing high level");
-    act(() => high.click());
-    expect(changed).toEqual(["high"]);
-  });
 
   it("renders an options icon affordance and keeps the button labeled", () => {
     act(() => {
@@ -404,6 +350,6 @@ describe("ModelPicker", () => {
     // The settings icon is the narrow-pane affordance (CSS shows it, hides the label);
     // the accessible name must survive the label being hidden.
     expect(container.querySelector(".th-model-picker-icon")).not.toBeNull();
-    expect(button.getAttribute("aria-label")).toBe("GPT-5");
+    expect(button.getAttribute("aria-label")).toBe("Model: GPT-5");
   });
 });

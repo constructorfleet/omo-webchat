@@ -66,8 +66,9 @@ and state-encoding contracts. Product rules win where the reference conflicts:
 - Keep the mobile drawer, full-width narrow Run view, model sheet, goal shelf,
   queue slot, tool-output scroll bound, Run resize, Escape handling, and
   failure auto-open behavior.
-- Put provider context and the model control inside the unified composer
-  capsule; status and context-usage metrics remain in the separate fixed row.
+- Put the model and thinking controls in the unified composer capsule's
+  footer, below the textarea ("Composer controls"); status and context-usage
+  metrics remain in the separate fixed row.
 - Keep product process-management and DAG behavior. Their visual details are
   outside the issue #60 reference scope.
 
@@ -1150,65 +1151,63 @@ The column is the fixed Surface shell in Geometry. Its chrome:
   one line; the name truncates first.
 - The New chat creation action is preserved in every empty pane.
 
-## Model control placement
+## Composer controls
 
-- The model control shares one compact control row with the status strip,
-  directly above the composer capsule: statuses lead on the left and the
-  current model selector is pinned to the row's right edge, on desktop and
-  narrow layouts alike. The row keeps its position across pane resizes; the
-  selector does not move with header metadata and does not reflow as the
-  transcript changes.
-- The control row, composer capsule, and transcript rows all resolve to one
-  reading-column lane: containers outside the scrollport use
-  `min(var(--th-chat-max), 100% - 2 * var(--th-chat-gutter))`, transcript rows
-  add the scrollport's two reserved scrollbar gutters back to the same
-  formula, and every band centers in the same column. The selector's right
-  edge and the capsule's edge agree within 2 CSS px at every pane width, the
-  row is one line in the normal case, and there is no document horizontal
-  overflow. Context/cache metrics remain visible at rest, including zero,
-  using Micro typography without truncation or an overflow scrollport. Under
-  pressure whole metric/state items wrap within the control area. The selector
-  retains a meaningful bounded share, including at 340px panes and with long
-  Korean labels. Request-original inspection remains separate and preserves
-  original text, draft, queue and focus.
-- One bottom trigger shows the current model and reported reasoning level in
-  both its visible and accessible state at every pane width. There is no header
-  thinking select. Before catalog hydration, the exact reported model key is
-  the identity fallback; an unloaded reasoning value selects no level.
-- Both presentations use current identity, reasoning controls, model search,
-  model list order. Reasoning remains available with an empty, loading or failed
-  catalog. Unknown reported levels remain visible and selectable. Only explicit
+Supersedes the former "Model control placement" section (issue #136).
+
+- The composer carries no session provider label. The server only accepts the
+  `omo` provider, so neither the capsule, the placeholder, nor the pane header
+  names it; the empty composer reads "Message…". Provider names appear only in
+  the model list, where they distinguish model providers.
+- The textarea is the capsule's first and widest row. Model and reasoning
+  controls sit in a quiet footer row beneath it, inside the capsule:
+  attachment, model, then thinking lead on the left and the send/stop slot
+  keeps the row's right edge. The footer shrinks before it overflows (the
+  model label truncates first), with no horizontal overflow on desktop or
+  at 340px panes; narrow panes keep 44px touch targets. Pending attachments,
+  reply mode and ended-question notices remain full-width rows above the
+  textarea.
+- The status strip stays a separate fixed row directly above the capsule, in
+  the same reading-column lane:
+  `min(var(--th-chat-max), 100% - 2 * var(--th-chat-gutter))` outside the
+  scrollport, with transcript rows adding the scrollport's two reserved
+  scrollbar gutters back to the same formula. Context/cache metrics remain
+  visible at rest, including zero, using Micro typography without truncation
+  or an overflow scrollport; under pressure whole metric/state items wrap.
+  Request-original inspection remains separate and preserves original text,
+  draft, queue and focus.
+- Model and reasoning are separate controls. Each is independently focusable
+  and operable, with its own accessible name and state, and changing one never
+  changes the other. Tab order follows the footer: textarea, attachment, model,
+  thinking, send.
+- The model trigger shows the current model; its accessible name is
+  "Model: <model>". Before catalog hydration, the exact reported model key is
+  the identity fallback.
+- The thinking control is a native select showing the current level; its
+  accessible name is the localized "Thinking". Every level is offered with an
+  empty, loading or failed catalog. Unknown reported levels remain visible and
+  selectable. An unloaded reasoning value selects no level. Only explicit
   changes send a request; confirmation and rollback retain the existing session
   transaction contract.
-- On desktop the picker opens as an upward popup anchored above the control
+- On desktop the model picker opens as an upward popup anchored to the capsule
   (opaque `--th-surface-overlay` with the overlay shadow and highlight,
-  bounded to `min(480px, 70dvh)`), so the list never covers the composer
-  or send action. On narrow screens the existing
-  viewport-contained sheet behavior is retained.
-  Current identity, thinking controls and search stay fixed; only the list
-  scrolls, including initial/keyboard option reveal. If the local upward bound
-  cannot fit fixed chrome plus one whole option, use a viewport-contained
-  desktop selection panel with trapped focus and Escape/close restoration.
-  Short full viewports use one-line identity, a fixed native thinking select
-  exposing every level, and compact Label-tier controls without reducing the
-  user's base font. At 1440x150 and font24 at least one whole option remains.
-  Popup navigation never scrolls hidden ancestors or moves the composer.
-  Mobile keeps its existing pinned current identity and sheet behavior.
-  Both presentations are opaque or prove blur effective enough that text behind
-  cannot compete with options; selected model and Thinking level differ from
-  neighbours by at least 1.3:1. Both presentations initially focus the
-  non-text popup container. Forward Tab
-  reaches reasoning before search; sheet/panel close precedes reasoning.
-  Search accepts text, Arrow navigation and Enter selection after it receives
-  focus. Anchored desktop forward exit from search reaches attachment; reverse
-  exit from the first control restores the trigger. Sheets and fallback panels
-  retain trapped focus.
-  Escape restores the trigger in both presentations. Opening never focuses
+  bounded to `min(480px, 70dvh)` and by the space above the capsule), so it
+  never covers the textarea, attachment or send action. Current identity and
+  search stay fixed; only the list scrolls, including initial/keyboard option
+  reveal. If the space above the capsule cannot fit fixed chrome plus one whole
+  option, use a viewport-contained desktop selection panel with trapped focus
+  and Escape/close restoration; short full viewports use one-line identity and
+  compact Label-tier controls without reducing the user's base font. Narrow
+  panes and phones use the same anchored popup, so it never covers the input
+  there either. Popup navigation never scrolls hidden ancestors or moves the
+  composer. The popup is opaque; the selected
+  model differs from neighbours by at least 1.3:1.
+- The popup initially focuses its non-text container. Search accepts text,
+  Arrow navigation and Enter selection after it receives focus. Anchored
+  desktop forward exit from search continues past the trigger; reverse exit
+  from the first control restores the trigger. The fallback panel retains
+  trapped focus. Escape restores the trigger. Opening never focuses
   search or summons the mobile keyboard.
-- Search, exact provider/model identity, thinking-level controls, keyboard
-  selection, file/attachment/send actions, and responsive composer height
-  contracts are unchanged by the move; the control renders the exact active
-  model identity in both placements.
 
 ## Conversation anatomy
 

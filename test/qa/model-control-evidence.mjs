@@ -12,8 +12,10 @@ async function sourceSnapshot() {
   const files = [];
   const paths = git("ls-files", "--cached", "--others", "--exclude-standard", "-z")
     .split("\0").filter(Boolean).sort();
+  // An unstaged deletion stays in the index listing but has no bytes to hash.
+  const deleted = new Set(git("ls-files", "--deleted", "-z").split("\0").filter(Boolean));
   for (const path of paths) {
-    files.push({ path, sha256: digest(await readFile(resolve(root, path))) });
+    files.push(deleted.has(path) ? { path, deleted: true } : { path, sha256: digest(await readFile(resolve(root, path))) });
   }
   const status = git("status", "--porcelain=v1", "--untracked-files=all");
   return {

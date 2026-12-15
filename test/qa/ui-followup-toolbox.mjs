@@ -34,7 +34,9 @@ const selector = id => `[data-tool-call-id="design-${id}"]`;
 async function sourceSnapshot() {
   const git = async args => (await exec('git', args)).stdout.trimEnd();
   const files = (await git(['ls-files', 'frontend/src', 'test/qa', 'frontend/package.json', 'frontend/package-lock.json', 'frontend/index.html', 'frontend/vite.config.ts', 'frontend/tsconfig.json'])).split('\n').filter(Boolean);
-  const hashes = Object.fromEntries(await Promise.all(files.map(async file => [file, hash(await readFile(file))])));
+  // An unstaged deletion stays in the index listing but has no bytes to hash.
+  const deleted = new Set((await git(['ls-files', '--deleted'])).split('\n').filter(Boolean));
+  const hashes = Object.fromEntries(await Promise.all(files.map(async file => [file, deleted.has(file) ? null : hash(await readFile(file))])));
   return { head: await git(['rev-parse', 'HEAD']), tree: await git(['rev-parse', 'HEAD^{tree}']),
     dirty: await git(['status', '--porcelain']), files: hashes, runner: { path: resolve('test/qa/ui-followup-toolbox.mjs'), sha256: hashes['test/qa/ui-followup-toolbox.mjs'] } };
 }

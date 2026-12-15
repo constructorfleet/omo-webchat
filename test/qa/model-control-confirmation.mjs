@@ -42,10 +42,11 @@ export async function confirmControl(page, fixture, intended, action, { timeout 
     assert.equal(result.requestId, request.requestId);
     assert.equal(result.command, intended.model ? 'set_model' : 'set_thinking_level');
     assert.equal(result.success, true);
-    const selector = intended.model ? '.th-model-picker-label' : '.th-model-picker-thinking';
+    // The model shows on its trigger label; reasoning is the separate thinking control's value.
+    const [selector, property] = intended.model ? ['.th-model-picker-label', 'textContent'] : ['.th-thinking-picker-select', 'value'];
     const expected = intended.model ? models.find(m => m.provider === intended.model.provider && m.modelId === intended.model.modelId).name : intended.thinkingLevel;
-    await page.evaluate(({ selector, expected }) => window.qaSignal(() => document.querySelector(selector)?.textContent === expected), { selector, expected });
-    const final = await page.locator(selector).textContent();
+    await page.evaluate(({ selector, property, expected }) => window.qaSignal(() => document.querySelector(selector)?.[property] === expected), { selector, property, expected });
+    const final = await page.locator(selector).first().evaluate((element, property) => element[property], property);
     assert.equal(final, expected);
     return { request, result, final };
   } finally {

@@ -120,6 +120,38 @@ export async function unmountRunSidebar(harness: RunSidebarHarness): Promise<voi
   vi.unstubAllGlobals();
 }
 
+/** Runs `trigger`, then waits until `committed()` holds. A response body
+ *  resolved inside act() can still commit a few microtask turns later, so the
+ *  predicate is re-checked on each change to one of `attributeFilter`, the
+ *  attributes it reads, never on unrelated style or class churn, which would
+ *  re-run whole-document queries per render. The deadline only bounds a
+ *  commit that never arrives; it is not a settle delay. */
+export async function commitWhen(
+  committed: () => boolean,
+  trigger: () => Promise<void>,
+  attributeFilter: readonly string[],
+): Promise<void> {
+  let observer: MutationObserver | undefined;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const commit = new Promise<void>(resolve => {
+    observer = new MutationObserver(() => {
+      if (committed()) resolve();
+    });
+    observer.observe(document.body, { subtree: true, attributeFilter: [...attributeFilter] });
+  });
+  try {
+    await trigger();
+    if (!committed()) {
+      await Promise.race([commit, new Promise<never>((_resolve, reject) => {
+        deadline = setTimeout(() => reject(new Error("DAG response commit deadline")), 4000);
+      })]);
+    }
+  } finally {
+    clearTimeout(deadline);
+    observer?.disconnect();
+  }
+}
+
 export function renderSidebar(
   harness: RunSidebarHarness,
   activities: ActivityState,

@@ -8,7 +8,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { startFixture, models, layouts } from './pane-workspace-ui.mjs';
 import { installSignals, wheel } from './design-workbench-fixture.mjs';
-import { transition } from './ui-composer-fixture.mjs';
+import { settleFinite, transition } from './ui-composer-fixture.mjs';
 import { installControlSignals, confirmControl } from './model-control-confirmation.mjs';
 
 const selectors = { trigger: '[data-pane-id="a"] .th-model-picker-btn',
@@ -83,7 +83,7 @@ export async function run(evidence) {
         await page.evaluate(() => window.qaSignal(() => {
           const pane = document.querySelector('[data-pane-id="a"], .th-chat-pane');
           const scroll = pane?.querySelector('.th-chat-body');
-          return pane?.querySelector('.th-model-picker-thinking')?.textContent === 'low'
+          return pane?.querySelector('.th-thinking-picker-select')?.value === 'low'
             && scroll && scroll.scrollHeight > scroll.clientHeight;
         }));
         await page.evaluate(() => document.fonts.ready);
@@ -95,11 +95,14 @@ export async function run(evidence) {
         // When the actual composer model trigger is clicked.
         await transition(page, () => !!document.querySelector('.th-model-picker-list [role="option"]'),
           () => page.locator(scenario.mobile ? selectors.mobileTrigger : selectors.trigger).click());
+        // Measure only after the overlay enter motion settles.
+        await settleFinite(page, selectors.popup);
         receipt.opened = await page.evaluate(geometry); await shot('open');
         const opened = receipt.opened;
         check('53 options rendered', () => assert.equal(opened.rows.length, 53));
         check('placement and containment', () => {
-          assert.equal(opened.sheet, scenario.mobile ?? false); assert.equal(opened.panel, scenario.panel ?? false);
+          // Every width uses the anchored popup (or the short-pane panel), never a sheet over the input.
+          assert.equal(opened.sheet, false); assert.equal(opened.panel, scenario.panel ?? false);
           assert(opened.popup.top >= 0 && opened.popup.bottom <= scenario.height);
           assert(opened.popup.left >= 0 && opened.popup.right <= scenario.width);
           assert.equal(opened.documentWidth, scenario.width); assert(opened.fullyVisibleRows >= 1);

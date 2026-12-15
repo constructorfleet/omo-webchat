@@ -36,7 +36,6 @@ describe("ChatComposer unified capsule controls", () => {
 					onSubmit={() => true}
 					onSteer={() => true}
 					onStop={() => undefined}
-					provider="omo"
 					cwd="/tmp"
 				/>
 				</I18nContext.Provider>,
@@ -131,7 +130,6 @@ describe("ChatComposer attachment chip", () => {
 						onSubmit={() => true}
 						onSteer={() => true}
 						onStop={() => undefined}
-						provider="omo"
 						cwd="/tmp"
 					/>
 				</I18nContext.Provider>,
@@ -193,7 +191,6 @@ describe("ChatComposer attachment chip", () => {
 						onSubmit={() => true}
 						onSteer={() => true}
 						onStop={() => undefined}
-						provider="omo"
 						cwd="/tmp"
 					/>
 				</I18nContext.Provider>,
@@ -233,7 +230,6 @@ describe("ChatComposer attachment chip", () => {
 						onSubmit={() => true}
 						onSteer={() => true}
 						onStop={() => undefined}
-						provider="omo"
 						cwd="/tmp"
 					/>
 				</I18nContext.Provider>,
@@ -283,7 +279,6 @@ describe("ChatComposer attachment chip", () => {
 						onSubmit={() => true}
 						onSteer={() => true}
 						onStop={() => undefined}
-						provider="omo"
 						cwd="/tmp"
 						imageSupported={false}
 					/>
@@ -326,7 +321,6 @@ describe("ChatComposer attachment chip", () => {
 						onSubmit={() => true}
 						onSteer={() => true}
 						onStop={() => undefined}
-						provider="omo"
 						cwd="/tmp"
 						disabled={true}
 					/>
@@ -369,7 +363,6 @@ describe("ChatComposer attachment chip", () => {
 						onSubmit={() => true}
 						onSteer={() => true}
 						onStop={() => undefined}
-						provider="omo"
 						cwd="/tmp"
 					/>
 				</I18nContext.Provider>,

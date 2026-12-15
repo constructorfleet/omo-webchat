@@ -54,7 +54,11 @@ describe("ChatPane status row", () => {
     const capsule = composer?.querySelector(".th-chat-input-inner");
     expect(row?.className).toBe("th-chat-controls");
     expect(capsule?.contains(container.querySelector(".th-model-picker-btn") ?? null)).toBe(true);
-    expect(capsule?.querySelector(".th-chat-composer-provider")?.textContent).toBe("omo");
+    expect(capsule?.contains(container.querySelector(".th-thinking-picker-select") ?? null)).toBe(true);
+    // The session provider is always omo, so neither the composer nor the
+    // header names it (model providers stay in the model list and Run).
+    expect(capsule?.textContent).not.toContain("omo");
+    expect(header?.textContent).not.toContain("omo");
     expect(main).toBe(container.querySelector(".th-chat-main"));
     expect(content?.contains(transcript ?? null)).toBe(true);
     expect(row?.nextElementSibling).toBe(composer);
@@ -152,7 +156,7 @@ describe("ChatPane status row", () => {
     expect(statusRule).not.toMatch(/border-top/);
   });
 
-  it("keeps context status outside the composer while provider/model controls live inside it", () => {
+  it("keeps context status outside the composer while model controls live inside it", () => {
     const { deliver } = renderChatPane(root);
     act(() => {
       deliver({ type: "models", sessionId: "chat-1", models: [{ provider: "openai", modelId: "gpt-5", name: "GPT-5" }] });

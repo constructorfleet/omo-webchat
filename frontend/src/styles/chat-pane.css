@@ -558,8 +558,9 @@
   flex: none;
 }
 
-/* The control lives in the composer band, so the desktop popup opens
-   upward and never covers the composer or send action. Short panes clamp the
+/* The control lives in the composer footer, whose rule makes the picker
+   static so the desktop popup anchors to the capsule: it opens upward above
+   the whole capsule and never covers the input or send action. Short panes clamp the
    popup further with a measured inline max-height (ModelPicker), so the whole
    popup stays inside the clipping .th-chat-main band. The popup is a floating
    layer and must stay opaque enough that transcript text behind it cannot
@@ -570,7 +571,7 @@
 .th-model-picker-popover {
   position: absolute;
   bottom: calc(100% + var(--th-space-1));
-  right: 0;
+  left: 0;
   z-index: 30;
   width: min(260px, 80vw);
   max-height: min(480px, 70dvh);
@@ -689,54 +690,10 @@
   z-index: 60;
   top: calc(var(--th-vv-top, 0px) + 4px);
   bottom: auto;
+  left: auto;
   right: 8px;
   height: min(480px, calc(var(--th-vh-unit, 1dvh) * 100 - 8px));
   max-height: calc(var(--th-vh-unit, 1dvh) * 100 - 8px);
-}
-
-/* Thinking controls are part of the picker in both placements: the desktop
-   popup and the narrow sheet both show them (DESIGN.md "Model control
-   placement"). */
-.th-thinking-in-picker {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: var(--th-space-1);
-  padding: var(--th-space-1) var(--th-space-2);
-  border-bottom: 1px solid var(--th-border);
-}
-
-.th-thinking-in-picker-label {
-  color: var(--th-muted);
-  font-size: var(--th-type-label-size);
-  font-weight: var(--th-weight-emphasize);
-  line-height: var(--th-type-label-line);
-  letter-spacing: var(--th-type-label-tracking);
-}
-
-.th-thinking-in-picker-levels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--th-space-0-5);
-}
-
-.th-thinking-level {
-  padding: var(--th-space-0-5) var(--th-space-1);
-  border: 1px solid var(--th-border);
-  border-radius: var(--th-radius-sm);
-  background: transparent;
-  color: var(--th-muted);
-  font-size: var(--th-type-label-size);
-  font-weight: var(--th-weight-emphasize);
-  line-height: var(--th-type-label-line);
-  letter-spacing: var(--th-type-label-tracking);
-  cursor: pointer;
-}
-
-.th-thinking-level--active {
-  background: var(--th-accent-select);
-  border-color: var(--th-border-strong);
-  color: var(--th-text);
 }
 
 /* Server notices render as in-flow system blocks inside the transcript (see
@@ -892,10 +849,6 @@
 }
 
 @container chat-pane (max-width: 600px) {
-  .th-chat-pane .th-thinking-in-picker {
-    display: flex;
-  }
-
   .th-chat-pane .th-model-picker-icon {
     display: inline-flex;
   }
@@ -916,9 +869,10 @@
     background: transparent;
   }
 
-  /* The compact trigger hugs the merged row's right edge with a 44px touch
-     target; bounded truncation keeps statuses on the same row. */
-  .th-chat-pane .th-model-picker-btn {
+  /* Compact footer controls keep 44px touch targets; the model label
+     truncates first. */
+  .th-chat-pane .th-model-picker-btn,
+  .th-chat-pane .th-thinking-picker-select {
     min-width: 0;
     min-height: var(--th-space-11);
   }
@@ -943,10 +897,8 @@
 }
 
 
-/* Merged compact control row (DESIGN.md "Model control placement"): the
-   status strip leads on the left and the current model selector is pinned to
-   the row's right edge — the same reading-column lane as the capsule, so the
-   trigger's right edge meets the input's edge at every pane width. */
+/* Status row (DESIGN.md "Composer controls"): the status strip in the same
+   reading-column lane as the capsule, directly above it. */
 .th-chat-controls {
   display: flex;
   flex: none;
@@ -962,14 +914,8 @@
   min-width: 0;
 }
 
-.th-chat-controls .th-model-picker {
-  flex: 0 0 auto;
-  min-width: 0;
-  max-width: 45%;
-}
-
 /* A request label/action must not overflow its status allocation. When its
-   intrinsic width cannot share a line with the model, wrap the whole group. */
+   intrinsic width cannot share a line, wrap the whole group. */
 .th-chat-controls:has([data-send-phase="unknown"]) {
   flex-wrap: wrap;
 }
@@ -983,18 +929,9 @@
   min-width: min-content;
 }
 
-.th-chat-controls:has([data-send-phase="unknown"]) .th-model-picker {
-  margin-left: auto;
-}
-
 /* Metrics are ordinary whole flex items in the same wrapping control area. */
 .th-chat-status-metrics {
   display: contents;
-}
-
-.th-model-picker-thinking {
-  flex: none;
-  color: var(--th-text-dim);
 }
 
 .th-model-picker-current {
@@ -1100,14 +1037,12 @@
   }
 }
 
-/* At short full-viewport heights use fixed Label-tier controls. Native
-   reasoning selection retains every level without a wrapped chip bank. */
+/* At short full-viewport heights use fixed Label-tier controls. */
 .th-model-picker-popover--dense {
   width: min(420px, calc(100vw - 16px));
 }
 
 .th-model-picker-popover--dense .th-model-picker-current,
-.th-model-picker-popover--dense .th-thinking-in-picker,
 .th-model-picker-popover--dense .th-model-picker-search,
 .th-model-picker-popover--dense .th-model-picker-list > button {
   padding: 0 var(--th-space-2);
@@ -1116,8 +1051,7 @@
 }
 
 .th-model-picker-popover--dense .th-model-picker-current > div,
-.th-model-picker-popover--dense .th-model-picker-list > button,
-.th-model-picker-popover--dense .th-thinking-in-picker {
+.th-model-picker-popover--dense .th-model-picker-list > button {
   flex-direction: row;
   align-items: center;
   gap: var(--th-space-2);
@@ -1142,18 +1076,6 @@
   width: 24px;
   height: 24px;
   min-height: 0;
-}
-
-.th-model-picker-popover--dense .th-thinking-in-picker select {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: var(--th-surface-raised);
-  color: var(--th-text);
-  font: inherit;
-  font-size: var(--th-type-label-size);
-  line-height: var(--th-type-label-line);
 }
 
 .th-model-picker-popover--dense .th-model-picker-list {

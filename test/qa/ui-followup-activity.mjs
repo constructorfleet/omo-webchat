@@ -25,10 +25,12 @@ export const DRIVER = '/Users/mirage/.cache/codex-runtimes/codex-primary-runtime
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const git = promisify(execFile);
 export async function identity() {
-  const commands = [['head', ['rev-parse', 'HEAD']], ['tree', ['rev-parse', 'HEAD^{tree}']], ['status', ['status', '--porcelain']], ['files', ['ls-files']]];
+  const commands = [['head', ['rev-parse', 'HEAD']], ['tree', ['rev-parse', 'HEAD^{tree}']], ['status', ['status', '--porcelain']], ['files', ['ls-files']], ['deleted', ['ls-files', '--deleted']]];
   const facts = Object.fromEntries(await Promise.all(commands.map(async ([name, args]) => [name, (await git('git', args, { cwd: ROOT })).stdout.trim()])));
-  facts.source = Object.fromEntries(facts.files.split('\n').map(path => [path, sha(readFileSync(join(ROOT, path)))]));
-  delete facts.files;
+  // An unstaged deletion stays in the index listing but has no bytes to hash.
+  const deleted = new Set(facts.deleted.split('\n'));
+  facts.source = Object.fromEntries(facts.files.split('\n').map(path => [path, deleted.has(path) ? null : sha(readFileSync(join(ROOT, path)))]));
+  delete facts.files; delete facts.deleted;
   facts.runner = sha(readFileSync(import.meta.filename));
   facts.dist = {};
   function visit(path) { for (const entry of readdirSync(join(ROOT, path), { withFileTypes: true })) {
