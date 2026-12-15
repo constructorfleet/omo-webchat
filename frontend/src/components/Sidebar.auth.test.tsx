@@ -67,7 +67,7 @@ describe("Sidebar user menu", () => {
       );
     });
 
-    const toggle = container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');
+    const toggle = container.querySelector<HTMLButtonElement>('.th-sidebar-footer [aria-haspopup="menu"]');
     expect(toggle).not.toBeNull();
     expect(toggle?.getAttribute("aria-expanded")).toBe("false");
     expect(container.querySelector(".th-user-menu-name")?.textContent).toBe("Ada Lovelace");
@@ -143,7 +143,7 @@ describe("Sidebar user menu", () => {
     expect(container.querySelector(".th-sidebar-invite-count")?.textContent).toBe("1");
     expect(container.querySelector<HTMLButtonElement>(".th-sidebar-invite-button")?.getAttribute("aria-label"))
       .toBe("invites.sidebarLabel");
-    const userMenu = container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');
+    const userMenu = container.querySelector<HTMLButtonElement>('.th-sidebar-footer [aria-haspopup="menu"]');
     act(() => userMenu?.click());
     const teamsItem = container.querySelector<HTMLButtonElement>('[role="menuitem"][data-section="teams"]');
     expect(teamsItem).toBeDefined();
@@ -185,7 +185,7 @@ describe("Sidebar user menu", () => {
       );
     });
 
-    const toggle = container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');
+    const toggle = container.querySelector<HTMLButtonElement>('.th-sidebar-footer [aria-haspopup="menu"]');
     act(() => toggle?.click());
     act(() => container.querySelector('[role="menu"]')?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
 

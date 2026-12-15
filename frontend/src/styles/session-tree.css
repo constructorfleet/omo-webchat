@@ -615,6 +615,16 @@
   display: none;
 }
 
+/* Shown inside an expanded workspace whose sessions the sidebar search or
+   filter hid entirely; the workspace row itself stays. */
+.th-tree-empty {
+  margin: var(--th-space-0-5);
+  padding: var(--th-space-1) var(--th-space-2);
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
 /* Pagination affordance at the end of an expanded workspace's session list:
    a ghost row button. The transparent border keeps the measured
    27.5px visual box that the coarse 44px minimum below grows from. */

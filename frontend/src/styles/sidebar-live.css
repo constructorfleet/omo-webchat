@@ -5,32 +5,7 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: var(--th-space-1);
-  padding: var(--th-space-2) var(--th-space-4);
-}
-
-/* The shared coarse inset leaves the folder glyph an 8px edge gutter while
-   live card titles still meet the heading and workspace text column. */
-@media (pointer: coarse) {
-  .th-sidebar-live {
-    padding: var(--th-space-2) var(--th-space-3);
-  }
-}
-
-/* Header row: the same Micro caption as .th-sidebar-section-label, laid out
-   as a flex row with the live count pinned to its far edge. */
-.th-sidebar-live-label {
-  display: flex;
-  align-items: center;
-  gap: var(--th-space-1);
-  padding: var(--th-space-1) var(--th-space-2);
-  font-size: var(--th-type-secondary-size);
-  font-weight: var(--th-weight-emphasize);
-  line-height: var(--th-type-secondary-line);
-  letter-spacing: var(--th-type-secondary-tracking);
-  color: var(--th-text-dim);
-  min-width: 0;
-  overflow-wrap: anywhere;
+  padding-block: var(--th-space-2);
 }
 
 /* Share the card's running pill; only the heading's far-edge alignment differs. */
@@ -38,11 +13,22 @@
   margin-left: auto;
 }
 
+/* The heading uses the shared .th-sidebar-section-heading edge; the inset
+   lives on the list so the cards keep their own column. */
 .th-sidebar-live-list {
   display: flex;
   flex-direction: column;
   gap: var(--th-space-1);
   min-height: 0;
+  padding-inline: var(--th-space-4);
+}
+
+/* The shared coarse inset leaves the folder glyph an 8px edge gutter while
+   live card titles still meet the workspace text column. */
+@media (pointer: coarse) {
+  .th-sidebar-live-list {
+    padding-inline: var(--th-space-3);
+  }
 }
 
 /* Compact density for the overview card markup inside the 264px shell: tighter

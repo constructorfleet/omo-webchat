@@ -11,6 +11,7 @@ import { IconChevron, IconPlus } from "./icons";
 import { SidebarAccessProvider, SidebarInviteButton } from "./SidebarAccess";
 import { SidebarFooter } from "./SidebarFooter";
 import { SidebarNavigation } from "./SidebarNavigation";
+import { SidebarSessionFilter } from "./SidebarSessionFilter";
 import type { AuthUser } from "../features/auth/auth";
 import { LiveSessionList } from "../features/workspace/LiveSessionList";
 import { useSessionOpenAttempts } from "../features/workspace/useSessionOpenAttempts";
@@ -22,6 +23,15 @@ import { useSidebarLiveState } from "../features/workspace/useSidebarLiveState";
 import type { LiveRecencyShare } from "../features/workspace/useSidebarLiveState";
 import { PROJECT_PERMISSIONS } from "../features/workspace/projectPermissions";
 import { projectStatus } from "../features/workspace/workspace";
+import {
+  isSessionFilterActive,
+  liveSummaryState,
+  persistSessionFilter,
+  readSessionFilter,
+  sessionRowState,
+  sessionVisible,
+} from "../features/workspace/sessionFilter";
+import type { SessionFilter } from "../features/workspace/sessionFilter";
 
 export { MEMBERSHIP_MAX_RETRIES, MEMBERSHIP_RETRY_DELAY_MS } from "../features/workspace/useSidebarLiveState";
 export type { LiveRecencyShare } from "../features/workspace/useSidebarLiveState";
@@ -111,11 +121,15 @@ export function Sidebar({
   const transferToggleFocus = useRef(false);
   const [width, setWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
   const [search, setSearch] = useState("");
+  const [sessionFilter, setSessionFilter] = useState(readSessionFilter);
+  const changeSessionFilter = (filter: SessionFilter): void => {
+    setSessionFilter(filter);
+    persistSessionFilter(filter);
+  };
   const searchRef = useRef<HTMLInputElement>(null);
   const newWorkspace = workspaces.find((workspace) => workspace.chats.some((chat) => chat.id === activeTerminalId))
     ?? workspaces.find((workspace) => !workspace.accessRemoved && projectStatus(workspace) === "ready" && PROJECT_PERMISSIONS[workspace.role ?? "owner"].createChat);
   const canCreate = newWorkspace !== undefined && !newWorkspace.accessRemoved && projectStatus(newWorkspace) === "ready" && PROJECT_PERMISSIONS[newWorkspace.role ?? "owner"].createChat;
-  const filteredSessions = new Map([...sessionLists].map(([id, sessions]) => [id, sessions.filter((session) => session.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()))]));
   useEffect(() => {
     const onSearch = (event: KeyboardEvent): void => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !collapsed) {
@@ -155,6 +169,23 @@ export function Sidebar({
     sessionLists,
     ...(onLiveRecencyChange ? { onLiveRecencyChange } : {}),
   });
+  const visibleSummaries = liveSummaries.filter((summary) => sessionFilter[liveSummaryState(summary)]);
+  const narrowing = search !== "" || isSessionFilterActive(sessionFilter);
+  const query = search.toLocaleLowerCase();
+  const visibleSessionLists = narrowing
+    ? new Map([...sessionLists].map(([id, sessions]) => {
+      const ws = workspaces.find((workspace) => workspace.id === id);
+      return [id, sessions.filter((session) => session.name.toLocaleLowerCase().includes(query)
+        && (ws === undefined || sessionVisible(
+          sessionFilter,
+          sessionRowState(ws, session, { liveSessions, runningCounts, activeSessions }),
+          session.dangling === true,
+        )))];
+    }))
+    : sessionLists;
+  const unmatchedWorkspaces = new Set([...visibleSessionLists]
+    .filter(([id, sessions]) => sessions.length === 0 && (sessionLists.get(id)?.length ?? 0) > 0)
+    .map(([id]) => id));
 
   const hiddenMobileDrawer = isMobile && collapsed;
   const resize = (nextWidth: number): void => setWidth(clampSidebarWidth(nextWidth));
@@ -225,14 +256,17 @@ export function Sidebar({
                 onClick={() => { if (newWorkspace !== undefined && canCreate) onAddTerminal(newWorkspace); else if (workspaces.length === 0) onAddWorkspace(); }}>
                 <IconPlus size={16} />{t("sidebar.newSession")}
               </button>
-              <input ref={searchRef} className="th-input th-sidebar-search" type="search" data-sidebar-search
-                aria-label={t("sidebar.searchSessions")} placeholder={t("sidebar.searchSessions")} value={search}
-                onChange={(event) => setSearch(event.target.value)} />
+              <div className="th-sidebar-search-row">
+                <input ref={searchRef} className="th-input th-sidebar-search" type="search" data-sidebar-search
+                  aria-label={t("sidebar.searchSessions")} placeholder={t("sidebar.searchSessions")} value={search}
+                  onChange={(event) => setSearch(event.target.value)} />
+                <SidebarSessionFilter filter={sessionFilter} onChange={changeSessionFilter} />
+              </div>
             </div>
-            {liveSummaries.length > 0 && (
+            {visibleSummaries.length > 0 && (
               <div className="th-sidebar-live">
-                <div className="th-sidebar-live-label">
-                  {t("sidebar.sessions")}
+                <div className="th-sidebar-section-heading">
+                  <h2 className="th-sidebar-section-label th-sidebar-live-label">{t("sidebar.sessions")}</h2>
                   {totalRunningCount > 0 && (
                     <span className="th-sidebar-live-count th-overview-card-running" aria-label={t("overview.runningAria", { n: totalRunningCount })}>
                       <span className="th-overview-card-running-dot" aria-hidden="true" />
@@ -241,7 +275,7 @@ export function Sidebar({
                   )}
                 </div>
                 <LiveSessionList
-                  summaries={liveSummaries}
+                  summaries={visibleSummaries}
                   workspaces={workspaces}
                   sessionLists={sessionLists}
                   onSelect={onSelectTerminal}
@@ -280,7 +314,8 @@ export function Sidebar({
                 activeSessions={activeSessions}
                 aggregateSessionIds={aggregateSessionIds}
                 expanded={expanded}
-                sessionLists={search === "" ? sessionLists : filteredSessions}
+                sessionLists={visibleSessionLists}
+                unmatchedWorkspaces={unmatchedWorkspaces}
                 liveSummaries={liveSummaries}
                 sessionPages={sessionPages}
                 onToggle={onToggleExpanded}

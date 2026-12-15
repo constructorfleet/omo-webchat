@@ -161,12 +161,17 @@ html[data-th-standalone]:not([data-th-keyboard-open]) .th-sidebar-inner::after {
   overflow-wrap: anywhere;
 }
 
+/* Workspaces and Sessions share this heading row: one left edge, trailing
+   controls on the far edge, and a neutral hairline before the section's
+   list that spans the content column without indenting the rows. */
 .th-sidebar-section-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--th-space-2);
   padding-inline: var(--th-space-2);
+  margin-bottom: var(--th-space-1);
+  border-bottom: 1px solid var(--th-border-strong);
 }
 
 .th-sidebar-section-heading .th-btn-icon {

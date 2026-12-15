@@ -29,6 +29,7 @@ import { ProjectToolingDialog } from "../features/nativeConfig/ProjectToolingDia
 import type { LiveSessionSummary } from "../features/workspace/useLiveSessionSummaries";
 import { parseTaskUpdated } from "../features/split/activityParseTask";
 import { agoText, agentTimeMs } from "../features/split/activityShelfModel";
+import { SESSION_FILTER_LABEL, sessionRowState } from "../features/workspace/sessionFilter";
 
 export type ToastKind = "info" | "success" | "error";
 
@@ -45,6 +46,8 @@ export interface SessionTreeProps {
   readonly aggregateSessionIds?: ReadonlyMap<string, ReadonlySet<string>> | undefined;
   readonly expanded: ReadonlySet<string>;
   readonly sessionLists: ReadonlyMap<string, readonly WorkspaceSession[]>;
+  /** Workspaces whose sessions the sidebar search or filter hid entirely. */
+  readonly unmatchedWorkspaces?: ReadonlySet<string>;
   readonly sessionPages: ReadonlyMap<string, WorkspaceSessionPaging>;
   readonly onToggle: (wsId: string) => void;
   readonly onLoadMoreSessions: (wsId: string) => void;
@@ -135,6 +138,7 @@ export function SessionTree({
   aggregateSessionIds,
   expanded,
   sessionLists,
+  unmatchedWorkspaces,
   sessionPages,
   onToggle,
   onLoadMoreSessions,
@@ -620,6 +624,7 @@ export function SessionTree({
                 const runningInfo = runningCounts?.get(item.id);
                 const running = runningInfo ?? 0;
                 const mainRunning = activeSessions?.has(item.id) === true;
+                const state = sessionRowState(ws, item, { liveSessions, runningCounts, activeSessions });
                 const displayName = item.name.trim() !== "" ? item.name : t("sidebar.tm.untitled", { id: item.id.slice(0, 8) });
                 const dangling = item.dangling === true;
                 const danglingHint = dangling
@@ -656,7 +661,7 @@ export function SessionTree({
                         <span className="th-tree-label">{displayName}</span>
                         <span className={`th-tree-session-meta${running > 0 || mainRunning ? " th-tree-session-meta--running" : ""}`}>
                           <IconTerminal size={12} />
-                          {t(running > 0 || mainRunning ? "sidebar.stateRunning" : live ? "sidebar.stateConnected" : "sidebar.stateOffline")}
+                          {t(SESSION_FILTER_LABEL[state])}
                           {item.recencyMs > 0 && <time dateTime={new Date(item.recencyMs).toISOString()}>{agoText(Date.now() - item.recencyMs)}</time>}
                         </span>
                         {dangling ? (
@@ -722,6 +727,9 @@ export function SessionTree({
                   </Fragment>
                 );
               })}
+              {unmatchedWorkspaces?.has(ws.id) ? (
+                <p className="th-tree-empty">{t("sidebar.filter.noMatch")}</p>
+              ) : null}
               {paging?.hasMore ? (
                 <button
                   type="button"
