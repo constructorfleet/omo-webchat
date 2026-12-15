@@ -11,6 +11,7 @@ import {
 } from "./providers";
 import type { UserProvider } from "./providers";
 import { providerErrorMessage, providerLoginURL } from "./providerErrors";
+import type { ProviderMessage } from "./useProviderCatalog";
 
 export interface ProviderLoginResult {
   readonly provider: string;
@@ -22,7 +23,7 @@ export interface ProviderLoginState {
   readonly startingProvider: string | null;
   readonly activeProvider: string | null;
   readonly loginBusy: boolean;
-  readonly error: string | null;
+  readonly error: ProviderMessage | null;
   readonly result: ProviderLoginResult | null;
   readonly localCallback: boolean;
   readonly loginURL: string | null;
@@ -45,7 +46,7 @@ export function useProviderLogin(
   const [socketReady, setSocketReady] = useState(false);
   const [startingProvider, setStartingProvider] = useState<string | null>(null);
   const [activeProvider, setActiveProvider] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ProviderMessage | null>(null);
   const [result, setResult] = useState<ProviderLoginResult | null>(null);
   const [localCallback, setLocalCallback] = useState(false);
   const [loginURL, setLoginURL] = useState<string | null>(null);
@@ -97,7 +98,7 @@ export function useProviderLogin(
       return true;
     } catch (error) {
       if (error instanceof Error) {
-        setError(t("providers.error.cancel"));
+        setError({ provider, text: t("providers.error.cancel") });
         return false;
       }
       throw error;
@@ -167,14 +168,14 @@ export function useProviderLogin(
         closePopup();
         void cancelUserProviderLogin().catch((error: unknown) => {
           if (!(error instanceof Error)) throw error;
-          setError(t("providers.error.cancel"));
+          setError({ provider: provider.id, text: t("providers.error.cancel") });
         });
         return;
       }
       setLocalCallback(response.localCallback);
       const url = providerLoginURL(response.url);
       if (url === null) {
-        setError(t("providers.error.generic"));
+        setError({ provider: provider.id, text: t("providers.error.generic") });
         await cancel();
         return;
       }
@@ -189,13 +190,13 @@ export function useProviderLogin(
       // A cancel or the login's own result frame already settled this login.
       if (activeProviderRef.current !== provider.id) {
         if (apiErrorCode(error) === "provider_callback_busy") {
-          setError(providerErrorMessage(error, t));
+          setError({ provider: provider.id, text: providerErrorMessage(error, t) });
         }
         return;
       }
       clearActiveLogin();
       if (!closeRequestedRef.current) {
-        setError(providerErrorMessage(error, t));
+        setError({ provider: provider.id, text: providerErrorMessage(error, t) });
       }
     } finally {
       if (startRequestRef.current === request) startRequestRef.current = null;
@@ -204,9 +205,10 @@ export function useProviderLogin(
   }, [cancel, clearActiveLogin, closePopup, openPopup, socketReady, startingProvider, t]);
 
   const openLogin = useCallback((): void => {
-    if (loginURL === null) return;
+    const provider = activeProviderRef.current;
+    if (loginURL === null || provider === null) return;
     closePopup();
-    setError(openPopup(loginURL) ? null : t("providers.popupBlocked"));
+    setError(openPopup(loginURL) ? null : { provider, text: t("providers.popupBlocked") });
   }, [closePopup, loginURL, openPopup, t]);
 
   const close = useCallback(async (): Promise<boolean> => {
@@ -245,7 +247,7 @@ export function useProviderLogin(
       setPrompt(null);
       setPromptValue("");
     } else {
-      setError(t("providers.error.generic"));
+      setError({ provider: currentPrompt.provider, text: t("providers.error.generic") });
     }
     setPromptBusy(false);
   }, [prompt, promptBusy, promptValue, socketReady, t]);

@@ -8,12 +8,18 @@ import {
 } from "./providers";
 import type { UserProvider } from "./providers";
 
+/** A message about one provider, shown inside that provider's card. */
+export interface ProviderMessage {
+  readonly provider: string;
+  readonly text: string;
+}
+
 export interface ProviderCatalogState {
   readonly providers: readonly UserProvider[];
   readonly loading: boolean;
   readonly loadError: boolean;
-  readonly actionError: string | null;
-  readonly notice: string | null;
+  readonly actionError: ProviderMessage | null;
+  readonly notice: ProviderMessage | null;
   readonly busy: boolean;
   readonly reload: () => Promise<void>;
   readonly saveKey: (provider: string, key: string, region: string) => Promise<boolean>;
@@ -25,8 +31,8 @@ export function useProviderCatalog(open: boolean): ProviderCatalogState {
   const [providers, setProviders] = useState<readonly UserProvider[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ProviderMessage | null>(null);
+  const [notice, setNotice] = useState<ProviderMessage | null>(null);
   const [busy, setBusy] = useState(false);
   const loadControllerRef = useRef<AbortController | null>(null);
 
@@ -70,12 +76,12 @@ export function useProviderCatalog(open: boolean): ProviderCatalogState {
     setNotice(null);
     try {
       await saveUserProviderKey(provider, key, region.trim());
-      setNotice(t("providers.keySaved"));
+      setNotice({ provider, text: t("providers.keySaved") });
       await reload();
       return true;
     } catch (error) {
       if (error instanceof Error) {
-        setActionError(providerErrorMessage(error, t));
+        setActionError({ provider, text: providerErrorMessage(error, t) });
         return false;
       }
       throw error;
@@ -90,11 +96,11 @@ export function useProviderCatalog(open: boolean): ProviderCatalogState {
     setNotice(null);
     try {
       await disconnectUserProvider(provider);
-      setNotice(t("providers.disconnected"));
+      setNotice({ provider, text: t("providers.disconnected") });
       await reload();
     } catch (error) {
       if (error instanceof Error) {
-        setActionError(providerErrorMessage(error, t));
+        setActionError({ provider, text: providerErrorMessage(error, t) });
         return;
       }
       throw error;

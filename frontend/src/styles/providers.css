@@ -77,7 +77,7 @@
 }
 
 .th-provider-row-identity h3,
-.th-provider-prompt h3 {
+.th-provider-prompt h4 {
   margin: 0;
   color: var(--th-text);
   font-size: var(--th-type-title-size);
@@ -178,7 +178,8 @@
   }
 }
 
-.th-provider-key-form {
+.th-provider-key-form,
+.th-provider-details {
   display: grid;
   gap: var(--th-space-3);
   padding-top: var(--th-space-3);

@@ -1,4 +1,4 @@
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { IconKey, IconLink, IconPower, IconX } from "../../components/icons";
 import { useT } from "../../i18n";
 import type { UserProvider } from "./providers";
@@ -12,6 +12,8 @@ export interface ProviderRowProps {
   readonly keyOpen: boolean;
   readonly apiKey: string;
   readonly region: string;
+  /** Fields and messages of this card's current flow (OAuth or API key), shown inside the card. */
+  readonly details: ReactNode;
   readonly onConnect: () => void;
   readonly onOpenKey: () => void;
   readonly onChangeKey: (value: string) => void;
@@ -31,6 +33,7 @@ export function ProviderRow({
   keyOpen,
   apiKey,
   region,
+  details,
   onConnect,
   onOpenKey,
   onChangeKey,
@@ -123,6 +126,7 @@ export function ProviderRow({
               className="th-input"
               type="password"
               autoComplete="new-password"
+              autoFocus
               aria-label={t("providers.apiKey")}
               placeholder={t("providers.apiKeyPlaceholder")}
               required
@@ -154,6 +158,7 @@ export function ProviderRow({
           </div>
         </form>
       ) : null}
+      {details === null ? null : <div className="th-provider-details">{details}</div>}
     </li>
   );
 }

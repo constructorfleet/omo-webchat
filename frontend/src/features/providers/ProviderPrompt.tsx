@@ -33,6 +33,7 @@ export function ProviderPrompt({
             <select
               className="th-input"
               aria-label={t("providers.prompt.answer")}
+              autoFocus
               value={value}
               disabled={busy || !socketReady}
               required
@@ -53,6 +54,7 @@ export function ProviderPrompt({
               aria-label={t("providers.prompt.answer")}
               type={prompt.kind === "secret" ? "password" : "text"}
               autoComplete="off"
+              autoFocus
               required
               value={value}
               disabled={busy || !socketReady}
@@ -72,7 +74,7 @@ export function ProviderPrompt({
 
   return (
     <section className="th-provider-prompt" aria-labelledby="th-provider-prompt-title">
-      <h3 id="th-provider-prompt-title">{t("providers.prompt.title")}</h3>
+      <h4 id="th-provider-prompt-title">{t("providers.prompt.title")}</h4>
       <p className="th-provider-prompt-message">{prompt.message}</p>
       <form onSubmit={submit}>
         {answerControl}
