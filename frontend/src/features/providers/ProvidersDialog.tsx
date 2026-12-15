@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
 import { assertNever } from "../../lib/assertNever";
 import { ProviderPrompt } from "./ProviderPrompt";
 import { ProviderRow } from "./ProviderRow";
+import type { UserProvider } from "./providers";
 import { useProviderCatalog } from "./useProviderCatalog";
 import { useProviderLogin } from "./useProviderLogin";
 import "../../styles/providers.css";
@@ -22,6 +24,8 @@ export function ProvidersDialog({ open, onClose, embedded = false, onDirtyChange
   const catalog = useProviderCatalog(open);
   const login = useProviderLogin(open, catalog.reload);
   const [keyProvider, setKeyProvider] = useState<string | null>(null);
+  // The last way the user acted on a card; a card shows only that flow's fields and messages.
+  const [cardMode, setCardMode] = useState<{ readonly provider: string; readonly kind: "oauth" | "apiKey" | "disconnect" } | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [region, setRegion] = useState("");
   const titleId = "th-providers-title";
@@ -60,6 +64,21 @@ export function ProvidersDialog({ open, onClose, embedded = false, onDirtyChange
     setKeyProvider(provider);
     setApiKey("");
     setRegion("");
+    setCardMode({ provider, kind: "apiKey" });
+  };
+
+  const connect = async (provider: UserProvider): Promise<void> => {
+    if (keyProvider !== null) {
+      if (!(await askDiscardKey())) return;
+      clearKeyDraft();
+    }
+    setCardMode({ provider: provider.id, kind: "oauth" });
+    await login.start(provider);
+  };
+
+  const disconnect = async (provider: string): Promise<void> => {
+    setCardMode({ provider, kind: "disconnect" });
+    await catalog.disconnect(provider);
   };
 
   const requestClose = async (): Promise<void> => {
@@ -95,6 +114,61 @@ export function ProvidersDialog({ open, onClose, embedded = false, onDirtyChange
     }
   })();
 
+  // Everything about one provider's sign-in renders in its own card, where the user acted.
+  const providerDetails = (providerId: string): ReactNode => {
+    const active = login.activeProvider === providerId;
+    const mode = cardMode?.provider === providerId ? cardMode.kind : null;
+    const oauth = active || mode === "oauth";
+    const loginError = oauth && login.error?.provider === providerId ? login.error.text : null;
+    const actionError = !oauth && catalog.actionError?.provider === providerId ? catalog.actionError.text : null;
+    const notice = !oauth && catalog.notice?.provider === providerId ? catalog.notice.text : null;
+    const result = oauth && login.result?.provider === providerId ? login.result : null;
+    const loginURL = active ? login.loginURL : null;
+    const localCallback = active && login.localCallback;
+    const prompt = login.prompt?.provider === providerId ? login.prompt : null;
+    if (
+      loginError === null && actionError === null && notice === null && result === null
+      && loginURL === null && !localCallback && prompt === null
+    ) {
+      return null;
+    }
+    return (
+      <>
+        {loginError !== null ? <p className="th-alert th-alert--error" role="alert">{loginError}</p> : null}
+        {actionError !== null ? <p className="th-alert th-alert--error" role="alert">{actionError}</p> : null}
+        {notice !== null ? <p className="th-provider-notice" role="status">{notice}</p> : null}
+        {result !== null ? (
+          <p className={`th-provider-notice th-provider-notice--${result.state}`} role="status">
+            {loginResultMessage}
+          </p>
+        ) : null}
+        {loginURL !== null ? (
+          <div className="th-provider-signin">
+            <p className="th-provider-status-note" role="status">{t("providers.signInReady")}</p>
+            <button className="th-btn th-btn--primary" type="button" onClick={login.openLogin}>
+              {t("providers.openSignIn")}
+            </button>
+          </div>
+        ) : null}
+        {localCallback ? (
+          <p className="th-provider-status-note" role="status">{t("providers.localCallbackHint")}</p>
+        ) : null}
+        {prompt !== null ? (
+          <ProviderPrompt
+            key={prompt.requestId}
+            prompt={prompt}
+            value={login.promptValue}
+            busy={login.promptBusy || catalog.busy}
+            socketReady={login.socketReady}
+            onChange={login.setPromptValue}
+            onSubmit={login.submitPrompt}
+            onCancel={() => void login.cancel()}
+          />
+        ) : null}
+      </>
+    );
+  };
+
   const content = (
     <div className="th-providers" aria-busy={catalog.loading || catalog.busy || login.startingProvider !== null}>
       {embedded ? null : (
@@ -113,36 +187,6 @@ export function ProvidersDialog({ open, onClose, embedded = false, onDirtyChange
                   {t("providers.retry")}
                 </button>
               </div>
-            ) : null}
-            {login.error !== null ? <p className="th-alert th-alert--error" role="alert">{login.error}</p> : null}
-            {catalog.actionError !== null ? <p className="th-alert th-alert--error" role="alert">{catalog.actionError}</p> : null}
-            {catalog.notice !== null ? <p className="th-provider-notice" role="status">{catalog.notice}</p> : null}
-            {login.result !== null ? (
-              <p className={`th-provider-notice th-provider-notice--${login.result.state}`} role="status">
-                {loginResultMessage}
-              </p>
-            ) : null}
-            {login.loginURL !== null && login.activeProvider !== null ? (
-              <div className="th-provider-signin">
-                <p className="th-provider-status-note" role="status">{t("providers.signInReady")}</p>
-                <button className="th-btn th-btn--primary" type="button" onClick={login.openLogin}>
-                  {t("providers.openSignIn")}
-                </button>
-              </div>
-            ) : null}
-            {login.localCallback && login.activeProvider !== null ? (
-              <p className="th-provider-status-note" role="status">{t("providers.localCallbackHint")}</p>
-            ) : null}
-            {login.prompt !== null ? (
-              <ProviderPrompt
-                prompt={login.prompt}
-                value={login.promptValue}
-                busy={login.promptBusy || catalog.busy}
-                socketReady={login.socketReady}
-                onChange={login.setPromptValue}
-                onSubmit={login.submitPrompt}
-                onCancel={() => void login.cancel()}
-              />
             ) : null}
             {catalog.loading && catalog.providers.length === 0 ? (
               <p className="th-provider-status-note" role="status">{t("providers.loading")}</p>
@@ -163,13 +207,14 @@ export function ProvidersDialog({ open, onClose, embedded = false, onDirtyChange
                     keyOpen={keyProvider === provider.id}
                     apiKey={apiKey}
                     region={region}
-                    onConnect={() => void login.start(provider)}
+                    details={providerDetails(provider.id)}
+                    onConnect={() => void connect(provider)}
                     onOpenKey={() => void openKeyForm(provider.id)}
                     onChangeKey={setApiKey}
                     onChangeRegion={setRegion}
                     onSaveKey={() => void saveKey(provider.id)}
                     onCancelKey={() => void closeKeyForm()}
-                    onDisconnect={() => void catalog.disconnect(provider.id)}
+                    onDisconnect={() => void disconnect(provider.id)}
                     onCancelLogin={() => void login.cancel()}
                   />
                 ))}

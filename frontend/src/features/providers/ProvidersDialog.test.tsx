@@ -140,6 +140,13 @@ describe("ProvidersDialog", () => {
     return row;
   }
 
+  function providerRowNamed(name: string): HTMLLIElement {
+    const row = [...document.querySelectorAll<HTMLLIElement>(".th-provider-row")]
+      .find((candidate) => candidate.querySelector("h3")?.textContent === name);
+    if (row === undefined) throw new Error(`Missing provider row ${name}`);
+    return row;
+  }
+
   function keyFormToggle(row: HTMLLIElement): HTMLButtonElement {
     const found = row.querySelector<HTMLButtonElement>(".th-provider-actions button[aria-expanded]");
     if (found === null) throw new Error("Missing provider API-key form toggle");
@@ -222,8 +229,9 @@ describe("ProvidersDialog", () => {
   it("clears the API key form after the user-scoped save succeeds", async () => {
     await mount();
     await act(async () => keyFormToggle(providerRow()).click());
-    const keyInput = document.querySelector<HTMLInputElement>(".th-provider-key-form input[type=password]");
+    const keyInput = providerRow().querySelector<HTMLInputElement>(".th-provider-key-form input[type=password]");
     if (keyInput === null) throw new Error("Missing provider API key input");
+    expect(document.activeElement).toBe(keyInput);
     setInputValue(keyInput, "test-secret-value");
     setInputValue(
       document.querySelector<HTMLInputElement>(".th-provider-key-form input[type=text]")
@@ -245,7 +253,7 @@ describe("ProvidersDialog", () => {
     });
     expect(document.querySelector(".th-provider-key-form input[type=password]")).toBeNull();
     expect(document.body.textContent).not.toContain("test-secret-value");
-    expect(document.querySelector(".th-provider-notice[role=status]")).not.toBeNull();
+    expect(providerRow().querySelector(".th-provider-details .th-provider-notice[role=status]")).not.toBeNull();
   });
 
   it("opens OAuth, answers a provider prompt, and displays login completion", async () => {
@@ -266,10 +274,11 @@ describe("ProvidersDialog", () => {
       kind: "secret",
       message: "Enter the provider code",
     }));
-    const answerInput = document.querySelector<HTMLInputElement>(".th-provider-prompt input");
+    const answerInput = providerRow().querySelector<HTMLInputElement>(".th-provider-details .th-provider-prompt input");
     if (answerInput === null) throw new Error("Missing provider prompt answer");
+    expect(document.activeElement).toBe(answerInput);
     setInputValue(answerInput, "answer-secret");
-    const answerButton = document.querySelector<HTMLButtonElement>(".th-provider-prompt button[type=submit]");
+    const answerButton = providerRow().querySelector<HTMLButtonElement>(".th-provider-prompt button[type=submit]");
     if (answerButton === null) throw new Error("Missing provider prompt submit action");
     await act(async () => answerButton.click());
 
@@ -286,8 +295,90 @@ describe("ProvidersDialog", () => {
     }));
     await settleFetches();
 
-    expect(document.querySelector(".th-provider-notice--success[role=status]")).not.toBeNull();
+    expect(providerRow().querySelector(".th-provider-details .th-provider-notice--success[role=status]")).not.toBeNull();
     expect(popup.close).toHaveBeenCalled();
+  });
+
+  it("shows only the picked sign-in method's fields and messages in the card", async () => {
+    await mount();
+    vi.spyOn(window, "open").mockReturnValue(popupDouble().popup);
+
+    await act(async () => keyFormToggle(providerRow()).click());
+    expect(providerRow().querySelector(".th-provider-key-form")).not.toBeNull();
+
+    const connectButton = providerRow().querySelector<HTMLButtonElement>('.th-provider-actions button[aria-label="Connect"]');
+    if (connectButton === null) throw new Error("Missing provider connect action");
+    await act(async () => connectButton.click());
+    await settleFetches();
+    expect(providerRow().querySelector(".th-provider-key-form")).toBeNull();
+
+    await act(async () => providerSocket.dispatch({ type: "provider.login", provider: "openai", success: true }));
+    await settleFetches();
+    expect(providerRow().querySelector(".th-provider-notice--success")).not.toBeNull();
+
+    await act(async () => keyFormToggle(providerRow()).click());
+    expect(providerRow().querySelector(".th-provider-key-form")).not.toBeNull();
+    expect(providerRow().querySelector(".th-provider-notice--success")).toBeNull();
+  });
+
+  it("keeps a lower provider's whole sign-in flow inside that provider's card", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), window.location.origin).pathname;
+      if (path === "/api/me/providers") {
+        return jsonResponse({
+          providers: [
+            { id: "openai", name: "OpenAI", authType: "oauth", status: { configured: false } },
+            { id: "github-copilot", name: "GitHub Copilot", authType: "oauth", status: { configured: false } },
+          ],
+        });
+      }
+      if (path === "/api/me/providers/github-copilot/login") {
+        return jsonResponse({
+          url: "https://auth.example.test/device",
+          apiKeyEndpoint: "/api/me/providers/github-copilot/api-key",
+          localCallback: true,
+        });
+      }
+      return new Response(null, { status: 204 });
+    });
+    await mount();
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const lower = providerRowNamed("GitHub Copilot");
+    const connectButton = lower.querySelector<HTMLButtonElement>('.th-provider-actions button[aria-label="Connect"]');
+    if (connectButton === null) throw new Error("Missing GitHub Copilot connect action");
+
+    await act(async () => connectButton.click());
+    await act(async () => providerSocket.dispatch({
+      type: "provider.prompt",
+      provider: "github-copilot",
+      requestId: "method-1",
+      kind: "select",
+      message: "Select login method:",
+      options: ["Browser login", "Device code"],
+    }));
+    await settleFetches();
+
+    const details = lower.querySelector(".th-provider-details");
+    if (details === null) throw new Error("GitHub Copilot card did not expand");
+    expect(details.querySelector(".th-provider-prompt select")).toBe(document.activeElement);
+    expect(details.querySelector(".th-provider-signin button")).not.toBeNull();
+    expect(details.querySelectorAll(".th-provider-status-note[role=status]")).toHaveLength(2);
+    expect(providerRowNamed("OpenAI").querySelector(".th-provider-details")).toBeNull();
+    const body = document.querySelector(".th-provider-body");
+    if (body === null) throw new Error("Missing provider body");
+    for (const child of body.children) {
+      expect(child.className, "nothing provider-specific above the list").toBe("th-provider-list");
+    }
+
+    await act(async () => providerSocket.dispatch({
+      type: "provider.login",
+      provider: "github-copilot",
+      success: false,
+    }));
+    await settleFetches();
+    expect(lower.querySelector(".th-provider-details .th-provider-notice--failed[role=status]")).not.toBeNull();
+    expect(lower.querySelector(".th-provider-prompt")).toBeNull();
+    expect(providerRowNamed("OpenAI").querySelector(".th-provider-details")).toBeNull();
   });
 
   it("answers a prompt raised before the sign-in URL and guides a localhost callback login", async () => {
@@ -313,9 +404,10 @@ describe("ProvidersDialog", () => {
       message: "Select login method:",
       options: ["Browser login", "Copy code login"],
     }));
-    const methodSelect = document.querySelector<HTMLSelectElement>(".th-provider-prompt select");
+    const methodSelect = providerRow().querySelector<HTMLSelectElement>(".th-provider-details .th-provider-prompt select");
     if (methodSelect === null) throw new Error("Early provider prompt was not shown");
-    const answerButton = document.querySelector<HTMLButtonElement>(".th-provider-prompt button[type=submit]");
+    expect(document.activeElement).toBe(methodSelect);
+    const answerButton = providerRow().querySelector<HTMLButtonElement>(".th-provider-prompt button[type=submit]");
     if (answerButton === null) throw new Error("Missing provider prompt submit action");
     await act(async () => answerButton.click());
     expect(providerSocket.send).toHaveBeenCalledExactlyOnceWith({
@@ -336,7 +428,7 @@ describe("ProvidersDialog", () => {
     expect(popup.assign).toHaveBeenCalledExactlyOnceWith(
       "https://auth.example.test/login?redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback",
     );
-    expect(document.querySelector(".th-provider-status-note[role=status]")).not.toBeNull();
+    expect(providerRow().querySelector(".th-provider-details .th-provider-status-note[role=status]")).not.toBeNull();
     expect(document.querySelector(".th-alert--error")).toBeNull();
   });
 
@@ -353,7 +445,7 @@ describe("ProvidersDialog", () => {
     expect(popup.assign).not.toHaveBeenCalled();
     expect(document.querySelector(".th-alert--error")).toBeNull();
 
-    const openButton = document.querySelector<HTMLButtonElement>(".th-provider-signin button");
+    const openButton = providerRow().querySelector<HTMLButtonElement>(".th-provider-details .th-provider-signin button");
     if (openButton === null) throw new Error("Missing open sign-in action");
     await act(async () => openButton.click());
     expect(popup.assign).toHaveBeenCalledExactlyOnceWith("https://auth.example.test/login");
@@ -407,7 +499,7 @@ describe("ProvidersDialog", () => {
     }));
     await settleFetches();
 
-    expect(document.body.textContent).toContain(
+    expect(providerRow().querySelector(".th-provider-details .th-alert--error")?.textContent).toContain(
       "Devin could not start because its local callback port is already in use.",
     );
     expect(openSpy).not.toHaveBeenCalled();
