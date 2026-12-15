@@ -33,7 +33,7 @@
   width: min(var(--th-chat-max), calc(100% - var(--th-chat-gutter) - var(--th-chat-gutter)));
   min-width: 0;
   margin: 0 auto;
-  padding: var(--th-space-1);
+  padding: var(--th-space-3);
   border: 1px solid transparent;
   border-radius: var(--th-radius-xl);
   background: var(--th-surface-composer);
