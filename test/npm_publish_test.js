@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
 const http = require('node:http');
@@ -341,6 +342,26 @@ test('accepted publish with a lost npm response is confirmed and publication con
   assert.equal(ctx.registry.requests.filter((request) => request.method === 'PUT').length, ctx.m.packages.length);
   assert.equal(new Set(ctx.events.map((event) => event.name)).size, ctx.m.packages.length,
     'each immutable package is submitted once, even when the accepted response is lost');
+});
+
+test('publisher uses the explicitly verified source worktree for a recovered artifact', options, async (t) => {
+  const ctx = await setup(t);
+  const { ok, sync, save } = await helpers;
+  const repo = (await helpers).repo;
+  const sourceCommit = sync('git', ['rev-parse', 'HEAD^'], { cwd: repo });
+  const sourceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'omo-release-source-'));
+  fs.rmSync(sourceRoot, { recursive: true, force: true });
+  sync('git', ['worktree', 'add', '--detach', sourceRoot, sourceCommit], { cwd: repo });
+  t.after(() => sync('git', ['worktree', 'remove', '--force', sourceRoot], { cwd: repo }));
+
+  assert.notEqual(sync('git', ['rev-parse', 'HEAD'], { cwd: repo }), sourceCommit);
+  ctx.m.sourceCommit = sourceCommit;
+  save(ctx, ctx.m);
+  ctx.env.RELEASE_VERIFIED_SOURCE_ROOT = sourceRoot;
+  ctx.env.GITHUB_SHA = sourceCommit;
+  ok(await publish(ctx));
+  assert.deepEqual(ctx.events.map((event) => event.name), ctx.m.packages.map((pkg) => pkg.name));
+  assert.equal(ctx.registry.requests.filter((request) => request.method === 'PUT').length, ctx.m.packages.length);
 });
 
 test('publication confirmation polls through delayed registry visibility', options, async (t) => {

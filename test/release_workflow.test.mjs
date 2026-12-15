@@ -82,10 +82,14 @@ test('release supports tag publication and a manually confirmed exact-artifact r
     'run-id': '${{ inputs.recovery-run-id }}',
     path: 'release-artifacts',
   });
+  const verification = recovery.steps.find((step) => step.name === 'Verify and publish exact original release artifact');
   expect(runs(recovery)).toContain('recovery-receipt/validation-receipt.txt');
   expect(runs(recovery)).toContain("printf 'source-commit=%s\\nartifact-id=%s\\n'");
-  expect(runs(recovery)).toContain('node npm/release.mjs verify --manifest release-artifacts/manifest.json');
-  expect(runs(recovery)).toContain('node npm/release.mjs publish --manifest release-artifacts/manifest.json');
+  expect(verification.run).toContain('git worktree add --detach "$SOURCE_WORKTREE" "$ORIGINAL_SOURCE_COMMIT"');
+  expect(verification.run).toContain('node npm/release.mjs verify --manifest release-artifacts/manifest.json');
+  expect(verification.run).toContain('RELEASE_VERIFIED_SOURCE_ROOT="$SOURCE_WORKTREE"');
+  expect(verification.run).toContain('GITHUB_SHA="$ORIGINAL_SOURCE_COMMIT"');
+  expect(verification.run).toContain('node "$GITHUB_WORKSPACE/npm/release.mjs" publish --manifest release-artifacts/manifest.json');
 });
 
 test('tag release publication remains downstream of validation and all six public consumers', () => {
@@ -497,8 +501,8 @@ test('the wired verifier executable rejects manifest/source and tag/version mism
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
-test('recovery verifies the original artifact from its detached source worktree', () => {
-  const step = release.jobs.recover.steps.find((entry) => entry.name === 'Verify exact original release artifact before recovery');
+test('recovery verifies and publishes the original artifact from its detached source worktree', () => {
+  const step = release.jobs.recover.steps.find((entry) => entry.name === 'Verify and publish exact original release artifact');
   const cwd = mkdtempSync(path.join(tmpdir(), 'omo-recovery-worktree-'));
   const repo = path.join(cwd, 'repo');
   const runnerTemp = path.join(cwd, 'runner-temp');
@@ -516,10 +520,11 @@ test('recovery verifies the original artifact from its detached source worktree'
     writeFileSync(path.join(repo, 'npm/release.mjs'), [
       "import { execFileSync } from 'node:child_process';",
       "import { readFileSync } from 'node:fs';",
+      "const args = process.argv.slice(2);",
       "const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();",
-      "const manifest = JSON.parse(readFileSync(process.argv[4], 'utf8'));",
-      "if (manifest.sourceCommit !== head || process.env.GITHUB_SHA !== head || process.env.GITHUB_REF !== 'refs/tags/v0.11.2') process.exit(1);",
-      "if (execFileSync('git', ['rev-parse', `${process.env.GITHUB_REF}^{commit}`], { encoding: 'utf8' }).trim() !== head) process.exit(1);"
+      "const manifest = JSON.parse(readFileSync(args[2], 'utf8'));",
+      "if (args[0] !== 'verify' || manifest.sourceCommit !== head || process.env.GITHUB_SHA !== head) process.exit(1);",
+      "process.stdout.write(`${head}\\n`);"
     ].join('\n'));
     writeFileSync(path.join(repo, 'source-marker'), 'original source');
     git(['add', '.']);
@@ -527,8 +532,18 @@ test('recovery verifies the original artifact from its detached source worktree'
     git(['tag', 'v0.11.2']);
     const original = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
     writeFileSync(path.join(repo, 'source-marker'), 'current workflow source');
+    writeFileSync(path.join(repo, 'npm/release.mjs'), [
+      "import { execFileSync } from 'node:child_process';",
+      "import { readFileSync } from 'node:fs';",
+      "const args = process.argv.slice(2);",
+      "const root = process.env.RELEASE_VERIFIED_SOURCE_ROOT;",
+      "const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();",
+      "const manifest = JSON.parse(readFileSync(args[2], 'utf8'));",
+      "if (args[0] !== 'publish' || manifest.sourceCommit !== head || process.env.GITHUB_SHA !== head) process.exit(1);",
+      "process.stdout.write(head);"
+    ].join('\n'));
     git(['add', '.']);
-    git(['commit', '-m', 'current workflow source']);
+    git(['commit', '-m', 'current workflow publisher']);
     const current = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
     expect(current).not.toBe(original);
 
@@ -538,10 +553,25 @@ test('recovery verifies the original artifact from its detached source worktree'
     writeFileSync(path.join(repo, 'recovery-receipt/validation-receipt.txt'), `source-commit=${original}\nartifact-id=16722664242\n`);
     const script = render(step.run, { inputs: { 'recovery-artifact-id': '16722664242' } });
     const result = spawnSync('bash', ['--noprofile', '--norc', '-euo', 'pipefail', '-c', script], {
-      cwd: repo, encoding: 'utf8', timeout: 10_000,
-      env: { ...process.env, RUNNER_TEMP: runnerTemp, GITHUB_RUN_ID: '49270294907', GITHUB_RUN_ATTEMPT: '1', GITHUB_SHA: current, GITHUB_REF: 'refs/heads/main', ORIGINAL_SOURCE_COMMIT: original, ORIGINAL_TAG: 'v0.11.2' },
+      cwd: repo,
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: {
+        ...process.env,
+        GITHUB_SERVER_URL: 'https://github.com',
+        GITHUB_REPOSITORY: 'constructorfleet/omo-webchat',
+        GITHUB_WORKSPACE: repo,
+        RUNNER_TEMP: runnerTemp,
+        GITHUB_RUN_ID: '49270294907',
+        GITHUB_RUN_ATTEMPT: '1',
+        GITHUB_SHA: current,
+        GITHUB_REF: 'refs/heads/main',
+        ORIGINAL_SOURCE_COMMIT: original,
+        ORIGINAL_TAG: 'v0.11.2',
+      },
     });
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0, `${result.stdout}\n${result.stderr}`);
+    expect(result.stdout.trim().split('\n').slice(-2)).toEqual([original, original]);
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 });

@@ -123,7 +123,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: release-artifacts
           merge-multiple: true
-      - name: Verify exact original release artifact before recovery
+      - name: Verify and publish exact original release artifact
         env:
           ORIGINAL_SOURCE_COMMIT: ${{ inputs.recovery-source-commit }}
           ORIGINAL_TAG: ${{ inputs.recovery-tag }}
@@ -136,9 +136,8 @@ jobs:
           trap 'git worktree remove --force "$SOURCE_WORKTREE" >/dev/null 2>&1 || rm -rf "$SOURCE_WORKTREE"' EXIT
           git worktree add --detach "$SOURCE_WORKTREE" "$ORIGINAL_SOURCE_COMMIT"
           cp -R release-artifacts "$SOURCE_WORKTREE/release-artifacts"
-          (cd "$SOURCE_WORKTREE" && env -i PATH="$PATH" HOME="$HOME" GITHUB_SHA="$ORIGINAL_SOURCE_COMMIT" GITHUB_REF="refs/tags/$ORIGINAL_TAG" node npm/release.mjs verify --manifest release-artifacts/manifest.json)
-      - name: Publish or resume only missing immutable packages
-        run: node npm/release.mjs publish --manifest release-artifacts/manifest.json --tag latest --provenance
+          (cd "$SOURCE_WORKTREE" && env -i PATH="$PATH" HOME="$HOME" GITHUB_SHA="$ORIGINAL_SOURCE_COMMIT" node npm/release.mjs verify --manifest release-artifacts/manifest.json)
+          (cd "$SOURCE_WORKTREE" && RELEASE_VERIFIED_SOURCE_ROOT="$SOURCE_WORKTREE" GITHUB_SHA="$ORIGINAL_SOURCE_COMMIT" node "$GITHUB_WORKSPACE/npm/release.mjs" publish --manifest release-artifacts/manifest.json --tag latest --provenance)
 
 
 

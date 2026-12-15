@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = path.resolve(process.env.RELEASE_VERIFIED_SOURCE_ROOT ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const TARGETS = ['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64', 'win32-x64', 'win32-arm64'];
 // npm package names deliberately use "windows" for win32 platform directories:
 // the npm registry's spam filter blocks new "omo-webchat-win32-<arch>" package
