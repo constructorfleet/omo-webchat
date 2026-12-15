@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activityState, expandDag, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness } from "./RunSidebar.support";
+import { activityState, commitWhen, expandDag, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness } from "./RunSidebar.support";
 import { requireElement } from "./chatPaneTestHarness";
 
 /**
@@ -29,6 +29,11 @@ const revision = "2026-09-08T10:00:00Z";
 const base = "/api/workspaces/ws/chats/chat/dag-runs";
 const firstPage = `${base}?limit=10`;
 const pageAfter = (cursor: string) => `${base}?limit=10&cursor=${encodeURIComponent(cursor)}`;
+/** Budget for the two-page continuation tests. Their work is bounded and
+ *  waits on no clock (about 1.3-2.2 s alone), but every render cascades the
+ *  four real stylesheets for twenty rows, and under full-suite CPU
+ *  contention it ran up to 5x slower than alone, past the 5 s default. */
+const MULTI_PAGE_TIMEOUT_MS = 20_000;
 const states = ["pending", "blocked", "scheduled", "running", "completed", "failed", "cancelled", "skipped"] as const;
 
 function full(runId: string) {
@@ -162,6 +167,30 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
    *  declaration is the cascaded min-height on the empty box. */
   const sentinelHeight = (target: Element): number => Number.parseFloat(getComputedStyle(target).minHeight) || 0;
   const askedFor = (url: string): number => requests.filter(item => item.url === url).length;
+  /** Answers one page's original reads in a single act, then waits until
+   *  every row shows its terminal status: `complete`, or `error` for the one
+   *  read answered with HTTP 500. One batch commits the list once instead of
+   *  re-rendering every row's graph after each of the ten replies. */
+  async function replyOriginals(ids: readonly string[], failed?: string) {
+    await commitWhen(
+      () => {
+        // One document pass per check, not one whole-tree query per id.
+        const statuses = new Map([...document.body.querySelectorAll("[data-activity-dag-run]")]
+          .map(row => [row.getAttribute("data-activity-dag-run"), row.getAttribute("data-activity-dag-status")]));
+        return ids.every(id => statuses.get(id) === (id === failed ? "error" : "complete"));
+      },
+      async () => {
+        await act(async () => {
+          for (const id of ids) {
+            request(`${base}/${id}`).resolve(id === failed
+              ? new Response(JSON.stringify({ error: "boom" }), { status: 500 })
+              : new Response(JSON.stringify(full(id))));
+          }
+        });
+      },
+      ["data-activity-dag-status"],
+    );
+  }
 
   it("renders the settled sentinel as a non-zero-height box at the end of the list flow", async () => {
     render(); open();
@@ -216,7 +245,7 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     placeAt(target, { top: PANEL_CLIP.bottom - height, bottom: PANEL_CLIP.bottom });
     deliver();
     expect(askedFor(pageAfter("cursor-2"))).toBe(0);
-    for (const id of firstTen) await reply(request(`${base}/${id}`), full(id));
+    await replyOriginals(firstTen);
     // The r2 boundary, restated as the browser contract: a zero-height
     // sentinel — even flush inside the scrollport band — never intersects,
     // so nothing fires. The shipped min-height is what makes it fire.
@@ -233,7 +262,7 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     // The appended rows are placeholders again: still not a settled end.
     deliver();
     expect(askedFor(pageAfter("cursor-3"))).toBe(0);
-    for (const id of secondTen) await reply(request(`${base}/${id}`), full(id));
+    await replyOriginals(secondTen);
     deliver();
     expect(askedFor(pageAfter("cursor-3"))).toBe(1);
     await reply(request(pageAfter("cursor-3")), catalog([], null));
@@ -241,7 +270,7 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     expect(rowIds()).toEqual([...firstTen, ...secondTen]);
     expect(askedFor(pageAfter("cursor-2"))).toBe(1);
     expect(askedFor(pageAfter("cursor-3"))).toBe(1);
-  });
+  }, MULTI_PAGE_TIMEOUT_MS);
 
   it("settles the list end when one original read fails, so pagination continues past it", async () => {
     const firstTen = Array.from({ length: 10 }, (_unused, index) => `first-${index}`);
@@ -254,10 +283,7 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     const height = sentinelHeight(target);
     // One original read fails terminally (HTTP 500, no prior document): its
     // row is an explicit error card, not a placeholder.
-    for (const id of firstTen) {
-      if (id === "first-4") await reply(request(`${base}/${id}`), { error: "boom" }, 500);
-      else await reply(request(`${base}/${id}`), full(id));
-    }
+    await replyOriginals(firstTen, "first-4");
     // The failed row settled into its terminal error card: the sentinel is
     // armed and a flush scroll consumes exactly the next page of ten.
     placeAt(target, { top: PANEL_CLIP.bottom - height, bottom: PANEL_CLIP.bottom });
@@ -268,8 +294,8 @@ describe("complete DAG list-end sentinel layout and continuation geometry", () =
     // In-flight placeholders of the appended page still block continuation.
     deliver();
     expect(askedFor(pageAfter("cursor-3"))).toBe(0);
-    for (const id of secondTen) await reply(request(`${base}/${id}`), full(id));
+    await replyOriginals(secondTen);
     deliver();
     expect(askedFor(pageAfter("cursor-3"))).toBe(1);
-  });
+  }, MULTI_PAGE_TIMEOUT_MS);
 });
