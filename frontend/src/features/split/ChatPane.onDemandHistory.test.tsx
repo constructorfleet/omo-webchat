@@ -48,6 +48,49 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+it("refetches the evicted prefix on upward scroll without IntersectionObserver", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  // Drive native scroll events directly; jsdom's microtask rAF cannot
+  // settle virtual-core's animated scroll against a synthetic scrollHeight.
+  vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  const urls: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (!url.includes("/history?")) return new Response("{}");
+    urls.push(url);
+    return new Response(JSON.stringify({
+      sessionId: "durable", entries: [entry("root", 1)], historyComplete: true,
+    }));
+  });
+  const { deliver } = renderChatPane(root);
+  act(() => {
+    deliver({ type: "entries", sessionId: "chat-1", historySessionId: "durable",
+      entries: [entry("root", 1), ...Array.from({ length: 300 }, (_, i) => entry(`row-${i}`, i + 2))],
+      historyComplete: true, final: true });
+  });
+  const body = container.querySelector<HTMLDivElement>(".th-chat-body")!;
+  Object.defineProperties(body, {
+    scrollHeight: { configurable: true, value: 20000 },
+    clientHeight: { configurable: true, value: 400 },
+  });
+  expect(container.querySelector(".th-chat-history-sentinel")).not.toBeNull();
+  expect(container.querySelectorAll(".th-chat-row").length).toBeLessThan(300);
+  expect(urls).toHaveLength(0);
+  const scroll = async (top: number) => act(async () => {
+    body.dispatchEvent(new WheelEvent("wheel", { deltaY: top - body.scrollTop }));
+    body.scrollTop = top;
+    body.dispatchEvent(new Event("scroll"));
+  });
+  await scroll(10);
+  expect(urls).toHaveLength(1);
+  expect(urls[0]).toContain("before=row-0&limit=100");
+  expect(container.querySelector(".th-chat-history-sentinel")).toBeNull();
+  await scroll(19600);
+  expect(container.querySelector(".th-chat-history-sentinel")).not.toBeNull();
+  await scroll(10);
+  expect(urls).toEqual([urls[0], urls[0]]);
+});
+
 it("hides notices stamped before the first loaded message until their range is loaded", () => {
   const { deliver } = renderChatPane(root);
 

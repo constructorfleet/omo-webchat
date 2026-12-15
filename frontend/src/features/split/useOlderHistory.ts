@@ -10,7 +10,7 @@ export function useOlderHistory(
   session: Pick<ChatSessionRef, "wsId" | "id">,
   frames: ReturnType<typeof useChatFrameState>,
   resync: () => boolean,
-): { readonly state: OlderHistoryState; readonly loadOlder: () => void } {
+): { readonly state: OlderHistoryState; readonly loadOlder: () => void; readonly trimHistory: () => void } {
   const [state, setState] = useState<OlderHistoryState>("idle");
   const requestRef = useRef<AbortController | null>(null);
   const staleRecoveredRef = useRef(false);
@@ -83,5 +83,5 @@ export function useOlderHistory(
     });
   };
 
-  return { state: frames.historyRootKnown ? "complete" : state, loadOlder };
+  return { state: frames.historyRootKnown ? "complete" : state, loadOlder, trimHistory: frames.trimHistory };
 }

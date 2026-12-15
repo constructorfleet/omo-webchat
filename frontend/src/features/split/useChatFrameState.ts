@@ -25,7 +25,7 @@ import { parseDagCounts } from "./activityParseDag";
 import { emptyTodoAuthority, unbindTodoAuthority } from "./todoAuthority";
 import { useEntriesPageBuffer } from "./useEntriesPageBuffer";
 import { useStreamingBuffer } from "./useStreamingBuffer";
-import { recordSteerMark, forgetSteerMark } from "./chatSteerMarks";
+import { applyEntrySteerMarks, recordSteerMark, forgetSteerMark } from "./chatSteerMarks";
 import * as chatState from "./chatSessionState";
 import type { ProcessSnapshot } from "./processParse";
 import { useSessionDraft, useSessionSends } from "./sessionDraft";
@@ -165,25 +165,83 @@ function mergeHistoryEntries(earlier: unknown[], later: unknown[]): unknown[] | 
   return [...result, ...left.slice(next), ...pending];
 }
 
+// Count raw entries too: large tool results often fold into a single row.
+const HISTORY_WINDOW = 300;
+const HISTORY_CHARS = 8 << 20;
+const historySizes = new WeakMap<object, number>();
+
+function historySize(entry: unknown): number {
+  if (!entry || typeof entry !== "object") return 0;
+  const cached = historySizes.get(entry);
+  if (cached !== undefined) return cached;
+  const size = JSON.stringify(entry).length;
+  historySizes.set(entry, size);
+  return size;
+}
+
 export function createHistoryResumeCoverage() {
   let committed: unknown[] = [];
   let pending: unknown[] = [];
   let cursor: HistoryResumeCursor | undefined;
+  // Same-socket overflow recovery echoes the server's delivered range,
+  // unaware of local eviction or REST prepends. Retain just its anchor.
+  let deliveredFirst: string | undefined;
+  // A persisted live row is a valid HTTP boundary, but not proof that
+  // intervening tool results and hidden entries were received over WS.
+  let liveBoundary: Pick<HistoryResumeCursor, "sessionId" | "firstEntryId"> | undefined;
   let continuity = true;
   return {
     entries: () => committed,
     cursor: () => cursor,
-    reconnect: () => { pending = []; continuity = true; },
-    reset: () => { committed = []; pending = []; cursor = undefined; continuity = true; },
+    olderCursor: () => cursor ?? liveBoundary,
+    trim(live: readonly UiMessage[], durableId: string | undefined) {
+      const sessionId = cursor?.sessionId ?? liveBoundary?.sessionId ?? durableId;
+      if (!sessionId || pending.length > 0) return null;
+      let remaining = HISTORY_CHARS;
+      let count = 0;
+      let liveStart = -1;
+      for (let i = live.length - 1; i >= 0; i--) {
+        const message = live[i]!;
+        remaining -= historySize(message);
+        if (++count > HISTORY_WINDOW || remaining < 0) break;
+        if (message.id) liveStart = i;
+      }
+      if (count >= HISTORY_WINDOW || remaining < 0) {
+        // Never cut into an unbound live suffix without a refetch cursor.
+        if (liveStart < 0 || (liveStart === 0 && !committed.length)) return null;
+        liveBoundary = { sessionId, firstEntryId: live[liveStart]!.id! };
+        cursor = undefined;
+        committed = [];
+        return { entries: committed, live: live.slice(liveStart) };
+      }
+      if (!cursor) return null;
+      let start = committed.length;
+      while (start > 0 && count < HISTORY_WINDOW) {
+        remaining -= historySize(committed[start - 1]);
+        if (remaining < 0 && start < committed.length) break;
+        start--;
+        count++;
+      }
+      // Keep a real branch boundary even if live rows fill the budget.
+      start = Math.min(start, committed.length - 1);
+      const firstEntryId = historyEntryId(committed[start]);
+      if (start <= 0 || !firstEntryId) return null;
+      committed = committed.slice(start);
+      cursor = { ...cursor, firstEntryId, historyComplete: false };
+      return { entries: committed, live };
+    },
+    reconnect: () => { pending = []; deliveredFirst = undefined; continuity = true; },
+    reset: () => { committed = []; pending = []; cursor = undefined; deliveredFirst = undefined; liveBoundary = undefined; continuity = true; },
     accept(frame: HistoryPage): { frame: HistoryPage; resumed: boolean } {
       const echo = frame.resume;
+      const retainedAnchor = echo !== undefined && committed.some(entry => historyEntryId(entry) === echo.firstEntryId);
       let resumed = continuity && echo !== undefined && cursor !== undefined
         && frame.historySessionId === cursor.sessionId
         && echo.sessionId === cursor.sessionId
-        && committed.some(entry => historyEntryId(entry) === echo.firstEntryId)
+        && (retainedAnchor || deliveredFirst === echo.firstEntryId)
         && echo.lastEntryId === cursor.lastEntryId;
       if (frame.segment === "head") {
-        if (committed.length === 0) return { frame, resumed: false };
+        if (committed.length === 0 && !liveBoundary) return { frame, resumed: false };
         // Head echoes describe the original request, not the advancing cursor.
         // Only an explicit durable-identity contradiction retires that coverage.
         const identityChanged = cursor !== undefined && frame.historySessionId !== undefined
@@ -191,6 +249,7 @@ export function createHistoryResumeCoverage() {
         const received = uniqueHistoryEntries(concatEntries([frame.entries]));
         committed = (identityChanged ? null : mergeHistoryEntries(received, committed)) ?? received;
         if (identityChanged) {
+          deliveredFirst = undefined;
           pending = [];
           continuity = false;
         }
@@ -202,17 +261,20 @@ export function createHistoryResumeCoverage() {
         const merged = resumed ? mergeHistoryEntries(committed, received) : null;
         resumed = resumed && merged !== null;
         committed = merged ?? received;
+        deliveredFirst = resumed ? echo?.firstEntryId : historyEntryId(received[0]);
         pending = [];
         continuity = true;
       }
-      const historyComplete = frame.historyComplete === true || (resumed && cursor?.historyComplete === true);
+      const historyComplete = (frame.historyComplete === true && (!resumed || retainedAnchor))
+        || (resumed && cursor?.historyComplete === true);
+      liveBoundary = undefined;
       const firstEntryId = historyEntryId(committed[0]);
       const lastEntryId = historyEntryId(committed[committed.length - 1]);
       const sessionId = frame.historySessionId ?? (frame.segment === "head" ? cursor?.sessionId : undefined);
       cursor = firstEntryId && lastEntryId && sessionId ? {
         sessionId, firstEntryId, lastEntryId, historyComplete,
       } : undefined;
-      return { frame: { ...frame, entries: committed, ...(historyComplete ? { historyComplete } : {}) }, resumed };
+      return { frame: { ...frame, entries: committed, ...(resumed || historyComplete ? { historyComplete } : {}) }, resumed };
     },
   };
 }
@@ -229,6 +291,7 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
   const streaming = useStreamingBuffer();
   const entriesBuffer = useEntriesPageBuffer();
   const resumeCoverage = useRef(createHistoryResumeCoverage());
+  const durableIdRef = useRef<string | undefined>();
   const historyPageCommittedRef = useRef(false);
   const pageBuffer = {
     ...entriesBuffer,
@@ -808,7 +871,10 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
   // provider_disconnected error is the server-observed transport loss: the
   // browser socket stays open, so it is the only cycle start that flow gets.
   const handleFrame = (frame: ChatServerFrame, connectionGeneration = 0): "refresh_stats" | void => {
-    if (frame.type === "ready") applyRecovery(recoveryAfterReady(recoveryRef.current, frame.resumed));
+    if (frame.type === "ready") {
+      durableIdRef.current = frame.piSessionId ?? undefined;
+      applyRecovery(recoveryAfterReady(recoveryRef.current, frame.resumed));
+    }
     else if (frame.type === "entries" && frame.segment !== "preview") applyRecovery(recoveryAfterHistory(recoveryRef.current, frame.final !== false));
     else if (frame.type === "error") {
       applyRecovery(frame.code === "provider_disconnected"
@@ -1084,11 +1150,23 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
     recovery,
     handleFrame,
     getHistoryResume: () => resumeCoverage.current.cursor(),
+    trimHistory: () => {
+      if (historyStatusRef.current !== "loaded" || !historyPageCommittedRef.current
+        || replayQueueRef.current.some(replay => !replay.terminal)) return;
+      const snapshot = new Set(snapshotMessagesRef.current);
+      const live = messagesRef.current.filter(message => !snapshot.has(message));
+      const retained = resumeCoverage.current.trim(live, durableIdRef.current);
+      if (!retained) return;
+      olderHistoryInvalidationRef.current?.(false);
+      entriesBuffer.consume(retained.entries, false);
+      snapshotMessagesRef.current = applyEntrySteerMarks(session?.id ?? "", parseEntries(retained.entries), false);
+      replaceMessages([...snapshotMessagesRef.current, ...retained.live]);
+    },
     olderHistoryInvalidationRef,
     getOlderHistoryContext: () => ({
       connectionGeneration: connectionGenerationRef.current,
       replayGeneration: replayGenerationRef.current,
-      cursor: resumeCoverage.current.cursor(),
+      cursor: resumeCoverage.current.olderCursor(),
       ready: socketOpenRef.current && historyStatusRef.current === "loaded",
       rootKnown: pageBuffer.historyRootKnown(),
     }),

@@ -449,7 +449,11 @@ interface ChatTranscriptProps {
   /** On-demand older-history loader owned by the session hook. The top
    * sentinel calls loadOlder() when the reader scrolls into it and is not
    * bottom-following; absent where no older history can exist (tests). */
-  readonly olderHistory?: { readonly state: OlderHistoryViewState; readonly loadOlder: () => void };
+  readonly olderHistory?: {
+    readonly state: OlderHistoryViewState;
+    readonly loadOlder: () => void;
+    readonly trimHistory?: () => void;
+  };
   /** History failed with zero committed messages: an inline, retryable
    * status row renders at the top of the transcript; notices still render
    * below it. */
@@ -499,6 +503,11 @@ export function ChatTranscript({
   const sentinelInViewRef = useRef(false);
   const olderHistoryRef = useRef(olderHistory);
   olderHistoryRef.current = olderHistory;
+  // Never evict the reader's anchor. Reclaim pages only after a return to
+  // the end, or as new entries arrive while already following.
+  useLayoutEffect(() => {
+    if (historyLoaded && isFollowing()) olderHistoryRef.current?.trimHistory?.();
+  }, [items, historyLoaded, isFollowing, showScrollToBottom, focused, restoreVersion]);
   const maybeLoadOlder = useCallback((upwardIntent = false) => {
     const handle = olderHistoryRef.current;
     if (!historyLoaded || handle === undefined || handle.state !== "idle") return;
@@ -1198,6 +1207,14 @@ export function ChatTranscript({
     // which can replay it after focus has moved to another scroll owner.
     useScrollendEvent: true,
   });
+  useLayoutEffect(() => {
+    // The virtualizer retains measured sizes even after a row leaves its
+    // range. Only forget keys that have left the transcript altogether.
+    const retained = new Set(itemKeys);
+    for (const key of virtualizer.itemSizeCache.keys()) {
+      if (typeof key === "string" && !retained.has(key)) virtualizer.itemSizeCache.delete(key);
+    }
+  }, [itemKeys, virtualizer]);
 
   // Disclosure state commits before ResizeObserver's next delivery. Without
   // a synchronous measurement the old expanded height remains in the
@@ -1346,7 +1363,8 @@ export function ChatTranscript({
     }
     // The sentinel can already sit inside the margin when follow intent ends
     // (short transcript): no crossing fires, so re-check after every scroll.
-    if (sentinelInViewRef.current) maybeLoadOlder();
+    if (sentinelInViewRef.current || (sentinelMounted && typeof IntersectionObserver !== "function"
+      && event.currentTarget.scrollTop <= 600)) maybeLoadOlder();
   };
 
   // Replay the compensation dropped during a scroll gesture once that

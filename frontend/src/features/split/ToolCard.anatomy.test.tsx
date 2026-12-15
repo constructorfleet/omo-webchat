@@ -233,6 +233,15 @@ describe("ToolCard block anatomy", () => {
 		expect(card.querySelector(".th-tool-preview")?.textContent).toBe("file2");
 	});
 
+	it("bounds a huge single-line preview but expands the original output", () => {
+		const text = "x".repeat(100_000);
+		const card = renderCard(baseProps({ text }));
+		expect(card.querySelector(".th-tool-preview")?.textContent).toBe(`${text.slice(0, 512)}…`);
+		expect(card.querySelector(".th-tool-body")).toBeNull();
+		click(headOf(card));
+		expect(card.querySelector(".th-tool-output")?.textContent).toBe(text);
+	});
+
 	it("falls back to the output preview alone when no arguments are available", () => {
 		const card = renderCard(baseProps({ text: "\n\nfirst line\nsecond\n" }));
 		expect(card.querySelector(".th-tool-cmd")).toBeNull();
