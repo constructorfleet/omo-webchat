@@ -49,17 +49,19 @@ type PathMapping struct {
 
 // Config holds all runtime settings for the server.
 type Config struct {
-	Host        string
-	Port        int
-	Password    string
-	Root        string
-	StateDir    string
-	Provider    string
-	LogLevel    slog.Level
-	Daemon      bool
-	Stop        bool
-	Status      bool
-	DaemonChild bool
+	Host     string
+	Port     int
+	Password string
+	Root     string
+	// SystemFilesRoot roots the admin console's system-wide file browser.
+	SystemFilesRoot string
+	StateDir        string
+	Provider        string
+	LogLevel        slog.Level
+	Daemon          bool
+	Stop            bool
+	Status          bool
+	DaemonChild     bool
 
 	PublicURL        string
 	OIDCIssuer       string
@@ -148,6 +150,7 @@ func Load(ctx context.Context, args []string) (*Config, error) {
 	homesDir := fs.String("homes-dir", "/home/omo", "directory holding per-user home directories (multi-user mode)")
 	uidRange := fs.String("uid-range", defaultUIDRange, "UID/GID range allocated to users as min-max (multi-user mode)")
 	supervisorSocket := fs.String("supervisor-socket", "/run/omo-webchat/supervisor.sock", "privileged supervisor socket path (multi-user mode)")
+	systemFilesRoot := fs.String("system-files-root", "/", "absolute directory the admin console's system file browser is rooted at")
 	legacyAgentDir := fs.String("legacy-agent-dir", "", "read-only mount of an old host agent directory (legacy import)")
 	legacyStateDir := fs.String("legacy-state-dir", "", "read-only mount of an old host state directory (legacy import)")
 	legacyPathMap := &repeatedFlag{}
@@ -175,6 +178,7 @@ func Load(ctx context.Context, args []string) (*Config, error) {
 		Port:             *port,
 		Password:         *password,
 		Root:             *root,
+		SystemFilesRoot:  filepath.Clean(*systemFilesRoot),
 		StateDir:         *stateDir,
 		Provider:         *provider,
 		LogLevel:         parsedLogLevel,
@@ -249,6 +253,9 @@ func Load(ctx context.Context, args []string) (*Config, error) {
 		return nil, fmt.Errorf("root %s is not a directory", resolvedRoot)
 	}
 	cfg.Root = resolvedRoot
+	if !filepath.IsAbs(cfg.SystemFilesRoot) {
+		return nil, fmt.Errorf("--system-files-root must be an absolute path, got %q", cfg.SystemFilesRoot)
+	}
 	if len(cfg.OIDCScopes) == 0 {
 		return nil, errors.New("--oidc-scopes must list at least one scope")
 	}

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"slices"
+	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 	"golang.org/x/sys/unix"
@@ -115,7 +116,7 @@ func listDirBeneath(homeFD int, rel string) ([]privproto.DirEntry, error) {
 		}
 		kind := map[uint32]string{unix.S_IFDIR: "dir", unix.S_IFREG: "file", unix.S_IFLNK: "symlink"}[stat.Mode&unix.S_IFMT]
 		if kind != "" {
-			entries = append(entries, privproto.DirEntry{Name: name, Type: kind, Size: stat.Size})
+			entries = append(entries, privproto.DirEntry{Name: name, Type: kind, Size: stat.Size, ModTime: time.Unix(stat.Mtim.Unix()).UTC()})
 		}
 	}
 	return entries, nil

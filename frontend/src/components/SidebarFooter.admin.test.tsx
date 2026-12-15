@@ -175,9 +175,9 @@ describe("SidebarFooter admin console access", () => {
 
   it.each([
     { key: "ArrowRight", start: "users", target: "credentials" },
-    { key: "ArrowLeft", start: "users", target: "resources" },
+    { key: "ArrowLeft", start: "users", target: "files" },
     { key: "Home", start: "credentials", target: "users" },
-    { key: "End", start: "credentials", target: "resources" },
+    { key: "End", start: "credentials", target: "files" },
   ])("moves focus to $target with $key from $start", async ({ key, start, target }) => {
     await openAdminConsole();
     await act(async () => adminTab(start).click());

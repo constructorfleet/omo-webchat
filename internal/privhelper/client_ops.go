@@ -169,6 +169,14 @@ func (c *SocketClient) RemoveAs(ctx context.Context, args privproto.RemoveAsArgs
 	return err
 }
 
+func (c *SocketClient) HomeUsageAs(ctx context.Context, args privproto.HomeUsageAsArgs) (privproto.HomeUsageResult, error) {
+	var result privproto.HomeUsageResult
+	_, err := call(c, ctx, callRequest[privproto.HomeUsageAsArgs, privproto.HomeUsageResult]{
+		op: privproto.OpHomeUsageAs, args: args, result: &result,
+	})
+	return result, err
+}
+
 func (c *SocketClient) ExtractZipAs(ctx context.Context, args privproto.ExtractZipAsArgs) error {
 	_, err := call(c, ctx, callRequest[privproto.ExtractZipAsArgs, struct{}]{op: privproto.OpExtractZipAs, args: args})
 	return err

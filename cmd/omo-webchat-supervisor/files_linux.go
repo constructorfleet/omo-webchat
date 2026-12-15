@@ -72,6 +72,11 @@ func (s *Server) removeAs(ctx context.Context, a privproto.RemoveAsArgs) (any, e
 	return s.fileOp(ctx, a.Username, req, map[*string]string{&req.Path: a.Path}, nil)
 }
 
+func (s *Server) homeUsageAs(ctx context.Context, a privproto.HomeUsageAsArgs) (any, error) {
+	req := &workerRequest{Op: privproto.OpHomeUsageAs, Limit: a.Limit}
+	return s.fileOp(ctx, a.Username, req, map[*string]string{&req.Path: a.Path}, nil)
+}
+
 func (s *Server) cloneAs(ctx context.Context, a privproto.CloneAsArgs) (any, error) {
 	req := &workerRequest{Op: privproto.OpCloneAs, URL: a.URL, GitPath: s.tools.git}
 	return s.fileOp(ctx, a.Username, req, map[*string]string{&req.Dst: a.Dst}, nil)

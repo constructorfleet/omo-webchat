@@ -41,6 +41,7 @@ type Client interface {
 	ListDirAs(context.Context, privproto.ListDirAsArgs) (privproto.ListDirResult, error)
 	MkdirAs(context.Context, privproto.MkdirAsArgs) error
 	RemoveAs(context.Context, privproto.RemoveAsArgs) error
+	HomeUsageAs(context.Context, privproto.HomeUsageAsArgs) (privproto.HomeUsageResult, error)
 	ExtractZipAs(context.Context, privproto.ExtractZipAsArgs) error
 	CloneAs(context.Context, privproto.CloneAsArgs) error
 	CloneProjectAs(context.Context, privproto.CloneProjectAsArgs) error

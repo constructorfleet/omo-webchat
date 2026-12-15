@@ -31,6 +31,7 @@ type workerRequest struct {
 	Mode          uint32       `json:"mode,omitempty"`
 	MaxBytes      int64        `json:"maxBytes,omitempty"`
 	Recursive     bool         `json:"recursive,omitempty"`
+	Limit         int          `json:"limit,omitempty"`
 	ZipBase64     string       `json:"zipBase64,omitempty"`
 	SourceFD      bool         `json:"sourceFd,omitempty"`
 	URL           string       `json:"url,omitempty"`
@@ -106,6 +107,8 @@ func runWorkerOp(homeFD int, req workerRequest) (any, error) {
 		return map[string]bool{"created": true}, mkdirBeneath(homeFD, req.Path, req.Mode)
 	case privproto.OpRemoveAs:
 		return map[string]bool{"removed": true}, removeBeneath(homeFD, req.Path, req.Recursive)
+	case privproto.OpHomeUsageAs:
+		return homeUsageBeneath(homeFD, req.Path, req.Limit)
 	case privproto.OpCopyFileAs:
 		source := os.NewFile(workerSourceFD, "source")
 		defer source.Close()

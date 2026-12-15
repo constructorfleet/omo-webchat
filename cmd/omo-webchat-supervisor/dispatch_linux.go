@@ -53,6 +53,7 @@ var handlers = map[privproto.Op]handler{
 	privproto.OpListDirAs:           op((*Server).listDirAs),
 	privproto.OpMkdirAs:             op((*Server).mkdirAs),
 	privproto.OpRemoveAs:            op((*Server).removeAs),
+	privproto.OpHomeUsageAs:         op((*Server).homeUsageAs),
 	privproto.OpExtractZipAs:        op((*Server).extractZipAs),
 	privproto.OpCloneAs:             op((*Server).cloneAs),
 	privproto.OpCloneProjectAs:      op((*Server).cloneProjectAs),

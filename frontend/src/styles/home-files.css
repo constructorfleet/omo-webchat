@@ -1,0 +1,65 @@
+.th-hfiles-header h2 {
+  margin-right: auto;
+}
+
+.th-hfiles-reveal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--th-space-1);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  cursor: pointer;
+}
+
+.th-hfiles-warning {
+  margin: 0;
+  padding: var(--th-space-2) var(--th-space-4);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-hover);
+  color: var(--th-warning);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-hfiles-usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  max-height: 30%;
+  margin: 0;
+  padding: 0 var(--th-space-4);
+  overflow: auto;
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+.th-hfiles-total,
+.th-hfiles-empty {
+  margin: 0;
+  color: var(--th-text-dim);
+}
+
+.th-hfiles-largest {
+  margin: 0;
+  padding-left: var(--th-space-5);
+}
+
+.th-hfiles-largest li {
+  display: flex;
+  gap: var(--th-space-3);
+}
+
+.th-hfiles-largest-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--th-font-mono);
+}
+
+.th-hfiles-largest-size {
+  flex: none;
+  color: var(--th-muted);
+}

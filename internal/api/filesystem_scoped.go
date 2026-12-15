@@ -15,6 +15,29 @@ type scopedFS struct {
 	relative string
 }
 
+// fileSurface binds the shared scoped file handlers to one surface's opener.
+// Surfaces share behavior only: each keeps its own routes and policy.
+type fileSurface struct {
+	s    *Server
+	open func(*http.Request, string) (scopedFS, error)
+}
+
+func (s *Server) projectFiles() fileSurface {
+	return fileSurface{s: s, open: s.openProjectFS}
+}
+
+// systemFiles is the admin surface rooted at --system-files-root. A path
+// outside that root is forbidden rather than invalid.
+func (s *Server) systemFiles() fileSurface {
+	return fileSurface{s: s, open: func(_ *http.Request, path string) (scopedFS, error) {
+		target, err := openScopedFS(s.cfg.SystemFilesRoot, path)
+		if errors.Is(err, errOutsideRoot) {
+			return scopedFS{}, fs.ErrPermission
+		}
+		return target, err
+	}}
+}
+
 func openScopedFS(base, path string) (scopedFS, error) {
 	base, err := filepath.EvalSymlinks(base)
 	if err != nil {

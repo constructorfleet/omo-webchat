@@ -378,6 +378,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	var userAccounts UserAccounts
 	var resourceController ResourceController
 	var sshKeys SSHKeyController
+	var homeFiles HomeFileController
 	var omoConfigs OmoConfigController
 	var agentSettings AgentSettingsController
 	var tools ToolController
@@ -413,6 +414,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		userAccounts = accountManagerHook{manager: accountManager, identities: identities}
 		resourceController = accountManager
 		sshKeys = accountManager
+		homeFiles = accountManager
 		omoConfigs = accountManager
 		agentSettings = accountManager
 		tools = accountManager
@@ -516,7 +518,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	options := []Option{
 		WithIdentity(identities, authorizer), WithLegacyImportReport(legacyImportReport),
 		WithUserAccounts(userAccounts), WithEnginePool(enginePool), WithSupervisor(supervisor),
-		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithAgentSettings(agentSettings), WithNativeConfigs(accountManager), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
+		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithHomeFiles(homeFiles), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithAgentSettings(agentSettings), WithNativeConfigs(accountManager), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
 	}
 	if sharedRuntime != nil {
 		options = append(options, WithSharedCredentials(sharedRuntime.store))

@@ -126,6 +126,9 @@ describe("SettingsDialog", () => {
           revision: "user-revision",
         });
       }
+      if (path === "/api/me/home/fs/list") {
+        return jsonResponse({ path: "/home/omo/omo-u-member", parent: null, entries: [] });
+      }
       if (path === "/api/me/turn-display") {
         const resolved = Object.fromEntries(
           TURN_DISPLAY_BLOCKS.map((block) => [block, { mode: "collapsed", source: "default" }]),
@@ -171,7 +174,7 @@ describe("SettingsDialog", () => {
 
     await mount(<Harness user={admin} />);
     const adminPanel = document.querySelector("#th-settings-panel-general");
-    expect(adminPanel?.querySelectorAll(".th-settings-item-label")).toHaveLength(5);
+    expect(adminPanel?.querySelectorAll(".th-settings-item-label")).toHaveLength(6);
     expect(adminPanel?.querySelector('button[aria-label="System status"] svg')).not.toBeNull();
     expect(adminPanel?.textContent).toContain("Server administration");
     for (const label of ["Admin console", "System status", "Restart omo engine"]) {
@@ -193,6 +196,24 @@ describe("SettingsDialog", () => {
     expect(document.querySelector("#th-omo-config-dialog")?.textContent).toContain("Personal omo config");
     expect(document.querySelector("#th-omo-config-dialog")?.textContent)
       .toContain("/home/member/.omo/omo.jsonc");
+  });
+
+  it("opens home files only for accounts that own a home", async () => {
+    await mount(<Harness user={member} />);
+    const browse = document.querySelector<HTMLButtonElement>('#th-settings-panel-general button[aria-label="Browse"]');
+    if (browse === null) throw new Error("Missing home files action");
+    await act(async () => { browse.click(); });
+    await act(async () => { await Promise.resolve(); });
+
+    expect(requests).toContain("/api/me/home/fs/list");
+    const dialog = document.querySelector("#th-hfiles-dialog");
+    expect(dialog?.textContent).toContain("Home files");
+    expect(dialog?.textContent).toContain("This folder is empty");
+
+    for (const user of [{ ...member, mode: "password" as const }, { ...admin, userId: "local" }]) {
+      await mount(<Harness user={user} />);
+      expect(document.querySelector('#th-settings-panel-general button[aria-label="Browse"]'), user.userId).toBeNull();
+    }
   });
 
   it("opens user-level turn display controls from the Settings rail", async () => {
