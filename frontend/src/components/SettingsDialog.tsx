@@ -12,6 +12,7 @@ import { SystemStatsModal } from "../features/system/SystemStatsModal";
 import { ProvidersDialog } from "../features/providers/ProvidersDialog";
 import { SshKeysDialog } from "../features/sshKeys/SshKeysDialog";
 import { SkillsPluginsDialog } from "../features/resources/SkillsPluginsDialog";
+import { ToolAuthSection } from "../features/resources/ToolAuthSection";
 import { ToolsSection } from "../features/resources/ToolsSection";
 import { NativeConfigSection } from "../features/nativeConfig/NativeConfigSection";
 import { OmoConfigDialog } from "../features/omoConfig/OmoConfigDialog";
@@ -73,7 +74,7 @@ function UserTurnDisplaySettings() {
   return <TurnDisplaySettingsEditor scope={scope} state={state} />;
 }
 
-/** The tooling pane: PATH programs plus native MCP/LSP configuration files. */
+/** The tooling pane: CLI authentication, PATH programs, and native MCP/LSP configuration files. */
 function ToolingPanel({
   active,
   user,
@@ -83,13 +84,15 @@ function ToolingPanel({
   readonly user: AuthUser;
   readonly onDirtyChange: (dirty: boolean) => void;
 }) {
+  const [toolAuthDirty, setToolAuthDirty] = useState(false);
   const [toolsDirty, setToolsDirty] = useState(false);
   const [nativeDirty, setNativeDirty] = useState(false);
   useEffect(() => {
-    onDirtyChange(toolsDirty || nativeDirty);
-  }, [toolsDirty, nativeDirty, onDirtyChange]);
+    onDirtyChange(toolAuthDirty || toolsDirty || nativeDirty);
+  }, [toolAuthDirty, toolsDirty, nativeDirty, onDirtyChange]);
   return (
     <>
+      <ToolAuthSection active={active} onDirtyChange={setToolAuthDirty} />
       <ToolsSection active={active} onDirtyChange={setToolsDirty} />
       <NativeConfigSection active={active} onDirtyChange={setNativeDirty} />
     </>

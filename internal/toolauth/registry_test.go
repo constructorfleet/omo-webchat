@@ -2,7 +2,9 @@ package toolauth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -29,6 +31,27 @@ func TestRegistryValidatesDescriptorsAndPreservesOrder(t *testing.T) {
 	}}
 	if _, err := NewRegistry(invalid); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("invalid descriptor error = %v, want invalid", err)
+	}
+}
+
+func TestRegistryCatalogEncodesFieldlessMethodsAsEmptyArray(t *testing.T) {
+	descriptor := testDescriptor("github")
+	descriptor.Methods = append(descriptor.Methods, MethodDescriptor{
+		ID: "device", Interaction: InteractionInteractive,
+	})
+	registry, err := NewRegistry(&testAdapter{descriptor: descriptor})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(registry.Catalog())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), `"fields":null`) {
+		t.Fatalf("catalog encodes null fields: %s", encoded)
+	}
+	if !strings.Contains(string(encoded), `"id":"device","interaction":"interactive","fields":[]`) {
+		t.Fatalf("field-less method not encoded with empty fields: %s", encoded)
 	}
 }
 
