@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0](https://github.com/constructorfleet/omo-webchat/compare/v0.13.0...v0.14.0) (2026-12-15)
+
+
+### Features
+
+* **frontend:** composer footer with separate model and thinking controls ([#136](https://github.com/constructorfleet/omo-webchat/issues/136)) ([#175](https://github.com/constructorfleet/omo-webchat/issues/175)) ([902d880](https://github.com/constructorfleet/omo-webchat/commit/902d88056b99baecf43a2da83e4e1f1c53d8054a))
+* **frontend:** shared sidebar section headings and session state filter ([#137](https://github.com/constructorfleet/omo-webchat/issues/137)) ([#173](https://github.com/constructorfleet/omo-webchat/issues/173)) ([9ce19cc](https://github.com/constructorfleet/omo-webchat/commit/9ce19ccf74c633f76e8c874a28ccf456b11d63c9))
+
 ## [0.13.0](https://github.com/constructorfleet/omo-webchat/compare/v0.12.1...v0.13.0) (2026-12-15)
 
 
