@@ -126,6 +126,47 @@ func Test_spawnEngine_rejects_bad_requests_without_starting_anything(t *testing.
 	fx.ok(t, privproto.OpStopEngine, privproto.StopEngineArgs{EngineID: e.id, Graceful: true})
 }
 
+func Test_spawnEngine_clears_session_claims_a_previous_engine_left(t *testing.T) {
+	requireRoot(t)
+	fx := newFixture(t)
+	agentDir := filepath.Join(fx.makeHome(t, alice), ".omo", "agent")
+	endpoint := filepath.Join(agentDir, "rpc-host-daemon", "87efb46109e8d4fb")
+	claim := filepath.Join(endpoint, "reservations", "81bdf57c0faac615.json")
+	files := map[string]string{
+		filepath.Join(endpoint, "endpoint.json"): `{"socket":"` + filepath.Join(agentDir, "rpc", "rpc.sock") + `"}`,
+		claim:                                    `{"pid":813,"attached":true}`,
+	}
+	for path, content := range files {
+		for dir := filepath.Dir(path); dir != agentDir; dir = filepath.Dir(dir) {
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chown(dir, testUIDs[alice], testUIDs[alice]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chown(path, testUIDs[alice], testUIDs[alice]); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	e, rpcErr := fx.spawn(t, alice, map[string]string{"OMO_TEST_ENGINE": "env", "OMO_TEST_REPORT": filepath.Join(agentDir, "report.json")})
+	if rpcErr != nil {
+		t.Fatal(rpcErr.Message)
+	}
+	<-e.done
+
+	if _, err := os.Stat(filepath.Join(agentDir, "report.json")); err != nil {
+		t.Fatalf("engine did not run: %v", err)
+	}
+	if _, err := os.Stat(claim); !os.IsNotExist(err) {
+		t.Fatalf("stale claim survived the engine start: %v", err)
+	}
+}
+
 func Test_stop_and_restart_engine(t *testing.T) {
 	requireRoot(t)
 	fx := newFixture(t)

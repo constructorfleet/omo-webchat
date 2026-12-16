@@ -102,7 +102,7 @@ func (s *Server) startEngine(args privproto.SpawnEngineArgs) (privproto.SpawnEng
 	}
 	cmd := &exec.Cmd{
 		Path: s.helperExe,
-		Args: append([]string{s.helperExe, roleEngineExec}, engineArgv(s.cfg.OmoBinary, agentDir, s.cfg.EngineExtensions)...),
+		Args: append([]string{s.helperExe, roleOmoEngineExec, agentDir}, engineArgv(s.cfg.OmoBinary, agentDir, s.cfg.EngineExtensions)...),
 		Env: buildEngineEnv(engineEnvSpec{
 			Username: username, Home: home, AgentDir: agentDir, Provided: provided,
 			ProviderKeyPlaceholders: args.ProviderKeyPlaceholders,

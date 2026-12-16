@@ -14,8 +14,9 @@ import (
 // uid by exec.Cmd credentials, for these helper roles. It never writes a
 // wrapper into user-owned directories.
 const (
-	roleFileWorker = "__file-worker"
-	roleEngineExec = "__engine-exec"
+	roleFileWorker    = "__file-worker"
+	roleEngineExec    = "__engine-exec"
+	roleOmoEngineExec = "__omo-engine-exec"
 )
 
 const (
@@ -33,8 +34,24 @@ func runHelperRole(args []string) (handled bool, code int) {
 		return true, runFileWorker(os.Stdin, os.Stdout)
 	case roleEngineExec:
 		return true, runEngineExec(args[2:])
+	case roleOmoEngineExec:
+		return true, runOmoEngineExec(args[2:])
 	}
 	return false, 0
+}
+
+// runOmoEngineExec clears the session claims a previous engine left for this
+// agent dir (args[0]), then execs the omo engine argv (args[1:]).
+func runOmoEngineExec(args []string) int {
+	if len(args) < 2 {
+		fmt.Fprintln(os.Stderr, "omo-engine-exec: missing agent dir or argv")
+		return 2
+	}
+	if err := clearStaleSessionClaims(args[0]); err != nil {
+		fmt.Fprintf(os.Stderr, "omo-engine-exec: %v\n", err)
+		return 2
+	}
+	return runEngineExec(args[1:])
 }
 
 // runEngineExec applies the engine rlimits and execs omo in place, so the
