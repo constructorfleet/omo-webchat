@@ -49,8 +49,8 @@ func toAccount(found *user.User, err error) (account, bool, error) {
 	if err != nil {
 		return account{}, false, fmt.Errorf("look up user: %w", err)
 	}
-	uid, uidErr := strconv.Atoi(found.Uid)
-	gid, gidErr := strconv.Atoi(found.Gid)
+	uid, uidErr := parseID(found.Uid)
+	gid, gidErr := parseID(found.Gid)
 	if err := errors.Join(uidErr, gidErr); err != nil {
 		return account{}, false, fmt.Errorf("parse user ids: %w", err)
 	}
@@ -66,8 +66,15 @@ func (systemAccounts) GroupByName(name string) (int, bool, error) {
 	if err != nil {
 		return 0, false, fmt.Errorf("look up group: %w", err)
 	}
-	gid, err := strconv.Atoi(group.Gid)
+	gid, err := parseID(group.Gid)
 	return gid, err == nil, err
+}
+
+// parseID reads a uid or gid. Ids are unsigned 32-bit, so an out-of-range
+// value is an error here instead of wrapping when it becomes a credential.
+func parseID(value string) (int, error) {
+	id, err := strconv.ParseUint(value, 10, 32)
+	return int(id), err
 }
 
 func (systemAccounts) GroupByID(gid int) (string, bool, error) {
@@ -93,7 +100,7 @@ func (systemAccounts) GroupIDs(name string) ([]int, error) {
 	}
 	ids := make([]int, 0, len(raw))
 	for _, value := range raw {
-		gid, err := strconv.Atoi(value)
+		gid, err := parseID(value)
 		if err != nil {
 			return nil, fmt.Errorf("parse group id: %w", err)
 		}

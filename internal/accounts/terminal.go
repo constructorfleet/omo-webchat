@@ -23,8 +23,8 @@ type TerminalRequest struct {
 	UserID string
 	Root   bool
 	Dir    string
-	Cols   int
-	Rows   int
+	Cols   uint16
+	Rows   uint16
 }
 
 // OpenTerminal starts the shell through the supervisor and returns the

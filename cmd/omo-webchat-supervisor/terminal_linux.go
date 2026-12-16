@@ -59,7 +59,7 @@ func (s *Server) openTerminal(_ context.Context, raw json.RawMessage) (any, *os.
 // prepareTerminal sizes the terminal and gives a user's shell its own tty,
 // as login does, so tools that check the tty's owner work.
 func (s *Server) prepareTerminal(master, tty *os.File, owner *account, a privproto.OpenTerminalArgs) error {
-	if err := pty.Setsize(master, &pty.Winsize{Cols: uint16(a.Cols), Rows: uint16(a.Rows)}); err != nil {
+	if err := pty.Setsize(master, &pty.Winsize{Cols: a.Cols, Rows: a.Rows}); err != nil {
 		return fmt.Errorf("size pty: %w", err)
 	}
 	if owner == nil {

@@ -398,8 +398,8 @@ type OpenTerminalArgs struct {
 	Username string `json:"username,omitempty"`
 	Root     bool   `json:"root,omitempty"`
 	Dir      string `json:"dir"`
-	Cols     int    `json:"cols"`
-	Rows     int    `json:"rows"`
+	Cols     uint16 `json:"cols"`
+	Rows     uint16 `json:"rows"`
 }
 
 func (a OpenTerminalArgs) Validate() error {

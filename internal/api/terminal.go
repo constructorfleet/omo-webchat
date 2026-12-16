@@ -113,14 +113,14 @@ func (s *Server) publicHost() string {
 	return public.Host
 }
 
-func terminalSize(query url.Values) (cols, rows int, ok bool) {
-	parse := func(key string, fallback int) (int, bool) {
+func terminalSize(query url.Values) (cols, rows uint16, ok bool) {
+	parse := func(key string, fallback uint16) (uint16, bool) {
 		raw := query.Get(key)
 		if raw == "" {
 			return fallback, true
 		}
-		value, err := strconv.Atoi(raw)
-		return value, err == nil && value >= 1 && value <= maxTerminalSize
+		value, err := strconv.ParseUint(raw, 10, 16)
+		return uint16(value), err == nil && value >= 1 && value <= maxTerminalSize
 	}
 	cols, colsOK := parse("cols", defaultTerminalCols)
 	rows, rowsOK := parse("rows", defaultTerminalRows)
@@ -162,8 +162,8 @@ type terminalSession struct {
 
 type terminalControl struct {
 	Type string `json:"type"`
-	Cols int    `json:"cols"`
-	Rows int    `json:"rows"`
+	Cols uint16 `json:"cols"`
+	Rows uint16 `json:"rows"`
 }
 
 func newTerminalHub(opener TerminalOpener) *terminalHub {

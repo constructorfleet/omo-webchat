@@ -18,4 +18,4 @@ func (localTerminals) OpenTerminal(context.Context, accounts.TerminalRequest) (*
 
 func pollableTerminal(master *os.File) (*os.File, error) { return master, nil }
 
-func resizeTerminal(*os.File, int, int) error { return errors.ErrUnsupported }
+func resizeTerminal(*os.File, uint16, uint16) error { return errors.ErrUnsupported }

@@ -31,7 +31,7 @@ func (l localTerminals) OpenTerminal(_ context.Context, req accounts.TerminalReq
 		cmd.Dir = l.home
 	}
 	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor")
-	master, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(req.Cols), Rows: uint16(req.Rows)})
+	master, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: req.Cols, Rows: req.Rows})
 	if err != nil {
 		return nil, fmt.Errorf("start shell: %w", err)
 	}
@@ -62,14 +62,14 @@ func pollableTerminal(master *os.File) (*os.File, error) {
 	return os.NewFile(uintptr(dup), "terminal"), nil
 }
 
-func resizeTerminal(master *os.File, cols, rows int) error {
+func resizeTerminal(master *os.File, cols, rows uint16) error {
 	raw, err := master.SyscallConn()
 	if err != nil {
 		return err
 	}
 	var ioctlErr error
 	err = raw.Control(func(fd uintptr) {
-		ioctlErr = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, &unix.Winsize{Col: uint16(cols), Row: uint16(rows)})
+		ioctlErr = unix.IoctlSetWinsize(int(fd), unix.TIOCSWINSZ, &unix.Winsize{Col: cols, Row: rows})
 	})
 	return errors.Join(err, ioctlErr)
 }
