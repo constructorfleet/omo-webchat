@@ -13,6 +13,7 @@
   border-left: 1px solid var(--th-border-raised);
   background: var(--th-surface-raised);
   box-shadow: var(--th-shadow-raised);
+  transition: box-shadow var(--th-dur-fast) var(--th-ease);
 }
 
 .th-files--drag {

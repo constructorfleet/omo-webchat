@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { listSshKeys } from "../sshKeys/sshKeys";
 import type { SshKey } from "../sshKeys/sshKeys";
 import { ToolAuthCard } from "./ToolAuthCard";
@@ -89,7 +90,7 @@ export function ToolAuthSection({ active, onDirtyChange }: ToolAuthSectionProps)
           ) : null}
         </div>
       ) : null}
-      {loading ? <p className="th-admin-status" role="status">{t("toolAuth.loading")}</p> : null}
+      {loading ? <LoadingStatus className="th-admin-status">{t("toolAuth.loading")}</LoadingStatus> : null}
       {!loading && error === "" && tools.length === 0 ? (
         <p className="th-admin-empty">{t("toolAuth.empty")}</p>
       ) : null}

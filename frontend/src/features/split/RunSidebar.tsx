@@ -5,6 +5,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { useT } from "../../i18n";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { IconBranch, IconChevron, IconExternal, IconX } from "../../components/icons";
 import { lifeSeenThisRunOf, runActivityMsByTaskOf } from "./activityState";
 import type { DagSource } from "./useCompleteDag";
@@ -218,7 +219,7 @@ export function RunSidebar({
     ? <TodoSection phases={activities.todo} runInFlight={activities.runInFlight === true} t={t} />
     : <p className="th-activity-empty th-run-empty">{t("activity.emptyTodo")}</p>;
   const agentsBody = taskRoster.status === "loading"
-    ? <p className="th-activity-empty" role="status">{t("chat.loading")}</p>
+    ? <LoadingStatus className="th-activity-empty">{t("chat.loading")}</LoadingStatus>
     : taskRoster.status === "error"
       ? <p className="th-activity-empty" role="alert">
           <button type="button" className="th-activity-view-btn" data-activity-roster-retry onClick={taskRoster.retry}>{t("common.retry")}</button>

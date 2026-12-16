@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ModalDialog } from "../../components/ModalDialog";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { IconFile, IconX } from "../../components/icons";
 import { useT } from "../../i18n";
 import { MarkdownLink } from "../../lib/externalLink";
@@ -72,7 +73,7 @@ export function SubagentTranscript({ wsId, chatId, taskId, focused, turnDisplay,
             </footer>
           </div>
         </ModalDialog>}
-        {view.load === "loading" && <p className="th-subagent-state" role="status">{t("subagent.loading")}</p>}
+        {view.load === "loading" && <LoadingStatus className="th-subagent-state">{t("subagent.loading")}</LoadingStatus>}
         {view.load === "gone" && <p className="th-subagent-state" role="alert">{t("subagent.unavailable")}</p>}
         {view.load === "error" && (
           <p className="th-subagent-state" role="alert">

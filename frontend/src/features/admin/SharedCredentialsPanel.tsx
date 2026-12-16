@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { ApiError } from "../../lib/api";
 import { useT } from "../../i18n";
 import type { Team } from "../teams/teams";
@@ -153,7 +154,7 @@ export function SharedCredentialsPanel({ onDirtyChange }: SharedCredentialsPanel
         onSelect={(provider) => { void selectProvider(provider); }}
       />
       {loading && view === undefined ? (
-        <p className="th-admin-status" role="status">{t("admin.loading")}</p>
+        <LoadingStatus className="th-admin-status">{t("admin.loading")}</LoadingStatus>
       ) : null}
       {view !== undefined ? (
         <SharedCredentialEditor

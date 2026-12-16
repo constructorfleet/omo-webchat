@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 import { useT } from "../../i18n";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import type { ResourceEntry, ResourceScopePath } from "./resources";
 import { NpmPluginInstallForm } from "./NpmPluginInstallForm";
 import { ResourceInstallForm } from "./ResourceInstallForm";
@@ -95,7 +96,7 @@ export function ResourceScopePanel({
       {state.view.notice !== null ? <p className="th-admin-notice" role="status">{state.view.notice}</p> : null}
       {!canManage ? <p className="th-admin-help">{t("resources.readOnly")}</p> : null}
       {state.view.loading && state.view.resources.skills.length + state.view.resources.extensions.length === 0 ? (
-        <p className="th-admin-status" role="status">{t("resources.loading")}</p>
+        <LoadingStatus className="th-admin-status">{t("resources.loading")}</LoadingStatus>
       ) : null}
       <ResourceKindSection
         kind="skills"

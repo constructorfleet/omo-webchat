@@ -19,6 +19,10 @@
   padding: var(--th-space-1) var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
 }
 
+.th-project-tooling-panel {
+  min-width: 0;
+}
+
 .th-native-config-controls {
   display: flex;
   min-width: 0;

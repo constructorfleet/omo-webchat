@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { DAG_STATES } from "./activityCompleteParse";
 import { DagSection } from "./activityShelfDag";
 import { dagNodeTitle } from "./dagNodeTitle";
@@ -137,7 +138,7 @@ export function CompleteDagSection({ data, activities, ...props }: CompleteDagSe
       <div className="th-activity-dag-toolbar">
         <button type="button" className="th-activity-view-btn" data-activity-dag-retry onClick={data.retry}>{t("activity.dagRefresh")}</button>
       </div>
-      {data.catalogStatus === "loading" && <p className="th-activity-dag-freshness" role="status">{t("activity.dagCatalogLoading")}</p>}
+      {data.catalogStatus === "loading" && <LoadingStatus className="th-activity-dag-freshness">{t("activity.dagCatalogLoading")}</LoadingStatus>}
       {data.catalogStatus === "error" && <p className="th-activity-dag-freshness" role="alert">{t("activity.dagCatalogError")}</p>}
       {data.catalogStatus === "empty" && <p className="th-activity-empty">{t("activity.emptyDag")}</p>}
       {data.rows.map((row, index) => (
@@ -152,7 +153,7 @@ export function CompleteDagSection({ data, activities, ...props }: CompleteDagSe
           t={t}
         />
       ))}
-      {data.loadingMore && <p className="th-activity-dag-freshness" role="status">{t("activity.dagCatalogLoading")}</p>}
+      {data.loadingMore && <LoadingStatus className="th-activity-dag-freshness">{t("activity.dagCatalogLoading")}</LoadingStatus>}
       {hasMore && <div ref={sentinelRef} className="th-activity-dag-freshness th-activity-dag-sentinel" data-activity-dag-sentinel />}
     </section>
   );

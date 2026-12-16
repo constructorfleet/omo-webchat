@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { IconAlert, IconDownload } from "../../components/icons";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { useT } from "../../i18n";
 import { MarkdownLink } from "../../lib/externalLink";
 import { FileTypeIcon } from "./fileIcons";
@@ -51,7 +52,7 @@ export function FileViewerBody({ file, rawUrl, modelPrefix, readOnly, preview, o
 
   switch (view.state) {
     case "loading":
-      return <p className="th-pfiles-empty" role="status">{t("projectFiles.loading")}</p>;
+      return <LoadingStatus className="th-pfiles-empty">{t("projectFiles.loading")}</LoadingStatus>;
     case "error":
       return (
         <div className="th-pfiles-notice">
@@ -97,7 +98,7 @@ export function FileViewerBody({ file, rawUrl, modelPrefix, readOnly, preview, o
       }
       return (
         <div className="th-pfiles-editor" data-th-own-keys="">
-          <Suspense fallback={<p className="th-pfiles-empty" role="status">{t("omoConfig.loadingEditor")}</p>}>
+          <Suspense fallback={<LoadingStatus className="th-pfiles-empty">{t("omoConfig.loadingEditor")}</LoadingStatus>}>
             <ProjectFileEditor
               modelPath={`${modelPrefix}${file.path.startsWith("/") ? "" : "/"}${file.path}`}
               language={view.language}

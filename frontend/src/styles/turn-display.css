@@ -1,3 +1,9 @@
+.th-turn-display-panel {
+  display: grid;
+  max-height: inherit;
+  overflow-y: auto;
+}
+
 .th-turn-display-settings {
   display: grid;
   min-width: 0;

@@ -18,7 +18,8 @@
   transition: background var(--th-dur-fast) var(--th-ease),
     color var(--th-dur-fast) var(--th-ease),
     border-color var(--th-dur-fast) var(--th-ease),
-    box-shadow var(--th-dur-fast) var(--th-ease);
+    box-shadow var(--th-dur-fast) var(--th-ease),
+    transform var(--th-dur-fast) var(--th-ease);
 }
 
 .th-btn--sm {

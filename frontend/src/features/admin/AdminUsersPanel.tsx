@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { ApiError } from "../../lib/api";
 import { assertNever } from "../../lib/assertNever";
 import { useT } from "../../i18n";
@@ -250,7 +251,7 @@ export function AdminUsersPanel({ mode = "password" }: AdminUsersPanelProps) {
       ) : null}
       {notice !== null ? <p className="th-admin-notice" role="status">{notice}</p> : null}
       {loading && users.length === 0 ? (
-        <p className="th-admin-status" role="status">{t("admin.loading")}</p>
+        <LoadingStatus className="th-admin-status">{t("admin.loading")}</LoadingStatus>
       ) : null}
       {!loading && loadError === null && users.length === 0 ? (
         <p className="th-admin-empty">{t("admin.users.empty")}</p>

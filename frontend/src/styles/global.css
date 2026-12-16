@@ -78,6 +78,15 @@ button {
   background: none;
   border: none;
   cursor: pointer;
+  transition: color var(--th-dur-fast) var(--th-ease),
+    background-color var(--th-dur-fast) var(--th-ease),
+    border-color var(--th-dur-fast) var(--th-ease),
+    box-shadow var(--th-dur-fast) var(--th-ease),
+    transform var(--th-dur-fast) var(--th-ease);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 input,
@@ -124,6 +133,62 @@ ol {
   background: var(--th-bg);
 }
 
+.th-panel {
+  min-width: 0;
+  border: 1px solid var(--th-border-raised);
+  border-radius: var(--th-radius);
+  padding: var(--th-space-4);
+  color: var(--th-text);
+}
+
+.th-panel--surface {
+  background: var(--th-surface);
+  box-shadow: var(--th-highlight);
+}
+
+.th-panel--raised {
+  background: var(--th-surface-raised);
+  box-shadow: var(--th-shadow-raised), var(--th-highlight);
+}
+
+.th-loading-status {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--th-space-2);
+}
+
+.th-loading-spinner {
+  width: var(--th-space-4);
+  height: var(--th-space-4);
+  flex: none;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-right-color: currentColor;
+  border-radius: 50%;
+  color: var(--th-accent);
+  animation: th-loading-spin var(--th-dur-run) linear infinite;
+}
+
+@supports selector(details::details-content) {
+  details::details-content {
+    opacity: 0;
+    transition:
+      opacity var(--th-dur-slow) var(--th-ease),
+      content-visibility var(--th-dur-slow) allow-discrete;
+  }
+
+  details[open]::details-content {
+    opacity: 1;
+  }
+}
+
+@keyframes th-loading-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 /* Root crossfade clock for runViewTransition. These pseudos are not matched
    by the universal selector, so the duration is set on them directly. */
 ::view-transition-old(root),
@@ -142,6 +207,13 @@ ol {
     transition-duration: var(--th-dur-fast) !important;
     transition-delay: 0s !important;
     transition-timing-function: var(--th-ease-out) !important;
+  }
+
+  @supports selector(details::details-content) {
+    details::details-content {
+      transition-property: opacity !important;
+      transition-duration: var(--th-dur-fast) !important;
+    }
   }
 
   .th-login-card {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, apiJson } from "../../lib/api";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { useT } from "../../i18n";
 import type { AuthUser } from "../auth/auth";
 import { LoginPage } from "../auth/LoginPage";
@@ -88,7 +89,7 @@ export function InviteRoute({ token, authReady, user, onLogin }: InviteRouteProp
   if (!authReady) {
     return (
       <main className="th-invite-route">
-        <div className="th-invite-route-content" role="status">{t("invites.loading")}</div>
+        <LoadingStatus className="th-invite-route-content">{t("invites.loading")}</LoadingStatus>
       </main>
     );
   }
@@ -112,7 +113,7 @@ export function InviteRoute({ token, authReady, user, onLogin }: InviteRouteProp
     <main className="th-invite-route">
       <section className="th-invite-route-content" aria-labelledby="th-invite-title" aria-busy={state.kind === "loading"}>
         <h1 id="th-invite-title">{t("invites.routeTitle")}</h1>
-        {state.kind === "loading" ? <p role="status">{t("invites.processing")}</p> : null}
+        {state.kind === "loading" ? <LoadingStatus>{t("invites.processing")}</LoadingStatus> : null}
         {accepted ? (
           <p role="status">{role === null ? detail : t("invites.acceptedRole", { detail, role })}</p>
         ) : null}

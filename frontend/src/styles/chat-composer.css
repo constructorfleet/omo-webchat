@@ -328,6 +328,11 @@
   background: var(--th-hover);
 }
 
+.th-chat-input {
+  transition: background-color var(--th-dur-fast) var(--th-ease),
+    box-shadow var(--th-dur-fast) var(--th-ease);
+}
+
 .th-chat-input--dragover .th-chat-input-inner {
   outline: 2px dashed var(--th-border-strong);
   outline-offset: 2px;

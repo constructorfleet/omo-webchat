@@ -1295,6 +1295,40 @@ keep the same disclosure anatomy; a manual disclosure choice overrides the
 type mode for that record and survives new transcript content. Copy feedback
 uses an accessible status message.
 
+## Workspace sharing and tooling panels
+
+### Screen brief
+
+- Primary action: manage people and project access without scanning unrelated
+  settings at once.
+- Priorities: members and invitations; team and file permissions; transcript
+  display and ownership controls.
+- Required content: every existing share operation, role, invite, file-access
+  switch, ownership-transfer option, and transcript-display setting.
+- Left out on purpose: no repeated project warning inside each tab and no
+  separate card for every control.
+
+### Layout
+
+Layout: the share dialog groups people, access, and transcript display into
+three tabs inside one shared modal; the active panel owns the existing modal
+scroll region; anti-patterns: no information is removed, no nested scroll
+region, and tab changes do not reset drafts or settings.
+
+The project tooling dialog uses the shared Panel surface around the existing
+MCP/LSP configuration section. The conversation transcript-style dialog uses
+the same Panel primitive. Panels accept a shared surface variant and optional
+layout class while content keeps ownership of its controls and semantics.
+
+### States
+
+| State | The user sees | Next action | Must not show |
+| --- | --- | --- | --- |
+| Share data loading | Shared animated status indicator | Wait for the read | Empty people or team states |
+| Share data loaded | The selected tab and its controls | Change tab or act on a control | Inactive tab content in the active reading order |
+| Tooling or transcript settings loading | Shared animated status indicator beside the relevant heading | Wait for the read | Empty configuration or default settings as if loaded |
+| Transcript history failed | A friendly danger panel and retry action | Retry history | Raw red error text at the transcript edge |
+
 ## Tool-execution block anatomy
 
 A tool invocation and all of its incremental or final output form one
@@ -1616,7 +1650,9 @@ is a small pop reserved for selection thumbs and check draw-in. A spring never
 carries opacity alone and never runs longer than `--th-dur`.
 
 Only these properties animate: transform, opacity, filter, clip-path,
-stroke-dashoffset, and background-position. Hover may additionally
+stroke-dashoffset, and background-position. Native disclosure content may use
+the discrete `content-visibility` transition on `details::details-content`,
+paired with opacity, when the browser supports it. Hover may additionally
 transition color, background-color, border-color, and box-shadow. Disclosure
 may transition grid-template-rows as a documented exception. `visibility` may
 appear in a transition list only as the discrete hide/show flip paired with an

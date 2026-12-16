@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { PresenceHero } from "../../components/PresenceHero";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import type { Workspace, WorkspaceSession } from "../workspace/workspace";
 import { PROJECT_PERMISSIONS } from "../workspace/projectPermissions";
 import type { WorkspaceSessionPaging } from "../workspace/useWorkspaces";
@@ -40,7 +41,7 @@ export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsure
         {workspaces.map(ws => <option key={ws.id} value={ws.id}>{ws.name}</option>)}
       </select>
       {paging?.loading && !paging.ready ? (
-        <div className="th-picker-pane-empty" role="status">{t("split.pickLoading")}</div>
+        <LoadingStatus className="th-picker-pane-empty">{t("split.pickLoading")}</LoadingStatus>
       ) : rows.length > 0 && workspace ? (
         <div className="th-picker-pane-list">
           {rows.map(entry => {

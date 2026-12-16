@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { assertNever } from "../../lib/assertNever";
 import { ProviderPrompt } from "./ProviderPrompt";
 import { ProviderRow } from "./ProviderRow";
@@ -189,7 +190,7 @@ export function ProvidersDialog({ open, onClose, embedded = false, onDirtyChange
               </div>
             ) : null}
             {catalog.loading && catalog.providers.length === 0 ? (
-              <p className="th-provider-status-note" role="status">{t("providers.loading")}</p>
+              <LoadingStatus className="th-provider-status-note">{t("providers.loading")}</LoadingStatus>
             ) : null}
             {!catalog.loading && !catalog.loadError && catalog.providers.length === 0 ? (
               <p className="th-provider-empty">{t("providers.empty")}</p>

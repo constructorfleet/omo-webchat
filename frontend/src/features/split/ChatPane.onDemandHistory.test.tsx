@@ -213,7 +213,8 @@ it("renders the failed-empty row at the top with notices below it and a working 
   });
 
   const failed = container.querySelector(".th-chat-history-failed");
-  expect(failed?.getAttribute("role")).toBe("status");
+  expect(failed?.getAttribute("role")).toBe("alert");
+  expect(failed?.classList.contains("th-alert--error")).toBe(true);
   expect(failed?.textContent).toContain("chat.historyFailedEmpty");
   expect(container.textContent).toContain("n1");
   const failedTop = failed?.compareDocumentPosition(container.querySelector(".th-chat-history")!)!;

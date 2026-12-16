@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { IconKey, IconPlus, IconUpload, IconCopy, IconTrash } from "../../components/icons";
 import { ModalDialog } from "../../components/ModalDialog";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { useT } from "../../i18n";
 import type { Translate } from "../../i18n";
 import { apiErrorCode } from "../../lib/api";
@@ -244,7 +245,7 @@ export function SshKeysDialog({ open, onClose, embedded = false }: SshKeysDialog
               </form>
             ) : null}
             {loading && keys.length === 0 ? (
-              <p className="th-provider-status-note" role="status">{t("sshKeys.loading")}</p>
+              <LoadingStatus className="th-provider-status-note">{t("sshKeys.loading")}</LoadingStatus>
             ) : null}
             {!loading && !loadError && keys.length === 0 ? (
               <p className="th-provider-empty">{t("sshKeys.empty")}</p>
