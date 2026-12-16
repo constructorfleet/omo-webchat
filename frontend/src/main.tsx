@@ -47,6 +47,7 @@ import "./styles/turn-display.css";
 import "./styles/run-panel-chrome.css";
 import "./styles/sidebar-session.css";
 import "./styles/transcript-parity.css";
+import "./styles/transcript-copy.css";
 
 const rootEl = document.getElementById("root");
 if (rootEl) {

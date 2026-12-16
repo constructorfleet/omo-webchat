@@ -12,7 +12,7 @@ const workspace: Workspace = { id: "ws", name: "Workspace", path: "/work", chats
 const disk = { id: "disk", name: "Disk", source: "stored", recencyMs: 100 } as const;
 const web = { id: "web", name: "Web", source: "stored", recencyMs: 80 } as const;
 const layout: LayoutApi = {
-  root: { kind: "leaf", id: "pane", sessionId: null }, focusedPaneId: "pane", placed: new Set(),
+  root: { kind: "leaf", id: "pane", sessionId: null }, focusedPaneId: "pane", placed: new Set(), restored: true,
   focusPane: vi.fn(), hasPane: () => true, assignSession: vi.fn(), split: vi.fn(), closePane: vi.fn(),
   changeRatio: vi.fn(), unplaceSession: vi.fn(), focusSession: () => false,
 };

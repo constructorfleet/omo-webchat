@@ -22,6 +22,7 @@ const layout: LayoutApi = {
   root: { kind: "leaf", id: "pane-1", sessionId: null },
   focusedPaneId: "pane-1",
   placed: new Set(),
+  restored: true,
   focusPane: vi.fn(),
   hasPane: vi.fn(() => true),
   assignSession: vi.fn(),

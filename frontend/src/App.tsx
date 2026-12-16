@@ -37,6 +37,8 @@ import { NewChatDialog } from "./components/NewChatDialog";
 import { SessionPicker } from "./features/split/SessionPicker";
 import { ChatEmptyState } from "./components/ChatEmptyState";
 import { SessionDraftProvider } from "./features/split/sessionDraft";
+import { CopyIncludeProvider } from "./features/split/TranscriptCopyMenu";
+import { useTranscriptLinkTarget, type TranscriptLinkTarget } from "./features/split/transcriptLink";
 import { LiveSessionList } from "./features/workspace/LiveSessionList";
 import { useLiveSessionSummaries } from "./features/workspace/useLiveSessionSummaries";
 import { useMergedLiveSummaries } from "./features/workspace/liveBadgeStore";
@@ -307,6 +309,24 @@ export function App() {
   );
   const homeSessionOpen = useSessionOpenAttempts(openSession);
 
+  // A transcript link names its chat: once the persisted layout is back and
+  // the chat's project is known, focus the pane showing it or open it.
+  const linkTarget = useTranscriptLinkTarget();
+  const openedLinkRef = useRef<TranscriptLinkTarget | null>(null);
+  useEffect(() => {
+    const linked = linkTarget?.thread;
+    if (authed !== true || !layout.restored || linked === undefined || openedLinkRef.current === linkTarget) return;
+    if (layout.focusSession(linked.chatId)) {
+      openedLinkRef.current = linkTarget;
+      return;
+    }
+    const ws = workspaces.find((workspace) => workspace.id === linked.wsId);
+    if (ws === undefined) return;
+    openedLinkRef.current = linkTarget;
+    const name = ws.chats.find((chat) => chat.id === linked.chatId)?.name ?? linked.chatId;
+    void openSession(ws, { id: linked.chatId, name, source: "stored", recencyMs: 0 });
+  });
+
   // Recency freshness: neither surface owns a timer. The sidebar publishes
   // the workspaces that own live sessions (resolved through its membership
   // crawl, catalog rows and chat lists), and the catalog scheduler in
@@ -464,6 +484,7 @@ export function App() {
       )}
       {inviteToken === null && authed === true && (
         <SessionDraftProvider sessions={sessions}>
+        <CopyIncludeProvider>
         <div className="th-app">
           <Sidebar
             collapsed={sidebarCollapsed}
@@ -586,6 +607,7 @@ export function App() {
             }}
           />
         </div>
+        </CopyIncludeProvider>
         </SessionDraftProvider>
       )}
       {confirmDialog}

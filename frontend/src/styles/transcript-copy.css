@@ -1,0 +1,200 @@
+/* Transcript copy (issue 144): one icon group per scope - block, turn,
+   thread - with Markdown on the icon, the link beside it and the other
+   formats behind the overflow. While a group is hovered, focused or open,
+   its scope element carries data-copy-scope and the blocks the copy will
+   carry are outlined; the blocks it leaves out are dimmed. */
+
+.th-copy-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--th-space-0-5);
+}
+
+.th-copy-menu:where(:not(.th-turn-hover-actions)) {
+  position: relative;
+}
+
+@media not ((hover: hover) and (pointer: fine)) {
+  .th-copy-menu.th-turn-hover-actions {
+    position: relative;
+  }
+}
+
+.th-copy-menu .th-btn-icon {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+.th-copy-menu-popover {
+  position: absolute;
+  top: calc(100% + var(--th-space-1));
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-0-5);
+  min-width: 200px;
+  padding: var(--th-space-1);
+  border: 1px solid var(--th-border-overlay);
+  border-radius: var(--th-radius);
+  background: var(--th-surface-overlay);
+  box-shadow: var(--th-shadow-overlay);
+}
+
+.th-copy-menu-popover[hidden] {
+  display: none;
+}
+
+.th-copy-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-height: var(--th-space-8);
+  padding: 0 var(--th-space-2);
+  border: 0;
+  border-radius: var(--th-radius-sm);
+  background: transparent;
+  color: var(--th-text);
+  font: inherit;
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.th-copy-menu-item:hover,
+.th-copy-menu-item:focus-visible {
+  outline: none;
+  background: var(--th-hover);
+}
+
+.th-copy-menu-check {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 12px;
+  color: var(--th-accent-ink);
+}
+
+.th-copy-menu-divider {
+  height: 1px;
+  margin: var(--th-space-0-5) 0;
+  background: var(--th-border-overlay);
+}
+
+.th-copy-menu-status {
+  position: absolute;
+  top: calc(100% + var(--th-space-1));
+  right: 0;
+  z-index: 29;
+  padding: var(--th-space-0-5) var(--th-space-2);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-surface-overlay);
+  box-shadow: var(--th-shadow-overlay);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.th-copy-menu-status:empty {
+  display: none;
+}
+
+/* Block copy sits on the record's top-right corner, beside the run-detail
+   call-out on tool cards, and shows on hover or keyboard focus. */
+.th-block-copy {
+  position: absolute;
+  top: var(--th-space-1);
+  right: var(--th-space-1);
+  z-index: 3;
+  padding: var(--th-space-0-5);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface-overlay);
+  box-shadow: var(--th-shadow-overlay);
+}
+
+.th-tool > .th-block-copy {
+  right: calc(var(--th-space-2) + 32px + var(--th-space-1));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .th-block-copy:not(.th-copy-menu--active) {
+    visibility: hidden;
+  }
+
+  .th-chat-record:is(:hover, :focus-within) > .th-block-copy {
+    visibility: visible;
+  }
+}
+
+@media (pointer: coarse) {
+  .th-copy-menu .th-btn-icon {
+    width: var(--th-space-11);
+    height: var(--th-space-11);
+    min-height: var(--th-space-11);
+  }
+
+  .th-copy-menu-item {
+    min-height: var(--th-space-11);
+  }
+
+  .th-chat-thinking:has(> .th-block-copy) > .th-chat-thinking-head {
+    padding-right: calc(var(--th-space-11) + var(--th-space-11) + var(--th-space-3));
+  }
+
+  .th-tool:has(> .th-block-copy) > .th-tool-head {
+    padding-right: calc(var(--th-space-11) + var(--th-space-11) + var(--th-space-11) + var(--th-space-4));
+  }
+}
+
+.th-thread-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--th-space-2);
+  width: min(
+    var(--th-chat-max),
+    calc(100% + var(--th-chat-scrollbar) + var(--th-chat-scrollbar) - var(--th-chat-gutter) - var(--th-chat-gutter))
+  );
+  margin: var(--th-space-2) auto var(--th-space-4);
+  padding-top: var(--th-space-2);
+  border-top: 1px solid var(--th-border);
+}
+
+.th-thread-copy-note {
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+}
+
+[data-copy-scope="block"],
+[data-copy-scope] :is(.th-chat-markdown, .th-chat-msg--user, .th-chat-msg--steer),
+[data-copy-scope][data-copy-thinking="true"] .th-chat-thinking,
+[data-copy-scope][data-copy-tools="true"] .th-tool:not(.th-hook) {
+  border-radius: var(--th-radius-sm);
+  background-color: var(--th-accent-bg);
+  box-shadow: 0 0 0 var(--th-space-1) var(--th-accent-bg);
+  outline: 1px solid var(--th-accent);
+  outline-offset: var(--th-space-1);
+}
+
+[data-copy-scope]:not([data-copy-thinking="true"]) .th-chat-thinking,
+[data-copy-scope]:not([data-copy-tools="true"]) :is(.th-tool:not(.th-hook), .th-tool-group-summary),
+[data-copy-scope] :is(.th-chat-image, .th-chat-image-button, .th-hook, .th-alert, .th-ask-answer, .th-chat-row--notice) {
+  opacity: 0.4;
+}
+
+.th-chat-msg--linked {
+  box-shadow: calc(var(--th-space-2) * -1) 0 0 calc(var(--th-space-1) * -1) var(--th-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-copy-scope] :is(.th-chat-markdown, .th-chat-msg--user, .th-chat-thinking, .th-tool) {
+    transition: background-color 120ms ease, opacity 120ms ease;
+  }
+}

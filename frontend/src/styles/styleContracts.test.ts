@@ -177,7 +177,8 @@ describe("issue 91 transcript parity contracts", () => {
     expect(fine).toMatch(/right:\s*0/);
     expect(fine).toMatch(/width:\s*max-content/);
     expect(fine).toMatch(/flex-wrap:\s*nowrap/);
-    expect(fine).toMatch(/overflow-x:\s*auto/);
+    // The overflow popover opens below the toolbar; it must not be clipped.
+    expect(fine).toMatch(/overflow:\s*visible/);
     expect(ruleBody(transcriptParity, ".th-turn-hover-actions .th-btn")).toMatch(/white-space:\s*nowrap/);
     const coarse = transcriptParity.split("@media (pointer: coarse)")[1] ?? "";
     expect(coarse).toMatch(/\.th-turn-hover-actions \.th-btn\s*\{[^}]*min-height:\s*var\(--th-space-11\)/);

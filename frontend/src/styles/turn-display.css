@@ -209,8 +209,7 @@
 }
 
 .th-copy-control-button,
-.th-markdown-preview-toggle,
-.th-turn-copy-menu .th-btn {
+.th-markdown-preview-toggle {
   min-height: var(--th-space-8);
   padding: var(--th-space-1) var(--th-space-2);
   font-size: var(--th-type-micro-size);
@@ -231,36 +230,6 @@
   margin-block: var(--th-space-2);
 }
 
-.th-turn-copy-trigger {
-  min-height: var(--th-space-7);
-  padding: var(--th-space-1) var(--th-space-2);
-  border-radius: var(--th-radius-sm);
-  color: var(--th-text-dim);
-  font-size: var(--th-type-micro-size);
-  line-height: var(--th-type-micro-line);
-  cursor: pointer;
-}
-
-.th-turn-copy-trigger:hover {
-  background: var(--th-hover);
-  color: var(--th-text);
-}
-
-.th-turn-copy-trigger:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--th-ring);
-}
-
-.th-turn-copy-menu {
-  display: flex;
-  max-width: min(100%, 360px);
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--th-space-1);
-  color: var(--th-muted);
-  font-size: var(--th-type-micro-size);
-  line-height: var(--th-type-micro-line);
-}
 
 .th-turn-metadata {
   display: flex;
@@ -291,10 +260,6 @@
   line-height: var(--th-type-micro-line);
 }
 
-.th-turn-hover-actions .th-copy-control-status {
-  flex-basis: 100%;
-}
-
 .th-chat-msg--assistant,
 .th-chat-msg--streaming {
   position: relative;
@@ -306,9 +271,7 @@
   }
 
   .th-copy-control-button,
-  .th-markdown-preview-toggle,
-  .th-turn-copy-menu .th-btn,
-  .th-turn-copy-trigger {
+  .th-markdown-preview-toggle {
     min-height: var(--th-space-11);
   }
 }
