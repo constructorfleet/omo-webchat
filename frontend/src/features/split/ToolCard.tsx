@@ -291,7 +291,7 @@ export function ToolCard(props: ToolCardProps) {
       <RunDetailDialog
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
-        title={evalSummary ?? name}
+        runId={toolCallId}
         kind={toolName}
         tone={status}
         statusLabel={label}

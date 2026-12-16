@@ -594,6 +594,7 @@
   "runDetail.invocation": "호출 내용",
   "runDetail.errorTitle": "실패",
   "runDetail.noOutput": "아직 출력 없음",
+  "runDetail.emptyOutput": "출력 없음",
   "subagent.breadcrumbs": "서브에이전트 경로",
   "subagent.close": "대화로 돌아가기",
   "subagent.bannerLive": "{parent}이(가) 실행한 서브에이전트 기록입니다. 새 턴이 기록되는 대로 표시됩니다.",

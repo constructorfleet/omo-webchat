@@ -1,3 +1,4 @@
+// allow: SIZE_OK — engineext.Install and the supervisor ship this extension as one standalone file.
 // Engine extension contract (consumed by internal/session/processes.go), answered on the chat's routing session:
 //   omo-webchat.processes.list                        -> process tree of this session and its task children
 //   omo-webchat.processes.peek {sessionId, id}        -> rendered screen (view:"screen" never consumes the
@@ -12,8 +13,7 @@ const REQUEST_LIST = "omo-webchat.processes.list";
 const REQUEST_PEEK = "omo-webchat.processes.peek";
 const REQUEST_TERMINATE = "omo-webchat.processes.terminate";
 const SNAPSHOT_VERSION = 1;
-const RECENT_LIMIT = 20;
-const RECENT_TTL_MS = 60 * 60 * 1000;
+const RECENT_LIMIT = 64; // maxProcessesPerOwner in internal/session/processes.go
 const TEXT_LIMIT = 4096;
 const PEEK_LIMIT = 16 * 1024;
 const BACKGROUND_SOURCE = "terminal-background-sessions";
@@ -47,6 +47,8 @@ function resultText(result) {
 }
 
 function createOwner(pi) {
+  // Keep live and recent screens out of tree snapshots sent to every ancestor.
+  const screens = new Map();
   const owner = {
     sessionId: undefined,
     parentSessionId: undefined,
@@ -62,10 +64,9 @@ function createOwner(pi) {
     emitQueued: false,
   };
 
-  const remember = (entry, now) => {
-    owner.recent = [entry, ...owner.recent.filter((old) => old.id !== entry.id)]
-      .filter((old) => now - (old.endedAtMs ?? now) <= RECENT_TTL_MS)
-      .slice(0, RECENT_LIMIT);
+  const remember = (entry) => {
+    owner.recent = [entry, ...owner.recent.filter((old) => old.id !== entry.id)];
+    for (const evicted of owner.recent.splice(RECENT_LIMIT)) screens.delete(evicted.id);
   };
 
   const ended = (previous, kind, fields) => {
@@ -77,7 +78,7 @@ function createOwner(pi) {
       status: terminated ? "terminated" : "exited",
       endedAtMs: fields.endedAtMs ?? now,
       ...(fields.exitCode === undefined ? {} : { exitCode: fields.exitCode }),
-    }, now);
+    });
   };
 
   owner.applyBackground = (items) => {
@@ -125,7 +126,7 @@ function createOwner(pi) {
     ended(previous, "monitor", { endedAtMs: finiteNumber(event.endedAtMs), exitCode });
   };
 
-  owner.processes = (now) => {
+  owner.processes = () => {
     const running = [];
     for (const shell of owner.shells.values()) {
       running.push({
@@ -143,8 +144,7 @@ function createOwner(pi) {
         status: owner.terminating.has(monitor.id) ? "terminating" : "running",
       });
     }
-    const recent = owner.recent.filter((entry) => now - (entry.endedAtMs ?? now) <= RECENT_TTL_MS);
-    return [...running, ...recent];
+    return [...running, ...owner.recent];
   };
 
   owner.isRunning = (id) => owner.shells.has(id) || owner.monitors.has(id);
@@ -169,11 +169,28 @@ function createOwner(pi) {
   };
 
   owner.peek = async (id) => {
-    if (!owner.isRunning(id)) return { id, running: false, output: "" };
-    const result = await pi.executeTool("bash_output", { bash_id: id, view: "screen" });
-    const output = resultText(result);
-    return { id, running: true, output: output.length > PEEK_LIMIT ? output.slice(output.length - PEEK_LIMIT) : output };
+    const running = owner.isRunning(id);
+    const previous = screens.get(id);
+    const isRecent = () => owner.recent.some((entry) => entry.id === id);
+    if (!running) {
+      if (previous?.running === false) return previous;
+      if (!isRecent()) return { id, running, output: "" };
+    }
+    // The terminal can still supply a final frame after it leaves the live
+    // roster. If it has already been reaped, retain the last readable frame.
+    let result;
+    try {
+      result = await pi.executeTool("bash_output", { bash_id: id, view: "screen" });
+    } catch (error) {
+      if (!previous) throw error;
+      return { ...previous, running: owner.isRunning(id) };
+    }
+    const output = result?.isError ? "" : resultText(result).slice(-PEEK_LIMIT);
+    const screen = { id, running, output: output || previous?.output || "" };
+    if (screens.get(id) === previous && screen.output && (owner.isRunning(id) || isRecent())) screens.set(id, screen);
+    return screen;
   };
+  owner.clearScreens = () => screens.clear();
 
   return owner;
 }
@@ -224,7 +241,7 @@ function snapshot(owners, rootSessionId) {
       ...(owner.parentSessionId === undefined ? {} : { parentSessionId: owner.parentSessionId }),
       ...(owner.taskId === undefined ? {} : { taskId: owner.taskId }),
       depth,
-      processes: owner.processes(now),
+      processes: owner.processes(),
     })),
   };
 }
@@ -300,6 +317,7 @@ export default function omoWebchatProcesses(pi) {
   pi.on("session_shutdown", () => {
     if (owner.sessionId === undefined || owners.get(owner.sessionId) !== owner) return;
     const ancestors = ancestry(owners, owner.sessionId).slice(1);
+    owner.clearScreens();
     owners.delete(owner.sessionId);
     for (const ancestor of ancestors) emitFor(ancestor);
   });

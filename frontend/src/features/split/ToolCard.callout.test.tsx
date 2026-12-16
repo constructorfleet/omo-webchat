@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ToolCard, type ToolCardProps } from "./ToolCard";
+import { requireElement } from "./chatPaneTestHarness";
 
 const bash: ToolCardProps = {
   toolCallId: "call-1",
@@ -35,17 +36,20 @@ describe("ToolCard call-out dialog", () => {
   }
 
   function openDialog(): HTMLElement {
-    const button = container.querySelector<HTMLButtonElement>("[data-tool-callout]");
-    expect(button).not.toBeNull();
-    act(() => button!.click());
-    const dialog = document.body.querySelector<HTMLElement>("[data-run-detail]");
-    expect(dialog).not.toBeNull();
-    return dialog!;
+    const button = requireElement(container.querySelector<HTMLButtonElement>("[data-tool-callout]"), "call-out");
+    act(() => button.click());
+    return requireElement(document.body.querySelector<HTMLElement>("[data-run-detail]"), "detail dialog");
   }
 
   it("shows the full command, kind, status and run time of the call", () => {
     render({ ...bash, phase: "end", endedAtMs: 66_000, text: "ok" });
     const dialog = openDialog();
+    const title = dialog.querySelector("h2")?.textContent;
+    expect(title).toContain("call-1");
+    expect(title).toContain("bash");
+    expect(title).toContain("tool.done");
+    expect(title).toContain("1m 05s");
+    expect(title).not.toContain("make verify");
     expect(dialog.querySelector("[data-run-detail-invocation]")?.textContent).toBe("make verify --jobs 4");
     expect(dialog.querySelector("[data-run-detail-kind]")?.textContent).toBe("bash");
     expect(dialog.querySelector("[data-run-detail-status]")?.getAttribute("data-run-detail-status")).toBe("ok");

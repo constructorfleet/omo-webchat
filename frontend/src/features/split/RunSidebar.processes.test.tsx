@@ -156,11 +156,42 @@ describe("RunSidebar process call-out", () => {
 
     const dialog = requireElement(document.body.querySelector<HTMLElement>("[data-run-detail]"), "detail dialog");
     expect(peek).toHaveBeenCalledWith("child", "bash_4");
+    const title = requireElement(dialog.querySelector("h2"), "process title").textContent;
+    expect(title).toContain("bash_4");
+    expect(title).toContain("processes.kind.shell");
+    expect(title).toContain("processes.status.exited");
+    expect(title).toContain("19s");
+    expect(title).not.toContain("make verifier");
     expect(dialog.querySelector("[data-run-detail-invocation]")?.textContent).toBe("make verifier");
     expect(dialog.querySelector("[data-run-detail-kind]")?.textContent).toBe("processes.kind.shell");
     expect(dialog.querySelector("[data-run-detail-status]")?.getAttribute("data-run-detail-status")).toBe("error");
     expect(dialog.querySelector("[data-run-detail-duration]")?.textContent).toBe("19s");
     expect(dialog.querySelector("[data-run-detail-error]")?.textContent).toContain("processes.exitCode");
     expect(dialog.querySelector("[data-run-detail-output]")?.textContent).toBe("make: *** [verifier] Error 2\n");
+  });
+
+  it("keeps the last screen when an exit snapshot triggers an empty final peek", async () => {
+    const peek = vi.fn<ChatProcesses["peek"]>()
+      .mockResolvedValueOnce({ id: "bash_1", running: true, output: "CI finished" })
+      .mockResolvedValue({ id: "bash_1", running: false, output: "" });
+    renderSidebar(harness, activityState(), { processes: processesWith({ peek }) });
+    await act(async () => {
+      requireElement(harness.container.querySelector<HTMLButtonElement>("[data-process-callout='bash_1']"), "monitor").click();
+    });
+    const dialog = requireElement(document.querySelector("[data-run-detail]"), "detail dialog");
+    expect(dialog.querySelector("[data-run-detail-output]")?.textContent).toBe("CI finished");
+
+    const exited = {
+      ...snapshot,
+      owners: snapshot.owners.map(owner => ({
+        ...owner,
+        processes: owner.processes.map(p => p.id === "bash_1" ? { ...p, status: "exited" as const } : p),
+      })),
+    };
+    await act(async () => {
+      renderSidebar(harness, activityState(), { processes: processesWith({ peek, snapshot: exited }) });
+    });
+    expect(dialog.querySelector("[data-run-detail-status]")?.textContent).toBe("processes.status.exited");
+    expect(dialog.querySelector("[data-run-detail-output]")?.textContent).toBe("CI finished");
   });
 });

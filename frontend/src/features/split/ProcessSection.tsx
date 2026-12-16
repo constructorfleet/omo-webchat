@@ -52,21 +52,29 @@ export function ProcessSection({ processes, taskLabels, canTerminate, notify, t,
   const detailRunning = detailProcess !== undefined && isProcessActive(detailProcess);
   const peekRef = useRef(processes.peek);
   peekRef.current = processes.peek;
-  // The open dialog keeps its output current: one read when it opens, then a
-  // re-read on an interval for as long as the process is still running.
+  // Read once more at exit, but an older engine may already have dropped
+  // the screen. Keep the last good output until a newer one is available.
+  const loadOutput = async (sessionId: string, id: string, cancelled = () => false): Promise<void> => {
+    const key = `${sessionId}/${id}`;
+    setOutputs(current => current[key] === undefined ? { ...current, [key]: "loading" } : current);
+    let output: ProcessOutput | null;
+    try {
+      output = await peekRef.current(sessionId, id);
+    } catch (error: unknown) {
+      if (!(error instanceof Error)) throw error;
+      output = null;
+    }
+    if (cancelled()) return;
+    setOutputs(current => {
+      const previous = current[key];
+      if (typeof previous === "object" && previous.output && !output?.output) return current;
+      return { ...current, [key]: output ?? "error" };
+    });
+  };
   useEffect(() => {
     if (detail === null) return undefined;
     let cancelled = false;
-    const key = `${detail.sessionId}/${detail.id}`;
-    const read = (): void => {
-      peekRef.current(detail.sessionId, detail.id).then((output) => {
-        if (!cancelled) setOutputs((current) => ({ ...current, [key]: output ?? "error" }));
-      }).catch((error: unknown) => {
-        if (!(error instanceof Error)) throw error;
-        if (!cancelled) setOutputs((current) => ({ ...current, [key]: "error" }));
-      });
-    };
-    setOutputs((current) => current[key] === undefined ? { ...current, [key]: "loading" } : current);
+    const read = () => void loadOutput(detail.sessionId, detail.id, () => cancelled);
     read();
     const timer = detailRunning ? window.setInterval(read, DETAIL_REFRESH_MS) : undefined;
     return () => {
@@ -116,17 +124,6 @@ export function ProcessSection({ processes, taskLabels, canTerminate, notify, t,
       if (!(error instanceof Error)) throw error;
       notify(t("processes.terminateFailed"), "error");
     }
-  };
-
-  const loadOutput = (owner: ProcessOwner, process: ChatProcess): void => {
-    const key = `${owner.sessionId}/${process.id}`;
-    setOutputs((current) => ({ ...current, [key]: "loading" }));
-    processes.peek(owner.sessionId, process.id).then((output) => {
-      setOutputs((current) => ({ ...current, [key]: output ?? "error" }));
-    }).catch((error: unknown) => {
-      if (!(error instanceof Error)) throw error;
-      setOutputs((current) => ({ ...current, [key]: "error" }));
-    });
   };
 
   return (
@@ -179,7 +176,7 @@ export function ProcessSection({ processes, taskLabels, canTerminate, notify, t,
                         title={process.command}
                         onClick={() => {
                           setExpanded(open ? null : key);
-                          if (!open && process.status === "running") loadOutput(owner, process);
+                          if (!open) void loadOutput(owner.sessionId, process.id);
                         }}
                       >
                         <span className={`th-process-kind th-process-kind--${process.kind}`}>{t(`processes.kind.${process.kind}`)}</span>
@@ -219,15 +216,15 @@ export function ProcessSection({ processes, taskLabels, canTerminate, notify, t,
                         {process.description !== undefined && process.description !== process.command
                           ? <p className="th-process-description">{process.description}</p>
                           : null}
-                        {process.status !== "running" ? null : output === "loading" || output === undefined ? (
+                        {output === "loading" || output === undefined ? (
                           <p className="th-activity-empty" role="status">{t("chat.loading")}</p>
                         ) : output === "error" ? (
                           <p className="th-activity-empty" role="alert">{t("processes.outputFailed")}</p>
                         ) : (
-                          <pre className="th-process-output" data-process-output>{output.output || t("processes.noOutput")}</pre>
+                          <pre className="th-process-output" data-process-output>{output.output || t(isProcessActive(process) ? "processes.noOutput" : "runDetail.emptyOutput")}</pre>
                         )}
                         {process.status === "running" ? (
-                          <button type="button" className="th-activity-view-btn" data-process-refresh onClick={() => loadOutput(owner, process)}>
+                          <button type="button" className="th-activity-view-btn" data-process-refresh onClick={() => void loadOutput(owner.sessionId, process.id)}>
                             {t("processes.refreshOutput")}
                           </button>
                         ) : null}
@@ -247,7 +244,7 @@ export function ProcessSection({ processes, taskLabels, canTerminate, notify, t,
           <RunDetailDialog
             open
             onClose={() => setDetail(null)}
-            title={detailProcess.description ?? detailProcess.command}
+            runId={detailProcess.id}
             kind={t(`processes.kind.${detailProcess.kind}`)}
             tone={tone}
             statusLabel={t(`processes.status.${detailProcess.status}`)}
