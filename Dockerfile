@@ -1,3 +1,7 @@
+ARG LANGUAGES="go rust python playwright"
+ARG GO_VERSION=1.27.5
+ARG GOPLS_VERSION=0.25.0
+
 FROM node:22-bookworm-slim AS frontend
 WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./frontend/
@@ -19,6 +23,20 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
  && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/omo-webchat-supervisor ./cmd/omo-webchat-supervisor \
  && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/omo-tool-auth-helper ./cmd/omo-tool-auth-helper
 
+# gopls is cross-compiled on the build machine: compiled under arm64 emulation
+# it alone takes about 15 minutes. It is only built when LANGUAGES has go.
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS gopls
+ARG TARGETOS=linux
+ARG TARGETARCH
+ARG LANGUAGES
+ARG GOPLS_VERSION
+RUN mkdir -p /out/bin \
+ && case " $LANGUAGES " in *" go "*) \
+   CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOTOOLCHAIN=local GOFLAGS=-modcacherw GOPATH=/tmp/gopath \
+     go install "golang.org/x/tools/gopls@v${GOPLS_VERSION}" \
+   && install -m 0755 "$(find /tmp/gopath/bin -type f -name gopls)" /out/bin/gopls ;; \
+ esac
+
 FROM node:24-bookworm-slim AS node-runtime
 
 FROM debian:stable-slim AS runtime
@@ -28,10 +46,9 @@ ARG GLAB_VERSION=1.136.0
 ARG GT_VERSION=2.1.0
 ARG AWS_SIGNING_HELPER_VERSION=1.8.6
 ARG EXTRA_TOOLS=""
-ARG LANGUAGES="go rust python playwright"
-ARG GO_VERSION=1.27.5
+ARG LANGUAGES
+ARG GO_VERSION
 ARG GOLANGCI_LINT_VERSION=2.16.0
-ARG GOPLS_VERSION=0.25.0
 ARG RUST_VERSION=1.100.1
 ARG UV_VERSION=0.13.14
 ARG PYTEST_VERSION=9.0.2
@@ -185,8 +202,6 @@ RUN set -eu; \
    (cd "$language_dir" && sha256sum -c golangci.sha256); \
    tar -xzf "$language_dir/$golangci_archive" -C "$language_dir"; \
    install -m 0755 "$language_dir/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${cli_arch}/golangci-lint" /usr/local/bin/golangci-lint; \
-   CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-modcacherw GOBIN=/usr/local/bin GOPATH="$language_dir/gopath" GOCACHE="$language_dir/gocache" \
-     /usr/local/go/bin/go install "golang.org/x/tools/gopls@v${GOPLS_VERSION}"; \
    rm -rf "$language_dir"; \
  esac; \
  case "$languages" in *" rust "*) \
@@ -234,6 +249,7 @@ COPY docker/ssh_known_hosts /etc/ssh/ssh_known_hosts
 COPY --from=go-build /out/omo-webchat /usr/local/bin/omo-webchat
 COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supervisor
 COPY --from=go-build /out/omo-tool-auth-helper /usr/local/bin/omo-tool-auth-helper
+COPY --from=gopls /out/bin/ /usr/local/bin/
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
 COPY internal/engineext/omo-webchat-processes.js /usr/local/lib/omo-webchat/omo-webchat-processes.js
 COPY docker/gh-wrapper.sh /usr/local/bin/gh
