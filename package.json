@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "bash-language-server": "^5.8.1",
+    "dockerfile-language-server-nodejs": "^0.15.0",
+    "yaml-language-server": "^2.0.0"
+  }
+}
