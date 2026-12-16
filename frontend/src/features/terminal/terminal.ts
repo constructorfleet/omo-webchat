@@ -36,7 +36,10 @@ export async function createTerminal(
   wsId: string,
   name: string,
   provider: ChatProvider,
-): Promise<Terminal> {
+): Promise<Terminal & {
+  readonly failedHooks?: readonly string[];
+  readonly hookMessages?: readonly { readonly id: string; readonly message: string }[];
+}> {
   return apiJson<Terminal>(`/api/workspaces/${encodeURIComponent(wsId)}/chats`, {
     method: "POST",
     body: { name, provider },

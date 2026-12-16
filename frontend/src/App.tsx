@@ -88,6 +88,7 @@ export function App() {
     () => window.matchMedia(MOBILE_QUERY).matches,
   );
   const [toast, setToast] = useState<Toast | null>(null);
+  const [hookNotice, setHookNotice] = useState("");
   const splitEnabled = useMediaQuery(SPLIT_QUERY);
   const [newChatTarget, setNewChatTarget] = useState<NewChatTarget | null>(null);
   const { discovery: providerDiscovery, retry: retryProviders } = useProviderDiscovery(authed === true);
@@ -110,6 +111,10 @@ export function App() {
     handleDeleteTerminal, handleTakeoverChat, handleRenameWorkspace, handleRetryProvisioning, handleRenameTerminal,
     handleChatName, requestDiscovery,
   } = useWorkspaces({ notify, t, layout, confirm, discoveryEnabled: authed === true });
+
+  useEffect(() => {
+    if (!authed) setHookNotice("");
+  }, [authed]);
 
   useEffect(() => {
     if (!toast) return;
@@ -356,7 +361,7 @@ export function App() {
     createChatInFlightRef.current = true;
     setNewChatTarget(null);
     try {
-      const tm = await createTerminal(target.wsId, "", "omo");
+      const { hookMessages, failedHooks, ...tm } = await createTerminal(target.wsId, "", "omo");
       setWorkspaces((prev) =>
         prev.map((workspace) =>
           workspace.id === target.wsId
@@ -376,7 +381,17 @@ export function App() {
         layout.assignSession(layout.focusedPaneId, tm.id);
         markSessionUsed(target.wsId, tm.id);
       }
-      notify(t("toast.terminalAdded"), "success");
+      if (failedHooks?.length || hookMessages?.length) {
+        const title = failedHooks?.length
+          ? t("toast.sessionHookFailed", { hooks: failedHooks.map(id => t(`projects.hooks.${id}`)).join(", ") })
+          : t("toast.terminalAdded");
+        const details = hookMessages?.map(({ id, message }) => `${t(`projects.hooks.${id}`)}\n${message}`) ?? [];
+        setToast(null);
+        setHookNotice([title, ...details].join("\n\n"));
+      } else {
+        setHookNotice("");
+        notify(t("toast.terminalAdded"), "success");
+      }
     } catch (error) {
       if (error instanceof Error) {
         const provisioning = apiErrorCode(error) === "project_provisioning";
@@ -479,6 +494,12 @@ export function App() {
             onLiveRecencyChange={handleLiveRecencyChange}
           />
           <main className="th-main">
+            {!toast && hookNotice && (
+              <div className="th-toast th-hook-notice">
+                <div role="status" tabIndex={0}>{hookNotice}</div>
+                <button type="button" className="th-btn" onClick={() => setHookNotice("")}>{t("common.close")}</button>
+              </div>
+            )}
             {toast && (
               <div key={toast.id} className={`th-toast th-toast--${toast.kind}`} role="status">
                 {toast.msg}

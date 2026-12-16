@@ -54,6 +54,7 @@ const (
 	OpExtractZipAs        Op = "extract-zip-as"
 	OpCloneAs             Op = "clone-as"
 	OpCloneProjectAs      Op = "clone-project-as"
+	OpRunProjectHooksAs   Op = "run-project-hooks-as"
 	OpUpdateInstallation  Op = "update-installation"
 	OpInstallationVersion Op = "installation-version"
 	OpGiteaAuthAs         Op = "gitea-auth-as"
@@ -67,7 +68,7 @@ var knownOps = map[Op]struct{}{
 	OpSpawnEngine: {}, OpStopEngine: {}, OpRestartEngine: {}, OpConnectEngine: {}, OpOpenTerminal: {},
 	OpKillUserProcesses: {}, OpCopyFileAs: {}, OpWriteFileAs: {}, OpReadFileAs: {},
 	OpListDirAs: {}, OpMkdirAs: {}, OpRemoveAs: {}, OpHomeUsageAs: {}, OpExtractZipAs: {}, OpCloneAs: {},
-	OpCloneProjectAs: {}, OpUpdateInstallation: {}, OpInstallationVersion: {},
+	OpCloneProjectAs: {}, OpRunProjectHooksAs: {}, OpUpdateInstallation: {}, OpInstallationVersion: {},
 	OpGiteaAuthAs: {}, OpGCloudAuthAs: {}, OpGitHubAuthAs: {},
 }
 

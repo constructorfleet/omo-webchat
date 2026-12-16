@@ -12,6 +12,7 @@ import (
 
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
+	"github.com/DevNewbie1826/omo-webchat/internal/projecthooks"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 )
 
@@ -60,7 +61,11 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, projectChat(c))
+	// Run once after persistence, not on each lazy engine open or reconnect.
+	writeJSON(w, http.StatusCreated, struct {
+		chatResponse
+		projecthooks.Result
+	}{projectChat(c), s.runNewSessionHooks(r.Context(), ws)})
 }
 func (s *Server) defaultChatName(ws cursorstore.Workspace) string {
 	base := filepath.Base(filepath.Clean(ws.Path))

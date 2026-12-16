@@ -310,6 +310,14 @@ func (f *Fake) CloneAs(ctx context.Context, args privproto.CloneAsArgs) error {
 	return invokeFake(f, ctx, callRequest[privproto.CloneAsArgs, struct{}]{op: privproto.OpCloneAs, args: args})
 }
 
+func (f *Fake) RunProjectHooksAs(ctx context.Context, args privproto.RunProjectHooksAsArgs) (privproto.ProjectHooksResult, error) {
+	var result privproto.ProjectHooksResult
+	err := invokeFake(f, ctx, callRequest[privproto.RunProjectHooksAsArgs, privproto.ProjectHooksResult]{
+		op: privproto.OpRunProjectHooksAs, args: args, result: &result,
+	})
+	return result, err
+}
+
 func (f *Fake) CloneProjectAs(ctx context.Context, args privproto.CloneProjectAsArgs) error {
 	return invokeFake(f, ctx, callRequest[privproto.CloneProjectAsArgs, struct{}]{op: privproto.OpCloneProjectAs, args: args})
 }

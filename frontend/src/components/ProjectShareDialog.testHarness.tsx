@@ -69,6 +69,10 @@ export function makeApi(options: {
     requests.push(request);
 
     if (method === "GET" && path.endsWith("/members")) return jsonResponse(options.members ?? []);
+    if (method === "GET" && path.endsWith("/hooks")) {
+      return jsonResponse(["fetchDefaultBranch", "uncommittedChanges", "branchDivergence", "recentCommits", "dependencyChanges"]
+        .map(id => ({ id, enabled: false })));
+    }
     if (method === "GET" && path === "/api/teams") return jsonResponse(options.teams ?? []);
     if (method === "GET" && path.endsWith("/invites")) return jsonResponse(options.invites ?? []);
     return options.write?.(request) ?? new Response(null, { status: 204 });

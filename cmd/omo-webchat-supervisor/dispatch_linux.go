@@ -57,6 +57,7 @@ var handlers = map[privproto.Op]handler{
 	privproto.OpExtractZipAs:        op((*Server).extractZipAs),
 	privproto.OpCloneAs:             op((*Server).cloneAs),
 	privproto.OpCloneProjectAs:      op((*Server).cloneProjectAs),
+	privproto.OpRunProjectHooksAs:   op((*Server).runProjectHooksAs),
 	privproto.OpGiteaAuthAs:         op((*Server).giteaAuthAs),
 	privproto.OpUpdateInstallation:  op((*Server).updateInstallation),
 	privproto.OpInstallationVersion: op((*Server).installationVersion),

@@ -5,6 +5,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -14,12 +15,13 @@ import (
 	"syscall"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
+	"github.com/DevNewbie1826/omo-webchat/internal/projecthooks"
 	"golang.org/x/sys/unix"
 )
 
 // workerRequest is what the root supervisor sends the dropped worker on
 // stdin; Path and Dst are already confined relative to the user's home, or
-// to RootDir for clone-project-as.
+// to RootDir for project operations.
 type workerRequest struct {
 	Op            privproto.Op `json:"op"`
 	HomesDir      string       `json:"homesDir"`
@@ -36,6 +38,7 @@ type workerRequest struct {
 	SourceFD      bool         `json:"sourceFd,omitempty"`
 	URL           string       `json:"url,omitempty"`
 	GitPath       string       `json:"gitPath,omitempty"`
+	Hooks         []string     `json:"hooks,omitempty"`
 	GTPath        string       `json:"gtPath,omitempty"`
 	Action        string       `json:"action,omitempty"`
 	Host          string       `json:"host,omitempty"`
@@ -73,8 +76,8 @@ func workerMain(stdin io.Reader) (any, error) {
 	if err := json.NewDecoder(io.LimitReader(stdin, 2*privproto.MaxFrameBytes)).Decode(&req); err != nil {
 		return nil, fmt.Errorf("decode worker request: %w", err)
 	}
-	if req.Op == privproto.OpCloneProjectAs {
-		return nil, execCloneProject(req)
+	if req.Op == privproto.OpCloneProjectAs || req.Op == privproto.OpRunProjectHooksAs {
+		return runProjectGit(req)
 	}
 	homesFD, err := openTrustedDir(req.HomesDir)
 	if err != nil {
@@ -162,24 +165,33 @@ func execClone(homeFD int, req workerRequest) error {
 	return fmt.Errorf("exec git: %w", syscall.Exec(req.GitPath, argv, env))
 }
 
-// execCloneProject replaces the worker with a full-history git clone into ".",
-// its cwd pinned (fchdir) to the empty project folder opened without symlinks.
-func execCloneProject(req workerRequest) error {
+// runProjectGit pins the worker's cwd to the project folder without symlinks.
+func runProjectGit(req workerRequest) (any, error) {
 	rootFD, err := openTrustedDir(req.RootDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer unix.Close(rootFD)
-	dstFD, err := openProjectCloneTarget(rootFD, req.Dst)
+	var dstFD int
+	if req.Op == privproto.OpRunProjectHooksAs {
+		dstFD, err = openBeneath(rootFD, req.Dst, unix.O_PATH|unix.O_DIRECTORY)
+	} else {
+		dstFD, err = openProjectCloneTarget(rootFD, req.Dst)
+	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer unix.Close(dstFD)
 	if err := unix.Fchdir(dstFD); err != nil {
-		return fmt.Errorf("enter project folder: %w", err)
+		return nil, fmt.Errorf("enter project folder: %w", err)
+	}
+	if req.Op == privproto.OpRunProjectHooksAs {
+		syscall.Umask(0o022)
+		// The supervisor bounds and kills the entire worker process group.
+		return projecthooks.Run(context.Background(), req.GitPath, ".", true, req.Hooks)
 	}
 	argv, env := cloneCommand(req.GitPath, req.HomesDir+"/"+req.Username, req.URL, ".", false)
-	return fmt.Errorf("exec git: %w", syscall.Exec(req.GitPath, argv, env))
+	return nil, fmt.Errorf("exec git: %w", syscall.Exec(req.GitPath, argv, env))
 }
 
 // openProjectCloneTarget pins rel beneath rootFD and requires an empty directory.
