@@ -24,19 +24,20 @@ export function FileExplorerToolbar({ folder, canCreate, canDelete, onCreate, on
 
   return (
     <div className="th-pfiles-toolbar">
-      <span className="th-pfiles-toolbar-path" title={folder}><bdi>{folder}</bdi></span>
+      <div className="th-pfiles-toolbar-head">
+        <span className="th-pfiles-toolbar-path" title={folder}><bdi>{folder}</bdi></span>
+        {canDelete ? (
+          <button type="button" className="th-btn th-btn--ghost th-pfiles-trash" aria-label={t("files.deleteFolder")} title={t("files.deleteFolder")} onClick={onDelete}>
+            <IconTrash size={20} />
+          </button>
+        ) : null}
+      </div>
       {draft === null ? (
         <div className="th-pfiles-toolbar-actions">
           {canCreate ? (
             <button type="button" className="th-btn th-btn--ghost" onClick={() => setDraft("")}>
               <IconPlus size={13} />
               {t("files.newFolder")}
-            </button>
-          ) : null}
-          {canDelete ? (
-            <button type="button" className="th-btn th-btn--ghost" onClick={onDelete}>
-              <IconTrash size={13} />
-              {t("files.deleteFolder")}
             </button>
           ) : null}
         </div>

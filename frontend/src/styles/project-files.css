@@ -203,8 +203,44 @@
 }
 
 .th-pfiles-download > svg {
-  width: var(--th-space-4);
-  height: var(--th-space-4);
+  flex: none;
+  width: var(--th-space-5);
+  height: var(--th-space-5);
+}
+
+.th-pfiles-toolbar-head {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-1);
+}
+
+.th-pfiles-toolbar-head > .th-pfiles-trash {
+  margin-left: auto;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.th-pfiles-toolbar-head > .th-pfiles-trash > svg {
+  flex: none;
+  width: var(--th-space-5);
+  height: var(--th-space-5);
+}
+
+/* Delete affordance: danger token in both themes, tinted on hover/focus. */
+.th-btn.th-btn--ghost.th-pfiles-trash {
+  color: var(--th-error);
+}
+
+.th-btn.th-btn--ghost.th-pfiles-trash:hover:not(:disabled) {
+  background: var(--th-error-bg);
+  border-color: var(--th-error);
+  color: var(--th-error);
+}
+
+.th-btn.th-btn--ghost.th-pfiles-trash:focus-visible {
+  outline: 2px solid var(--th-error);
+  outline-offset: 1px;
 }
 
 .th-pfiles-markdown {

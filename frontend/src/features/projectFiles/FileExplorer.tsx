@@ -300,11 +300,11 @@ export function FileExplorer({ source, rootPath: initialRoot, treeLabel, notify,
                   </button>
                 ) : null}
                 <button type="button" className="th-btn th-btn--ghost th-pfiles-download" aria-label={t("files.download")} title={t("files.download")} onClick={() => download(file)}>
-                  <IconDownload size={13} />
+                  <IconDownload size={20} />
                 </button>
                 {remove !== undefined ? (
-                  <button type="button" className="th-btn th-btn--ghost th-pfiles-download" aria-label={t("files.delete")} title={t("files.delete")} onClick={() => void deleteEntry(file.path)}>
-                    <IconTrash size={13} />
+                  <button type="button" className="th-btn th-btn--ghost th-pfiles-download th-pfiles-trash" aria-label={t("files.delete")} title={t("files.delete")} onClick={() => void deleteEntry(file.path)}>
+                    <IconTrash size={20} />
                   </button>
                 ) : null}
                 {file.view.state === "text" && write !== undefined ? (
