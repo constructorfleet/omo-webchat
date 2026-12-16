@@ -31,13 +31,18 @@ ARG EXTRA_TOOLS=""
 ARG LANGUAGES="go rust python playwright"
 ARG GO_VERSION=1.27.5
 ARG GOLANGCI_LINT_VERSION=2.16.0
+ARG GOPLS_VERSION=0.25.0
 ARG RUST_VERSION=1.100.1
 ARG UV_VERSION=0.13.14
 ARG PYTEST_VERSION=9.0.2
 ARG RUFF_VERSION=0.14.8
 ARG MYPY_VERSION=1.19.1
+ARG BASEDPYRIGHT_VERSION=1.40.2
 ARG PLAYWRIGHT_VERSION=1.66.0
 ARG PNPM_VERSION=12.28.0
+# typescript-language-server drives tsserver, which TypeScript 7 no longer ships.
+ARG TYPESCRIPT_VERSION=6.0.3
+ARG TYPESCRIPT_LANGUAGE_SERVER_VERSION=6.1.0
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TH_MANAGED_BY_IMAGE=1
@@ -180,6 +185,8 @@ RUN set -eu; \
    (cd "$language_dir" && sha256sum -c golangci.sha256); \
    tar -xzf "$language_dir/$golangci_archive" -C "$language_dir"; \
    install -m 0755 "$language_dir/golangci-lint-${GOLANGCI_LINT_VERSION}-linux-${cli_arch}/golangci-lint" /usr/local/bin/golangci-lint; \
+   CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-modcacherw GOBIN=/usr/local/bin GOPATH="$language_dir/gopath" GOCACHE="$language_dir/gocache" \
+     /usr/local/go/bin/go install "golang.org/x/tools/gopls@v${GOPLS_VERSION}"; \
    rm -rf "$language_dir"; \
  esac; \
  case "$languages" in *" rust "*) \
@@ -189,8 +196,8 @@ RUN set -eu; \
    curl -fsSL "https://static.rust-lang.org/rustup/dist/${rust_triple}/rustup-init.sha256" -o "$language_dir/rustup-init.sha256"; \
    (cd "$language_dir" && sha256sum -c rustup-init.sha256); \
    chmod 0755 "$language_dir/rustup-init"; \
-   RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo "$language_dir/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" --component rustfmt --component clippy; \
-   for rust_tool in cargo cargo-clippy cargo-fmt rustc rustdoc rustup; do ln -s "/usr/local/cargo/bin/$rust_tool" "/usr/local/bin/$rust_tool"; done; \
+   RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo "$language_dir/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" --component rustfmt --component clippy --component rust-analyzer; \
+   for rust_tool in cargo cargo-clippy cargo-fmt rustc rustdoc rustup rust-analyzer; do ln -s "/usr/local/cargo/bin/$rust_tool" "/usr/local/bin/$rust_tool"; done; \
    rm -rf "$language_dir"; \
  esac; \
  case "$languages" in *" python "*) \
@@ -206,7 +213,8 @@ RUN set -eu; \
    case "$languages" in *" python "*) \
      UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "pytest==${PYTEST_VERSION}"; \
      UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "ruff==${RUFF_VERSION}"; \
-     UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "mypy==${MYPY_VERSION}" ;; \
+     UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "mypy==${MYPY_VERSION}"; \
+     UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "basedpyright==${BASEDPYRIGHT_VERSION}" ;; \
    esac; \
    rm -rf "$language_dir"; \
  esac; \
@@ -218,7 +226,8 @@ RUN set -eu; \
    PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" /usr/local/bin/playwright install chromium; \
    chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"; \
  esac; \
- npm install --global --no-audit --no-fund "pnpm@${PNPM_VERSION}"; \
+ npm install --global --no-audit --no-fund "pnpm@${PNPM_VERSION}" \
+   "typescript@${TYPESCRIPT_VERSION}" "typescript-language-server@${TYPESCRIPT_LANGUAGE_SERVER_VERSION}"; \
  rm -rf /var/lib/apt/lists/*; \
  chmod 0755 /tmp
 COPY docker/ssh_known_hosts /etc/ssh/ssh_known_hosts
