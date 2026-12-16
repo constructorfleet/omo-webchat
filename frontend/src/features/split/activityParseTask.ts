@@ -113,6 +113,10 @@ function parseTask(record: Record<string, unknown>, parentSessionId: string | un
   };
 }
 
+export function parseTaskRow(record: Record<string, unknown>): ActivityTask | null {
+  return parseTask(record, undefined, false);
+}
+
 export function parseTaskUpdated(data: unknown): ParsedTaskUpdated | null {
   if (!isRecord(data)) return null;
   const parentSessionId = optString(data, "parent_session_id");

@@ -72,7 +72,7 @@ func (s *Server) handleGetChatTasks(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rows, err := readChatTaskRows(r.Context(), scope)
+	rows, err := readChatTaskRows(r.Context(), scope, scope.DurableSessionID)
 	if err != nil {
 		if errors.Is(err, r.Context().Err()) {
 			return
@@ -171,14 +171,17 @@ func forEachTaskFile(ctx context.Context, scope session.AgentDirScope, visit fun
 	}
 }
 
-func readChatTaskRows(ctx context.Context, scope session.AgentDirScope) ([]chatTaskRow, error) {
+// readChatTaskRows returns the tasks spawned by parentSessionID, newest
+// first: the chat's session for its own subagents, a subagent's child
+// session for the agents it spawned in turn.
+func readChatTaskRows(ctx context.Context, scope session.AgentDirScope, parentSessionID string) ([]chatTaskRow, error) {
 	rows := make([]chatTaskRow, 0)
-	if scope.DurableSessionID == "" {
+	if parentSessionID == "" {
 		return rows, nil
 	}
 	err := forEachTaskFile(ctx, scope, func(data []byte) {
 		row, owner, ok := projectLiveTaskRow(data)
-		if ok && owner == scope.DurableSessionID {
+		if ok && owner == parentSessionID {
 			rows = append(rows, row)
 		}
 	})

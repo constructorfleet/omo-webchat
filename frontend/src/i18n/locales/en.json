@@ -21,7 +21,7 @@
   "run.runTime": "Run time {time}",
   "run.hideCompleted": "Hide completed",
   "run.showCompleted": "Show completed",
-  "run.agentTodosUnavailable": "Agent to-dos are not reported by this engine. Parent to-dos remain in This chat.",
+  "run.agentTodosEmpty": "{name} has not recorded any to-dos.",
   "activity.open": "Open",
   "tool.copyCommand": "Copy command",
   "tool.copyInput": "Copy input",

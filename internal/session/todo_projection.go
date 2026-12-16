@@ -48,14 +48,16 @@ func TodoProjectionErrorCode(err error) string {
 	}
 }
 
-type todoFold struct {
+// TodoFold folds transcript pages into the latest todo state. Feed it every
+// page in file order through Consume, then call Finish once.
+type TodoFold struct {
 	custom, legacy         TodoProjection
 	customSeen, legacySeen bool
 	invalid                bool
 	customErr, legacyErr   error
 }
 
-func (f *todoFold) consume(metadata coldhistory.Metadata, page coldhistory.Page) error {
+func (f *TodoFold) Consume(metadata coldhistory.Metadata, page coldhistory.Page) error {
 	for i, raw := range page.Entries {
 		var entry struct {
 			ID         string          `json:"id"`
@@ -137,7 +139,7 @@ func (f *todoFold) consume(metadata coldhistory.Metadata, page coldhistory.Page)
 	return nil
 }
 
-func (f *todoFold) finish(leaf string) (TodoProjection, error) {
+func (f *TodoFold) Finish(leaf string) (TodoProjection, error) {
 	out := TodoProjection{Source: TodoSource{Kind: "absent"}}
 	switch {
 	case f.customSeen:

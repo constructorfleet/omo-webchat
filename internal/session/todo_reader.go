@@ -141,12 +141,12 @@ func (s *Session) ReadTodoProjection(ctx context.Context) (TodoProjection, error
 			return coldhistory.SelectedTail{Entries: wire.Entries, LeafID: leaf}, nil
 		}
 	}
-	var fold todoFold
-	selected, err := coldhistory.ReadSelectedBranch(ctx, source, options, fold.consume)
+	var fold TodoFold
+	selected, err := coldhistory.ReadSelectedBranch(ctx, source, options, fold.Consume)
 	if err != nil {
 		return TodoProjection{}, err
 	}
-	projection, err := fold.finish(selected.LeafID)
+	projection, err := fold.Finish(selected.LeafID)
 	if err != nil {
 		return TodoProjection{}, err
 	}
