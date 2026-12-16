@@ -18,6 +18,7 @@ func (s *Server) workspaceRoutes() []route {
 		{method: http.MethodPost, pattern: "/api/workspaces/{wsId}/sessions/open", policy: projectPolicy(identity.RoleOwner), handler: s.requireReadyProject(s.handleOpenWorkspaceSession)},
 		{method: http.MethodGet, pattern: "/api/workspaces/{wsId}/hooks", policy: projectPolicy(identity.RoleOwner), handler: s.handleGetProjectHooks},
 		{method: http.MethodPatch, pattern: "/api/workspaces/{wsId}/hooks", policy: projectPolicy(identity.RoleOwner), handler: s.handlePatchProjectHooks},
+		{method: http.MethodPut, pattern: "/api/workspaces/{wsId}/hooks", policy: projectPolicy(identity.RoleOwner), handler: s.handlePutProjectHooks},
 		{method: http.MethodGet, pattern: "/api/workspaces/{wsId}/turn-display", policy: projectPolicy(identity.RoleOwner), handler: s.handleGetProjectTurnDisplay},
 		{method: http.MethodPatch, pattern: "/api/workspaces/{wsId}/turn-display", policy: projectPolicy(identity.RoleOwner), handler: s.handlePatchProjectTurnDisplay},
 	}
