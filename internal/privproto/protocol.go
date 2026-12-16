@@ -42,6 +42,7 @@ const (
 	OpStopEngine          Op = "stop-engine"
 	OpRestartEngine       Op = "restart-engine"
 	OpConnectEngine       Op = "connect-engine"
+	OpOpenTerminal        Op = "open-terminal"
 	OpKillUserProcesses   Op = "kill-user-processes"
 	OpCopyFileAs          Op = "copy-file-as"
 	OpWriteFileAs         Op = "write-file-as"
@@ -63,7 +64,7 @@ const (
 var knownOps = map[Op]struct{}{
 	OpPing: {}, OpSubscribe: {}, OpEnsureGroup: {}, OpDeleteGroup: {}, OpEnsureUser: {}, OpLockUser: {},
 	OpUnlockUser: {}, OpDeleteUser: {}, OpSetGroupMembers: {}, OpApplyACL: {}, OpProbeACL: {},
-	OpSpawnEngine: {}, OpStopEngine: {}, OpRestartEngine: {}, OpConnectEngine: {},
+	OpSpawnEngine: {}, OpStopEngine: {}, OpRestartEngine: {}, OpConnectEngine: {}, OpOpenTerminal: {},
 	OpKillUserProcesses: {}, OpCopyFileAs: {}, OpWriteFileAs: {}, OpReadFileAs: {},
 	OpListDirAs: {}, OpMkdirAs: {}, OpRemoveAs: {}, OpHomeUsageAs: {}, OpExtractZipAs: {}, OpCloneAs: {},
 	OpCloneProjectAs: {}, OpUpdateInstallation: {}, OpInstallationVersion: {},

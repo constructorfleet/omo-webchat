@@ -12,8 +12,16 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
 )
+
+// openPTY allocates a pseudo-terminal pair. pty.Open opens both ends with
+// os.OpenFile, which is always close-on-exec, so the tty reaches a shell
+// only as that shell's exec.Cmd stdio.
+func openPTY() (master, tty *os.File, err error) {
+	return pty.Open()
+}
 
 // beneathResolve confines openat2 resolution to the starting directory and
 // refuses every symlink, including magic links, in any component.

@@ -174,7 +174,7 @@ describe("SettingsDialog", () => {
 
     await mount(<Harness user={admin} />);
     const adminPanel = document.querySelector("#th-settings-panel-general");
-    expect(adminPanel?.querySelectorAll(".th-settings-item-label")).toHaveLength(6);
+    expect(adminPanel?.querySelectorAll(".th-settings-item-label")).toHaveLength(7);
     expect(adminPanel?.querySelector('button[aria-label="System status"] svg')).not.toBeNull();
     expect(adminPanel?.textContent).toContain("Server administration");
     for (const label of ["Admin console", "System status", "Restart omo engine"]) {

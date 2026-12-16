@@ -34,6 +34,9 @@ type Config struct {
 	// must stay a root-owned file nobody else can write: it runs inside every
 	// user's engine.
 	EngineExtensions []string `json:"engineExtensions,omitempty"`
+	// RootTerminal lets the server open root shells for admins. Off, an
+	// open-terminal request for root is rejected.
+	RootTerminal bool `json:"rootTerminal,omitempty"`
 }
 
 var allowedPassthrough = []string{"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"}

@@ -1,0 +1,82 @@
+#th-shell-dialog.th-modal--media {
+  width: min(96vw, 1200px);
+}
+
+.th-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-3);
+  height: min(calc(var(--th-vh-unit, 1dvh) * 84), 900px);
+  min-height: 0;
+}
+
+.th-shell-header {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-3);
+  min-height: calc(var(--th-space-12) + var(--th-space-2));
+  padding: 0 var(--th-space-11) 0 var(--th-space-4);
+  border-bottom: 1px solid var(--th-border-surface);
+}
+
+.th-shell-header h2 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-shell-badge {
+  flex: none;
+  padding: var(--th-space-0-5) var(--th-space-2);
+  border-radius: var(--th-radius-pill);
+  font-size: var(--th-type-label-size);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-shell-badge--root {
+  background: var(--th-error-bg);
+  color: var(--th-error);
+}
+
+.th-shell-status {
+  margin-left: auto;
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+}
+
+/* The inset lives on this wrapper: the fit addon sizes the terminal from its
+   host's computed width, so the host itself carries no padding. */
+.th-shell-screen {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin: 0 var(--th-space-4) var(--th-space-4);
+  padding: var(--th-space-2);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-bg);
+}
+
+.th-shell-host {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.th-shell-host .xterm,
+.th-shell-host .xterm-viewport {
+  height: 100%;
+  background-color: var(--th-bg);
+}
+
+/* xterm measures its cell width from text that inherits these; the app's
+   tightened tracking would make every rendered row wider than its grid. */
+.th-shell-host .xterm {
+  letter-spacing: normal;
+  font-feature-settings: normal;
+}

@@ -81,6 +81,26 @@ func Test_DecodeArgs_rejects_unknown_fields_and_invalid_values(t *testing.T) {
 		{"bad username", func() error { _, err := DecodeArgs[UserArgs](raw(`{"username":"root"}`)); return err }},
 		{"uppercase username", func() error { _, err := DecodeArgs[UserArgs](raw(`{"username":"omo-u-ABCDEFGHIJ"}`)); return err }},
 		{"bad group", func() error { _, err := DecodeArgs[EnsureGroupArgs](raw(`{"name":"wheel","gid":20001}`)); return err }},
+		{"terminal for root and a user", func() error {
+			_, err := DecodeArgs[OpenTerminalArgs](raw(`{"username":"omo-u-abcdefghij","root":true,"dir":"/root","cols":80,"rows":24}`))
+			return err
+		}},
+		{"terminal for nobody", func() error {
+			_, err := DecodeArgs[OpenTerminalArgs](raw(`{"dir":"/root","cols":80,"rows":24}`))
+			return err
+		}},
+		{"terminal in a relative dir", func() error {
+			_, err := DecodeArgs[OpenTerminalArgs](raw(`{"root":true,"dir":"projects/x","cols":80,"rows":24}`))
+			return err
+		}},
+		{"terminal without a size", func() error {
+			_, err := DecodeArgs[OpenTerminalArgs](raw(`{"root":true,"dir":"/root","cols":0,"rows":24}`))
+			return err
+		}},
+		{"oversized terminal", func() error {
+			_, err := DecodeArgs[OpenTerminalArgs](raw(`{"root":true,"dir":"/root","cols":80,"rows":1001}`))
+			return err
+		}},
 		{"zero gid", func() error {
 			_, err := DecodeArgs[EnsureGroupArgs](raw(`{"name":"omo-p-abcdefghij","gid":0}`))
 			return err
@@ -192,6 +212,14 @@ func Test_DecodeArgs_accepts_valid_acl_and_engine_requests(t *testing.T) {
 	spawn, err := DecodeArgs[SpawnEngineArgs](raw(`{"username":"omo-u-abcdefghij","agentDir":"/homes/omo-u-abcdefghij/.omo/agent","env":{"OMO_X":"1"}}`))
 	if err != nil || spawn.Env["OMO_X"] != "1" {
 		t.Fatalf("DecodeArgs(SpawnEngineArgs) = %+v, %v", spawn, err)
+	}
+	userShell, err := DecodeArgs[OpenTerminalArgs](raw(`{"username":"omo-u-abcdefghij","dir":"/homes/omo-u-abcdefghij","cols":80,"rows":24}`))
+	if err != nil || userShell.Root || userShell.Cols != 80 {
+		t.Fatalf("DecodeArgs(OpenTerminalArgs user) = %+v, %v", userShell, err)
+	}
+	rootShell, err := DecodeArgs[OpenTerminalArgs](raw(`{"root":true,"dir":"/","cols":1000,"rows":1}`))
+	if err != nil || !rootShell.Root {
+		t.Fatalf("DecodeArgs(OpenTerminalArgs root) = %+v, %v", rootShell, err)
 	}
 }
 

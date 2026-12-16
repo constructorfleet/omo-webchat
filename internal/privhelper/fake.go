@@ -25,6 +25,7 @@ type Fake struct {
 	events   chan privproto.Event
 	closed   bool
 	connect  func(context.Context, privproto.EngineArgs) (*os.File, error)
+	terminal func(context.Context, privproto.OpenTerminalArgs) (*os.File, error)
 }
 
 var _ Client = (*Fake)(nil)
@@ -71,6 +72,12 @@ func (f *Fake) SetResult(op privproto.Op, result any) error {
 func (f *Fake) SetConnectEngine(fn func(context.Context, privproto.EngineArgs) (*os.File, error)) {
 	f.mu.Lock()
 	f.connect = fn
+	f.mu.Unlock()
+}
+
+func (f *Fake) SetOpenTerminal(fn func(context.Context, privproto.OpenTerminalArgs) (*os.File, error)) {
+	f.mu.Lock()
+	f.terminal = fn
 	f.mu.Unlock()
 }
 
@@ -228,6 +235,23 @@ func (f *Fake) ConnectEngine(ctx context.Context, args privproto.EngineArgs) (*o
 		return nil, err
 	}
 	return connect(ctx, args)
+}
+
+func (f *Fake) OpenTerminal(ctx context.Context, args privproto.OpenTerminalArgs) (*os.File, error) {
+	f.mu.Lock()
+	open := f.terminal
+	f.mu.Unlock()
+	var result privproto.OpenTerminalResult
+	request := callRequest[privproto.OpenTerminalArgs, privproto.OpenTerminalResult]{
+		op: privproto.OpOpenTerminal, args: args, result: &result, attach: true,
+	}
+	if err := invokeFake(f, ctx, request); err != nil {
+		return nil, err
+	}
+	if open == nil {
+		return nil, &ProtocolError{Err: errors.New("fake open-terminal has no configured file source")}
+	}
+	return open(ctx, args)
 }
 
 func (f *Fake) KillUserProcesses(ctx context.Context, args privproto.UserArgs) (privproto.KillUserProcessesResult, error) {

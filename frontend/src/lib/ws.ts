@@ -80,6 +80,12 @@ const BACKOFF_CAP_MS = 10_000;
 
 const heartbeatPing = (): PingFrame => ({ type: "ping" });
 
+/** Absolute ws:/wss: URL for a same-origin path. */
+export function wsUrl(path: string): string {
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${window.location.host}${path}`;
+}
+
 export function connectWs(path: string, handlers: WsHandlers, options: WsOptions = {}): WsConn {
   let socket: WebSocket | null = null;
   let closed = false;
@@ -138,9 +144,8 @@ export function connectWs(path: string, handlers: WsHandlers, options: WsOptions
       prev.onopen = prev.onmessage = prev.onerror = prev.onclose = null;
       prev.close();
     }
-    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     handlers.onAttempt?.();
-    const ws = new WebSocket(`${proto}//${window.location.host}${path}`);
+    const ws = new WebSocket(wsUrl(path));
     socket = ws;
     closeSignaled = false;
     window.clearTimeout(openTimer);
