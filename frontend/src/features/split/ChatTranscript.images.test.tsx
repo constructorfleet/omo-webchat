@@ -95,6 +95,16 @@ function errorResponse() {
 	} as Response;
 }
 
+function notFoundResponse() {
+	return {
+		ok: false,
+		status: 404,
+		statusText: "Not Found",
+		json: async () => ({ error: "media not found" }),
+		text: async () => "{\"error\":\"media not found\"}",
+	} as Response;
+}
+
 describe("ChatTranscript preserved image blocks", () => {
 	let root: Root;
 	let container: HTMLDivElement;
@@ -345,6 +355,40 @@ describe("ChatTranscript preserved image blocks", () => {
 		expect(fallback?.textContent).toContain("12.3 KB");
 		expect(fallback?.textContent).toContain(translate("en", "chat.imageUnavailable"));
 		expect(container.querySelector("img.th-chat-image")).toBeNull();
+	});
+
+	it("retries a live image_ref whose bytes the engine has not stored yet", async () => {
+		vi.useFakeTimers();
+		try {
+			fetchMock
+				.mockImplementationOnce(async () => notFoundResponse())
+				.mockImplementationOnce(async () => okImageResponse());
+			const block: ContentBlock = {
+				kind: "image_ref",
+				mimeType: "image/png",
+				byteLength: 2048,
+				ref: { toolCallId: "t-live", contentIndex: 1 },
+			};
+			act(() => {
+				root.render(
+					<I18nContext.Provider value={i18n}>
+						<ChatTranscript {...baseProps} items={[messageItem([block])]} />
+					</I18nContext.Provider>,
+				);
+			});
+			await act(async () => {
+				lastObserver().intersect(true);
+			});
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			expect(container.querySelector(".th-chat-image-unavailable")).toBeNull();
+			await act(async () => {
+				await vi.advanceTimersByTimeAsync(250);
+			});
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+			expect(container.querySelector<HTMLImageElement>("img.th-chat-image")?.getAttribute("src")).toBe("blob:mock-media");
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("fetches a standalone image_ref block when it enters the viewport (it is the visible content)", async () => {

@@ -1,4 +1,4 @@
-import { apiResponse } from "./api";
+import { ApiError, apiResponse } from "./api";
 
 /** Workspace/chat pair that scopes a media fetch (the pane's session identity). */
 export interface ChatMediaSource {
@@ -18,6 +18,23 @@ export function chatMediaUrl(source: ChatMediaSource, ref: ChatMediaRef): string
   return `${base}?toolCallId=${encodeURIComponent(ref.toolCallId)}&contentIndex=${ref.contentIndex}`;
 }
 
+// A live image_ref can reach the page before the engine appends the tool
+// result that holds its bytes, so an early fetch answers 404 media_not_found.
+// A 404 is retried on this bounded backoff before the fetch gives up.
+const NOT_YET_STORED_RETRY_MS = [250, 500, 1000, 2000, 4000] as const;
+
+async function fetchMediaBlob(url: string): Promise<Blob> {
+  for (const delayMs of NOT_YET_STORED_RETRY_MS) {
+    try {
+      return await (await apiResponse(url)).blob();
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  return (await apiResponse(url)).blob();
+}
+
 // Object-URL promises cached per (wsId, chatId, toolCallId, contentIndex) so
 // disclosure re-renders, virtualized-row remounts, and transcript restores
 // never refetch bytes the page already holds. Rejections stay cached too: the
@@ -29,9 +46,7 @@ export function fetchChatMediaObjectUrl(source: ChatMediaSource, ref: ChatMediaR
   const key = `${source.wsId}/${source.chatId}/${ref.toolCallId}/${ref.contentIndex}`;
   let cached = objectUrlCache.get(key);
   if (cached === undefined) {
-    cached = apiResponse(chatMediaUrl(source, ref))
-      .then((res) => res.blob())
-      .then((blob) => URL.createObjectURL(blob));
+    cached = fetchMediaBlob(chatMediaUrl(source, ref)).then((blob) => URL.createObjectURL(blob));
     objectUrlCache.set(key, cached);
   }
   return cached;
