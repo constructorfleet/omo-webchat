@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,7 +21,12 @@ func Test_clearStaleSessionClaims_removes_only_this_engines_claims(t *testing.T)
 		return path
 	}
 	endpoint := func(socket string) string {
-		return `{"layout":2,"endpoint_kind":"rpc_host","socket":"` + socket + `"}`
+		t.Helper()
+		data, err := json.Marshal(map[string]any{"layout": 2, "endpoint_kind": "rpc_host", "socket": socket})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
 	}
 	writeFile(filepath.Join(daemon, "engine", "endpoint.json"), endpoint(filepath.Join(agentDir, "rpc", "rpc.sock")))
 	stale := writeFile(filepath.Join(daemon, "engine", "reservations", "81bdf57c0faac615.json"), `{"pid":813}`)
