@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.17.0](https://github.com/constructorfleet/omo-webchat/compare/v0.16.0...v0.17.0) (2026-12-16)
+
+
+### Features
+
+* project hooks that report repository state when a chat session starts ([#197](https://github.com/constructorfleet/omo-webchat/issues/197)) ([4aaa730](https://github.com/constructorfleet/omo-webchat/commit/4aaa7302c6949d58bf782c1bbd5a7d20a0b0febd))
+
+
+### Bug Fixes
+
+* show a subagent's to-dos, processes and nested agents in the run panel ([#195](https://github.com/constructorfleet/omo-webchat/issues/195)) ([75ad0a8](https://github.com/constructorfleet/omo-webchat/commit/75ad0a8267e40a427cd411c88101456fb7b99f63)), refs [#193](https://github.com/constructorfleet/omo-webchat/issues/193)
+* **supervisor:** kill what an engine leaves in its group when it exits ([#198](https://github.com/constructorfleet/omo-webchat/issues/198)) ([c4636f9](https://github.com/constructorfleet/omo-webchat/commit/c4636f9752fc728a1b0c4d8bbfa18620b47a1c53))
+
 ## [0.16.0](https://github.com/constructorfleet/omo-webchat/compare/v0.15.0...v0.16.0) (2026-12-16)
 
 
