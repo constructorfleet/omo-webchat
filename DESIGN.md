@@ -834,7 +834,7 @@ trigger, plus a settings gear button that opens the same settings surface.
 
 The tooling pane stacks the PATH program section above the native agent
 configuration surface (`NativeConfigSection`, `.th-native-config`). It serves
-`.omo/agent/{mcp,lsp}.json` through three scopes: personal
+`.omo/agent/mcp.json` and `.omo/lsp-client.json` through three scopes: personal
 (`/api/me/native-config/{kind}`, always present), one tab per project the user
 owns or edits (`/api/workspaces/{wsId}/native-config/{kind}`, never offered to
 followers), and an administrator-only global tab

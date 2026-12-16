@@ -1,3 +1,7 @@
+ARG LANGUAGES="go rust python playwright"
+ARG GO_VERSION=1.27.5
+ARG GOPLS_VERSION=0.25.0
+
 FROM node:22-bookworm-slim AS frontend
 WORKDIR /src
 COPY frontend/package.json frontend/package-lock.json ./frontend/
@@ -19,6 +23,20 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags=
  && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/omo-webchat-supervisor ./cmd/omo-webchat-supervisor \
  && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/omo-tool-auth-helper ./cmd/omo-tool-auth-helper
 
+# gopls is cross-compiled on the build machine: compiled under arm64 emulation
+# it alone takes about 15 minutes. It is only built when LANGUAGES has go.
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-bookworm AS gopls
+ARG TARGETOS=linux
+ARG TARGETARCH
+ARG LANGUAGES
+ARG GOPLS_VERSION
+RUN mkdir -p /out/bin \
+ && case " $LANGUAGES " in *" go "*) \
+   CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOTOOLCHAIN=local GOFLAGS=-modcacherw GOPATH=/tmp/gopath \
+     go install "golang.org/x/tools/gopls@v${GOPLS_VERSION}" \
+   && install -m 0755 "$(find /tmp/gopath/bin -type f -name gopls)" /out/bin/gopls ;; \
+ esac
+
 FROM node:24-bookworm-slim AS node-runtime
 
 FROM debian:stable-slim AS runtime
@@ -28,16 +46,20 @@ ARG GLAB_VERSION=1.136.0
 ARG GT_VERSION=2.1.0
 ARG AWS_SIGNING_HELPER_VERSION=1.8.6
 ARG EXTRA_TOOLS=""
-ARG LANGUAGES="go rust python playwright"
-ARG GO_VERSION=1.27.5
+ARG LANGUAGES
+ARG GO_VERSION
 ARG GOLANGCI_LINT_VERSION=2.16.0
 ARG RUST_VERSION=1.100.1
 ARG UV_VERSION=0.13.14
 ARG PYTEST_VERSION=9.0.2
 ARG RUFF_VERSION=0.14.8
 ARG MYPY_VERSION=1.19.1
+ARG BASEDPYRIGHT_VERSION=1.40.2
 ARG PLAYWRIGHT_VERSION=1.66.0
 ARG PNPM_VERSION=12.28.0
+# typescript-language-server drives tsserver, which TypeScript 7 no longer ships.
+ARG TYPESCRIPT_VERSION=6.0.3
+ARG TYPESCRIPT_LANGUAGE_SERVER_VERSION=6.1.0
 ARG TARGETARCH
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TH_MANAGED_BY_IMAGE=1
@@ -189,8 +211,8 @@ RUN set -eu; \
    curl -fsSL "https://static.rust-lang.org/rustup/dist/${rust_triple}/rustup-init.sha256" -o "$language_dir/rustup-init.sha256"; \
    (cd "$language_dir" && sha256sum -c rustup-init.sha256); \
    chmod 0755 "$language_dir/rustup-init"; \
-   RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo "$language_dir/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" --component rustfmt --component clippy; \
-   for rust_tool in cargo cargo-clippy cargo-fmt rustc rustdoc rustup; do ln -s "/usr/local/cargo/bin/$rust_tool" "/usr/local/bin/$rust_tool"; done; \
+   RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo "$language_dir/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION" --component rustfmt --component clippy --component rust-analyzer; \
+   for rust_tool in cargo cargo-clippy cargo-fmt rustc rustdoc rustup rust-analyzer; do ln -s "/usr/local/cargo/bin/$rust_tool" "/usr/local/bin/$rust_tool"; done; \
    rm -rf "$language_dir"; \
  esac; \
  case "$languages" in *" python "*) \
@@ -206,7 +228,8 @@ RUN set -eu; \
    case "$languages" in *" python "*) \
      UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "pytest==${PYTEST_VERSION}"; \
      UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "ruff==${RUFF_VERSION}"; \
-     UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "mypy==${MYPY_VERSION}" ;; \
+     UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "mypy==${MYPY_VERSION}"; \
+     UV_TOOL_DIR=/usr/local/uv-tools UV_TOOL_BIN_DIR=/usr/local/bin UV_CACHE_DIR="$language_dir/uv-cache" uv tool install --python /usr/bin/python3 "basedpyright==${BASEDPYRIGHT_VERSION}" ;; \
    esac; \
    rm -rf "$language_dir"; \
  esac; \
@@ -218,13 +241,15 @@ RUN set -eu; \
    PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH" /usr/local/bin/playwright install chromium; \
    chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"; \
  esac; \
- npm install --global --no-audit --no-fund "pnpm@${PNPM_VERSION}"; \
+ npm install --global --no-audit --no-fund "pnpm@${PNPM_VERSION}" \
+   "typescript@${TYPESCRIPT_VERSION}" "typescript-language-server@${TYPESCRIPT_LANGUAGE_SERVER_VERSION}"; \
  rm -rf /var/lib/apt/lists/*; \
  chmod 0755 /tmp
 COPY docker/ssh_known_hosts /etc/ssh/ssh_known_hosts
 COPY --from=go-build /out/omo-webchat /usr/local/bin/omo-webchat
 COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supervisor
 COPY --from=go-build /out/omo-tool-auth-helper /usr/local/bin/omo-tool-auth-helper
+COPY --from=gopls /out/bin/ /usr/local/bin/
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
 COPY internal/engineext/omo-webchat-processes.js /usr/local/lib/omo-webchat/omo-webchat-processes.js
 COPY docker/gh-wrapper.sh /usr/local/bin/gh

@@ -26,20 +26,21 @@ type NativeConfig struct {
 }
 
 func (m *Manager) ReadNativeConfig(ctx context.Context, userID, kind string) (NativeConfig, error) {
-	if kind != "mcp" && kind != "lsp" {
-		return NativeConfig{}, nativeconfig.ErrInvalid
+	dir, name, err := nativeconfig.File(kind)
+	if err != nil {
+		return NativeConfig{}, err
 	}
 	m.agentSettingsMu.Lock()
 	defer m.agentSettingsMu.Unlock()
-	account, entries, err := m.agentSettingsDirectory(ctx, userID)
+	account, entries, err := m.accountDirectory(ctx, userID, dir)
 	if err != nil {
 		return NativeConfig{}, err
 	}
-	exists, err := nativeConfigFileExists(entries, kind)
+	exists, err := nativeConfigFileExists(entries, name)
 	if err != nil {
 		return NativeConfig{}, err
 	}
-	path := filepath.Join(account.Home, ".omo", "agent", kind+".json")
+	path := filepath.Join(account.Home, dir, name)
 	if !exists {
 		return NativeConfig{Path: path}, nil
 	}
@@ -57,9 +58,9 @@ func (m *Manager) ReadNativeConfig(ctx context.Context, userID, kind string) (Na
 	return NativeConfig{Path: path, Exists: true, Content: string(content)}, nil
 }
 
-func nativeConfigFileExists(entries []privproto.DirEntry, kind string) (bool, error) {
+func nativeConfigFileExists(entries []privproto.DirEntry, name string) (bool, error) {
 	for _, entry := range entries {
-		if entry.Name != kind+".json" {
+		if entry.Name != name {
 			continue
 		}
 		if entry.Type != "file" {
@@ -71,22 +72,23 @@ func nativeConfigFileExists(entries []privproto.DirEntry, kind string) (bool, er
 }
 
 func (m *Manager) WriteNativeConfig(ctx context.Context, request NativeConfigWrite) (NativeConfig, error) {
-	if request.Kind != "mcp" && request.Kind != "lsp" {
-		return NativeConfig{}, nativeconfig.ErrInvalid
+	dir, name, err := nativeconfig.File(request.Kind)
+	if err != nil {
+		return NativeConfig{}, err
 	}
 	if err := nativeconfig.Validate(request.Kind, false, []byte(request.Content)); err != nil {
 		return NativeConfig{}, err
 	}
 	m.agentSettingsMu.Lock()
 	defer m.agentSettingsMu.Unlock()
-	account, entries, err := m.agentSettingsDirectory(ctx, request.UserID)
+	account, entries, err := m.accountDirectory(ctx, request.UserID, dir)
 	if err != nil {
 		return NativeConfig{}, err
 	}
-	if _, err := nativeConfigFileExists(entries, request.Kind); err != nil {
+	if _, err := nativeConfigFileExists(entries, name); err != nil {
 		return NativeConfig{}, err
 	}
-	path := filepath.Join(account.Home, ".omo", "agent", request.Kind+".json")
+	path := filepath.Join(account.Home, dir, name)
 	if err := m.supervisor.WriteFileAs(ctx, privproto.WriteFileAsArgs{Username: account.Username, Path: path, ContentBase64: base64.StdEncoding.EncodeToString([]byte(request.Content)), Mode: 0o600}); err != nil {
 		return NativeConfig{}, fmt.Errorf("write native config: %w", err)
 	}

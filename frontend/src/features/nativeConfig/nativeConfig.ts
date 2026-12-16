@@ -90,7 +90,7 @@ export const NATIVE_CONFIG_TEMPLATE: Readonly<Record<NativeConfigKind, string>> 
   lsp: '{\n  "lsp": {}\n}\n',
 };
 
-/** File name each scope stores a kind in, relative to the scope's `.omo/agent`. */
+/** File each scope stores a kind in, relative to the scope's home or project: where omo reads it. */
 export function nativeConfigFileName(configKind: NativeConfigKind): string {
-  return `.omo/agent/${configKind}.json`;
+  return configKind === "mcp" ? ".omo/agent/mcp.json" : ".omo/lsp-client.json";
 }

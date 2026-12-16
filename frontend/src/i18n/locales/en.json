@@ -979,7 +979,7 @@
   "tools.error.uploadFailed": "The upload did not complete. Try again.",
   "tools.error.exists": "A folder in ~/.local/bin already uses that name.",
   "nativeConfig.title": "Native MCP and LSP files",
-  "nativeConfig.help": "Agent-native JSON files stored as .omo/agent/mcp.json and .omo/agent/lsp.json in each scope's home.",
+  "nativeConfig.help": "Agent-native JSON files: MCP servers in .omo/agent/mcp.json and language servers in .omo/lsp-client.json, in each scope's home or project.",
   "nativeConfig.kind.label": "Configuration kind",
   "nativeConfig.kind.mcp": "MCP servers",
   "nativeConfig.kind.lsp": "Language servers",

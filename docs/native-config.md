@@ -1,6 +1,6 @@
 # Native MCP and LSP configuration API
 
-Native config documents are JSON, limited to 1 MiB, and stored at `.omo/agent/{mcp,lsp}.json`. Writes replace files atomically. Account files are written as their owning OS user with mode `0600`; project files use the project file mode and inherit its ACL. Symlinks and non-regular target files are rejected.
+Native config documents are JSON, limited to 1 MiB, and stored where omo reads them: MCP servers in `.omo/agent/mcp.json`, language servers in `.omo/lsp-client.json`. Writes replace files atomically. Account files are written as their owning OS user with mode `0600`; project files use the project file mode and inherit its ACL. Symlinks and non-regular target files are rejected.
 
 ## Routes
 

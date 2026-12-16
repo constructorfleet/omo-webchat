@@ -52,7 +52,7 @@ describe("nativeConfig", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       requested = String(input);
       observed = init;
-      return jsonResponse({ path: "/p/.omo/agent/lsp.json", exists: true, content: "{\"lsp\":{}}" });
+      return jsonResponse({ path: "/p/.omo/lsp-client.json", exists: true, content: "{\"lsp\":{}}" });
     }));
     const saved = await writeNativeConfig({ kind: "project", wsId: "ws-1" }, "lsp", "{\"lsp\":{}}");
     expect(requested).toBe("/api/workspaces/ws-1/native-config/lsp");
@@ -76,7 +76,7 @@ describe("nativeConfig", () => {
 
   it("names files and offers valid JSON templates for missing documents", () => {
     expect(nativeConfigFileName("mcp")).toBe(".omo/agent/mcp.json");
-    expect(nativeConfigFileName("lsp")).toBe(".omo/agent/lsp.json");
+    expect(nativeConfigFileName("lsp")).toBe(".omo/lsp-client.json");
     for (const template of Object.values(NATIVE_CONFIG_TEMPLATE)) {
       expect(() => JSON.parse(template)).not.toThrow();
     }
