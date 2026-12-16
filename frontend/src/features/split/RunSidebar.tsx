@@ -9,6 +9,7 @@ import { IconBranch, IconChevron, IconExternal, IconX } from "../../components/i
 import { lifeSeenThisRunOf, runActivityMsByTaskOf } from "./activityState";
 import type { DagSource } from "./useCompleteDag";
 import { useTaskRoster } from "./useTaskRoster";
+import { useTaskActivity } from "./useTaskActivity";
 import { AgentSection, RunSummary, TodoSection } from "./activityShelfSections";
 import { agentTimeMs, agoText, todoCounts } from "./activityShelfModel";
 import { RunSidebarDag } from "./RunSidebarDag";
@@ -99,6 +100,7 @@ export function RunSidebar({
   const agentTasks = taskRoster.status === "ready"
     ? mergeRosterTasks(taskRoster.tasks, activities.tasks, dagRows)
     : tasks;
+  const taskActivity = useTaskActivity(dagSource, activeTaskId ?? null);
 
   useEffect(() => {
     if (!hasLiveActivity) return undefined;
@@ -130,17 +132,39 @@ export function RunSidebar({
   const processTotal = processes.snapshot?.owners.reduce((sum, owner) => sum + owner.processes.length, 0) ?? 0;
   if (!hasActivity && processTotal === 0) return null;
   const taskLabels = new Map(agentTasks.map((task) => [task.taskId, task.name]));
+  const scopeActivity = taskActivity.activity !== null && taskActivity.activity.task.taskId === activeTaskId
+    ? taskActivity.activity
+    : null;
+  // A nested subagent is not in the chat's roster; its own record names it.
   const scopeTask: ActivityTask | undefined = activeTaskId === null || activeTaskId === undefined
     ? undefined
-    : agentTasks.find((task) => task.taskId === activeTaskId);
+    : agentTasks.find((task) => task.taskId === activeTaskId) ?? scopeActivity?.task;
   const scopeName = scopeTask === undefined ? null : scopeTask.agentType ?? scopeTask.category ?? scopeTask.name;
-  // Agent scope derives its membership from the process snapshot's owner
-  // tree (owner.taskId -> sessionId -> children), the only place the backend
-  // names a subagent's session; without it the scoped lists stay empty.
-  const scopeOwner = scopeTask === undefined ? undefined
+  // The engine's live snapshot can peek and terminate, so it wins when it
+  // lists the scoped agent; the task store's view covers an agent it does
+  // not list, such as one that already finished.
+  const liveScopeOwner = scopeTask === undefined ? undefined
     : processes.snapshot?.owners.find((owner) => owner.taskId === scopeTask.taskId);
-  const childAgents = scopeOwner === undefined ? []
+  const scopedProcesses: ChatProcesses = scopeTask === undefined || liveScopeOwner !== undefined || scopeActivity === null
+    ? processes
+    : {
+        ...processes,
+        status: "ready",
+        available: true,
+        snapshot: {
+          at: processes.snapshot?.at ?? scopeActivity.processes.at,
+          owners: [...(processes.snapshot?.owners ?? []), ...scopeActivity.processes.owners],
+        },
+      };
+  const scopeOwner = scopeTask === undefined ? undefined
+    : scopedProcesses.snapshot?.owners.find((owner) => owner.taskId === scopeTask.taskId);
+  const liveChildAgents = scopeOwner === undefined ? []
     : agentTasks.filter((task) => task.parentSessionId === scopeOwner.sessionId);
+  const childAgents = [
+    ...liveChildAgents,
+    ...(scopeActivity?.children ?? []).filter((child) => !liveChildAgents.some((task) => task.taskId === child.taskId)),
+  ];
+  const scopeTodoCounts = scopeActivity?.todo == null ? null : todoCounts(scopeActivity.todo);
   const parentTodos = activities.todo === null ? [] : inProgressTodos(activities.todo);
   const freshnessCtx = {
     runInFlight: activities.runInFlight === true,
@@ -178,13 +202,18 @@ export function RunSidebar({
   const tabLabel = (id: RunTab): string => t(id === "todos" ? "run.chipTodos" : id === "agents" ? "run.chipAgents" : id === "procs" ? "run.chipProcesses" : "run.tab.overview");
   const tabCount = (id: RunTab): string | null =>
     scopeTask !== undefined
-      ? id === "agents" ? String(childAgents.length) : id === "procs" ? String(scopedProcessCount(processes, scopeOwner?.sessionId)) : null
+      ? id === "todos" ? (scopeTodoCounts === null ? null : `${scopeTodoCounts.done}/${scopeTodoCounts.total}`)
+        : id === "agents" ? String(childAgents.length) : id === "procs" ? String(scopedProcessCount(scopedProcesses, scopeOwner?.sessionId)) : null
       : id === "todos" ? todoChip : id === "agents" ? agentsChip : id === "procs" && processTotal > 0 ? String(processes.runningCount) : null;
   const tabChip = (id: RunTab): string | null =>
     id === "todos" ? "todo" : id === "agents" ? "agents" : id === "procs" ? "processes" : null;
 
   const todoBody = scopeTask !== undefined
-    ? <p className="th-activity-empty th-run-empty">{t("run.agentTodosUnavailable")}</p>
+    ? scopeActivity?.todo != null
+      ? <TodoSection phases={scopeActivity.todo} runInFlight={scopeTask.status === "running"} t={t} />
+      : taskActivity.status === "loading"
+        ? <p className="th-activity-empty th-run-empty" role="status">{t("chat.loading")}</p>
+        : <p className="th-activity-empty th-run-empty">{t("run.agentTodosEmpty", { name: scopeName ?? "" })}</p>
     : activities.todo !== null
     ? <TodoSection phases={activities.todo} runInFlight={activities.runInFlight === true} t={t} />
     : <p className="th-activity-empty th-run-empty">{t("activity.emptyTodo")}</p>;
@@ -202,9 +231,9 @@ export function RunSidebar({
     : <p className="th-activity-empty th-run-empty">{t("run.emptyChildAgents", { name: scopeName ?? "" })}</p>;
   const processBody = (
     <ProcessSection
-      processes={processes}
+      processes={scopedProcesses}
       taskLabels={taskLabels}
-      canTerminate={canTerminateProcesses}
+      canTerminate={canTerminateProcesses && scopedProcesses === processes}
       notify={notify}
       t={t}
       {...(scopeTask === undefined ? {} : { scopeTaskId: scopeTask.taskId })}
@@ -216,7 +245,7 @@ export function RunSidebar({
       <div className="th-run-summary" data-run-summary="agent">
         <div className="th-run-summary-row">
           <span className="th-run-summary-lead">{t("run.summaryAgent", { name: scopeName ?? "", status: t(`activity.status.${scopeTask.status}`) })}</span>
-          <span className="th-run-summary-meta">{t("run.summaryRight", { agents: childAgents.filter((task) => task.status === "running").length, processes: scopedProcessCount(processes, scopeOwner?.sessionId) })}</span>
+          <span className="th-run-summary-meta">{t("run.summaryRight", { agents: childAgents.filter((task) => task.status === "running").length, processes: scopedProcessCount(scopedProcesses, scopeOwner?.sessionId) })}</span>
         </div>
         <div className="th-run-context" data-run-parent-context>
           <span className="th-run-context-label">{parentTodos.length > 0 ? t("run.parentTodo") : t("run.parentChat")}</span>
@@ -245,7 +274,7 @@ export function RunSidebar({
     ? <>
         {section("todo", t("run.tab.todos"), null, todoBody)}
         {section("agents", t("run.childAgents"), childAgents.length > 0 ? String(childAgents.length) : t("run.none"), childAgentsBody)}
-        {section("processes", t("run.processes"), t("processes.runningCount", { count: scopedProcessCount(processes, scopeOwner?.sessionId) }), processBody)}
+        {section("processes", t("run.processes"), t("processes.runningCount", { count: scopedProcessCount(scopedProcesses, scopeOwner?.sessionId) }), processBody)}
       </>
     : <>
         {hasActivity ? <>

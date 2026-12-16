@@ -21,7 +21,7 @@
   "run.runTime": "실행 시간 {time}",
   "run.hideCompleted": "완료된 항목 숨기기",
   "run.showCompleted": "완료된 항목 표시",
-  "run.agentTodosUnavailable": "엔진에서 에이전트 할 일을 제공하지 않습니다. 상위 할 일은 이 채팅에서 확인하세요.",
+  "run.agentTodosEmpty": "{name}에 기록된 할 일이 없습니다.",
   "activity.open": "열기",
   "tool.copyCommand": "명령 복사",
   "tool.copyInput": "입력 복사",
