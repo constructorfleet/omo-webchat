@@ -38,7 +38,6 @@ export function SubagentCard(props: SubagentCardProps) {
     <button type="button" className="th-tool-head th-subagent-card-head" aria-expanded={props.open} onClick={props.onToggle}>
       <span className={`th-tool-glyph th-tool-glyph--${status}`} aria-hidden="true">{status === "ok" ? <IconCheck size={12} /> : status === "error" ? "!" : null}</span>
       <strong>{t("subagent.card", { name: task?.agentType ?? task?.category ?? props.route ?? props.title })}</strong>
-      {task?.model !== undefined && <span className="th-subagent-model" title={task.model} data-subagent-model>{task.model}</span>}
       <span className={`th-tool-status th-tool-status--${status}`}>{label}</span>
       {start !== null && Number.isFinite(end) && <span data-subagent-elapsed>{agoText(end - start)}</span>}
     </button>
@@ -46,5 +45,6 @@ export function SubagentCard(props: SubagentCardProps) {
     {props.text !== "" && <p className="th-tool-preview">{props.text.split("\n").filter((line) => line.trim() !== "").at(-1)}</p>}
     {props.actions}
     {props.open && props.text.length > 0 && <ToolCardBody text={props.text} />}
+    {task?.model !== undefined && <span className="th-subagent-model" title={task.model} data-subagent-model>{task.model}</span>}
   </div>;
 }
