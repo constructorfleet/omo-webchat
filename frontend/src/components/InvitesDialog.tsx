@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { LoadingStatus } from "./LoadingStatus";
 import type { InviteInboxState } from "../features/invites/useInviteInbox";
 import { useT } from "../i18n";
 import { ModalDialog } from "./ModalDialog";
@@ -38,7 +39,7 @@ export function InvitesDialog({ open, onClose, inbox }: InvitesDialogProps) {
             </div>
           ) : null}
           {inbox.notice !== null ? <p className="th-invites-notice" role="status">{inbox.notice}</p> : null}
-          {inbox.loading ? <p className="th-invites-status" role="status">{t("invites.loading")}</p> : null}
+          {inbox.loading ? <LoadingStatus className="th-invites-status">{t("invites.loading")}</LoadingStatus> : null}
           {!inbox.loading && inbox.error === null && inbox.invites.length === 0 ? (
             <p className="th-invites-empty">{t("invites.empty")}</p>
           ) : null}

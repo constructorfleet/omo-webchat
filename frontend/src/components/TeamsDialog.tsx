@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useConfirm } from "./ConfirmDialog";
+import { LoadingStatus } from "./LoadingStatus";
 import { ModalDialog } from "./ModalDialog";
 import { useT } from "../i18n";
 import type { AuthUser } from "../features/auth/auth";
@@ -94,7 +95,7 @@ export function TeamsDialog({ open, onClose, user, teams, embedded = false }: Te
             ) : null}
             {teams.notice !== null ? <p className="th-teams-notice" role="status">{teams.notice}</p> : null}
             {teams.loading && teams.teams.length === 0 ? (
-              <p className="th-teams-status" role="status">{t("teams.loading")}</p>
+              <LoadingStatus className="th-teams-status">{t("teams.loading")}</LoadingStatus>
             ) : null}
             <section className="th-teams-section" aria-labelledby="th-teams-create-title">
               <h3 id="th-teams-create-title">{t("teams.createTitle")}</h3>

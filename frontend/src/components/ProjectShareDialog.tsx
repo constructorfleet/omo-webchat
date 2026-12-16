@@ -26,7 +26,7 @@ export function ProjectShareDialog({ workspace, onClose, onAccessChange }: Proje
       initialFocusSelector=".th-project-share-email"
     >
       {workspace !== null ? (
-        <ProjectShareContent workspace={workspace} sharing={sharing} />
+        <ProjectShareContent key={workspace.id} workspace={workspace} sharing={sharing} />
       ) : null}
     </ModalDialog>
   );

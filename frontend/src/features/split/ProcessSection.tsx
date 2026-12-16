@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import type { Translate } from "../../i18n";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { IconExternal, IconPower } from "../../components/icons";
@@ -91,7 +92,7 @@ export function ProcessSection({ processes, taskLabels, canTerminate, notify, t,
     );
   }
   if (!processes.available) return <p className="th-activity-empty" data-processes-unavailable>{t("processes.unavailable")}</p>;
-  if (snapshot === null) return <p className="th-activity-empty" role="status">{t("chat.loading")}</p>;
+  if (snapshot === null) return <LoadingStatus className="th-activity-empty">{t("chat.loading")}</LoadingStatus>;
 
   const scope = snapshot.owners.find((owner) => owner.taskId === scopeTaskId);
   const scopedOwners = scopeTaskId === undefined ? snapshot.owners
@@ -216,8 +217,8 @@ export function ProcessSection({ processes, taskLabels, canTerminate, notify, t,
                         {process.description !== undefined && process.description !== process.command
                           ? <p className="th-process-description">{process.description}</p>
                           : null}
-                        {output === "loading" || output === undefined ? (
-                          <p className="th-activity-empty" role="status">{t("chat.loading")}</p>
+                        {process.status !== "running" ? null : output === "loading" || output === undefined ? (
+                          <LoadingStatus className="th-activity-empty">{t("chat.loading")}</LoadingStatus>
                         ) : output === "error" ? (
                           <p className="th-activity-empty" role="alert">{t("processes.outputFailed")}</p>
                         ) : (

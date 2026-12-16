@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { IconAlert } from "../../components/icons";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
 import { FileExplorer } from "../projectFiles/FileExplorer";
@@ -80,7 +81,7 @@ function HomeUsagePanel({ reveal }: { readonly reveal: boolean }) {
 
   switch (state.status) {
     case "loading":
-      return <p className="th-hfiles-usage" role="status">{t("homeFiles.usageLoading")}</p>;
+      return <LoadingStatus className="th-hfiles-usage">{t("homeFiles.usageLoading")}</LoadingStatus>;
     case "error":
       return (
         <p className="th-hfiles-usage th-alert th-alert--error" role="alert">

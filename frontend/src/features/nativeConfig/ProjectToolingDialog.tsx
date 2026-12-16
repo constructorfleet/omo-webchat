@@ -1,6 +1,7 @@
 import { useT } from "../../i18n";
 import type { Workspace } from "../workspace/workspace";
 import { ModalDialog } from "../../components/ModalDialog";
+import { Panel } from "../../components/Panel";
 import { NativeConfigSection } from "./NativeConfigSection";
 
 export interface ProjectToolingDialogProps {
@@ -23,11 +24,13 @@ export function ProjectToolingDialog({ workspace, onClose }: ProjectToolingDialo
           <h2 id={titleId} className="th-dialog-title">{t("nativeConfig.projectTitle", { name: workspace.name })}</h2>
         </header>
         <div className="th-project-tooling-body th-dialog-scroll">
-          <NativeConfigSection
-            active
-            onDirtyChange={() => undefined}
-            scope={{ kind: "project", wsId: workspace.id }}
-          />
+          <Panel variant="raised" className="th-project-tooling-panel">
+            <NativeConfigSection
+              active
+              onDirtyChange={() => undefined}
+              scope={{ kind: "project", wsId: workspace.id }}
+            />
+          </Panel>
         </div>
       </div>
     </ModalDialog>

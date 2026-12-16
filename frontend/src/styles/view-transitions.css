@@ -8,11 +8,23 @@
   animation-timing-function: var(--th-ease-out);
 }
 
+::view-transition-old(th-project-share-panel),
+::view-transition-new(th-project-share-panel) {
+  animation-duration: var(--th-dur);
+  animation-timing-function: var(--th-ease-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Duration 0s keeps the UA fade keyframes and jumps to their end state;
      animation: none would leave old and new snapshots stacked for a frame. */
   ::view-transition-old(.th-pane-session),
   ::view-transition-new(.th-pane-session) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  ::view-transition-old(th-project-share-panel),
+  ::view-transition-new(th-project-share-panel) {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }

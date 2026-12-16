@@ -31,6 +31,7 @@ import { askUserHeadersFor, parseAskUserAnswerFrame, type AskUserHeaderSource } 
 import { SummaryNoticeBox } from "./SummaryNoticeBox";
 import { useChatScroll } from "./useChatScroll";
 import { ModalDialog } from "../../components/ModalDialog";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { ChatAuthorChip } from "./ChatAuthorChip";
 import { CopyControl } from "./CopyControl";
 import { AssistantTurnActions } from "./AssistantTurnActions";
@@ -1660,7 +1661,7 @@ export function ChatTranscript({
       <div className="th-chat-transcript-content">
         <div className="th-chat-content" ref={contentRef}>
           {historyFailedEmpty && (
-            <div className="th-chat-history-failed" role="status">
+            <div className="th-alert th-alert--error th-chat-history-failed" role="alert">
               <span>{t("chat.historyFailedEmpty")}</span>
               <button type="button" className="th-btn th-btn--ghost th-chat-history-retry" onClick={onRetryHistory}>
                 {t("common.retry")}
@@ -1670,10 +1671,7 @@ export function ChatTranscript({
           {sentinelMounted && (
             <div ref={sentinelRef} className="th-chat-history-sentinel" data-state={olderState}>
               {olderState === "loading" && (
-                <div className="th-chat-history-loading" role="status">
-                  <span className="th-chat-history-spinner" aria-hidden="true" />
-                  <span>{t("chat.loadingOlder")}</span>
-                </div>
+                <LoadingStatus className="th-chat-history-loading">{t("chat.loadingOlder")}</LoadingStatus>
               )}
               {olderState === "error" && (
                 <div className="th-chat-history-error" role="status">
@@ -1686,7 +1684,7 @@ export function ChatTranscript({
             </div>
           )}
           {!historyLoaded && rows.length === 0 && !streaming && Object.keys(toolCalls).length === 0 && !error && !doneReason && (
-            <div className="th-chat-loading" role="status">{t("chat.loading")}</div>
+            <LoadingStatus className="th-chat-loading">{t("chat.loading")}</LoadingStatus>
           )}
           <div
             ref={historyRef}

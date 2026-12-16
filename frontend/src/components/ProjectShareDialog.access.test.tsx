@@ -22,10 +22,33 @@ describe("ProjectShareDialog project access controls", () => {
     vi.restoreAllMocks();
   });
 
+  it("shows one sharing section at a time and retains all three tabs", async () => {
+    const fetchMock = makeApi();
+    harness = createProjectShareHarness(fetchMock);
+    await harness.mount();
+
+    const people = document.querySelector<HTMLElement>("#th-project-share-panel-people");
+    const access = document.querySelector<HTMLElement>("#th-project-share-panel-access");
+    const transcript = document.querySelector<HTMLElement>("#th-project-share-panel-transcript");
+    expect(people?.hidden).toBe(false);
+    expect(access?.hidden).toBe(true);
+    expect(transcript?.hidden).toBe(true);
+
+    await act(async () => buttonNamed("Access").click());
+    expect(access?.hidden).toBe(false);
+    expect(people?.hidden).toBe(true);
+    expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Access");
+
+    await act(async () => buttonNamed("Transcript styling").click());
+    expect(transcript?.hidden).toBe(false);
+    expect(access?.hidden).toBe(true);
+  });
+
   it("shares with an owner's team and updates and removes its grant", async () => {
     const fetchMock = makeApi({ teams: [{ id: "team-a", name: "Design" }] });
     harness = createProjectShareHarness(fetchMock);
     await harness.mount();
+    await act(async () => buttonNamed("Access").click());
     await act(async () => setControlValue(controlNamed("Choose a team"), "team-a"));
     await act(async () => buttonNamed("Share with team").click());
     await settleApi(fetchMock);
@@ -47,6 +70,7 @@ describe("ProjectShareDialog project access controls", () => {
     harness = undefined;
     harness = createProjectShareHarness(teamFetch);
     await harness.mount();
+    await act(async () => buttonNamed("Access").click());
     await act(async () => setControlValue(controlByAriaLabel("Role for Design"), "follower"));
     await settleApi(teamFetch);
     expect(latestRequest(teamFetch, (request) => request.method === "PATCH")).toEqual({
@@ -101,6 +125,7 @@ describe("ProjectShareDialog project access controls", () => {
     const fetchMock = makeApi();
     harness = createProjectShareHarness(fetchMock);
     await harness.mount();
+    await act(async () => buttonNamed("Access").click());
     const toggle = document.querySelector<HTMLInputElement>('input[role="switch"]');
     if (toggle === null) throw new Error("Missing follower file access switch");
     await act(async () => toggle.click());
@@ -149,6 +174,7 @@ describe("ProjectShareDialog project access controls", () => {
     });
     harness = createProjectShareHarness(fetchMock);
     await harness.mount();
+    await act(async () => buttonNamed("Access").click());
     await act(async () => {
       setControlValue(controlNamed("New owner"), "bob-id");
       setControlValue(controlNamed("Your access after transfer"), "follower");
@@ -192,6 +218,7 @@ describe("ProjectShareDialog project access controls", () => {
     });
     harness = createProjectShareHarness(fetchMock);
     await harness.mount();
+    await act(async () => buttonNamed("Access").click());
     await act(async () => buttonNamed(`Remove ${member.name}`).click());
     await settleApi(fetchMock);
 

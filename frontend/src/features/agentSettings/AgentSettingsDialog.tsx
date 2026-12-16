@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
 import type { Translate } from "../../i18n";
@@ -173,11 +174,11 @@ export function AgentSettingsDialog({ open, onClose }: AgentSettingsDialogProps)
             ) : null}
             {saved && !dirty ? <p className="th-provider-notice" role="status">{t("agentSettings.saved")}</p> : null}
             {settings === null && loadError === null ? (
-              <p className="th-provider-status-note" role="status">{t("agentSettings.loading")}</p>
+              <LoadingStatus className="th-provider-status-note">{t("agentSettings.loading")}</LoadingStatus>
             ) : null}
             {settings !== null ? (
               <div className="th-omo-config-editor">
-                <Suspense fallback={<p className="th-provider-status-note" role="status">{t("agentSettings.loading")}</p>}>
+                 <Suspense fallback={<LoadingStatus className="th-provider-status-note">{t("agentSettings.loading")}</LoadingStatus>}>
                   <OmoConfigEditor
                     value={value}
                     schema={null}

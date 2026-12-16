@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useConfirm } from "../../components/ConfirmDialog";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { ModalDialog } from "../../components/ModalDialog";
 import type { AuthUser } from "../auth/auth";
 import { useT } from "../../i18n";
@@ -193,7 +194,7 @@ export function SkillsPluginsDialog({ open, onClose, user, teams, embedded = fal
               </div>
             ) : null}
             {teams.loading && teams.teams.length === 0 ? (
-              <p className="th-admin-status" role="status">{t("teams.loading")}</p>
+              <LoadingStatus className="th-admin-status">{t("teams.loading")}</LoadingStatus>
             ) : null}
             {scopes.map((scope) => (
               <section

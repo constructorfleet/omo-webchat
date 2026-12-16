@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { LoadingStatus } from "./LoadingStatus";
 import { useT } from "../i18n";
 import type { Invite } from "../features/invites/invites";
 import type { TeamRole } from "../features/teams/teams";
@@ -96,7 +97,7 @@ export function TeamInvitesPanel({ teamId, enabled, disabled }: TeamInvitesPanel
       ) : null}
       {invites.notice !== null ? <p className="th-teams-notice" role="status">{invites.notice}</p> : null}
       {invites.loading ? (
-        <p className="th-teams-status" role="status">{t("teams.invitesLoading")}</p>
+        <LoadingStatus className="th-teams-status">{t("teams.invitesLoading")}</LoadingStatus>
       ) : invites.loadError !== null ? null : invites.invites.length === 0 ? (
         <p className="th-teams-empty">{t("teams.noPendingInvites")}</p>
       ) : (

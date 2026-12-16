@@ -64,6 +64,13 @@
   background: var(--th-bg);
 }
 
+.th-chat-history-error {
+  border: 1px solid color-mix(in srgb, var(--th-error) 42%, transparent);
+  border-radius: var(--th-radius);
+  background: var(--th-error-bg);
+  padding: var(--th-space-2) var(--th-space-3);
+}
+
 .th-chat-history-loading,
 .th-chat-history-error,
 .th-chat-history-failed {
@@ -83,14 +90,14 @@
   color: var(--th-error);
 }
 
-.th-chat-history-spinner {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border: 1px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: th-chat-status-spin 700ms linear infinite;
+.th-chat-history-failed {
+  align-self: center;
+  max-width: 36rem;
+  border: 1px solid color-mix(in srgb, var(--th-error) 42%, transparent);
+  border-radius: var(--th-radius);
+  background: var(--th-error-bg);
+  padding: var(--th-space-4);
+  text-align: center;
 }
 
 .th-chat-history-retry {

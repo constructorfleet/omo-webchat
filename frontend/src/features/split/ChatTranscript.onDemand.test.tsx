@@ -323,7 +323,8 @@ it("renders the failed-empty status row with a working retry", async () => {
   const onRetryHistory = vi.fn();
   await mount(() => render([], { historyFailedEmpty: true, onRetryHistory }));
   const row = container.querySelector(".th-chat-history-failed");
-  expect(row?.getAttribute("role")).toBe("status");
+  expect(row?.getAttribute("role")).toBe("alert");
+  expect(row?.classList.contains("th-alert--error")).toBe(true);
   expect(row?.textContent).toContain("chat.historyFailedEmpty");
   const retry = row?.querySelector("button");
   if (!(retry instanceof HTMLButtonElement)) throw new Error("missing retry button");

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { useT } from "../../i18n";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import { IconChevron } from "../../components/icons";
 import type { OmoConfigDraft } from "./useOmoConfigDraft";
 
@@ -53,7 +54,7 @@ export function OmoConfigEditorPanel({ draft, schema, ariaLabel }: OmoConfigEdit
         ) : null}
       </div>
       {draft.editorMode === "form" ? (
-        <Suspense fallback={<p className="th-provider-status-note" role="status">{t("omoConfig.loadingEditor")}</p>}>
+        <Suspense fallback={<LoadingStatus className="th-provider-status-note">{t("omoConfig.loadingEditor")}</LoadingStatus>}>
           <OmoConfigForm value={draft.formValue} schema={schema} onChange={draft.changeFormValue} />
         </Suspense>
       ) : (
@@ -63,7 +64,7 @@ export function OmoConfigEditorPanel({ draft, schema, ariaLabel }: OmoConfigEdit
             <p className="th-omo-config-code-error" role="alert">{draft.codeErrors[0]}</p>
           )}
           <div className="th-omo-config-editor">
-            <Suspense fallback={<p className="th-provider-status-note" role="status">{t("omoConfig.loadingEditor")}</p>}>
+            <Suspense fallback={<LoadingStatus className="th-provider-status-note">{t("omoConfig.loadingEditor")}</LoadingStatus>}>
               <OmoConfigEditor
                 value={draft.activeCode}
                 schema={schema}

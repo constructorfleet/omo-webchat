@@ -5,6 +5,7 @@ import { parseOmoConfig, stringifyOmoConfig } from "../omoConfig/omoConfigFormat
 import type { OmoConfigFormat } from "../omoConfig/omoConfigFormat";
 import { NativeServersForm } from "./NativeServersForm";
 import { nativeConfigFileName } from "./nativeConfig";
+import { LoadingStatus } from "../../components/LoadingStatus";
 import type { NativeConfigKind, NativeConfigScope } from "./nativeConfig";
 import { docKey } from "./useNativeConfigDocs";
 import type { NativeConfigDocs, NativeDocEntry } from "./useNativeConfigDocs";
@@ -60,7 +61,7 @@ export function NativeDocPanel({ option, kind, entry, t, load, changeDraft, save
     <div className="th-native-doc" data-th-own-keys="">
       <p className="th-native-hint">{t(scopeHintKey(option.key, kind))}</p>
       {entry === undefined || entry.status === "loading" ? (
-        <p className="th-admin-status" role="status">{t("nativeConfig.loading")}</p>
+        <LoadingStatus className="th-admin-status">{t("nativeConfig.loading")}</LoadingStatus>
       ) : null}
       {entry?.status === "error" ? (
         <div className="th-alert th-alert--error" role="alert">
@@ -122,7 +123,7 @@ export function NativeDocPanel({ option, kind, entry, t, load, changeDraft, save
             </div>
             {mode === "code" ? (
               <div className="th-native-code">
-                <Suspense fallback={<p className="th-admin-status" role="status">{t("omoConfig.loadingEditor")}</p>}>
+                <Suspense fallback={<LoadingStatus className="th-admin-status">{t("omoConfig.loadingEditor")}</LoadingStatus>}>
                   <NativeCodeEditor
                     value={entry.draft}
                     schema={null}

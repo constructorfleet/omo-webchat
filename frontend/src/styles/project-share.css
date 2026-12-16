@@ -30,6 +30,65 @@
   padding: 0 var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
 }
 
+.th-project-share-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: var(--th-space-1);
+  padding-block: var(--th-space-2);
+  border-bottom: 1px solid var(--th-border);
+  background: var(--th-surface-overlay);
+}
+
+.th-project-share-tab {
+  min-height: 44px;
+  padding-inline: var(--th-space-3);
+  border: 0;
+  border-radius: var(--th-radius-sm);
+  background: transparent;
+  color: var(--th-text-dim);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--th-dur-fast) var(--th-ease),
+    color var(--th-dur-fast) var(--th-ease),
+    transform var(--th-dur-fast) var(--th-ease);
+}
+
+.th-project-share-tab:hover {
+  background: var(--th-hover);
+  color: var(--th-text);
+}
+
+.th-project-share-tab:active {
+  transform: scale(0.98);
+}
+
+.th-project-share-tab[aria-selected="true"] {
+  background: var(--th-active);
+  color: var(--th-text);
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-project-share-panel {
+  min-width: 0;
+  view-transition-name: th-project-share-panel;
+}
+
+.th-project-share-panel[hidden] {
+  display: none;
+}
+
+.th-project-share-panel:focus-visible {
+  outline: 2px solid var(--th-ring);
+  outline-offset: 2px;
+  border-radius: var(--th-radius-sm);
+}
+
+.th-project-share-loading {
+  display: flex;
+}
+
 .th-project-share-section {
   display: grid;
   gap: var(--th-space-3);
