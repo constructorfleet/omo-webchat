@@ -3,6 +3,7 @@ import { useT } from "../i18n";
 import type { Workspace } from "../features/workspace/workspace";
 import type { ProjectSharingState, ShareRole, TransferRole } from "../features/workspace/useProjectSharing";
 import { ProjectTurnDisplaySettings } from "./ProjectTurnDisplaySettings";
+import { ProjectHooks } from "./ProjectHooks";
 
 interface ProjectShareAccessProps {
   readonly workspace: Workspace;
@@ -92,6 +93,8 @@ export function ProjectShareAccess({ workspace, sharing }: ProjectShareAccessPro
       <div className="th-project-share-section">
         <ProjectTurnDisplaySettings workspaceId={workspace.id} />
       </div>
+
+      <ProjectHooks key={workspace.id} workspaceId={workspace.id} />
 
       <section className="th-project-share-section" aria-labelledby="th-project-share-owner">
         <h3 id="th-project-share-owner">{t("projects.share.ownership")}</h3>

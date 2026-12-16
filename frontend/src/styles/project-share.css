@@ -153,9 +153,21 @@
 }
 
 .th-project-share-toggle input {
+  flex: none;
   width: var(--th-space-5);
   height: var(--th-space-5);
   accent-color: var(--th-accent-solid);
+}
+
+.th-hook-label {
+  display: grid;
+  gap: var(--th-space-1);
+  color: var(--th-text);
+}
+
+.th-hook-label small {
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
 }
 
 .th-project-share-notice {

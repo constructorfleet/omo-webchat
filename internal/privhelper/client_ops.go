@@ -204,6 +204,14 @@ func (c *SocketClient) CloneAs(ctx context.Context, args privproto.CloneAsArgs) 
 	return err
 }
 
+func (c *SocketClient) RunProjectHooksAs(ctx context.Context, args privproto.RunProjectHooksAsArgs) (privproto.ProjectHooksResult, error) {
+	var result privproto.ProjectHooksResult
+	_, err := call(c, ctx, callRequest[privproto.RunProjectHooksAsArgs, privproto.ProjectHooksResult]{
+		op: privproto.OpRunProjectHooksAs, args: args, result: &result,
+	})
+	return result, err
+}
+
 func (c *SocketClient) CloneProjectAs(ctx context.Context, args privproto.CloneProjectAsArgs) error {
 	_, err := call(c, ctx, callRequest[privproto.CloneProjectAsArgs, struct{}]{op: privproto.OpCloneProjectAs, args: args})
 	return err

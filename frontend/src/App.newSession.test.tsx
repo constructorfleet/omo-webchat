@@ -86,6 +86,20 @@ describe("App local /new command", () => {
     expect(transport.sent.some(frame => frame.type === "chat.disconnect")).toBe(false);
   });
 
+  it("keeps multiline hook results and failures readable until dismissed", async () => {
+    emptyState.createTerminal.mockResolvedValueOnce({
+      id: "new", name: "New chat", provider: "omo", failedHooks: ["fetchDefaultBranch"],
+      hookMessages: [{ id: "recentCommits", message: "• second\n• first" }],
+    });
+    await renderApp(mount.root, <App />);
+    await act(async () => submit("/new"));
+    const notice = requireElement(mount.container.querySelector(".th-hook-notice"), "hook notice");
+    expect(notice.textContent).toContain("Fetch latest default branch");
+    expect(notice.textContent).toContain("Recent commits\n• second\n• first");
+    act(() => requireElement(notice.querySelector("button"), "close").click());
+    expect(mount.container.querySelector(".th-hook-notice")).toBeNull();
+  });
+
   it("deduplicates submissions while creation is pending and allows retry after failure", async () => {
     let reject!: (error: Error) => void;
     const pending = new Promise<Terminal>((_resolve, fail) => { reject = fail; });

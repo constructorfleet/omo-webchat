@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -107,6 +108,7 @@ type State struct {
 	EnrollmentTombstones map[string]bool                `json:"enrollmentTombstones,omitempty"`
 	UserTurnDisplay      map[string]TurnDisplaySettings `json:"userTurnDisplay,omitempty"`
 	ProjectTurnDisplay   map[string]TurnDisplaySettings `json:"projectTurnDisplay,omitempty"`
+	ProjectHooks         map[string][]string            `json:"projectHooks,omitempty"`
 }
 
 // Store is a mutex-guarded in-memory cursor store flushed to disk with an
@@ -270,6 +272,7 @@ func (s *Store) DeleteWorkspace(id string) error {
 	candidate := cloneState(s.data)
 	candidate.Workspaces = append(candidate.Workspaces[:idx], candidate.Workspaces[idx+1:]...)
 	delete(candidate.ProjectTurnDisplay, id)
+	delete(candidate.ProjectHooks, id)
 	for chatID, c := range candidate.Chats {
 		if c.WorkspaceID == id {
 			recordEnrollmentTombstone(&candidate, c)
@@ -598,6 +601,38 @@ func validateNameSource(source string) error {
 	}
 }
 
+func (s *Store) ProjectHooks(projectID string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.data.ProjectHooks[projectID])
+}
+
+// SetProjectHook changes a single registry entry without losing concurrent toggles.
+func (s *Store) SetProjectHook(projectID, id string, enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.hasWorkspaceLocked(projectID) {
+		return ErrNotFound
+	}
+	candidate := cloneState(s.data)
+	hooks := candidate.ProjectHooks[projectID]
+	i := slices.Index(hooks, id)
+	if enabled == (i >= 0) {
+		return nil
+	}
+	if enabled {
+		if candidate.ProjectHooks == nil {
+			candidate.ProjectHooks = make(map[string][]string)
+		}
+		candidate.ProjectHooks[projectID] = append(hooks, id)
+	} else if len(hooks) == 1 {
+		delete(candidate.ProjectHooks, projectID)
+	} else {
+		candidate.ProjectHooks[projectID] = slices.Delete(hooks, i, i+1)
+	}
+	return s.flushLocked(candidate)
+}
+
 // cloneState deep-copies the state so a failed flush can be discarded
 // without corrupting live data through shared slices or maps.
 func cloneState(src State) State {
@@ -627,6 +662,12 @@ func cloneState(src State) State {
 		out.ProjectTurnDisplay = make(map[string]TurnDisplaySettings, len(src.ProjectTurnDisplay))
 		for id, settings := range src.ProjectTurnDisplay {
 			out.ProjectTurnDisplay[id] = settings
+		}
+	}
+	if src.ProjectHooks != nil {
+		out.ProjectHooks = make(map[string][]string, len(src.ProjectHooks))
+		for id, hooks := range src.ProjectHooks {
+			out.ProjectHooks[id] = slices.Clone(hooks)
 		}
 	}
 	if len(src.Layout) > 0 {

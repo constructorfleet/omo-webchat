@@ -326,6 +326,53 @@ func Test_openProjectCloneTarget_requires_an_empty_real_directory(t *testing.T) 
 	}
 }
 
+func TestRunProjectHooksAs(t *testing.T) {
+	fx := newFixture(t)
+	hooks := []string{"fetchDefaultBranch", "uncommittedChanges"}
+	for _, invalid := range [][]string{nil, {"shell"}, {"recentCommits", "recentCommits"}} {
+		_, rpcErr := fx.call(t, privproto.OpRunProjectHooksAs, privproto.RunProjectHooksAsArgs{
+			Username: alice, Path: filepath.Join(fx.root, "app"), Hooks: invalid,
+		})
+		mustCode(t, rpcErr, privproto.CodeRejected)
+	}
+	for _, path := range []string{fx.root, fx.outside} {
+		_, rpcErr := fx.call(t, privproto.OpRunProjectHooksAs, privproto.RunProjectHooksAsArgs{Username: alice, Path: path, Hooks: hooks})
+		if rpcErr == nil || rpcErr.Code != privproto.CodeRejected {
+			t.Fatalf("fetch %s: %+v, want rejected", path, rpcErr)
+		}
+	}
+	t.Run("dropped user", func(t *testing.T) {
+		requireRoot(t)
+		home := fx.makeHome(t, alice)
+		project := filepath.Join(fx.root, "app")
+		if err := os.MkdirAll(filepath.Join(project, ".git"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		fx.server.tools.git = filepath.Join(fx.base, "git")
+		const git = `#!/bin/sh
+test "$GIT_TERMINAL_PROMPT" = 0 && test "$2" = core.hooksPath=/dev/null || exit 1
+case " $* " in
+  *" symbolic-ref "*) echo refs/remotes/origin/stable ;;
+  *" check-ref-format "*) exit 0 ;;
+  *" fetch "*" origin stable ") { id -u; pwd; } > "$HOME/fetched" ;;
+  *" --no-optional-locks status "*) printf '?? new\000' ;;
+  *) exit 1 ;;
+esac
+`
+		if err := os.WriteFile(fx.server.tools.git, []byte(git), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		result := fx.ok(t, privproto.OpRunProjectHooksAs, privproto.RunProjectHooksAsArgs{Username: alice, Path: project, Hooks: hooks})
+		if string(result) != `{"hookMessages":[{"id":"uncommittedChanges","message":"Changed: 0, untracked: 1"}]}` {
+			t.Fatalf("unexpected worker result: %s", result)
+		}
+		data, err := os.ReadFile(filepath.Join(home, "fetched"))
+		if err != nil || string(data) != "20001\n"+project+"\n" {
+			t.Fatalf("worker uid and directory: %q, %v", data, err)
+		}
+	})
+}
+
 func Test_cloneProjectAs_execs_full_clone_into_the_project_folder_as_the_user(t *testing.T) {
 	requireRoot(t)
 	fx := newFixture(t)

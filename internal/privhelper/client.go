@@ -46,6 +46,7 @@ type Client interface {
 	ExtractZipAs(context.Context, privproto.ExtractZipAsArgs) error
 	CloneAs(context.Context, privproto.CloneAsArgs) error
 	CloneProjectAs(context.Context, privproto.CloneProjectAsArgs) error
+	RunProjectHooksAs(context.Context, privproto.RunProjectHooksAsArgs) (privproto.ProjectHooksResult, error)
 	GiteaAuthAs(context.Context, privproto.GiteaAuthArgs) (privproto.GiteaAuthResult, error)
 	// Events reconnects and resubscribes after disconnects. Events published
 	// during the disconnected interval are lost; consumers should reconcile
