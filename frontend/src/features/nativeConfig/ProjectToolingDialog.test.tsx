@@ -22,7 +22,7 @@ const DOCS: Readonly<Record<string, unknown>> = {
     content: '{"mcpServers":{"proj":{"command":"proj-mcp"}}}',
   },
   "/api/workspaces/ws-1/native-config/lsp": {
-    path: "/proj/ws-1/.omo/agent/lsp.json",
+    path: "/proj/ws-1/.omo/lsp-client.json",
     exists: false,
     content: "",
   },

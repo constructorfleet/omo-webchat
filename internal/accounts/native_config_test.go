@@ -30,6 +30,25 @@ func TestNativeConfigWritesAsOwningAccountWithPrivateMode(t *testing.T) {
 	}
 }
 
+func TestNativeConfigLSPUsesTheFileOmoReads(t *testing.T) {
+	manager, home, account := newSSHKeyFixture(t)
+	content := `{"lsp":{"typescript":{"priority":100}}}`
+	if _, err := manager.WriteNativeConfig(context.Background(), NativeConfigWrite{UserID: account.userID, Kind: "lsp", Content: content}); err != nil {
+		t.Fatal(err)
+	}
+	wantPath := path.Join(account.home, ".omo", "lsp-client.json")
+	if file := home.file(t, wantPath, 0o600); string(file) != content {
+		t.Fatalf("file = %s", file)
+	}
+	got, err := manager.ReadNativeConfig(context.Background(), account.userID, "lsp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Path != wantPath || !got.Exists || got.Content != content {
+		t.Fatalf("read = %+v", got)
+	}
+}
+
 func TestNativeConfigRejectsInvalidDocumentsBeforeWriting(t *testing.T) {
 	manager, home, account := newSSHKeyFixture(t)
 	initialWrites := len(home.writeUsernames)

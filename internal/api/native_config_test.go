@@ -65,7 +65,7 @@ func TestProjectNativeLSPRejectsCommandAndEnforcesProjectIsolation(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(workspace.Path, ".omo", "agent", "lsp.json")
+	path := filepath.Join(workspace.Path, ".omo", "lsp-client.json")
 	for _, content := range []string{
 		`{"lsp":{"typescript":{"command":["evil"]}}}`,
 		`{"lsp":{"typescript":{"env":{"TOKEN":"secret"}}}}`,
@@ -82,7 +82,19 @@ func TestProjectNativeLSPRejectsCommandAndEnforcesProjectIsolation(t *testing.T)
 			t.Fatalf("invalid project config created a file: %v", err)
 		}
 	}
-	response := agentSettingsRequest(f, http.MethodGet, "/api/workspaces/ws-unknown/native-config/lsp", "editor", "")
+	valid := `{"lsp":{"typescript":{"priority":100}}}`
+	request, err := json.Marshal(nativeConfigRequest{Content: valid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := agentSettingsRequest(f, http.MethodPut, "/api/workspaces/ws-matrix/native-config/lsp", "editor", string(request))
+	if response.Code != http.StatusOK {
+		t.Fatalf("project LSP save = %d %s", response.Code, response.Body.String())
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != valid {
+		t.Fatalf("project LSP file = %q, %v; want omo's %s", data, err, path)
+	}
+	response = agentSettingsRequest(f, http.MethodGet, "/api/workspaces/ws-unknown/native-config/lsp", "editor", "")
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("inaccessible project = %d %s", response.Code, response.Body.String())
 	}

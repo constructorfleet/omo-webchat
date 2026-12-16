@@ -979,7 +979,7 @@
   "tools.error.uploadFailed": "업로드를 완료하지 못했습니다. 다시 시도하세요.",
   "tools.error.exists": "~/.local/bin에 같은 이름의 폴더가 이미 있습니다.",
   "nativeConfig.title": "네이티브 MCP·LSP 파일",
-  "nativeConfig.help": "각 범위의 홈 디렉터리에 .omo/agent/mcp.json 및 .omo/agent/lsp.json으로 저장되는 에이전트 네이티브 JSON 설정입니다.",
+  "nativeConfig.help": "에이전트 네이티브 JSON 설정입니다. 각 범위의 홈 디렉터리 또는 프로젝트에 MCP 서버는 .omo/agent/mcp.json, 언어 서버는 .omo/lsp-client.json으로 저장됩니다.",
   "nativeConfig.kind.label": "설정 종류",
   "nativeConfig.kind.mcp": "MCP 서버",
   "nativeConfig.kind.lsp": "언어 서버",

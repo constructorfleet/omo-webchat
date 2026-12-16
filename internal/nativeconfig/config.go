@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 )
 
 const MaxBytes = 1 << 20
@@ -14,6 +15,20 @@ var (
 	ErrInvalid  = errors.New("native config invalid")
 	ErrTooLarge = errors.New("native config too large")
 )
+
+// File is where omo reads a native config kind, relative to a home or project
+// root: MCP servers from .omo/agent/mcp.json, language servers from
+// .omo/lsp-client.json.
+func File(kind string) (dir, name string, err error) {
+	switch kind {
+	case "mcp":
+		return filepath.Join(".omo", "agent"), "mcp.json", nil
+	case "lsp":
+		return ".omo", "lsp-client.json", nil
+	default:
+		return "", "", ErrInvalid
+	}
+}
 
 // Validate checks native MCP and LSP JSON documents at the API boundary.
 // Project LSP entries are restricted to builtins by the installed plugin, and

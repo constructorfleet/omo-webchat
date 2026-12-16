@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/accounts"
 	"github.com/DevNewbie1826/omo-webchat/internal/nativeconfig"
@@ -25,11 +26,12 @@ type nativeConfigLocation struct {
 }
 
 func (s *Server) readNativeConfigAt(location nativeConfigLocation, kind string) (accounts.NativeConfig, error) {
-	if kind != "mcp" && kind != "lsp" {
-		return accounts.NativeConfig{}, nativeconfig.ErrInvalid
+	dir, name, err := nativeconfig.File(kind)
+	if err != nil {
+		return accounts.NativeConfig{}, err
 	}
-	path := filepath.Join(location.base, ".omo", "agent", kind+".json")
-	root, err := openNativeConfigRoot(location.base)
+	path := filepath.Join(location.base, dir, name)
+	root, err := openNativeConfigRoot(location.base, dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return accounts.NativeConfig{Path: path}, nil
 	}
@@ -37,7 +39,6 @@ func (s *Server) readNativeConfigAt(location nativeConfigLocation, kind string) 
 		return accounts.NativeConfig{}, err
 	}
 	defer root.Close()
-	name := kind + ".json"
 	info, err := root.Lstat(name)
 	if errors.Is(err, os.ErrNotExist) {
 		return accounts.NativeConfig{Path: path}, nil
@@ -67,39 +68,40 @@ func (s *Server) readNativeConfigAt(location nativeConfigLocation, kind string) 
 }
 
 func (s *Server) writeNativeConfigAt(location nativeConfigLocation, kind, content string) (accounts.NativeConfig, error) {
-	if kind != "mcp" && kind != "lsp" {
-		return accounts.NativeConfig{}, nativeconfig.ErrInvalid
+	dir, name, err := nativeconfig.File(kind)
+	if err != nil {
+		return accounts.NativeConfig{}, err
 	}
 	if err := nativeconfig.Validate(kind, location.project, []byte(content)); err != nil {
 		return accounts.NativeConfig{}, err
 	}
-	path := filepath.Join(location.base, ".omo", "agent", kind+".json")
-	root, err := openNativeConfigRoot(location.base)
+	path := filepath.Join(location.base, dir, name)
+	root, err := openNativeConfigRoot(location.base, dir)
 	if errors.Is(err, os.ErrNotExist) {
-		root, err = createNativeConfigRoot(location)
+		root, err = createNativeConfigRoot(location, dir)
 	}
 	if err != nil {
 		return accounts.NativeConfig{}, err
 	}
 	defer root.Close()
-	if info, err := root.Lstat(kind + ".json"); err == nil && !info.Mode().IsRegular() {
+	if info, err := root.Lstat(name); err == nil && !info.Mode().IsRegular() {
 		return accounts.NativeConfig{}, omoconfig.ErrSymlink
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return accounts.NativeConfig{}, err
 	}
-	if err := writeFileAtomicAt(atomicFileDestination{root: root, path: kind + ".json", mode: location.fileMode, inheritDefaultACL: location.projectACL}, []byte(content)); err != nil {
+	if err := writeFileAtomicAt(atomicFileDestination{root: root, path: name, mode: location.fileMode, inheritDefaultACL: location.projectACL}, []byte(content)); err != nil {
 		return accounts.NativeConfig{}, err
 	}
 	return accounts.NativeConfig{Path: path, Exists: true, Content: content}, nil
 }
 
-func openNativeConfigRoot(base string) (*os.Root, error) {
+func openNativeConfigRoot(base, dir string) (*os.Root, error) {
 	baseRoot, err := os.OpenRoot(base)
 	if err != nil {
 		return nil, err
 	}
 	defer baseRoot.Close()
-	for _, name := range []string{".omo", filepath.Join(".omo", "agent")} {
+	for _, name := range nativeConfigDirs(dir) {
 		info, err := baseRoot.Lstat(name)
 		if err != nil {
 			return nil, err
@@ -111,16 +113,16 @@ func openNativeConfigRoot(base string) (*os.Root, error) {
 			return nil, os.ErrInvalid
 		}
 	}
-	return baseRoot.OpenRoot(filepath.Join(".omo", "agent"))
+	return baseRoot.OpenRoot(dir)
 }
 
-func createNativeConfigRoot(location nativeConfigLocation) (*os.Root, error) {
+func createNativeConfigRoot(location nativeConfigLocation, dir string) (*os.Root, error) {
 	baseRoot, err := os.OpenRoot(location.base)
 	if err != nil {
 		return nil, err
 	}
 	defer baseRoot.Close()
-	for _, name := range []string{".omo", filepath.Join(".omo", "agent")} {
+	for _, name := range nativeConfigDirs(dir) {
 		if err := baseRoot.Mkdir(name, location.dirMode); err != nil && !errors.Is(err, os.ErrExist) {
 			return nil, err
 		}
@@ -135,7 +137,19 @@ func createNativeConfigRoot(location nativeConfigLocation) (*os.Root, error) {
 			return nil, os.ErrInvalid
 		}
 	}
-	return baseRoot.OpenRoot(filepath.Join(".omo", "agent"))
+	return baseRoot.OpenRoot(dir)
+}
+
+// nativeConfigDirs is dir and each parent below the root, outermost first, so
+// every level is checked for a symlink before the config root is opened.
+func nativeConfigDirs(dir string) []string {
+	var dirs []string
+	current := ""
+	for _, part := range strings.Split(filepath.ToSlash(dir), "/") {
+		current = filepath.Join(current, part)
+		dirs = append(dirs, current)
+	}
+	return dirs
 }
 
 func decodeNativeConfigRequest(w http.ResponseWriter, r *http.Request) (nativeConfigRequest, bool) {

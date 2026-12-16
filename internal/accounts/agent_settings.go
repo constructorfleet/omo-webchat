@@ -105,6 +105,12 @@ func (m *Manager) WriteAgentSettings(ctx context.Context, userID, content, revis
 }
 
 func (m *Manager) agentSettingsDirectory(ctx context.Context, userID string) (identity.Account, []privproto.DirEntry, error) {
+	return m.accountDirectory(ctx, userID, filepath.Join(".omo", "agent"))
+}
+
+// accountDirectory lists dir, relative to a provisioned account's home, as
+// that account's user.
+func (m *Manager) accountDirectory(ctx context.Context, userID, dir string) (identity.Account, []privproto.DirEntry, error) {
 	if userID == "local" {
 		return identity.Account{}, nil, ErrLocalUser
 	}
@@ -112,12 +118,11 @@ func (m *Manager) agentSettingsDirectory(ctx context.Context, userID string) (id
 	if !ok || !account.Provisioned || account.Deleted {
 		return identity.Account{}, nil, fmt.Errorf("%w: user %q has no provisioned account", ErrProvisioning, userID)
 	}
-	path := filepath.Join(account.Home, ".omo", "agent")
 	listing, err := m.supervisor.ListDirAs(ctx, privproto.ListDirAsArgs{
-		Username: account.Username, Path: path,
+		Username: account.Username, Path: filepath.Join(account.Home, dir),
 	})
 	if err != nil {
-		return identity.Account{}, nil, fmt.Errorf("list agent settings directory: %w", err)
+		return identity.Account{}, nil, fmt.Errorf("list %s: %w", dir, err)
 	}
 	return account, listing.Entries, nil
 }

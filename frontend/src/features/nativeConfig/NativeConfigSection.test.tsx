@@ -25,19 +25,19 @@ const PERSONAL_MCP: StoredDoc = {
   exists: true,
   content: '{"mcpServers":{"fetch":{"command":"mcp-fetch"}}}',
 };
-const PERSONAL_LSP: StoredDoc = { path: "/home/u1/.omo/agent/lsp.json", exists: false, content: "" };
+const PERSONAL_LSP: StoredDoc = { path: "/home/u1/.omo/lsp-client.json", exists: false, content: "" };
 const PROJECT_MCP: StoredDoc = {
   path: "/proj/ws-1/.omo/agent/mcp.json",
   exists: true,
   content: '{"mcpServers":{"proj":{"command":"proj-mcp","args":["--x"]}}}',
 };
-const PROJECT_LSP: StoredDoc = { path: "/proj/ws-1/.omo/agent/lsp.json", exists: false, content: "" };
+const PROJECT_LSP: StoredDoc = { path: "/proj/ws-1/.omo/lsp-client.json", exists: false, content: "" };
 const GLOBAL_MCP: StoredDoc = {
   path: "/opt/omo/agent/mcp.json",
   exists: true,
   content: '{"mcpServers":{"shared":{"command":"shared-mcp"}}}',
 };
-const GLOBAL_LSP: StoredDoc = { path: "/opt/omo/agent/lsp.json", exists: false, content: "" };
+const GLOBAL_LSP: StoredDoc = { path: "/opt/omo/lsp-client.json", exists: false, content: "" };
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
