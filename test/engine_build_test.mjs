@@ -45,6 +45,12 @@ test('accepts the recorded current-main integration only when its exact delta is
   assert.match(artifactId, /^[a-f0-9]{64}$/);
 });
 
+test('rejects a source branch outside the recorded integration base', async () => {
+  const unrelated = { ...lock, webchat: { ...lock.webchat, integrationBase: lock.webchat.commit } };
+  await assert.rejects(validateInputs({ root, inputs, target: 'linux-x64', lock: unrelated }),
+    error => error.code === 'ERR_ASSERTION' && error.message.includes('source integration base mismatch'));
+});
+
 test('rejects any changed hash for a carried release-channel override', async () => {
   const carriedOverrides = {
     ...(lock.webchat.carriedOverrides ?? {}),

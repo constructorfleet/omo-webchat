@@ -1,9 +1,9 @@
 {
-  "manifestSha256": "5732b8edb29f5433f1335b4317d4fd7b190389b40d56bd2484f8d4d934d7ac48",
-  "lockSha256": "038d62b05fae00bc711effc73f536c14f0a74f1fdf0f4e47e38a7b7e6e9ffbd8",
+  "manifestSha256": "9804ccce573afd8fceee3e859d914837235a5fd49c73963a7a5becabca66e1f4",
+  "lockSha256": "4e4b68eb74ba70ce5627084e86b003b22b80c7c6e9dd4506f3f44860e0faaa02",
   "target": "linux-x64",
   "identity": {
-    "artifactId": "8bf00d609629f624076ac3793bf5be2d6505571fd23a339e23dcbab1d7ffea97",
+    "artifactId": "286bf5e2009278a175514ea90f4118eaac6cb8fa98a57a7f8b309479c15e64da",
     "profileVersion": 1,
     "omoVersion": "5.1.108",
     "omoSource": "269b764f4593cf79c4646cf505d8a166215bebf3",

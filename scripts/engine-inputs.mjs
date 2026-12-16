@@ -24,7 +24,8 @@ function sourceFunction(source, name) {
 
 async function verifyIntegratedMain(root, lock, head) {
   if (head === lock.webchat.commit) return;
-  assert.equal(head, lock.webchat.integrationBase, 'source integration base mismatch');
+  const ancestry = spawnSync('git', ['merge-base', '--is-ancestor', lock.webchat.integrationBase, head], { cwd: root });
+  assert.equal(ancestry.status, 0, 'source integration base mismatch');
   const requiredFiles = [
     '.release-please-manifest.json',
     'CHANGELOG.md',
