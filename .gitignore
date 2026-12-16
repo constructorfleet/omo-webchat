@@ -1,5 +1,8 @@
 .DS_Store
 .omo/
+!.omo/
+.omo/*
+!.omo/lsp-client.json
 .senpi/
 node_modules/
 frontend/node_modules/

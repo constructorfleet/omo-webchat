@@ -1,0 +1,42 @@
+{
+  "lsp": {
+    "typescript": {
+      "disabled": false,
+      "priority": 100
+    },
+    "biome": {
+      "disabled": false,
+      "extensions": [".json", ".css", ".html"],
+      "priority": 100
+    },
+    "basedpyright": {
+      "disabled": false,
+      "priority": 100
+    },
+    "gopls": {
+      "disabled": false,
+      "priority": 100
+    },
+    "bash": {
+      "disabled": false,
+      "priority": 100
+    },
+    "yaml-ls": {
+      "disabled": false,
+      "priority": 100,
+      "initialization": {
+        "yaml": {
+          "schemas": {
+            "https://json.schemastore.org/github-workflow.json": ".github/workflows/*"
+          },
+          "validate": true,
+          "completion": true
+        }
+      }
+    },
+    "dockerfile": {
+      "disabled": false,
+      "priority": 100
+    }
+  }
+}
