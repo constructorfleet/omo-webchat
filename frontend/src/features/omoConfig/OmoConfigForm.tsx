@@ -207,6 +207,27 @@ function WrapIfAdditional(props: WrapIfAdditionalTemplateProps) {
 
 const WIDE_TYPES = new Set(["object", "array"]);
 
+function hasType(schema: S, type: string): boolean {
+  return Array.isArray(schema.type) ? schema.type.includes(type as never) : schema.type === type;
+}
+
+/** True when the value differs from what omo would use with the key left out. */
+function isCustomized(value: unknown, schema: S): boolean {
+  if (value === undefined) return false;
+  if (schema.default !== undefined && JSON.stringify(value) === JSON.stringify(schema.default)) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (isRecord(value)) {
+    const properties = isRecord(schema.properties) ? schema.properties as Record<string, S> : null;
+    if (properties === null) return Object.keys(value).length > 0;
+    return Object.entries(value).some(([key, child]) => isCustomized(child, properties[key] ?? {}));
+  }
+  return true;
+}
+
+function CountPill({ label, active }: { readonly label: string; readonly active: boolean }) {
+  return <span className={`th-omo-config-section-count${active ? " th-omo-config-section-count--set" : ""}`}>{label}</span>;
+}
+
 function FieldTemplate(props: FieldTemplateProps) {
   const {
     id, children, classNames, style, label, displayLabel, rawDescription, rawErrors = [], help, errors,
@@ -243,7 +264,7 @@ function FieldTemplate(props: FieldTemplateProps) {
   const descriptionText = fieldDescriptionId === null ? null : (
     <div id={fieldDescriptionId} className="th-omo-config-label-desc">{description}</div>
   );
-  const showLabel = !bare && (displayLabel === true || schema.type === "boolean") && Boolean(label);
+  const showLabel = !bare && (displayLabel === true || hasType(schema, "boolean")) && Boolean(label);
   return (
     <Wrap
       classNames={className}
@@ -294,7 +315,7 @@ function FieldTemplate(props: FieldTemplateProps) {
 
 function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   const { t } = useT();
-  const { title, description, properties, registry, uiSchema: fieldUiSchema, fieldPathId, required, schema, onAddProperty, disabled, readonly } = props;
+  const { title, description, properties, registry, uiSchema: fieldUiSchema, fieldPathId, required, schema, onAddProperty, disabled, readonly, formData } = props;
   const options = getUiOptions(fieldUiSchema);
   const Title = getTemplate<"TitleFieldTemplate", unknown, S>("TitleFieldTemplate", registry, options);
   const Desc = getTemplate<"DescriptionFieldTemplate", unknown, S>("DescriptionFieldTemplate", registry, options);
@@ -302,59 +323,92 @@ function ObjectFieldTemplate(props: ObjectFieldTemplateProps) {
   const isMap = schema.additionalProperties !== undefined && schema.additionalProperties !== false;
   const directTypes = Object.values((schema.properties ?? {}) as Record<string, { type?: string }>);
   const allScalar = directTypes.length > 0 && directTypes.every((property) => property.type !== "object" && property.type !== "array");
-  const [open, setOpen] = useOpenState(isRoot || (fieldPathId.path.length === 1 && !isMap && allScalar));
-  const collapsible = !isRoot && options["collapsible"] !== false;
+  const [open, setOpen] = useOpenState(fieldPathId.path.length === 1 && !isMap && allScalar);
+  const collapsible = options["collapsible"] !== false;
   const bodyId = `${fieldPathId.$id}-body`;
-  const headerExtras = useSectionHeaderExtras();
-  const extras = isRoot ? null : headerExtras;
+  const extras = useSectionHeaderExtras();
+  const propertySchemas = (schema.properties ?? {}) as Record<string, S>;
+  const rows = (list: typeof properties) => list.map((property) => (
+    property.hidden
+      ? <div key={property.name} className="th-omo-config-hidden">{property.content}</div>
+      : <div key={property.name} className="th-omo-config-row">{property.content}</div>
+  ));
+  if (isRoot) {
+    const isScalar = (name: string) => {
+      const resolved = registry.schemaUtils.retrieveSchema(propertySchemas[name] ?? {});
+      return !WIDE_TYPES.has(String(resolved.type)) && resolved.properties === undefined;
+    };
+    const general = properties.filter((property) => !property.hidden && isScalar(property.name));
+    const rest = properties.filter((property) => !general.includes(property));
+    return (
+      <section className="th-omo-config-section th-omo-config-section--root" id={fieldPathId.$id}>
+        <SectionHeaderExtrasContext.Provider value={null}>
+          {general.length === 0 ? null : (
+            <section className="th-omo-config-section th-omo-config-section--general" data-depth="1" data-open="true">
+              <header className="th-omo-config-section-head">
+                <div className="th-omo-config-section-bar">
+                  <span className="th-omo-config-section-toggle">
+                    <span className="th-omo-config-section-title">{t("omoConfig.general")}</span>
+                  </span>
+                </div>
+              </header>
+              <div className="th-omo-config-card">{rows(general)}</div>
+            </section>
+          )}
+          <div id={bodyId} className="th-omo-config-card">{rows(rest)}</div>
+        </SectionHeaderExtrasContext.Provider>
+      </section>
+    );
+  }
   const body = (
     <div className="th-omo-config-card" hidden={!open}>
-      <SectionHeaderExtrasContext.Provider value={null}>
-        {properties.map((property) => (
-          property.hidden
-            ? <div key={property.name} className="th-omo-config-hidden">{property.content}</div>
-            : <div key={property.name} className="th-omo-config-row">{property.content}</div>
-        ))}
-      </SectionHeaderExtrasContext.Provider>
+      <SectionHeaderExtrasContext.Provider value={null}>{rows(properties)}</SectionHeaderExtrasContext.Provider>
     </div>
   );
   const canAddEntry = schema.additionalProperties !== undefined && schema.additionalProperties !== false;
+  const value = isRecord(formData) ? formData : {};
+  const setCount = isMap
+    ? Object.keys(value).length
+    : Object.keys(propertySchemas).filter((name) => isCustomized(value[name], propertySchemas[name] ?? {})).length;
+  const countLabel = isMap
+    ? t(setCount === 1 ? "omoConfig.countEntriesOne" : "omoConfig.countEntriesMany", { count: String(setCount) })
+    : t("omoConfig.countSet", { count: String(setCount), total: String(Object.keys(propertySchemas).length) });
   const summary = (
     <>
-      <IconChevron size={14} className={open ? "th-omo-config-chevron--open" : "th-omo-config-chevron"} />
+      <span className="th-omo-config-chevron-box" aria-hidden="true">
+        <IconChevron size={14} className={open ? "th-omo-config-chevron--open" : "th-omo-config-chevron"} />
+      </span>
       {extras !== null && extras.titleInput !== null ? extras.titleInput : (
         <Title id={titleId(fieldPathId)} title={title} required={required === true} schema={schema} registry={registry} />
       )}
-      <span className="th-omo-config-section-count" aria-hidden="true">{properties.length}</span>
+      <CountPill label={countLabel} active={setCount > 0} />
     </>
   );
   return (
-    <section className={`th-omo-config-section${isRoot ? " th-omo-config-section--root" : ""}`} id={fieldPathId.$id}>
-      {isRoot ? null : (
-        <header className="th-omo-config-section-head">
-          <div className="th-omo-config-section-bar">
-            {collapsible ? (
-              <button type="button" className="th-omo-config-section-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
-                {summary}
-              </button>
-            ) : <span className="th-omo-config-section-toggle">{summary}</span>}
-            {extras !== null && extras.tools !== null ? <div className="th-omo-config-section-tools">{extras.tools}</div> : null}
-            {canAddEntry ? (
-              <button
-                type="button"
-                className="th-btn-icon th-btn-icon--sm th-omo-config-add"
-                onClick={onAddProperty}
-                disabled={disabled === true || readonly === true}
-                aria-label={t("omoConfig.addEntry")}
-                title={t("omoConfig.addEntry")}
-              >
-                <IconPlus size={14} />
-              </button>
-            ) : null}
-          </div>
-          {description === undefined || !open ? null : <Desc id={descriptionId(fieldPathId)} description={description} schema={schema} registry={registry} />}
-        </header>
-      )}
+    <section className="th-omo-config-section" id={fieldPathId.$id} data-depth={Math.min(fieldPathId.path.length, 4)} data-open={open}>
+      <header className="th-omo-config-section-head">
+        <div className="th-omo-config-section-bar">
+          {collapsible ? (
+            <button type="button" className="th-omo-config-section-toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
+              {summary}
+            </button>
+          ) : <span className="th-omo-config-section-toggle">{summary}</span>}
+          {extras !== null && extras.tools !== null ? <div className="th-omo-config-section-tools">{extras.tools}</div> : null}
+          {canAddEntry ? (
+            <button
+              type="button"
+              className="th-btn-icon th-btn-icon--sm th-omo-config-add"
+              onClick={onAddProperty}
+              disabled={disabled === true || readonly === true}
+              aria-label={t("omoConfig.addEntry")}
+              title={t("omoConfig.addEntry")}
+            >
+              <IconPlus size={14} />
+            </button>
+          ) : null}
+        </div>
+        {description === undefined || !open ? null : <Desc id={descriptionId(fieldPathId)} description={description} schema={schema} registry={registry} />}
+      </header>
       <div id={bodyId}>{body}</div>
     </section>
   );
@@ -390,14 +444,15 @@ function ArrayFieldTemplate(props: ArrayFieldTemplateProps) {
   const options = getUiOptions(fieldUiSchema);
   const Title = getTemplate<"TitleFieldTemplate", unknown, S>("TitleFieldTemplate", registry, options);
   const Desc = getTemplate<"DescriptionFieldTemplate", unknown, S>("DescriptionFieldTemplate", registry, options);
+  const countLabel = t(items.length === 1 ? "omoConfig.countItemsOne" : "omoConfig.countItemsMany", { count: String(items.length) });
   return (
-    <section className="th-omo-config-section" id={fieldPathId.$id}>
+    <section className="th-omo-config-section th-omo-config-section--list" id={fieldPathId.$id} data-depth={Math.min(fieldPathId.path.length, 4)} data-open="true">
       <header className="th-omo-config-section-head">
         <div className="th-omo-config-section-bar">
           <span className="th-omo-config-section-toggle">
             <Title id={titleId(fieldPathId)} title={title} required={required === true} schema={schema} registry={registry} />
           </span>
-          <span className="th-omo-config-section-count" aria-hidden="true">{items.length}</span>
+          <CountPill label={countLabel} active={items.length > 0} />
           {canAdd === true ? (
             <button
               type="button"
@@ -461,22 +516,27 @@ function BaseInputTemplate(props: BaseInputTemplateProps) {
 }
 
 function SwitchWidget({ id, value, disabled, readonly, onChange, label }: WidgetProps) {
+  const { t } = useT();
   const on = Boolean(value);
   const describedBy = useDescribedBy(id, false);
+  const blocked = disabled === true || readonly === true;
   return (
-    <button
-      id={id}
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      aria-describedby={describedBy}
-      disabled={disabled === true || readonly === true}
-      className="th-omo-config-switch"
-      onClick={() => onChange(!on)}
-    >
-      <span className="th-omo-config-switch-knob" />
-    </button>
+    <span className="th-omo-config-switch-wrap">
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        aria-describedby={describedBy}
+        disabled={blocked}
+        className="th-omo-config-switch"
+        onClick={() => onChange(!on)}
+      >
+        <span className="th-omo-config-switch-knob" />
+      </button>
+      <span className="th-omo-config-switch-state" aria-hidden="true" data-on={on}>{t(on ? "omoConfig.on" : "omoConfig.off")}</span>
+    </span>
   );
 }
 

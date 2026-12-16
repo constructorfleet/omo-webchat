@@ -60,6 +60,33 @@ describe("deriveFieldLabels", () => {
     expect(viaOneOf["oneOf"]?.map((branch) => branch.title)).toEqual(["Kept", "List"]);
   });
 
+  it("names list branches by what they hold", () => {
+    const schema = deriveFieldLabels({
+      type: "object",
+      properties: {
+        fallback: {
+          anyOf: [
+            { type: "string" },
+            { type: "array", items: { type: "string" } },
+            { type: "array", items: { type: "object" } },
+            { type: "array", items: { anyOf: [{ type: "string" }, { type: "object" }] } },
+          ],
+        },
+      },
+    }, t);
+    const fallback = (schema["properties"] as Record<string, { anyOf?: { title?: string }[] }>)["fallback"];
+    expect(fallback?.anyOf?.map((branch) => branch.title)).toEqual(["Text", "Text list", "Object list", "Mixed list"]);
+  });
+
+  it("disambiguates sibling keys that derive the same title", () => {
+    const schema = deriveFieldLabels({
+      type: "object",
+      properties: { max_tokens: { type: "integer" }, maxTokens: { type: "number" }, top_p: { type: "number" } },
+    }, t);
+    const titles = Object.values(schema["properties"] as Record<string, { title?: string }>).map((property) => property.title);
+    expect(titles).toEqual(["Max tokens (max_tokens)", "Max tokens (maxTokens)", "Top p"]);
+  });
+
   it("walks into nested objects, map values, and array items", () => {
     const schema = deriveFieldLabels({
       type: "object",

@@ -19,6 +19,7 @@ const SCHEMA = {
   title: "Oh My OpenCode Configuration",
   description: "root wrapper",
   properties: {
+    model_profile: { type: "string", title: "Model profile" },
     session_wake: {
       type: "object",
       title: "Session wake",
@@ -31,6 +32,7 @@ const SCHEMA = {
         api_key: { type: "string", title: "API key" },
         models: { type: "array", title: "Models", items: { type: "string" } },
         enabled: { type: "boolean", title: "Enabled" },
+        footer: { type: ["boolean", "string"], title: "Footer", default: false },
         retries: { type: "integer", title: "Retries" },
         mode: { type: "string", title: "Mode", enum: ["fast", "deep"] },
         limits: {
@@ -303,6 +305,37 @@ describe("OmoConfigForm reference theme", () => {
     expect(nested?.getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("labels header counts with what they count", async () => {
+    await mount();
+    const pillOf = (title: string) => [...document.querySelectorAll(".th-omo-config-section")]
+      .find((section) => section.querySelector(".th-omo-config-section-title")?.textContent === title)
+      ?.querySelector(".th-omo-config-section-count");
+    expect(pillOf("Session wake")?.textContent).toBe("1 of 1 set");
+    expect(pillOf("Session wake")?.classList.contains("th-omo-config-section-count--set")).toBe(true);
+    expect(pillOf("Aliases")?.textContent).toBe("1 entry");
+    expect(pillOf("Models")?.textContent).toBe("1 item");
+    expect(pillOf("Hooks")?.textContent).toBe("1 item");
+  });
+
+  it("groups top-level scalar fields into a General card ahead of the sections", async () => {
+    await mount();
+    const general = document.querySelector(".th-omo-config-section--general");
+    expect(general?.querySelector(".th-omo-config-section-title")?.textContent).toBe("General");
+    expect(general?.querySelector("label.th-omo-config-label-text")?.textContent).toBe("Model profile");
+    const root = document.querySelector(".th-omo-config-section--root");
+    expect(root?.firstElementChild).toBe(general);
+  });
+
+  it("spells out switch state and labels boolean-or-text fields", async () => {
+    await mount();
+    const enabled = document.querySelector<HTMLButtonElement>('[role="switch"][aria-checked="true"]');
+    expect(enabled?.parentElement?.querySelector(".th-omo-config-switch-state")?.textContent).toBe("On");
+    await act(async () => enabled?.click());
+    expect(enabled?.parentElement?.querySelector(".th-omo-config-switch-state")?.textContent).toBe("Off");
+    const labels = [...document.querySelectorAll(".th-omo-config-label-text")].map((label) => label.textContent);
+    expect(labels).toContain("Footer");
+  });
+
   it("styles rows, cards, and controls in omo-config.css", () => {
     const css = readFileSync("src/styles/omo-config.css", "utf8");
     const rule = (selector: string): string => {
@@ -313,7 +346,7 @@ describe("OmoConfigForm reference theme", () => {
       return "";
     };
     expect(rule(".th-omo-config-card")).toContain("grid-template-columns: minmax(0, 1fr)");
-    expect(rule(".th-omo-config-card")).toContain("gap: var(--th-space-0-5)");
+    expect(rule(".th-omo-config-card > .th-omo-config-row ~ .th-omo-config-row > *")).toContain("border-block-start: 1px solid var(--th-border)");
     expect(rule(".th-omo-config-field")).toContain("min-height: 44px");
     expect(rule(".th-omo-config-label")).toContain("flex: 1");
     expect(rule(".th-omo-config-control")).toContain("max-width: none");
