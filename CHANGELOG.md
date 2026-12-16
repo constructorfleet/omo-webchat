@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.16.0](https://github.com/constructorfleet/omo-webchat/compare/v0.15.0...v0.16.0) (2026-12-16)
+
+
+### Features
+
+* **frontend:** icon subagent open button, nested run-panel to-dos, no sidebar placed dot ([#188](https://github.com/constructorfleet/omo-webchat/issues/188)) ([499bd48](https://github.com/constructorfleet/omo-webchat/commit/499bd480dc5beff3f9e80ec4263c321b332ab877))
+* **frontend:** show the provider/model on subagent cards, rows and transcripts ([#185](https://github.com/constructorfleet/omo-webchat/issues/185)) ([eb50cc1](https://github.com/constructorfleet/omo-webchat/commit/eb50cc1d059225144c5131fad4663b41b7e296af))
+* web terminal for user homes and projects, root shells for admins ([#194](https://github.com/constructorfleet/omo-webchat/issues/194)) ([40adaac](https://github.com/constructorfleet/omo-webchat/commit/40adaaccdfde3722ec492e0b799d54d702da614b))
+
+
+### Bug Fixes
+
+* **frontend:** red inline trash for folders and full-size file action icons ([#187](https://github.com/constructorfleet/omo-webchat/issues/187)) ([0d33d97](https://github.com/constructorfleet/omo-webchat/commit/0d33d976827c7f2b8748412fbb7dcc1c1905d636))
+* **frontend:** retry chat media fetch while the engine stores a live image ([#189](https://github.com/constructorfleet/omo-webchat/issues/189)) ([b642062](https://github.com/constructorfleet/omo-webchat/commit/b6420628c8ce492a497e8ab3e52cf9252faffe57))
+* keep process output after exit and title the run dialog by id, kind, status and duration ([#184](https://github.com/constructorfleet/omo-webchat/issues/184)) ([e4498a5](https://github.com/constructorfleet/omo-webchat/commit/e4498a540c9cf32353791ec2274c66e2be5abfd2))
+* LSP settings reach omo, and the image ships language servers ([#192](https://github.com/constructorfleet/omo-webchat/issues/192)) ([e45242e](https://github.com/constructorfleet/omo-webchat/commit/e45242ed3764319562c20d8a023cff59bdecc862))
+* **supervisor:** clear stale omo session claims before an engine starts ([#191](https://github.com/constructorfleet/omo-webchat/issues/191)) ([5ec299a](https://github.com/constructorfleet/omo-webchat/commit/5ec299a344f73552c8ac56d22d2e6d606a5a25d9))
+
 ## [0.15.0](https://github.com/constructorfleet/omo-webchat/compare/v0.14.0...v0.15.0) (2026-12-15)
 
 
