@@ -36,6 +36,7 @@ function fakeSession(sessionId, spawnedBy) {
   });
   return {
     pi, emitted, executed,
+    shutdown: () => hooks.get("session_shutdown")(),
     request: (name, data) => handlers.get(name)(data),
     startShell(id, command) {
       hooks.get("tool_call")({ toolName: "bash", toolCallId: `call-${id}`, input: { command, run_in_background: true } });
@@ -102,5 +103,35 @@ describe("omo-webchat processes extension", () => {
     const output = await root.request("omo-webchat.processes.peek", { sessionId: "root", id: "bash_6" });
     expect(output).toEqual({ id: "bash_6", running: true, output: "status: running\nlistening on :3000" });
     expect(root.executed).toEqual([{ name: "bash_output", params: { bash_id: "bash_6", view: "screen" } }]);
+  });
+
+  test("keeps a bounded shell screen after exit until its owning session shuts down", async () => {
+    const root = fakeSession("root");
+    const target = { sessionId: "root", id: "bash_7" };
+    root.startShell(target.id, "make");
+    const tail = "x".repeat(16 * 1024);
+    root.pi.executeTool = async () => ({ content: [{ type: "text", text: "prefix" + tail }] });
+    await root.request("omo-webchat.processes.peek", target);
+    root.pi.events.emit("wake_source_state", { source: "terminal-background-sessions", items: [] });
+    root.pi.executeTool = async () => ({ isError: true, content: [{ type: "text", text: "expired" }] });
+
+    const result = await root.request("omo-webchat.processes.peek", target);
+    expect(result.running).toBe(false);
+    expect(result.output).toBe(tail);
+    root.shutdown();
+    const replacement = fakeSession("root");
+    expect((await replacement.request("omo-webchat.processes.peek", target)).output).toBe("");
+  });
+
+  test("reads a monitor's final screen after exit until its recent row is evicted", async () => {
+    const root = fakeSession("root");
+    root.pi.events.emit("terminal_monitor_ended", { id: "bash_8", exitCode: 0 });
+    const target = { sessionId: "root", id: "bash_8" };
+    const result = await root.request("omo-webchat.processes.peek", target);
+    expect(result).toEqual({ id: target.id, running: false, output: "status: running\nlistening on :3000" });
+    for (let i = 0; i < 64; i++) {
+      root.pi.events.emit("terminal_monitor_ended", { id: `newer_${i}`, exitCode: 0 });
+    }
+    expect(await root.request("omo-webchat.processes.peek", target)).toEqual({ id: target.id, running: false, output: "" });
   });
 });

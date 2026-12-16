@@ -594,6 +594,7 @@
   "runDetail.invocation": "Called with",
   "runDetail.errorTitle": "Failed",
   "runDetail.noOutput": "No output yet",
+  "runDetail.emptyOutput": "No output",
   "subagent.breadcrumbs": "Subagent path",
   "subagent.close": "Back to the conversation",
   "subagent.bannerLive": "Subagent transcript, spawned by {parent}. New turns appear as they are written.",

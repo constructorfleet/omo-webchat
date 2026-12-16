@@ -16,7 +16,7 @@ export type RunDetailTone = "running" | "ok" | "error" | "stopped";
 export interface RunDetailDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
-  readonly title: string;
+  readonly runId: string;
   /** Localized kind: the tool name, or the process kind (shell, terminal, monitor). */
   readonly kind: string;
   readonly tone: RunDetailTone;
@@ -38,7 +38,7 @@ export interface RunDetailDialogProps {
  * output and the run time stay current while the dialog is open.
  */
 export function RunDetailDialog(props: RunDetailDialogProps) {
-  const { open, onClose, title, kind, tone, statusLabel, invocation, output, outputNote, error, startedAtMs, endedAtMs } = props;
+  const { open, onClose, runId, kind, tone, statusLabel, invocation, output, outputNote, error, startedAtMs, endedAtMs } = props;
   const { t } = useT();
   const titleId = useId();
   const ticking = open && tone === "running" && startedAtMs !== undefined && endedAtMs === undefined;
@@ -66,15 +66,12 @@ export function RunDetailDialog(props: RunDetailDialogProps) {
   return (
     <ModalDialog open={open} onClose={onClose} labelledBy={titleId} closeLabel={t("common.close")} variant="wide">
       <div className="th-run-detail" data-run-detail>
-        <h2 id={titleId} className="th-run-detail-title">{title}</h2>
-        <dl className="th-run-detail-facts">
-          <div><dt>{t("runDetail.kind")}</dt><dd data-run-detail-kind>{kind}</dd></div>
-          <div>
-            <dt>{t("runDetail.status")}</dt>
-            <dd><span className={`th-tool-status th-tool-status--${tone}`} data-run-detail-status={tone}>{statusLabel}</span></dd>
-          </div>
-          <div><dt>{t("runDetail.duration")}</dt><dd data-run-detail-duration>{duration}</dd></div>
-        </dl>
+        <h2 id={titleId} className="th-run-detail-title">
+          <span className="th-run-detail-id">{runId}</span>
+          <span title={t("runDetail.kind")} data-run-detail-kind>{kind}</span>
+          <span title={t("runDetail.status")} className={`th-tool-status th-tool-status--${tone}`} data-run-detail-status={tone}>{statusLabel}</span>
+          <span title={t("runDetail.duration")} data-run-detail-duration>{duration}</span>
+        </h2>
         {error !== undefined && (
           <div className="th-alert th-alert--error th-run-detail-error" role="alert" data-run-detail-error>
             <span className="th-run-detail-error-body">
@@ -106,7 +103,7 @@ export function RunDetailDialog(props: RunDetailDialogProps) {
                 const element = event.currentTarget;
                 followRef.current = element.scrollTop + element.clientHeight >= element.scrollHeight - 2;
               }}
-            >{output.length > 0 ? output : t("runDetail.noOutput")}</pre>
+            >{output.length > 0 ? output : t(tone === "running" ? "runDetail.noOutput" : "runDetail.emptyOutput")}</pre>
           )}
         </section>
       </div>
