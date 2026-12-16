@@ -102,6 +102,19 @@ describe("SubagentTranscript", () => {
     expect(navigations).toEqual([null]);
   });
 
+  it("labels the header with the task's model and omits the label when unknown", async () => {
+    fetchMock.mockResolvedValueOnce(respond(page()));
+    await render();
+    expect(container.querySelector("[data-subagent-model]")?.textContent).toBe("anthropic/claude");
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    fetchMock.mockResolvedValueOnce(respond(page({ task: { task_id: "st_b", name: "replay-diff", status: "running" } })));
+    await render();
+    expect(container.querySelector("[data-subagent-title]")).not.toBeNull();
+    expect(container.querySelector("[data-subagent-model]")).toBeNull();
+  });
+
   it("stops polling once a finished task's read brings nothing new", async () => {
     fetchMock.mockResolvedValueOnce(respond(page({ task: { task_id: "st_b", name: "replay-diff", status: "completed" } })));
     await render();

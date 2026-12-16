@@ -93,6 +93,7 @@ function AgentRow({ task, nowMs, freshnessCtx, t, onOpen, active }: {
             <span className="th-activity-agent-name">{title}</span>
           )}
           <ActivityChip kind={statusKind(task.status)} label={statusLabel(t, task.status)} />
+          {task.model !== undefined && <span className="th-subagent-model" title={task.model} data-subagent-model>{task.model}</span>}
           <span className="th-activity-agent-trail">
             {elapsed !== null && (
               <span className="th-activity-agent-meta" data-agent-duration=""

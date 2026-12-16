@@ -48,6 +48,7 @@ export function SubagentTranscript({ wsId, chatId, taskId, focused, turnDisplay,
       <div className="th-chat-main-content">
         <div className="th-subagent-head">
           <h2 className="th-subagent-task" title={title} data-subagent-title>{title}</h2>
+          {task?.model !== undefined && <span className="th-subagent-model" title={task.model} data-subagent-model>{task.model}</span>}
           {brief.length > 0 && <button type="button" className="th-btn th-btn--ghost th-btn-icon th-subagent-brief"
             aria-haspopup="dialog" aria-label={t("subagent.viewBrief")} title={t("subagent.viewBrief")}
             onClick={() => setBriefOpen(true)}>

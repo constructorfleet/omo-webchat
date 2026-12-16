@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nContext } from "../../i18n";
 import { parseEntries } from "./chatEntries";
 import { i18n } from "./chatPaneTestHarness";
-import { SubagentNavigationContext, subagentTaskIds } from "./subagentNavigation";
+import { makeTask } from "./RunSidebar.support";
+import { SubagentNavigationContext, SubagentTasksContext, subagentTaskIds } from "./subagentNavigation";
 import { ToolCard, type ToolCardProps } from "./ToolCard";
 
 const launch: ToolCardProps = {
@@ -76,6 +77,22 @@ describe("ToolCard subagent links", () => {
     expect(actions?.parentElement).toBe(card);
     expect(card?.querySelectorAll(":scope > .th-subagent-card-summary")).toHaveLength(1);
     expect(card?.querySelectorAll(":scope > .th-tool-subagent-links")).toHaveLength(1);
+  });
+
+  it("shows the running task's model on the card and nothing when it is unknown", () => {
+    const withTask = (model: string | undefined) => act(() => {
+      root.render(
+        <I18nContext.Provider value={i18n}>
+          <SubagentTasksContext.Provider value={new Map([["st_1", makeTask({ taskId: "st_1", ...(model === undefined ? {} : { model }) })]])}>
+            <ToolCard {...launch} />
+          </SubagentTasksContext.Provider>
+        </I18nContext.Provider>,
+      );
+    });
+    withTask("anthropic/claude-opus-4");
+    expect(container.querySelector(".th-subagent-card [data-subagent-model]")?.textContent).toBe("anthropic/claude-opus-4");
+    withTask(undefined);
+    expect(container.querySelector("[data-subagent-model]")).toBeNull();
   });
 
   it("opens the launched subagent's transcript from its card", () => {
