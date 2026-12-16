@@ -78,26 +78,28 @@ export function SystemStatsModal({ open, onClose }: SystemStatsModalProps) {
   return (
     <ModalDialog open={open} onClose={onClose} labelledBy="th-stats-title" closeLabel={t("common.close")}>
       <div className="th-stats">
-        <h2 className="th-stats-title" id="th-stats-title">
+        <h2 className="th-dialog-title th-dialog-header" id="th-stats-title">
           {t("stats.title")}
         </h2>
-        {error.length > 0 ? (
-          <span className="th-alert th-alert--error" role="alert">
-            <IconAlert size={15} />
-            <span>{error}</span>
-          </span>
-        ) : stats === null ? (
-          <div className="th-stats-loading">{t("wizard.loading")}</div>
-        ) : (
-          <dl className="th-stats-grid">
-            {rows.map(([label, value]) => (
-              <div key={label} className="th-stats-row">
-                <dt className="th-stats-label">{label}</dt>
-                <dd className="th-stats-value">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+        <div className="th-stats-body th-dialog-scroll">
+          {error.length > 0 ? (
+            <span className="th-alert th-alert--error" role="alert">
+              <IconAlert size={15} />
+              <span>{error}</span>
+            </span>
+          ) : stats === null ? (
+            <div className="th-stats-loading">{t("wizard.loading")}</div>
+          ) : (
+            <dl className="th-stats-grid">
+              {rows.map(([label, value]) => (
+                <div key={label} className="th-stats-row">
+                  <dt className="th-stats-label">{label}</dt>
+                  <dd className="th-stats-value">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
       </div>
     </ModalDialog>
   );

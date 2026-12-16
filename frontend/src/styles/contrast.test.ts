@@ -449,11 +449,12 @@ describe("token contrast contracts (WCAG 2.1)", () => {
       ],
     },
     {
-      reason: "The spacing scale is shared by every theme.",
+      reason: "The spacing scale and its dialog aliases are shared by every theme.",
       names: [
         "--th-space-0", "--th-space-0-5", "--th-space-1", "--th-space-2", "--th-space-3",
         "--th-space-4", "--th-space-5", "--th-space-6", "--th-space-8", "--th-space-9",
         "--th-space-11", "--th-space-12",
+        "--th-space-dialog-gutter", "--th-space-dialog-header-end", "--th-space-dialog-title-end",
       ],
     },
     {

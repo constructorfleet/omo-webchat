@@ -393,6 +393,12 @@ such as pane widths or output height caps are not spacing.
 | `--th-space-11` | 44px | 11 |
 | `--th-space-12` | 48px | 12 |
 
+Dialog spacing aliases keep headings, bodies, and footers on the same edge:
+`--th-space-dialog-gutter` scales between `--th-space-4` on phones and
+`--th-space-6` on desktop. `--th-space-dialog-header-end` reserves the 44px Close
+target plus 8px on either side. A title inside an already padded body uses
+`--th-space-dialog-title-end` to reserve that same total space.
+
 Desktop sidebar rows are compact: 36px minimum height, 8px inline padding, 8px
 between icon and label, and 2px between adjacent rows. On a coarse pointer they
 become 44px minimum-height targets without increasing their text tier.

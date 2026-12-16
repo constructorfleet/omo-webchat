@@ -378,8 +378,8 @@ export function SettingsDialog({
           </aside>
 
           <div className="th-settings-pane">
-            <header className="th-settings-pane-header">
-              <h2>{activeItem.label}</h2>
+            <header className="th-settings-pane-header th-dialog-header">
+              <h2 className="th-dialog-title">{activeItem.label}</h2>
               <p>{activeItem.description}</p>
             </header>
 

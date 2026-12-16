@@ -65,9 +65,11 @@ export function SubagentTranscript({ wsId, chatId, taskId, focused, turnDisplay,
         {brief.length > 0 && <ModalDialog open={briefOpen} onClose={() => setBriefOpen(false)}
           labelledBy="th-subagent-brief-title" closeLabel={t("common.close")} variant="wide">
           <div className="th-task-brief-dialog">
-            <h2 id="th-subagent-brief-title" className="th-modal-title">{t("subagent.viewBrief")}</h2>
-            <div className="th-task-brief-content"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: MarkdownLink }}>{brief}</ReactMarkdown></div>
-            <CopyControl label={t("subagent.copyBrief")} text={brief} />
+            <h2 id="th-subagent-brief-title" className="th-dialog-title th-dialog-header">{t("subagent.viewBrief")}</h2>
+            <div className="th-task-brief-content th-dialog-scroll"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ a: MarkdownLink }}>{brief}</ReactMarkdown></div>
+            <footer className="th-dialog-footer th-dialog-actions">
+              <CopyControl label={t("subagent.copyBrief")} text={brief} />
+            </footer>
           </div>
         </ModalDialog>}
         {view.load === "loading" && <p className="th-subagent-state" role="status">{t("subagent.loading")}</p>}

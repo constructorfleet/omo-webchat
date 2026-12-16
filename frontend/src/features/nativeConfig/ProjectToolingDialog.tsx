@@ -17,17 +17,18 @@ export function ProjectToolingDialog({ workspace, onClose }: ProjectToolingDialo
   if (workspace === null) return null;
   const titleId = "th-project-tooling-title";
   return (
-    <ModalDialog open onClose={onClose} id="th-project-tooling-dialog" labelledBy={titleId} closeLabel={t("common.close")}>
+    <ModalDialog open onClose={onClose} labelledBy={titleId} closeLabel={t("common.close")} variant="wide" id="th-project-tooling-dialog">
       <div className="th-project-tooling">
-        <header className="th-project-tooling-head">
-          <h2 id={titleId}>{t("nativeConfig.projectTitle", { name: workspace.name })}</h2>
-          <p className="th-admin-help">{t("nativeConfig.projectHelp")}</p>
+        <header className="th-dialog-header">
+          <h2 id={titleId} className="th-dialog-title">{t("nativeConfig.projectTitle", { name: workspace.name })}</h2>
         </header>
-        <NativeConfigSection
-          active
-          onDirtyChange={() => undefined}
-          scope={{ kind: "project", wsId: workspace.id }}
-        />
+        <div className="th-project-tooling-body th-dialog-scroll">
+          <NativeConfigSection
+            active
+            onDirtyChange={() => undefined}
+            scope={{ kind: "project", wsId: workspace.id }}
+          />
+        </div>
       </div>
     </ModalDialog>
   );

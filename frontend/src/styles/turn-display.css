@@ -13,6 +13,34 @@
   letter-spacing: var(--th-type-label-tracking);
 }
 
+.th-modal > .th-turn-display-settings {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.th-modal > .th-turn-display-settings > .th-turn-display-title {
+  flex: none;
+  min-height: var(--th-space-dialog-header-end);
+  padding: var(--th-space-5) var(--th-space-dialog-header-end) var(--th-space-2) var(--th-space-dialog-gutter);
+  font-size: var(--th-type-title-size);
+  font-weight: var(--th-weight-announce);
+  line-height: var(--th-type-title-line);
+  letter-spacing: var(--th-type-title-tracking);
+}
+
+.th-modal > .th-turn-display-settings > .th-turn-display-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  padding: var(--th-space-1) var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
+}
+
+.th-modal > .th-turn-display-settings > :is(.th-turn-display-error, .th-turn-display-loading, .th-turn-display-saving) {
+  margin: 0 var(--th-space-dialog-gutter) var(--th-space-3);
+}
+
 .th-turn-display-list {
   display: grid;
   min-width: 0;

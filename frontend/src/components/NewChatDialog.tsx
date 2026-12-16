@@ -29,13 +29,13 @@ export function NewChatDialog({ open, providerDiscovery, onRetryProviders, onClo
       closeLabel={t("common.close")}
       initialFocusSelector="[data-new-chat-retry]"
     >
-      <div className="th-new-chat">
-        <h2 id="th-new-chat-title" className="th-new-chat-title">{t("newChat.title")}</h2>
-        <p className="th-new-chat-description">{t("newChat.description")}</p>
-        <p className={messageRole === "alert" ? "th-new-chat-error" : undefined} role={messageRole}>
+      <div className="th-confirm th-new-chat">
+        <h2 id="th-new-chat-title" className="th-confirm-title">{t("newChat.title")}</h2>
+        <p className="th-confirm-message">{t("newChat.description")}</p>
+        <p className={messageRole === "alert" ? "th-alert th-alert--error" : "th-confirm-message"} role={messageRole}>
           {t(messageKey)}
         </p>
-        <div className="th-new-chat-actions">
+        <div className="th-new-chat-actions th-confirm-actions">
           <button type="button" className="th-btn th-btn--ghost" onClick={onClose}>
             {t("wizard.cancel")}
           </button>

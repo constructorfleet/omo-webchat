@@ -150,6 +150,7 @@ describe("type scale computed from the user's font-size setting", () => {
     "app-empty.css",
     "chat-composer.css",
     "chat-transcript.css",
+    "modal-dialog.css",
     "confirm-dialog.css",
     "session-tree.css",
     "tool-card.css",

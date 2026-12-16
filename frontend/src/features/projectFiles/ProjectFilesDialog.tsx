@@ -36,7 +36,7 @@ export function ProjectFilesDialog({ workspace, readOnly, terminal, onClose, not
       variant="media"
     >
       <div className="th-pfiles">
-        <header className="th-pfiles-header">
+        <header className="th-pfiles-header th-dialog-header">
           <h2 id={titleId}>{t("projectFiles.title", { project: workspace.name })}</h2>
           {readOnly ? <span className="th-pfiles-badge">{t("projectFiles.readOnly")}</span> : null}
           {terminal !== "none" ? (

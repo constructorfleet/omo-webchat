@@ -10,8 +10,8 @@
 .th-subagent-card > .th-tool-subagent-links { display: flex; justify-content: flex-end; margin: 0; }
 .th-subagent-parent { margin-left: auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .th-subagent-brief { flex: none; min-height: var(--th-space-8); gap: var(--th-space-2); }
-.th-task-brief-dialog { display: flex; flex-direction: column; gap: var(--th-space-3); padding: var(--th-space-6); }
-.th-task-brief-content { max-height: min(60dvh, 640px); overflow: auto; color: var(--th-text-dim); }
+.th-task-brief-dialog { display: flex; min-height: 0; flex-direction: column; }
+.th-task-brief-content { max-height: min(60dvh, 640px); padding: 0 var(--th-space-dialog-gutter) var(--th-space-dialog-gutter); color: var(--th-text-dim); }
 .th-task-brief-content :first-child { margin-top: 0; }
 .th-task-brief-content :last-child { margin-bottom: 0; }
 .th-task-brief-content :is(pre, table) { max-width: 100%; overflow: auto; }

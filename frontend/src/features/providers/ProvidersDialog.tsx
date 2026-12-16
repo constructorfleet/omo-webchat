@@ -172,11 +172,11 @@ export function ProvidersDialog({ open, onClose, embedded = false, onDirtyChange
   const content = (
     <div className="th-providers" aria-busy={catalog.loading || catalog.busy || login.startingProvider !== null}>
       {embedded ? null : (
-        <header className="th-providers-header">
-          <h2 id={titleId}>{t("providers.title")}</h2>
+        <header className="th-dialog-header">
+          <h2 id={titleId} className="th-dialog-title">{t("providers.title")}</h2>
         </header>
       )}
-      <div className="th-provider-body">
+      <div className="th-provider-body th-dialog-scroll">
             {!login.socketReady ? (
               <p className="th-provider-status-note" role="status">{t("providers.socketConnecting")}</p>
             ) : null}

@@ -547,21 +547,14 @@
   background: var(--th-error-bg);
 }
 
-.th-tree-overflow-title {
-  margin: var(--th-space-4) var(--th-space-4) var(--th-space-2);
-  color: var(--th-text);
-  font-size: var(--th-type-title-size);
-  line-height: var(--th-type-title-line);
-  letter-spacing: var(--th-type-title-tracking);
-}
-
 .th-tree-overflow-sheet {
   position: static;
   gap: var(--th-space-1);
-  padding: var(--th-space-2) var(--th-space-4) 0;
+  padding: var(--th-space-1) var(--th-space-dialog-gutter);
   border: 0;
   border-radius: 0;
   background: transparent;
+  backdrop-filter: none;
   box-shadow: none;
   animation: none;
 }

@@ -160,8 +160,8 @@ export function SkillsPluginsDialog({ open, onClose, user, teams, embedded = fal
 
   const content = (
     <div className="th-resources">
-      <header className="th-resources-header">
-        {embedded ? null : <h2 id={titleId}>{t("resources.title")}</h2>}
+      <header className={embedded ? "th-resources-header" : "th-resources-header th-dialog-header"}>
+        {embedded ? null : <h2 id={titleId} className="th-dialog-title">{t("resources.title")}</h2>}
         <div className="th-resources-tabs" role="tablist" aria-label={t("resources.tabs.label")}>
               {scopes.map((scope, index) => (
                 <button
@@ -183,7 +183,7 @@ export function SkillsPluginsDialog({ open, onClose, user, teams, embedded = fal
               ))}
             </div>
           </header>
-          <div className="th-resources-body" aria-busy={teams.loading}>
+          <div className="th-resources-body th-dialog-scroll" aria-busy={teams.loading}>
             {teams.error !== null ? (
               <div className="th-alert th-alert--error" role="alert">
                 <span>{teams.error}</span>

@@ -130,8 +130,8 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
       closeLabel={t("common.close")}
     >
       <div className={`th-admin${tabs.length === 1 ? " th-admin--single" : ""}`}>
-        <header className="th-admin-header">
-          <h2 id={titleId}>{t("admin.title")}</h2>
+        <header className="th-admin-header th-dialog-header">
+          <h2 id={titleId} className="th-dialog-title">{t("admin.title")}</h2>
           <p className="th-admin-subtitle">{t("admin.subtitle")}</p>
         </header>
         <div className="th-admin-layout">

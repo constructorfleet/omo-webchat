@@ -38,7 +38,7 @@ export function HomeFilesDialog({ onClose }: HomeFilesDialogProps) {
       variant="media"
     >
       <div className="th-pfiles">
-        <header className="th-pfiles-header th-hfiles-header">
+        <header className="th-pfiles-header th-hfiles-header th-dialog-header">
           <h2 id={titleId}>{t("homeFiles.title")}</h2>
           <label className="th-hfiles-reveal">
             <input type="checkbox" checked={reveal} onChange={(event) => setReveal(event.currentTarget.checked)} />

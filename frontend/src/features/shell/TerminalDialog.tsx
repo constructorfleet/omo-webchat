@@ -86,8 +86,8 @@ export function TerminalDialog({ title, path, root, onClose }: TerminalDialogPro
       variant="media"
     >
       <div className="th-shell">
-        <header className="th-shell-header">
-          <h2 id={titleId}>{title}</h2>
+        <header className="th-shell-header th-dialog-header">
+          <h2 id={titleId} className="th-dialog-title">{title}</h2>
           {root ? <span className="th-shell-badge th-shell-badge--root">{t("shell.root")}</span> : null}
           <span className="th-shell-status" role="status">
             {status === "connecting" ? t("shell.connecting") : status === "closed" ? t("shell.closed") : null}
