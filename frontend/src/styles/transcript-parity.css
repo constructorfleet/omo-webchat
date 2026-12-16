@@ -4,7 +4,7 @@
 .th-tool-group-summary > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .th-subagent-card { display: flex; flex-direction: column; align-items: stretch; gap: var(--th-space-1); padding: var(--th-space-3); background: var(--th-surface-raised); box-shadow: var(--th-shadow-surface), var(--th-highlight); }
 .th-subagent-card-head { display: flex; flex-direction: row; align-items: center; gap: var(--th-space-2); flex-wrap: wrap; text-align: start; }
-.th-subagent-card-head strong { flex: 1; font-weight: var(--th-weight-emphasize); }
+.th-subagent-card-head strong { flex: 1 1 auto; font-weight: var(--th-weight-emphasize); }
 .th-subagent-card-summary { margin: 0; color: var(--th-text-dim); overflow-wrap: anywhere; }
 .th-subagent-card > .th-tool-preview { margin: 0; }
 .th-subagent-card > .th-tool-subagent-links { display: flex; justify-content: flex-end; margin: 0; }
