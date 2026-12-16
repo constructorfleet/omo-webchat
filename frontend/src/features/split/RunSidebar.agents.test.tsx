@@ -33,6 +33,21 @@ describe("RunSidebar", () => {
     vi.restoreAllMocks();
   });
 
+  it("shows each agent's model in its run panel row and none when unknown", () => {
+    renderSidebar(
+      harness,
+      activityState({
+        tasks: [
+          makeTask({ taskId: "known", name: "Known", model: "anthropic/claude-opus-4" }),
+          makeTask({ taskId: "unknown", name: "Unknown" }),
+        ],
+      }),
+    );
+    const rows = [...harness.container.querySelectorAll(".th-activity-agent")];
+    expect(rows.map((row) => row.querySelector("[data-subagent-model]")?.textContent ?? null).sort())
+      .toEqual(["anthropic/claude-opus-4", null]);
+  });
+
   it("orders agents and DAGs live-first with newest starts within each group", () => {
     renderSidebar(
       harness,

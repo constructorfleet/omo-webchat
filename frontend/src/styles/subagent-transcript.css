@@ -26,6 +26,16 @@
   white-space: nowrap;
 }
 
+.th-subagent-model {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .th-subagent-close {
   margin-left: auto;
 }
