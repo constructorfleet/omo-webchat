@@ -30,6 +30,7 @@ import { QueuePanel } from "./QueuePanel";
 import { ChatTranscript } from "./ChatTranscript";
 import { SubagentNavigationContext, SubagentTasksContext } from "./subagentNavigation";
 import { SubagentTranscript } from "./SubagentTranscript";
+import { TranscriptThreadContext, useTranscriptLinkTarget, type TranscriptThread } from "./transcriptLink";
 import { useChatOwnerSendGuard } from "./useChatOwnerSendGuard";
 import type { SplitDir } from "./paneTree";
 import { mergeTranscriptItems } from "./useChatFrameState";
@@ -269,6 +270,13 @@ function ChatPaneContent({
   // conversation. The conversation column stays mounted underneath so its
   // scroll position and composer draft survive the visit.
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+  const thread = useMemo<TranscriptThread>(() => ({ wsId: chatSession.wsId, chatId: chatSession.id }), [chatSession.wsId, chatSession.id]);
+  const linkTarget = useTranscriptLinkTarget();
+  useEffect(() => {
+    const linked = linkTarget?.thread;
+    if (linked?.taskId === undefined || linked.wsId !== thread.wsId || linked.chatId !== thread.chatId) return;
+    setOpenTaskId(linked.taskId);
+  }, [linkTarget, thread]);
   const [showDisconnect, setShowDisconnect] = useState(false);
   const disconnectTitleId = useId();
   const originalTitleId = useId();
@@ -497,6 +505,7 @@ function ChatPaneContent({
   return (
     <SubagentNavigationContext.Provider value={setOpenTaskId}>
     <SubagentTasksContext.Provider value={chat.activities.tasks}>
+    <TranscriptThreadContext.Provider value={thread}>
     <section
       ref={setPane}
       className={`th-stage th-pane th-chat-pane${focused ? " th-pane--focused" : ""}`}
@@ -945,6 +954,7 @@ function ChatPaneContent({
         </ModalDialog>
       )}
     </section>
+    </TranscriptThreadContext.Provider>
     </SubagentTasksContext.Provider>
     </SubagentNavigationContext.Provider>
   );

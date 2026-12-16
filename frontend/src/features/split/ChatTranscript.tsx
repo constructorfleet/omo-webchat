@@ -35,7 +35,15 @@ import { ChatAuthorChip } from "./ChatAuthorChip";
 import { CopyControl } from "./CopyControl";
 import { AssistantTurnActions } from "./AssistantTurnActions";
 import { ToolGroupSummary } from "./ToolGroupSummary";
-import { assistantTurnMarkdown } from "./turnCopy";
+import { hasCopyableProse } from "./transcriptCopy";
+import { ThreadCopyFooter } from "./ThreadCopyFooter";
+import {
+  sameThread,
+  transcriptLinkHash,
+  useTranscriptLinkTarget,
+  useTranscriptThread,
+  type TranscriptLinkTarget,
+} from "./transcriptLink";
 import type { WorkspaceParticipant } from "../workspace/workspace";
 import { estimateRowHeight, readRowMetrics } from "./chatRowEstimate";
 import type { TranscriptItem } from "./useChatFrameState";
@@ -1620,6 +1628,31 @@ export function ChatTranscript({
     else setSettleVersion((version) => version + 1);
   });
 
+  // A link naming a turn lands on it once, after the admission settle has
+  // pinned and revealed the rows: the reader is anchored there, so
+  // follow-the-tail stops, and earlier pages load until the turn appears.
+  const thread = useTranscriptThread();
+  const linkTarget = useTranscriptLinkTarget();
+  const landedLinkRef = useRef<TranscriptLinkTarget | null>(null);
+  const [linkedTurnId, setLinkedTurnId] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const turnId = linkTarget?.turnId;
+    if (linkTarget === null || turnId === undefined || !historyLoaded || settling || landedLinkRef.current === linkTarget) return;
+    if (linkTarget.thread !== undefined && (thread === null || !sameThread(linkTarget.thread, thread))) return;
+    const index = rows.findIndex((row) => row.kind === "message" && row.message.id === turnId);
+    if (index < 0) {
+      if (olderState === "idle") olderHistory?.loadOlder();
+      return;
+    }
+    landedLinkRef.current = linkTarget;
+    holdDisclosurePosition();
+    restoringAnchorRef.current = true;
+    virtualizer.scrollToIndex(index, { align: "start" });
+    restoringAnchorRef.current = false;
+    virtualizer.scrollBy(0);
+    setLinkedTurnId(turnId);
+  }, [linkTarget, thread, historyLoaded, settling, rows, olderState, olderHistory, holdDisclosurePosition, virtualizer]);
+
   const scrollport = (
     <div className="th-chat-scrollport th-chat-body" ref={scrollRef} tabIndex={0} onScroll={onTranscriptScroll}
       onClickCapture={onDisclosureClickCapture} onClick={onDisclosureClick}
@@ -1692,11 +1725,10 @@ export function ChatTranscript({
               const answerDisclosureKey = `answers:${virtualItem.key}`;
               const answerDisplayMode = displayModeFor("answers");
               const hasAuthor = message.role === "user" && message.authorId !== undefined;
-              const assistantMarkdown = message.role === "assistant"
+              const turnCopyable = message.role === "assistant"
                 && message.customType !== "steer"
                 && message.summaryKind === undefined
-                ? assistantTurnMarkdown(message)
-                : "";
+                && hasCopyableProse(message);
               return (
                 <div
                   key={virtualItem.key}
@@ -1722,7 +1754,7 @@ export function ChatTranscript({
                     />
                   ) : (
                   <div
-                    className={`th-chat-msg th-chat-msg--${message.role}${enterClassFor(String(virtualItem.key))}`}
+                    className={`th-chat-msg th-chat-msg--${message.role}${message.id !== undefined && message.id === linkedTurnId ? " th-chat-msg--linked" : ""}${enterClassFor(String(virtualItem.key))}`}
                     id={message.id === undefined ? undefined : `turn-${encodeURIComponent(message.id)}`}
                     role={message.role === "user" ? "group" : undefined}
                     aria-label={message.role === "user" ? t("chat.fromUser") : undefined}
@@ -1775,10 +1807,10 @@ export function ChatTranscript({
                         )}
                       </>
                     )}
-                    {assistantMarkdown.length > 0 && <AssistantTurnActions markdown={assistantMarkdown}
+                    {turnCopyable && <AssistantTurnActions message={message}
                       {...(message.ts === undefined ? {} : { at: message.ts })}
                       {...(message.model === undefined ? {} : { model: message.model })}
-                      {...(message.id === undefined ? {} : { link: `#turn-${encodeURIComponent(message.id)}` })}
+                      {...(message.id === undefined || thread === null ? {} : { link: transcriptLinkHash(thread, message.id) })}
                       {...(typeof message.usage === "object" && message.usage !== null && "totalTokens" in message.usage && typeof message.usage["totalTokens"] === "number" ? { usage: message.usage["totalTokens"] } : {})} />}
                   </div>
                   )}
@@ -1868,7 +1900,7 @@ export function ChatTranscript({
             {streaming && (
               <div className={`th-chat-msg th-chat-msg--streaming${enterClassFor("live:streaming")}`}>
                 <AgentMarkdownChunk text={streaming} />
-                <AssistantTurnActions markdown={streaming} />
+                <AssistantTurnActions message={{ role: "assistant", blocks: [{ kind: "text", text: streaming }] }} />
               </div>
             )}
             {doneReason && (
@@ -1878,6 +1910,14 @@ export function ChatTranscript({
             )}
             {error && <div className={`th-chat-error${enterClassFor("live:error")}`} role="alert">{error}</div>}
           </div>
+          {historyLoaded && rows.some((row) => row.kind === "message") && (
+            <ThreadCopyFooter
+              items={rows}
+              scope={contentRef}
+              link={thread === null ? undefined : transcriptLinkHash(thread)}
+              partial={olderState !== "complete" && olderState !== "unavailable"}
+            />
+          )}
         </div>
       </div>
     </div>

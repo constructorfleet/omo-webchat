@@ -11,6 +11,7 @@ import { ChatTranscript } from "./ChatTranscript";
 import { mergeTranscriptItems } from "./useChatFrameState";
 import { useSubagentTranscript } from "./useSubagentTranscript";
 import { CopyControl } from "./CopyControl";
+import { TranscriptThreadContext, type TranscriptThread } from "./transcriptLink";
 import type { ResolvedTurnDisplay, TurnBlockType } from "../../lib/turnDisplaySettings";
 
 export interface SubagentTranscriptProps {
@@ -42,6 +43,7 @@ export function SubagentTranscript({ wsId, chatId, taskId, focused, turnDisplay,
   const brief = hasBrief ? (first.message.blocks ?? []).map((block) => block.text ?? "").join("\n") : "";
   const transcriptItems = hasBrief ? items.slice(1) : items;
   const title = task !== null ? taskTitle(task) : taskId;
+  const thread = useMemo<TranscriptThread>(() => ({ wsId, chatId, taskId }), [wsId, chatId, taskId]);
 
   return (
     <div className="th-chat-main th-subagent" data-subagent-task={taskId}>
@@ -78,6 +80,7 @@ export function SubagentTranscript({ wsId, chatId, taskId, focused, turnDisplay,
           </p>
         )}
         {view.load === "ready" && (
+          <TranscriptThreadContext.Provider value={thread}>
           <ChatTranscript
             items={transcriptItems}
             historyLoaded
@@ -91,6 +94,7 @@ export function SubagentTranscript({ wsId, chatId, taskId, focused, turnDisplay,
             focused={focused}
             olderHistory={view.older}
           />
+          </TranscriptThreadContext.Provider>
         )}
         {view.load === "ready" && items.length === 0 && (
           <p className="th-subagent-state" role="status">{t("subagent.empty")}</p>

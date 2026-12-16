@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useT } from "../../i18n";
 import { IconChevron } from "../../components/icons";
 import type { TurnDisplayMode } from "../../lib/turnDisplaySettings";
+import { TranscriptCopyMenu } from "./TranscriptCopyMenu";
 
 export interface ThinkingDisclosureProps {
   /** The reasoning text, verbatim. */
@@ -82,6 +83,13 @@ export function ThinkingDisclosure({
           <IconChevron size={12} />
         </span>
       </button>
+      <TranscriptCopyMenu
+        kind="block"
+        className=" th-block-copy"
+        copyLabel={t("chat.copyBlock")}
+        segments={() => [{ kind: "thinking", text }]}
+        scope=".th-chat-record"
+      />
       <div
         className="th-chat-thinking-body"
         id={regionId}

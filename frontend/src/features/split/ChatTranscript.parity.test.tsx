@@ -52,7 +52,9 @@ describe("issue 60 transcript actions", () => {
     expect(actions.tagName).not.toBe("DETAILS");
     const toolbar = requireElement(actions.querySelector<HTMLElement>('[role="toolbar"]'), "turn action toolbar");
     expect(toolbar.classList.contains("th-turn-hover-actions")).toBe(true);
-    expect(toolbar.querySelectorAll("button")).toHaveLength(4);
+    expect(toolbar.querySelectorAll(".th-copy-menu-copy")).toHaveLength(1);
+    expect(toolbar.querySelectorAll('[role="menu"] [role="menuitem"]')).toHaveLength(2);
+    expect(toolbar.querySelectorAll('[role="menu"] [role="menuitemcheckbox"]')).toHaveLength(2);
     expect(actions.querySelectorAll(".th-turn-metadata")).toHaveLength(1);
     expect(actions.querySelector(".th-turn-copy-menu")).toBeNull();
     expect(actions.querySelector("time")?.getAttribute("datetime")).toBe(new Date(1000).toISOString());

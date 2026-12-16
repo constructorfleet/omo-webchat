@@ -7,6 +7,8 @@ import { subagentTaskIds, useOpenSubagent } from "./subagentNavigation";
 import { ToolCardBody } from "./ToolCardBody";
 import { SubagentCard } from "./SubagentCard";
 import { RunDetailDialog } from "./RunDetailDialog";
+import { toolSegment } from "./transcriptCopy";
+import { TranscriptCopyMenu } from "./TranscriptCopyMenu";
 
 export interface ToolCardProps {
   readonly toolCallId: string;
@@ -288,6 +290,13 @@ export function ToolCard(props: ToolCardProps) {
       >
         <IconExternal size={14} />
       </button>
+      <TranscriptCopyMenu
+        kind="block"
+        className=" th-block-copy"
+        copyLabel={t("chat.copyBlock")}
+        segments={() => [toolSegment(toolName, props.args, text, props.isError)]}
+        scope=".th-chat-record"
+      />
       <RunDetailDialog
         open={detailOpen}
         onClose={() => setDetailOpen(false)}

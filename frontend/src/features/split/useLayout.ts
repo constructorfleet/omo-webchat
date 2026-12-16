@@ -19,6 +19,8 @@ export interface LayoutApi {
   readonly root: PaneNode;
   readonly focusedPaneId: string;
   readonly placed: ReadonlySet<string>;
+  /** The persisted layout has been applied or found absent; placing a session earlier would discard it. */
+  readonly restored: boolean;
   readonly focusPane: (paneId: string) => void;
   /** Whether the pane is still in the current tree (including unrendered ref updates). */
   readonly hasPane: (paneId: string) => boolean;
@@ -46,6 +48,7 @@ export function useLayout(authed: boolean): LayoutApi {
   const [root, setRoot] = useState<PaneNode>(() => leaf(null));
   const [focusedPaneId, setFocusedPaneId] = useState<string>(() => firstLeafId(root));
   const [placed, setPlaced] = useState<ReadonlySet<string>>(() => new Set());
+  const [restored, setRestored] = useState(false);
   const rootRef = useRef(root);
   const pendingAssignments = useRef(new Map<string, { readonly paneId: string; readonly ticket: symbol }>());
   const saveTimer = useRef(0);
@@ -71,6 +74,9 @@ export function useLayout(authed: boolean): LayoutApi {
       })
       .catch(() => {
         /* no persisted layout yet — start fresh */
+      })
+      .finally(() => {
+        if (!cancelled) setRestored(true);
       });
     return () => {
       cancelled = true;
@@ -181,6 +187,7 @@ export function useLayout(authed: boolean): LayoutApi {
     root,
     focusedPaneId,
     placed,
+    restored,
     focusPane,
     hasPane,
     assignSession,

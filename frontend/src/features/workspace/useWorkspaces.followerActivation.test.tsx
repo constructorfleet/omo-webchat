@@ -43,6 +43,7 @@ const layout: LayoutApi = {
   root: { kind: "leaf", id: "pane", sessionId: null },
   focusedPaneId: "pane",
   placed: new Set(),
+  restored: true,
   focusPane: () => undefined,
   hasPane: () => true,
   assignSession: () => undefined,

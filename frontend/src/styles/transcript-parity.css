@@ -20,7 +20,6 @@
 .th-turn-metadata :is(time, [data-turn-model], [data-turn-usage]) { white-space: nowrap; }
 .th-turn-hover-actions { display: flex; max-width: 100%; flex-wrap: wrap; align-items: center; gap: var(--th-space-1); padding: var(--th-space-1); border-radius: var(--th-radius-sm); background: var(--th-surface-overlay); box-shadow: var(--th-shadow-overlay); }
 .th-turn-hover-actions .th-btn { min-height: 28px; padding: 0 var(--th-space-2); font-size: var(--th-type-micro-size); line-height: var(--th-type-micro-line); white-space: nowrap; }
-.th-turn-hover-actions .th-copy-control-status { flex-basis: 100%; }
 .th-chat-row--user > .th-copy-control { display: block; align-self: flex-end; text-align: right; }
 .th-chat-composer-hint { margin: var(--th-space-1) auto 0; width: min(var(--th-chat-max), calc(100% - 2 * var(--th-chat-gutter))); color: var(--th-muted); font-size: var(--th-type-micro-size); line-height: var(--th-type-micro-line); }
 /* The virtualizer's measured block remains unchanged; free space is owned by
@@ -28,7 +27,7 @@
 .th-chat-transcript-content { display: flex; flex-direction: column; justify-content: flex-end; }
 .th-chat-history, .th-chat-live { flex: none; }
 @media (hover: hover) and (pointer: fine) {
-  .th-turn-hover-actions { position: absolute; top: 0; right: 0; z-index: 2; width: max-content; max-width: calc(100vw - 2 * var(--th-space-4)); flex-wrap: nowrap; overflow-x: auto; visibility: hidden; transform: translateY(-100%); }
+  .th-turn-hover-actions { position: absolute; top: 0; right: 0; z-index: 2; width: max-content; max-width: calc(100vw - 2 * var(--th-space-4)); flex-wrap: nowrap; overflow: visible; visibility: hidden; transform: translateY(-100%); }
   .th-chat-msg:is(:hover, :focus-within) .th-turn-hover-actions { visibility: visible; }
 }
 @media (pointer: coarse) {
