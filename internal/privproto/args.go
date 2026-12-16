@@ -388,6 +388,43 @@ type ConnectEngineResult struct {
 	FDAttached bool `json:"fdAttached"`
 }
 
+// MaxTerminalSize bounds a terminal's columns and rows.
+const MaxTerminalSize = 1000
+
+// OpenTerminalArgs starts a login shell on a new pseudo-terminal in Dir.
+// Username names the managed account the shell runs as; Root instead asks
+// for a root shell, which the supervisor grants only when its config allows.
+type OpenTerminalArgs struct {
+	Username string `json:"username,omitempty"`
+	Root     bool   `json:"root,omitempty"`
+	Dir      string `json:"dir"`
+	Cols     uint16 `json:"cols"`
+	Rows     uint16 `json:"rows"`
+}
+
+func (a OpenTerminalArgs) Validate() error {
+	var errs []error
+	switch {
+	case a.Root && a.Username != "":
+		errs = append(errs, errors.New("root and username are exclusive"))
+	case !a.Root:
+		errs = append(errs, validateUsername(a.Username))
+	}
+	errs = append(errs, validatePath("dir", a.Dir))
+	if a.Cols < 1 || a.Cols > MaxTerminalSize || a.Rows < 1 || a.Rows > MaxTerminalSize {
+		errs = append(errs, errors.New("terminal size out of range"))
+	}
+	return errors.Join(errs...)
+}
+
+// OpenTerminalResult answers open-terminal; the pseudo-terminal's master
+// travels with this response line as one SCM_RIGHTS descriptor. Closing it
+// hangs up the shell.
+type OpenTerminalResult struct {
+	PID        int  `json:"pid"`
+	FDAttached bool `json:"fdAttached"`
+}
+
 // KillUserProcessesResult reports how many processes were signalled.
 type KillUserProcessesResult struct {
 	Killed int `json:"killed"`

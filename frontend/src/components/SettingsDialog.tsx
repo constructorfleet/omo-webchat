@@ -20,6 +20,8 @@ import { TurnDisplaySettingsEditor } from "../features/turnDisplay/TurnDisplaySe
 import { useTurnDisplaySettings } from "../features/turnDisplay/useTurnDisplaySettings";
 import { AgentSettingsDialog } from "../features/agentSettings/AgentSettingsDialog";
 import { HomeFilesDialog } from "../features/homeFiles/HomeFilesDialog";
+import { HOME_TERMINAL_PATH, terminalAccess } from "../features/shell/shell";
+import { TerminalDialog } from "../features/shell/TerminalDialog";
 import { ModelsSection } from "../features/models/ModelsSection";
 import type { TeamsManagementState } from "../features/teams/useTeamsManagement";
 import { TeamsDialog } from "./TeamsDialog";
@@ -35,6 +37,7 @@ import {
   IconPalette,
   IconPower,
   IconSettings,
+  IconTerminal,
   IconUsers,
   IconWrench,
 } from "./icons";
@@ -129,6 +132,7 @@ export function SettingsDialog({
   const [omoConfigOpen, setOmoConfigOpen] = useState(false);
   const [agentSettingsOpen, setAgentSettingsOpen] = useState(false);
   const [homeFilesOpen, setHomeFilesOpen] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false);
   const tabRefs = useRef<Partial<Record<SettingsSection, HTMLButtonElement>>>({});
 
   useEffect(() => {
@@ -145,6 +149,7 @@ export function SettingsDialog({
   const canOpenAdminConsole = isAdmin && user.mode !== "password";
   // Only multi-user accounts own a home; the break-glass local admin has none.
   const hasHome = isMultiUser && user.userId !== "local";
+  const terminal = terminalAccess(user);
   // Same audience as the personal omo config editor whose file the Models tab edits.
   const canEditOmoConfig = isMultiUser || isAdmin;
   const items: readonly SettingsNavItem[] = [
@@ -466,6 +471,24 @@ export function SettingsDialog({
                         </button>
                       </div>
                     ) : null}
+                    {terminal !== "none" ? (
+                      <div className="th-settings-row">
+                        <div className="th-settings-row-copy">
+                          <span className="th-settings-row-label">{t("shell.title")}</span>
+                          <span className="th-settings-row-hint">{t(terminal === "root" ? "shell.menuHintRoot" : "shell.menuHint")}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="th-btn th-btn--ghost th-settings-item"
+                          aria-label={t("shell.menu")}
+                          title={t("shell.menu")}
+                          onClick={() => setTerminalOpen(true)}
+                        >
+                          <IconTerminal size={14} />
+                          <span className="th-settings-item-label">{t("shell.menu")}</span>
+                        </button>
+                      </div>
+                    ) : null}
                   </div>
                 </section>
 
@@ -722,6 +745,9 @@ export function SettingsDialog({
       />
       <AgentSettingsDialog open={agentSettingsOpen} onClose={() => setAgentSettingsOpen(false)} />
       {homeFilesOpen && hasHome ? <HomeFilesDialog onClose={() => setHomeFilesOpen(false)} /> : null}
+      {terminalOpen && terminal !== "none" ? (
+        <TerminalDialog title={t("shell.title")} path={HOME_TERMINAL_PATH} root={terminal === "root"} onClose={() => setTerminalOpen(false)} />
+      ) : null}
     </>
   );
 }

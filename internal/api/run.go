@@ -379,6 +379,8 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	var resourceController ResourceController
 	var sshKeys SSHKeyController
 	var homeFiles HomeFileController
+	serverHome := serverHomeDir(logger)
+	var terminals TerminalOpener = localTerminals{home: serverHome}
 	var omoConfigs OmoConfigController
 	var agentSettings AgentSettingsController
 	var tools ToolController
@@ -415,6 +417,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		resourceController = accountManager
 		sshKeys = accountManager
 		homeFiles = accountManager
+		terminals = accountManager
 		omoConfigs = accountManager
 		agentSettings = accountManager
 		tools = accountManager
@@ -518,7 +521,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	options := []Option{
 		WithIdentity(identities, authorizer), WithLegacyImportReport(legacyImportReport),
 		WithUserAccounts(userAccounts), WithEnginePool(enginePool), WithSupervisor(supervisor),
-		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithHomeFiles(homeFiles), WithOmoConfig(omoConfigs, serverHomeDir(logger)), WithAgentSettings(agentSettings), WithNativeConfigs(accountManager), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
+		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithHomeFiles(homeFiles), WithTerminals(terminals), WithOmoConfig(omoConfigs, serverHome), WithAgentSettings(agentSettings), WithNativeConfigs(accountManager), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
 	}
 	if sharedRuntime != nil {
 		options = append(options, WithSharedCredentials(sharedRuntime.store))
@@ -532,6 +535,8 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		budget: restartBudget, restart: engineRestarterWithBudget(&recoveryDaemons, ensured.Client, restartBudget), watcher: ensured.Client,
 	})
 	defer stopWatcher()
+	sessions.OnRevoke(func(tokens []string, _ string) { apiServer.terminals.closeTokens(tokens) })
+	defer identities.Subscribe(apiServer.terminals.recheck)()
 	apiServer.queue = queue
 	if cfg.OIDCIssuer != "" {
 		if apiServer.oidc, err = newOIDCLogin(cfg, logger, oidc.Clock{}); err != nil {
@@ -559,6 +564,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 				cancelProvider()
 			}
 			bridge.CloseConnections()
+			apiServer.terminals.closeAll()
 			managerCtx, cancelManager := context.WithTimeout(context.Background(), 5*time.Second)
 			if e := manager.CloseAll(managerCtx); e != nil {
 				logger.Error("closing sessions", "err", e)

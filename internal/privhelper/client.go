@@ -34,6 +34,7 @@ type Client interface {
 	StopEngine(context.Context, privproto.StopEngineArgs) error
 	RestartEngine(context.Context, privproto.EngineArgs) (privproto.SpawnEngineResult, error)
 	ConnectEngine(context.Context, privproto.EngineArgs) (*os.File, error)
+	OpenTerminal(context.Context, privproto.OpenTerminalArgs) (*os.File, error)
 	KillUserProcesses(context.Context, privproto.UserArgs) (privproto.KillUserProcessesResult, error)
 	CopyFileAs(context.Context, privproto.CopyFileAsArgs) error
 	WriteFileAs(context.Context, privproto.WriteFileAsArgs) error

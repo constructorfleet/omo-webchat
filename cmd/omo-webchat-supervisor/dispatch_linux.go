@@ -61,6 +61,7 @@ var handlers = map[privproto.Op]handler{
 	privproto.OpUpdateInstallation:  op((*Server).updateInstallation),
 	privproto.OpInstallationVersion: op((*Server).installationVersion),
 	privproto.OpConnectEngine:       (*Server).connectEngine,
+	privproto.OpOpenTerminal:        (*Server).openTerminal,
 }
 
 // dispatch executes req and returns the response plus an optional descriptor.

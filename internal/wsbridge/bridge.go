@@ -285,6 +285,12 @@ func Unavailable(reason string) http.Handler {
 }
 
 func (h *Handler) originAllowed(r *http.Request) bool {
+	return OriginAllowed(r, h.publicHost)
+}
+
+// OriginAllowed accepts a WebSocket upgrade without an Origin header or from
+// the request's own host or publicHost; every cross-site origin is refused.
+func OriginAllowed(r *http.Request, publicHost string) bool {
 	origins := r.Header.Values("Origin")
 	if len(origins) == 0 {
 		return true
@@ -299,7 +305,7 @@ func (h *Handler) originAllowed(r *http.Request) bool {
 	if !strings.EqualFold(o.Scheme, "http") && !strings.EqualFold(o.Scheme, "https") {
 		return false
 	}
-	return strings.EqualFold(o.Host, r.Host) || (h.publicHost != "" && strings.EqualFold(o.Host, h.publicHost))
+	return strings.EqualFold(o.Host, r.Host) || (publicHost != "" && strings.EqualFold(o.Host, publicHost))
 }
 
 func (h *Handler) serverVersion() string {

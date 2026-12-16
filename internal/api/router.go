@@ -49,6 +49,7 @@ type Server struct {
 	resourceRestarter  ResourceRestarter
 	sshKeys            SSHKeyController
 	homeFiles          HomeFileController
+	terminals          *terminalHub
 	omoConfigs         OmoConfigController
 	agentSettings      AgentSettingsController
 	nativeConfigs      NativeConfigController
@@ -179,6 +180,11 @@ func WithResourceController(resources ResourceController, restarter ResourceRest
 // leaves it nil and the home routes answer 404.
 func WithHomeFiles(homeFiles HomeFileController) Option {
 	return func(server *Server) { server.homeFiles = homeFiles }
+}
+
+// WithTerminals enables the web terminal routes; without it they answer 404.
+func WithTerminals(opener TerminalOpener) Option {
+	return func(server *Server) { server.terminals = newTerminalHub(opener) }
 }
 
 func WithSSHKeys(keys SSHKeyController) Option {

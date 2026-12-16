@@ -125,6 +125,23 @@ func (c *SocketClient) ConnectEngine(ctx context.Context, args privproto.EngineA
 	return file, nil
 }
 
+// OpenTerminal returns the master of a new shell's pseudo-terminal; closing
+// it hangs up the shell.
+func (c *SocketClient) OpenTerminal(ctx context.Context, args privproto.OpenTerminalArgs) (*os.File, error) {
+	var result privproto.OpenTerminalResult
+	file, err := call(c, ctx, callRequest[privproto.OpenTerminalArgs, privproto.OpenTerminalResult]{
+		op: privproto.OpOpenTerminal, args: args, result: &result, attach: true,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !result.FDAttached {
+		_ = file.Close()
+		return nil, &ProtocolError{Err: errors.New("open-terminal did not confirm descriptor transfer")}
+	}
+	return file, nil
+}
+
 func (c *SocketClient) KillUserProcesses(ctx context.Context, args privproto.UserArgs) (privproto.KillUserProcessesResult, error) {
 	var result privproto.KillUserProcessesResult
 	_, err := call(c, ctx, callRequest[privproto.UserArgs, privproto.KillUserProcessesResult]{

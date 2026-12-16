@@ -28,6 +28,11 @@
   overflow-wrap: anywhere;
 }
 
+.th-pfiles-terminal {
+  flex: none;
+  white-space: nowrap;
+}
+
 .th-pfiles-badge {
   flex: none;
   padding: var(--th-space-0-5) var(--th-space-2);

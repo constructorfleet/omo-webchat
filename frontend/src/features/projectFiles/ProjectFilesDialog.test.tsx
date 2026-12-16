@@ -103,7 +103,7 @@ describe("ProjectFilesDialog", () => {
   async function mount(readOnly = false): Promise<void> {
     await act(async () => root.render(
       <I18nContext.Provider value={i18n}>
-        <ProjectFilesDialog workspace={WORKSPACE} readOnly={readOnly} onClose={onClose} notify={notify} />
+        <ProjectFilesDialog workspace={WORKSPACE} readOnly={readOnly} terminal="none" onClose={onClose} notify={notify} />
       </I18nContext.Provider>,
     ));
     await settle();

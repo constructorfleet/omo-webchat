@@ -13,6 +13,7 @@ import type { LiveRecencyShare } from "./components/Sidebar";
 import type { ToastKind } from "./components/SessionTree";
 import { WorkspaceWizard } from "./features/workspace/WorkspaceWizard";
 import { ProjectFilesDialog } from "./features/projectFiles/ProjectFilesDialog";
+import { terminalAccess } from "./features/shell/shell";
 import { ChatPane } from "./features/split/ChatPane";
 import { connectChat } from "./lib/chatWs";
 import { SplitView } from "./features/split/SplitView";
@@ -548,6 +549,7 @@ export function App() {
             <ProjectFilesDialog
               workspace={projectFilesWorkspace}
               readOnly={!PROJECT_PERMISSIONS[projectFilesWorkspace.role ?? "owner"].writeFiles}
+              terminal={terminalAccess(authUser, PROJECT_PERMISSIONS[projectFilesWorkspace.role ?? "owner"].writeFiles)}
               onClose={() => setProjectFilesId(null)}
               notify={notify}
             />
