@@ -805,9 +805,11 @@
 }
 
 /* Turn time in the left gutter: out of flow (no layout shift), revealed on
-   row hover or keyboard focus-within. The gutter only has room once the pane
-   is wider than the row cap plus the label; below that the label is skipped
-   (narrow panes and phones have no spare gutter). */
+   row hover or keyboard focus-within. The gutter only has room once the
+   transcript column (not the whole pane, which also holds the run panel) is
+   wider than the row cap plus the label; below that the label is skipped.
+   It takes pointer events so hovering it keeps its row hovered and reaches
+   the full-date title. */
 .th-chat-turn-time {
   position: absolute;
   top: var(--th-space-2);
@@ -818,11 +820,10 @@
   line-height: var(--th-type-micro-line);
   white-space: nowrap;
   opacity: 0;
-  pointer-events: none;
   font-variant-numeric: tabular-nums;
 }
 
-@container chat-pane (min-width: 920px) {
+@container chat-column (min-width: 920px) {
   .th-chat-turn-time {
     display: block;
   }
