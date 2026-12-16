@@ -59,7 +59,7 @@ it("restores the Sidebar main-running badge through fresh fallback requests afte
   try {
     act(() => root.render(<Sidebar
       collapsed={false} onToggleCollapse={() => undefined}
-      workspaces={workspaces} activeTerminalId={null} placedSessions={new Set()} liveSessions={new Set(["s"])}
+      workspaces={workspaces} activeTerminalId={null} liveSessions={new Set(["s"])}
       expanded={new Set(["ws"])} sessionLists={new Map([["ws", [{ id: "s", name: "Session", source: "stored" as const, recencyMs: 1 }]]])} sessionPages={new Map()}
       onToggleExpanded={() => undefined} onLoadMoreSessions={() => undefined}
       onSelectTerminal={() => undefined} onOpenSession={async () => undefined}

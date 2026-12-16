@@ -454,7 +454,6 @@ export function App() {
             onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
             workspaces={workspaces}
             activeTerminalId={focusedSessionId}
-            placedSessions={layout.placed}
             liveSessions={liveSessions}
             expanded={expanded}
             sessionLists={sessionLists}

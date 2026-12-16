@@ -82,7 +82,8 @@ describe("ToolCard subagent links", () => {
     const opened: string[] = [];
     render(launch, taskId => opened.push(taskId));
     const button = container.querySelector<HTMLButtonElement>('[data-subagent-open="st_1"]');
-    expect(button?.textContent).toBe(i18n.t("subagent.open"));
+    expect(button?.getAttribute("title")).toBe(i18n.t("subagent.open"));
+    expect(button?.querySelector("svg")).not.toBeNull();
     act(() => button?.click());
     expect(opened).toEqual(["st_1"]);
   });
@@ -92,7 +93,8 @@ describe("ToolCard subagent links", () => {
     render({ ...launch, displayMode: "minimal" }, taskId => opened.push(taskId));
     expect(container.querySelector("[aria-expanded]")).toBeNull();
     const button = container.querySelector<HTMLButtonElement>('[data-subagent-open="st_1"]');
-    expect(button?.textContent).toBe(i18n.t("subagent.open"));
+    expect(button?.getAttribute("title")).toBe(i18n.t("subagent.open"));
+    expect(button?.querySelector("svg")).not.toBeNull();
     act(() => button?.click());
     expect(opened).toEqual(["st_1"]);
   });

@@ -68,7 +68,7 @@ describe("main running transport and sidebar", () => {
       root.render(<><Probe />{sidebar && <Sidebar
         collapsed={false} onToggleCollapse={() => undefined}
         workspaces={[{ id: "w1", name: "Workspace", path: "/work", chats: [{ id: "s1", name: "Main", provider: "omo" }] }]}
-        activeTerminalId={null} placedSessions={new Set(["s1"])} liveSessions={new Set(["s1"])} expanded={new Set(["w1"])}
+        activeTerminalId={null} liveSessions={new Set(["s1"])} expanded={new Set(["w1"])}
         sessionLists={new Map([["w1", [{ id: "s1", name: "Main", source: "stored", recencyMs: 1 }]]])} sessionPages={new Map()}
         onToggleExpanded={() => undefined} onLoadMoreSessions={() => undefined} onSelectTerminal={() => undefined}
         onOpenSession={async () => undefined} onAddWorkspace={() => undefined} onAddTerminal={() => undefined}
@@ -130,7 +130,6 @@ describe("main running transport and sidebar", () => {
     expect(container.querySelector(".th-sidebar-live-count")).toBeNull();
     expect(summaries[0]).toMatchObject({ active: true, runningCount: 0 });
     expect(container.querySelector(".th-tree-live")).not.toBeNull();
-    expect(container.querySelector(".th-tree-placed--on")).not.toBeNull();
     push({ running: { agents: 7 } });
     expect(summaries[0]).toMatchObject({ active: true, runningCount: 7 });
     for (const selector of [".th-sidebar-live-count", ".th-overview-card-running", ".th-tree-children .th-tree-running", ".th-tree-running--workspace"]) {

@@ -78,7 +78,6 @@ describe("useWorkspaces rpc auto-enrollment discovery", () => {
       <SessionTree
         workspaces={latest.workspaces}
         activeTerminalId={null}
-        placedSessions={new Set()}
         liveSessions={new Set()}
         expanded={latest.expanded}
         sessionLists={latest.sessionLists}

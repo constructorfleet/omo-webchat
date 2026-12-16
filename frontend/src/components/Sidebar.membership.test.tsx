@@ -71,7 +71,6 @@ describe("Sidebar running membership crawl", () => {
         onToggleCollapse={() => undefined}
         workspaces={workspaces}
         activeTerminalId={null}
-        placedSessions={new Set()}
         liveSessions={new Set()}
         expanded={new Set(workspaces.map((item) => item.id))}
         sessionLists={options.lists ?? new Map([["ws-1", []]])}

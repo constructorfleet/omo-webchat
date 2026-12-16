@@ -242,7 +242,7 @@ describe("Sidebar and overview consume real DAG summary qualification", () => {
     vi.mocked(useLiveSessionInfos).mockReturnValue([{ ...info(dag), ...overrides }]);
     act(() => root.render(
       <Sidebar collapsed={false} onToggleCollapse={() => undefined} workspaces={[workspace]}
-        activeTerminalId={null} placedSessions={new Set()} liveSessions={new Set(["s1"])} expanded={new Set(["ws"])}
+        activeTerminalId={null} liveSessions={new Set(["s1"])} expanded={new Set(["ws"])}
         sessionLists={new Map([["ws", [{ id: "s1", name: "Session", source: "stored", recencyMs: 1 }]]])}
         sessionPages={new Map()} onToggleExpanded={() => undefined} onLoadMoreSessions={() => undefined}
         onSelectTerminal={() => undefined} onOpenSession={async () => undefined} onAddWorkspace={() => undefined}

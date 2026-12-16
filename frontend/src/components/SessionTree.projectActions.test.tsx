@@ -32,7 +32,6 @@ describe("SessionTree project row actions", () => {
       <SessionTree
         workspaces={[workspace]}
         activeTerminalId={null}
-        placedSessions={new Set()}
         liveSessions={new Set()}
         expanded={new Set()}
         sessionLists={new Map()}
@@ -107,7 +106,6 @@ describe("SessionTree project row actions", () => {
       <SessionTree
         workspaces={[owned]}
         activeTerminalId={null}
-        placedSessions={new Set()}
         liveSessions={new Set()}
         expanded={new Set()}
         sessionLists={new Map()}

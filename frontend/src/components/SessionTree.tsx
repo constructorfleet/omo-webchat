@@ -38,7 +38,6 @@ export interface SessionTreeProps {
   readonly workspaces: readonly Workspace[];
   readonly touchActions?: boolean;
   readonly activeTerminalId: string | null;
-  readonly placedSessions: ReadonlySet<string>;
   readonly liveSessions: ReadonlySet<string>;
   /** Exact child-agent counts, never including main-session work. */
   readonly runningCounts?: ReadonlyMap<string, number> | undefined;
@@ -131,7 +130,6 @@ export function SessionTree({
   workspaces,
   touchActions = false,
   activeTerminalId,
-  placedSessions,
   liveSessions,
   runningCounts,
   activeSessions,
@@ -637,10 +635,6 @@ export function SessionTree({
                   <div
                     className={`th-tree-node th-tree-session${active ? " th-tree-node--active" : ""}${rowDisabled ? " th-tree-node--disabled" : ""}`}
                   >
-                    <span
-                      className={`th-tree-placed${tm !== undefined && placedSessions.has(item.id) ? " th-tree-placed--on" : ""}`}
-                      aria-hidden="true"
-                    />
                     <span className="th-tree-icon">
                       <IconTerminal size={13} />
                       {live && <span className="th-tree-live" aria-hidden="true" />}

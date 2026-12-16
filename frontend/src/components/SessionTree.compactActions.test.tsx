@@ -30,7 +30,6 @@ describe("SessionTree compact workspace actions", () => {
         workspaces={[workspace]}
         touchActions
         activeTerminalId={null}
-        placedSessions={new Set()}
         liveSessions={new Set()}
         expanded={new Set()}
         sessionLists={new Map()}

@@ -35,7 +35,6 @@ describe("Sidebar mobile drawer", () => {
           onToggleCollapse={() => undefined}
           workspaces={[]}
           activeTerminalId={null}
-          placedSessions={new Set()}
           liveSessions={new Set()}
           expanded={new Set()}
           sessionLists={new Map()}
@@ -86,7 +85,6 @@ describe("Sidebar mobile drawer", () => {
             } satisfies Workspace,
           ]}
           activeTerminalId={"tm-1"}
-          placedSessions={new Set(["tm-1"])}
           liveSessions={new Set()}
           expanded={new Set(["ws-1"])}
           sessionLists={new Map([["ws-1", [
@@ -143,7 +141,6 @@ describe("Sidebar desktop collapse focus", () => {
           onToggleCollapse={() => setCollapsed(value => !value)}
           workspaces={[]}
           activeTerminalId={null}
-          placedSessions={new Set()}
           liveSessions={new Set()}
           expanded={new Set()}
           sessionLists={new Map()}

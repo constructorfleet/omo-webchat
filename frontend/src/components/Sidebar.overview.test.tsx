@@ -139,7 +139,6 @@ describe("Sidebar pinned running sessions", () => {
           onToggleCollapse={() => undefined}
           workspaces={[ws]}
           activeTerminalId={null}
-          placedSessions={new Set()}
           liveSessions={new Set(["tm-1"])}
           expanded={new Set(["ws-1"])}
           sessionLists={new Map([["ws-1", sessions]])}

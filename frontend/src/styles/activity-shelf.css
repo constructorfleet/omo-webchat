@@ -862,6 +862,12 @@ button.th-activity-bar:hover {
   transform: rotate(90deg);
 }
 
+/* A phase's tasks hang off a rail under the phase caret. */
+.th-activity-phase-disclosure > .th-activity-timeline {
+  padding-inline-start: var(--th-space-2);
+  border-inline-start: 1px solid var(--th-border-raised);
+}
+
 .th-activity-phase-name {
   flex: 1;
   min-width: 0;

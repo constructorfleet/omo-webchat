@@ -97,6 +97,12 @@
   transition: none;
 }
 
+/* Session rows sit one step in from their workspace row, so the glyph
+   column lines up under the workspace name rather than its folder icon. */
+.th-tree-session {
+  padding-inline-start: var(--th-space-5);
+}
+
 .th-tree-node--disabled {
   cursor: default;
   background: var(--th-disabled-bg);
@@ -200,22 +206,6 @@
    separates from idle rows by glyph strength alone - never state colour. */
 .th-tree-icon:has(.th-tree-live) {
   color: var(--th-text-dim);
-}
-
-/* Placed in a pane: a neutral filled dot; unplaced rows keep the slot empty
-   so every session glyph stays on one column. */
-.th-tree-placed {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--th-text-dim);
-  opacity: 0;
-  transition: opacity var(--th-dur-fast) var(--th-ease);
-}
-
-.th-tree-placed--on {
-  opacity: 1;
 }
 
 .th-tree-activation {

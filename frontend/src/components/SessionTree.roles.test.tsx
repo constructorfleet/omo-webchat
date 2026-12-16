@@ -73,7 +73,6 @@ describe("SessionTree project roles", () => {
           <SessionTree
             workspaces={[ws]}
             activeTerminalId={null}
-            placedSessions={new Set()}
             liveSessions={new Set()}
             expanded={new Set([ws.id])}
             sessionLists={new Map([[ws.id, sessions]])}
@@ -118,7 +117,6 @@ describe("SessionTree project roles", () => {
           <SessionTree
             workspaces={[ws]}
             activeTerminalId={null}
-            placedSessions={new Set()}
             liveSessions={new Set()}
             expanded={new Set([ws.id])}
             sessionLists={new Map([[ws.id, sessions]])}

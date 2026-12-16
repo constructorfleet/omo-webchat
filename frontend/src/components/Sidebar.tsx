@@ -41,7 +41,6 @@ export interface SidebarProps {
   readonly onToggleCollapse: () => void;
   readonly workspaces: readonly Workspace[];
   readonly activeTerminalId: string | null;
-  readonly placedSessions: ReadonlySet<string>;
   readonly liveSessions: ReadonlySet<string>;
   readonly expanded: ReadonlySet<string>;
   readonly sessionLists: ReadonlyMap<string, readonly WorkspaceSession[]>;
@@ -88,7 +87,6 @@ export function Sidebar({
   onToggleCollapse,
   workspaces,
   activeTerminalId,
-  placedSessions,
   liveSessions,
   expanded,
   sessionLists,
@@ -308,7 +306,6 @@ export function Sidebar({
                 workspaces={workspaces}
                 touchActions={showTreeActions}
                 activeTerminalId={activeTerminalId}
-                placedSessions={placedSessions}
                 liveSessions={liveSessions}
                 runningCounts={runningCounts}
                 activeSessions={activeSessions}

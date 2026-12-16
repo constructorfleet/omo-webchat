@@ -73,7 +73,6 @@ describe("SessionTree workspace overflow menu", () => {
               workspaces={[workspaceOne, workspaceTwo]}
               touchActions
               activeTerminalId={null}
-              placedSessions={new Set()}
               liveSessions={new Set()}
               expanded={new Set(["ws-1", "ws-2"])}
               sessionLists={

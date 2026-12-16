@@ -53,7 +53,6 @@ function tree(
           runningCounts={runningCounts}
           aggregateSessionIds={aggregateSessionIds}
           activeTerminalId={null}
-          placedSessions={new Set()}
           expanded={expanded}
           sessionLists={new Map([["ws-1", renderedSessions]])}
           sessionPages={new Map()}
