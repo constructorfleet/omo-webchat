@@ -31,6 +31,7 @@ function makeProps(overrides: Partial<SessionPickerProps> = {}): SessionPickerPr
     onEnsureSessions: () => undefined,
     onLoadMoreSessions: async () => undefined,
     onOpenSession: async () => "opened",
+    onContinueLegacy: async () => undefined,
     onNewChat: () => undefined,
     ...overrides,
   };

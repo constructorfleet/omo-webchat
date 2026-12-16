@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
 
 const (
@@ -52,19 +54,34 @@ func searchFilesIn(root, query string) []fileSearchResult {
 	return searchFilesInFS(fsRoot, start, query)
 }
 
-func searchRootFS(root string) (fs.FS, string) {
-	info, err := os.Lstat(root)
-	if err != nil || info.IsDir() {
-		return os.DirFS(root), "."
-	}
-	return os.DirFS(filepath.Dir(root)), filepath.Base(root)
+// searchFilesystem keeps namespace identity alongside the existing filesystem
+// boundary: walker names alone lose .omo when the search starts inside it.
+type searchFilesystem struct {
+	fs      fs.FS
+	base    string
+	private bool
 }
 
-func searchFilesInFS(root fs.FS, start, query string) []fileSearchResult {
+func searchRootFS(root string) (searchFilesystem, string) {
+	info, err := os.Lstat(root)
+	if err != nil || info.IsDir() {
+		return searchFilesystem{fs: os.DirFS(root), base: root}, "."
+	}
+	base := filepath.Dir(root)
+	return searchFilesystem{fs: os.DirFS(base), base: base}, filepath.Base(root)
+}
+
+func searchFilesInFS(root searchFilesystem, start, query string) []fileSearchResult {
 	results := make([]fileSearchResult, 0, searchMaxResults)
 	walked := 0
-	_ = fs.WalkDir(root, start, func(name string, d fs.DirEntry, err error) error {
+	_ = fs.WalkDir(root.fs, start, func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
+			return nil
+		}
+		if !root.private && privproto.PrivatePath(filepath.Join(root.base, name)) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
 			return nil
 		}
 		if d.IsDir() {
@@ -112,7 +129,7 @@ func recentFiles(root string) []fileSearchResult {
 	return recentFilesFS(fsRoot, start)
 }
 
-func recentFilesFS(root fs.FS, start string) []fileSearchResult {
+func recentFilesFS(root searchFilesystem, start string) []fileSearchResult {
 	type recentEntry struct {
 		path  string
 		name  string
@@ -120,8 +137,14 @@ func recentFilesFS(root fs.FS, start string) []fileSearchResult {
 	}
 	found := make([]recentEntry, 0, searchMaxResults*2)
 	walked := 0
-	_ = fs.WalkDir(root, start, func(name string, d fs.DirEntry, err error) error {
+	_ = fs.WalkDir(root.fs, start, func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
+			return nil
+		}
+		if !root.private && privproto.PrivatePath(filepath.Join(root.base, name)) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
 			return nil
 		}
 		if d.IsDir() {

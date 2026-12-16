@@ -30,7 +30,7 @@ func TestRecoveryCompletionPreservesAmbiguousAdmission(t *testing.T) {
 			s.CompleteDetachedSend(requestID, err)
 			s.CompleteDetachedSend(requestID, err)
 			s.publishDetachedOutcome(err, "chat.send", requestID)
-			operation := s.sendOwner.operations[requestID]
+			operation := s.sendOwner.operations[s.operationKey(requestID)]
 			if operation.phase != sendOperationAdmitted || operation.published {
 				t.Fatalf("ambiguous outcome = %+v", operation)
 			}

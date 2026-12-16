@@ -7,5 +7,4 @@
 **/.env.*
 **/*secret*
 bin
-release-artifacts
 test

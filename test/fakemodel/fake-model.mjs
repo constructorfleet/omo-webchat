@@ -136,8 +136,9 @@ export async function startFakeModelServer(port, { host = "127.0.0.1" } = {}) {
     requests.push(record);
     for (const [watchId, watcher] of requestWatchers) {
       if (record.scriptId !== watcher.scriptId) continue;
+      if (watcher.records.length >= watcher.count) continue;
       watcher.records.push(record);
-      if (watcher.records.length < 2) continue;
+      if (watcher.records.length < watcher.count) continue;
       if (watcher.response !== null) {
         requestWatchers.delete(watchId);
         watcher.response.end(JSON.stringify(watcher.records));
@@ -185,10 +186,16 @@ export async function startFakeModelServer(port, { host = "127.0.0.1" } = {}) {
         response.writeHead(400).end();
         return;
       }
+      const count = input.count ?? 2;
+      if (!Number.isSafeInteger(count) || count < 1) {
+        response.writeHead(400).end();
+        return;
+      }
       const watchId = `row37-watch-${++watcherSequence}`;
       requestWatchers.set(watchId, {
         scriptId: input.scriptId,
-        records: requests.filter((entry) => entry.scriptId === input.scriptId).slice(0, 2),
+        count,
+        records: requests.filter((entry) => entry.scriptId === input.scriptId).slice(0, count),
         response: null,
       });
       response.writeHead(202, { "content-type": "application/json" });
@@ -202,7 +209,7 @@ export async function startFakeModelServer(port, { host = "127.0.0.1" } = {}) {
         response.writeHead(404).end();
         return;
       }
-      if (watcher.records.length >= 2) {
+      if (watcher.records.length >= watcher.count) {
         requestWatchers.delete(watchId);
         response.writeHead(200, { "content-type": "application/json" });
         response.end(JSON.stringify(watcher.records));

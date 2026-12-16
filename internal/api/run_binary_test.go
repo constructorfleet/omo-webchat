@@ -26,6 +26,13 @@ func isolateRunBinaryEnsure(t *testing.T, dir string, observed chan<- *omorpc.En
 	t.Helper()
 	old := ensureDaemon
 	ensureDaemon = func(ctx context.Context, cfg omorpc.EnsureConfig) (*omorpc.EnsuredDaemon, error) {
+		if !cfg.RequireApprovedRuntime {
+			t.Error("Run did not require approved runtime admission")
+		}
+		// This fixture deliberately substitutes a Go test binary and protocol
+		// peer for the sealed engine. Keep that substitution inside the existing
+		// injected ensure seam; production Run must still request admission.
+		cfg.RequireApprovedRuntime = false
 		cfg.AgentDir = dir
 		cfg.SocketPath = filepath.Join(dir, "d.sock")
 		cfg.ArgsTemplate = []string{"-test.run=^TestRunOwnedDaemonHelper$"}

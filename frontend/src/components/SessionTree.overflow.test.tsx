@@ -109,8 +109,10 @@ describe("SessionTree workspace overflow menu", () => {
           <NewChatDialog
             open={chatOpen}
             providerDiscovery={{ status: "loading" }}
+            authMode="password"
             onRetryProviders={() => undefined}
             onClose={() => setChatOpen(false)}
+            onCreate={() => undefined}
           />
           {dialog}
         </>
@@ -147,6 +149,12 @@ describe("SessionTree workspace overflow menu", () => {
     expect(popups()).toHaveLength(0);
   });
 
+  it("offers storage from the owner workspace action menu", () => {
+    act(() => triggerOf("ws-1").click());
+    expect(actionButtons(popupOf("ws-1")!).map((button) => button.textContent))
+      .toContain("sidebar.ws.storage");
+  });
+
   it.each(["Enter", " "] as const)("opens from the trigger on %s and labels the menu", (key) => {
     const trigger = triggerOf("ws-1");
     act(() => {
@@ -174,6 +182,7 @@ describe("SessionTree workspace overflow menu", () => {
     const buttons = actionButtons(popup);
     expect(buttons.map((button) => button.textContent)).toEqual([
       "sidebar.ws.share",
+      "sidebar.ws.storage",
       "sidebar.ws.rename",
       "omoConfig.projectMenu",
       "sidebar.ws.tooling",

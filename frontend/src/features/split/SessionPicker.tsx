@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { PresenceHero } from "../../components/PresenceHero";
 import { LoadingStatus } from "../../components/LoadingStatus";
-import type { Workspace, WorkspaceSession } from "../workspace/workspace";
+import { listLegacyWorkspaceSessions } from "../workspace/workspace";
+import type { ChatMode, LegacyWorkspaceSession, Workspace, WorkspaceSession } from "../workspace/workspace";
 import { PROJECT_PERMISSIONS } from "../workspace/projectPermissions";
 import type { WorkspaceSessionPaging } from "../workspace/useWorkspaces";
 import { sessionOpenAttemptKey, useSessionOpenAttempts } from "../workspace/useSessionOpenAttempts";
@@ -14,23 +15,65 @@ export interface SessionPickerProps {
   readonly onEnsureSessions: (wsId: string) => void;
   readonly onLoadMoreSessions: (wsId: string) => Promise<void>;
   readonly onOpenSession: (ws: Workspace, session: WorkspaceSession) => Promise<"opened" | "session-active">;
+  readonly onContinueLegacy: (ws: Workspace, sessionId: string, name: string, mode: ChatMode) => Promise<void>;
   readonly onNewChat: (wsId: string) => void;
 }
 
 /** The sidebar's inventory and open pipeline, also used by narrow empty views. */
-export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsureSessions, onLoadMoreSessions, onOpenSession, onNewChat }: SessionPickerProps) {
+export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsureSessions, onLoadMoreSessions, onOpenSession, onContinueLegacy, onNewChat }: SessionPickerProps) {
   const { t } = useT();
   const [selectedWorkspace, setSelectedWorkspace] = useState("");
+  const [legacySessions, setLegacySessions] = useState<readonly LegacyWorkspaceSession[]>([]);
+  const [legacyVisible, setLegacyVisible] = useState(false);
+  const [legacyLoading, setLegacyLoading] = useState(false);
+  const [legacyError, setLegacyError] = useState(false);
+  const [continuing, setContinuing] = useState("");
+  const [legacyRefresh, setLegacyRefresh] = useState(0);
   const workspace = workspaces.find(ws => ws.id === selectedWorkspace) ?? workspaces[0];
   const workspaceID = workspace?.id ?? "";
   const canForceOpen = workspace !== undefined && PROJECT_PERMISSIONS[workspace.role ?? "owner"].manageProject;
   const canCreateChat = workspace === undefined || PROJECT_PERMISSIONS[workspace.role ?? "owner"].createChat;
+  const canContinueLegacy = workspace !== undefined && (workspace.role ?? "owner") === "owner";
   const paging = sessionPages.get(workspaceID);
   const rows = sessionLists.get(workspaceID) ?? [];
   const { attempts, open } = useSessionOpenAttempts(onOpenSession);
   useEffect(() => {
     if (workspaceID) onEnsureSessions(workspaceID);
   }, [workspaceID, onEnsureSessions]);
+  useEffect(() => {
+    if (!workspaceID || !canContinueLegacy || !legacyVisible) {
+      setLegacySessions([]);
+      setLegacyLoading(false);
+      setLegacyError(false);
+      return;
+    }
+    let current = true;
+    setLegacySessions([]);
+    setLegacyLoading(true);
+    setLegacyError(false);
+    void listLegacyWorkspaceSessions(workspaceID).then(items => {
+      if (current) setLegacySessions(items);
+    }).catch(() => {
+      if (current) setLegacyError(true);
+    }).finally(() => {
+      if (current) setLegacyLoading(false);
+    });
+    return () => { current = false; };
+  }, [workspaceID, canContinueLegacy, legacyVisible, legacyRefresh]);
+
+  const continueSession = async (sessionId: string, name: string, mode: ChatMode): Promise<void> => {
+    if (!workspace) return;
+    const key = `${sessionId}:${mode}`;
+    setContinuing(key);
+    setLegacyError(false);
+    try {
+      await onContinueLegacy(workspace, sessionId, name, mode);
+    } catch {
+      setLegacyError(true);
+    } finally {
+      setContinuing("");
+    }
+  };
 
   return (
     <div className="th-picker-pane">
@@ -47,6 +90,7 @@ export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsure
           {rows.map(entry => {
             const status = attempts.get(sessionOpenAttemptKey(workspaceID, entry.id));
             const label = `${workspace.name} / ${entry.name}`;
+            const durableSessionID = entry.durableSessionID;
             return (
               <div key={entry.id}>
                 <button type="button" className="th-picker-pane-item" title={label} aria-label={label}
@@ -57,6 +101,20 @@ export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsure
                   {status === "opening" && <span>{t("sidebar.tm.opening")}</span>}
                   {entry.dangling && <span>{t("sidebar.tm.missingOriginal")}</span>}
                 </button>
+                {canContinueLegacy && entry.mode === undefined && durableSessionID && (
+                  <div className="th-picker-legacy-actions">
+                    <button type="button" className="th-btn th-btn--ghost"
+                      disabled={continuing !== ""}
+                      onClick={() => void continueSession(durableSessionID, entry.name, "isolated")}>
+                      {t("split.continuePrivately")}
+                    </button>
+                    <button type="button" className="th-btn th-btn--ghost"
+                      disabled={continuing !== ""}
+                      onClick={() => void continueSession(durableSessionID, entry.name, "shared")}>
+                      {t("split.continueShared")}
+                    </button>
+                  </div>
+                )}
                 {(status === "failed" || status === "session-active") && (
                   <div role="status">
                     {t(status === "failed" ? "sidebar.tm.openFailed" : "sidebar.tm.sessionActive")}
@@ -73,6 +131,42 @@ export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsure
           })}
         </div>
       ) : <div className="th-picker-pane-empty">{t(workspace ? "split.pickEmptyFiltered" : "split.pickEmpty")}</div>}
+      {canContinueLegacy && (
+        <button type="button" className="th-btn th-btn--ghost th-picker-legacy-toggle"
+          aria-expanded={legacyVisible} onClick={() => setLegacyVisible(value => !value)}>
+          {t("split.legacySessions")}
+        </button>
+      )}
+      {canContinueLegacy && legacyVisible && legacySessions.length > 0 && (
+        <section className="th-picker-legacy-list">
+          {legacySessions.map(entry => (
+            <div className="th-picker-legacy-item" key={entry.id}>
+              <span className="th-picker-pane-name">{entry.name}</span>
+              <button type="button" className="th-btn th-btn--ghost"
+                disabled={continuing !== ""}
+                onClick={() => void continueSession(entry.id, entry.name, "isolated")}>
+                {t("split.continuePrivately")}
+              </button>
+              <button type="button" className="th-btn th-btn--ghost"
+                disabled={continuing !== ""}
+                onClick={() => void continueSession(entry.id, entry.name, "shared")}>
+                {t("split.continueShared")}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+      {canContinueLegacy && legacyVisible && legacyLoading && <div role="status">{t("split.legacyLoading")}</div>}
+      {legacyError && (
+        <div role="alert">
+          {t("split.legacyError")}
+          {canContinueLegacy && legacyVisible && (
+            <button type="button" className="th-btn th-btn--ghost" onClick={() => setLegacyRefresh(value => value + 1)}>
+              {t("common.retry")}
+            </button>
+          )}
+        </div>
+      )}
       {paging?.error && (
         <div role="alert">
           {t("split.pickError")}

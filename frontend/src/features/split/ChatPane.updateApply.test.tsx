@@ -12,11 +12,6 @@ import {
 
 const realI18n: I18nValue = { ...i18n, t: (key, vars) => translate("en", key, vars) };
 
-const restartResult = (before: string, after: string): Response =>
-  new Response(
-    `{"restarted":true,"engineVersionBefore":"${before}","engineVersionAfter":"${after}","activeChats":1}`,
-  );
-
 describe("ChatPane update apply", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -122,21 +117,11 @@ describe("ChatPane update apply", () => {
     expect(restartRequests[0]?.method).toBe("POST");
     expect(updateState()).toBe("applying");
     expect(requireElement(applyControl(), "missing apply control").disabled).toBe(true);
-    await act(async () => finishRestart(restartResult("0.14.0", "0.15.2")));
+    await act(async () => finishRestart(new Response('{"jobId":"restart-1"}', { status: 202 })));
     expect(restartRequests).toHaveLength(1);
-  });
-
-  it("shows both engine versions once the new version is applied", async () => {
-    // Given a finished installation and a restart in flight.
-    await reachSuccess();
-    clickApply();
-    // When the engine answers with the version change.
-    await act(async () => finishRestart(restartResult("0.14.0", "0.15.2")));
-    // Then the applied state announces both versions and offers no further action.
-    expect(updateState()).toBe("applied");
-    const status = document.querySelector('.th-update-dialog [role="status"]');
-    expect(status?.textContent).toContain("0.14.0");
-    expect(status?.textContent).toContain("0.15.2");
+    expect(updateState()).toBe("apply-started");
+    expect(document.querySelector('.th-update-dialog [role="status"]')?.textContent)
+      .toBe(translate("en", "chat.updateRestartStarted", { jobId: "restart-1" }));
     expect(applyControl()).toBeNull();
     expect(document.querySelector("[data-update-confirm]")).toBeNull();
   });
@@ -156,8 +141,8 @@ describe("ChatPane update apply", () => {
     // When the user retries, a second request is posted and can succeed.
     clickApply();
     expect(restartRequests).toHaveLength(2);
-    await act(async () => finishRestart(restartResult("0.14.0", "0.15.2")));
-    expect(updateState()).toBe("applied");
+    await act(async () => finishRestart(new Response('{"jobId":"restart-2"}', { status: 202 })));
+    expect(updateState()).toBe("apply-started");
     expect(restartRequests).toHaveLength(2);
   });
 
@@ -172,9 +157,9 @@ describe("ChatPane update apply", () => {
     ).click());
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     // Then the restart still completes and reopening shows the applied outcome.
-    await act(async () => finishRestart(restartResult("0.14.0", "0.15.2")));
+    await act(async () => finishRestart(new Response('{"jobId":"restart-1"}', { status: 202 })));
     submit("/update");
-    expect(updateState()).toBe("applied");
+    expect(updateState()).toBe("apply-started");
     expect(restartRequests).toHaveLength(1);
   });
 });

@@ -32,6 +32,9 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) {
 	}
 	dirs := make([]string, 0, len(entries))
 	for _, e := range entries {
+		if privateFilesystemPath(filepath.Join(dir, e.Name())) {
+			continue
+		}
 		if e.IsDir() {
 			dirs = append(dirs, e.Name())
 		}
@@ -61,6 +64,9 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 	}
 	list := make([]dirEntry, 0, len(entries))
 	for _, e := range entries {
+		if privateFilesystemPath(filepath.Join(dir, e.Name())) {
+			continue
+		}
 		info, err := e.Info()
 		if err != nil {
 			s.logger.Warn("stat failed", "path", filepath.Join(dir, e.Name()), "err", err)

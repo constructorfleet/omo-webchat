@@ -144,7 +144,7 @@ func TestEngineLauncherDisconnectsClientWhenEngineExits(t *testing.T) {
 
 func newEngineLauncherTestDir(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "omrpc-")
+	dir, err := os.MkdirTemp("", "omrpc-")
 	if err != nil {
 		t.Fatal(err)
 	}

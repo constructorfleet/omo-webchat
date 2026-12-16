@@ -1,3 +1,4 @@
+// allow: SIZE_OK - One evaluated release DAG contract shares the actual workflow expressions and artifact-binding fixtures across publication gates.
 import { test, expect } from 'bun:test';
 import { readFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -150,19 +151,25 @@ test('server release archives keep the npm payload separate from the supervisor'
   expect(healthcheck).toContain("fetch('http://127.0.0.1:8080/')");
 });
 
-test('release images install the current stable omo dist-tag', () => {
+test('release images select manifest-bound companions instead of a moving engine tag', () => {
   const dockerfile = readFileSync(path.join(root, 'Dockerfile'), 'utf8');
   const compose = Bun.YAML.parse(readFileSync(path.join(root, 'docker-compose.example.yml'), 'utf8'));
   const image = releasePlease.jobs.image;
   const build = image.steps.find((step) => step.uses === 'docker/build-push-action@v6');
   const imageCheck = packages.jobs.build.steps.find((step) => step.name === 'Check the multi-platform image builds');
 
-  expect(dockerfile).toContain('ARG OMO_VERSION=latest');
-  expect(dockerfile).toContain('"omo-ai@${OMO_VERSION}"');
+  expect(dockerfile).toContain('ARG OMO_VERSION=5.1.108');
+  expect(dockerfile).not.toContain('"omo-ai@${OMO_VERSION}"');
+  expect(dockerfile).toContain('node scripts/select-release-engine.mjs');
   expect(dockerfile).toContain('ENV TH_MANAGED_BY_IMAGE=1');
-  expect(build.with['build-args']).toContain('OMO_VERSION=latest');
-  expect(imageCheck.env.OMO_VERSION).toBe('latest');
-  expect(compose.services['omo-webchat'].build.args.OMO_VERSION).toBe('${OMO_VERSION:-latest}');
+  expect(build.with['build-args']).toContain('OMO_VERSION=5.1.108');
+  expect(imageCheck.env.OMO_VERSION).toBe('5.1.108');
+  expect(compose.services['omo-webchat'].build.args.OMO_VERSION).toBe('${OMO_VERSION:-5.1.108}');
+  for (const job of [packages.jobs.build, image]) {
+    const [download] = stepsWith(job, 'actions/download-artifact');
+    expect(download.with['artifact-ids']).toBe('${{ vars.SEALED_ENGINE_ARTIFACT_ID }}');
+    expect(download.with['run-id']).toBe('${{ vars.SEALED_ENGINE_RUN_ID }}');
+  }
 });
 
 test('each failed, cancelled or skipped native target blocks the appropriate publication gate', () => {
@@ -243,6 +250,24 @@ test('manual verification is a read-only exact-input route and always selects th
     'artifact-ids': '${{ inputs.artifact-id }}', 'run-id': '${{ inputs.run-id }}',
     'github-token': '${{ secrets.GITHUB_TOKEN }}', path: 'release-artifacts', 'merge-multiple': true,
   });
+  const consumer = job.steps.find((step) => step.run?.includes('test/qa/engine-release-consumer.mjs'));
+  expect(consumer.env).toMatchObject({
+    OMO_QA_ROOT: '${{ github.workspace }}/.omo',
+    HOME: '${{ github.workspace }}/.omo/qa/engine-release-consumer/home',
+    TMPDIR: '${{ github.workspace }}/.omo/t',
+    TMP: '${{ github.workspace }}/.omo/t',
+    TEMP: '${{ github.workspace }}/.omo/t',
+    XDG_CACHE_HOME: '${{ github.workspace }}/.omo/cache/engine-release-consumer',
+    GOMAXPROCS: '4',
+    NODE_DISABLE_COMPILE_CACHE: '1',
+    NODE_COMPILE_CACHE: '${{ github.workspace }}/.omo/cache/engine-release-consumer/node',
+  });
+  expect(consumer.run).toContain('cp -R release-artifacts/archives/. "$OMO_QA_ROOT/qa/engine-release-consumer/artifacts/"');
+  expect(consumer.run).toContain('unset NODE_OPTIONS');
+  expect(consumer.run).toContain('--artifacts "$OMO_QA_ROOT/qa/engine-release-consumer/artifacts"');
+  expect(consumer.run).toContain('--evidence-dir "$OMO_QA_ROOT/qa/engine-release-consumer/evidence"');
+  const receipts = stepsWith(job, 'actions/upload-artifact').find((step) => step.with.path.includes('native-receipt.log'));
+  expect(receipts.with.path).toContain('.omo/qa/engine-release-consumer/evidence/');
   expect(stepsWith(job, 'actions/checkout')[0].with).toEqual({ ref: '${{ github.sha }}', 'fetch-depth': 0, 'persist-credentials': false });
   const bindingStep = stepsWith(job, 'actions/github-script')[0];
   expect(bindingStep.with.script).toContain('assert.equal(SOURCE_COMMIT, context.sha');
@@ -276,7 +301,8 @@ test('writes are isolated to the two publication jobs; actions read is restricte
   for (const job of [release.jobs.validate, release.jobs['public-native'], packages.jobs.native]) {
     expect(job.permissions).toEqual({ contents: 'read', actions: 'read' });
   }
-  for (const job of [packages.jobs.contracts, packages.jobs.build, packages.jobs.gate, native.jobs.native]) expect(job.permissions).toBeUndefined();
+  expect(packages.jobs.build.permissions).toEqual({ contents: 'read', actions: 'read' });
+  for (const job of [packages.jobs.contracts, packages.jobs.gate, native.jobs.native]) expect(job.permissions).toBeUndefined();
   for (const flow of [packages, native]) for (const job of Object.values(flow.jobs)) {
     expect(runs(job)).not.toMatch(/npm\/release\.mjs publish|npm\/github-release\.mjs|NPM_TOKEN|NODE_AUTH_TOKEN/);
   }

@@ -47,11 +47,11 @@ func TestSearchFilesIn(t *testing.T) {
 		t.Fatalf(".go results = %v, want 3 (main.go, session.go, sub/nested.go)", paths)
 	}
 
-	scopedFile := searchFilesInFS(os.DirFS(root), "sub/nested.go", "nested")
+	scopedFile := searchFilesInFS(searchFilesystem{fs: os.DirFS(root), base: root}, "sub/nested.go", "nested")
 	if len(scopedFile) != 1 || scopedFile[0].Path != "." {
 		t.Fatalf("scoped file search = %+v, want nested.go at .", scopedFile)
 	}
-	scopedRecent := recentFilesFS(os.DirFS(root), "sub/nested.go")
+	scopedRecent := recentFilesFS(searchFilesystem{fs: os.DirFS(root), base: root}, "sub/nested.go")
 	if len(scopedRecent) != 1 || scopedRecent[0].Path != "." {
 		t.Fatalf("scoped file recent results = %+v, want nested.go at .", scopedRecent)
 	}

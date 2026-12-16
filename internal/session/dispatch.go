@@ -52,6 +52,43 @@ func (s *Session) dispatch(ev *omorpc.Event) {
 		s.applyProviderName(name, time.Time{})
 		return
 	}
+	if ev.Type == "session_lifecycle" {
+		lifecycle, ok := raw["lifecycle"].(map[string]any)
+		if !ok {
+			return
+		}
+		seq, seqOK := lifecycleUint(lifecycle["seq"])
+		runEpoch, epochOK := lifecycleUint(lifecycle["epoch"])
+		if !seqOK || !epochOK || seq == 0 {
+			return
+		}
+		s.lifecycleMu.Lock()
+		if s.closed || s.resumable || s.closing ||
+			runEpoch < s.runtimeLifecycleEpoch ||
+			(runEpoch == s.runtimeLifecycleEpoch && seq <= s.runtimeLifecycleSeq) {
+			s.lifecycleMu.Unlock()
+			return
+		}
+		s.runtimeLifecycleEpoch, s.runtimeLifecycleSeq = runEpoch, seq
+		s.runtimeCompletionID = ""
+		var callback func(RuntimeCompletion)
+		var completion RuntimeCompletion
+		if s.manager != nil && s.workspaceRuntime != nil && authoritativeRuntimeCompletion(raw) {
+			completionID := stringValue(lifecycle["completionId"])
+			s.runtimeCompletionID = completionID
+			callback = s.manager.cfg.OnRuntimeTerminal
+			completion = RuntimeCompletion{
+				ChatID: s.chatID, SessionID: s.durableID, SessionFile: s.sessionFile,
+				CompletionID: completionID, LifecycleEpoch: runEpoch, LifecycleSeq: seq,
+				TransportEpoch: s.epoch, WorkspaceRuntime: *s.workspaceRuntime,
+			}
+		}
+		s.lifecycleMu.Unlock()
+		if callback != nil {
+			callback(completion)
+		}
+		return
+	}
 	if ev.Type == omorpc.EventQueueUpdate {
 		update, err := omorpc.ParseQueueUpdate(ev)
 		if err != nil {
@@ -127,6 +164,7 @@ func (s *Session) dispatch(ev *omorpc.Event) {
 	case "message", "message_end":
 		s.publishLocked(Frame{Kind: FrameMessage, SessionID: s.durableID, Data: messagePayload(raw)})
 		if ev.Type == "message_end" {
+			s.captureSharedAssistant(raw)
 			s.deriveMessageNoticesLocked(raw)
 		}
 	case "tool", "tool_execution_start", "tool_execution_update", "tool_execution_end":
@@ -306,6 +344,35 @@ func (s *Session) dispatch(ev *omorpc.Event) {
 			s.publishVerbatimNoticeLocked(ev)
 		}
 	}
+}
+
+func lifecycleUint(value any) (uint64, bool) {
+	number, ok := value.(float64)
+	if !ok || number < 0 || number != float64(uint64(number)) {
+		return 0, false
+	}
+	return uint64(number), true
+}
+
+func authoritativeRuntimeCompletion(raw map[string]any) bool {
+	lifecycle, ok := raw["lifecycle"].(map[string]any)
+	if !ok || lifecycle["state"] != "done" || lifecycle["role"] != "root" || lifecycle["selfSettleEligible"] != true ||
+		lifecycle["persisted"] != true || lifecycle["epochSealed"] != true || lifecycle["runActive"] != false ||
+		lifecycle["interrupted"] != false || stringValue(lifecycle["completionId"]) == "" {
+		return false
+	}
+	waiting, ok := lifecycle["waitingOn"].(map[string]any)
+	if !ok || waiting["children"] != float64(0) {
+		return false
+	}
+	for _, key := range []string{"background", "human"} {
+		items, ok := waiting[key].([]any)
+		if !ok || len(items) != 0 {
+			return false
+		}
+	}
+	holds, ok := lifecycle["holds"].([]any)
+	return ok && len(holds) == 0
 }
 
 func transcriptNoticeKind(eventType string) bool {

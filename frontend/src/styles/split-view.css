@@ -273,6 +273,39 @@
   gap: var(--th-space-2);
 }
 
+.th-picker-legacy-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-2);
+  width: 100%;
+  max-width: 360px;
+}
+
+.th-picker-legacy-toggle {
+  width: 100%;
+  max-width: 280px;
+}
+
+.th-picker-legacy-item,
+.th-picker-legacy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--th-space-2);
+  width: 100%;
+}
+
+.th-picker-legacy-item {
+  padding: var(--th-space-2);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius);
+  background: var(--th-surface);
+}
+
+.th-picker-legacy-item .th-picker-pane-name {
+  flex-basis: 100%;
+}
+
 /* Empty-leaf pane queries: the leaf wrap is sized by the split layout, never
    by its content, so it is a safe size container. The picker's hero tiers on
    the pane's block size (content box, default font scale): chooser + one

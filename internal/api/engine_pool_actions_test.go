@@ -244,16 +244,12 @@ func TestRestartJobReportsPerEngineErrorsAndCapsConcurrency(t *testing.T) {
 func TestMultiUserUpdateRequiresSupervisor(t *testing.T) {
 	fixture := newAuthzFixture(t)
 	fixture.server.cfg.MultiUser = true
-	fixture.server.updateInstallation = func(context.Context) error {
-		t.Fatal("multi-user update attempted through the unprivileged installer")
-		return nil
-	}
 	response := httptest.NewRecorder()
 	request := systemUpdateRequest(t, fixture.server, t.Context(), "{}", false)
 	request.AddCookie(&http.Cookie{Name: "th_session", Value: fixture.tokens["admin"]})
 	fixture.server.Handler().ServeHTTP(response, request)
 	var result map[string]string
-	if response.Code != http.StatusInternalServerError || json.Unmarshal(response.Body.Bytes(), &result) != nil ||
+	if response.Code != http.StatusServiceUnavailable || json.Unmarshal(response.Body.Bytes(), &result) != nil ||
 		result["error"] != "installation supervisor unavailable" {
 		t.Fatalf("multi-user update = %d %s, want unavailable supervisor error", response.Code, response.Body.String())
 	}

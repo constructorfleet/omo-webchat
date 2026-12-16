@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -78,6 +79,10 @@ func (f fileSurface) mkdir(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	relative := filepath.Join(parent.relative, leaf)
+	if !parent.private && privateFilesystemPath(filepath.Join(parent.base, relative)) {
+		f.s.writeFsError(w, fs.ErrPermission)
+		return
+	}
 	mode := f.s.newDirectoryMode()
 	if err := parent.root.Mkdir(relative, mode); err != nil {
 		switch {
@@ -121,7 +126,8 @@ func (f fileSurface) remove(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func saveUploadScoped(root *os.Root, header *multipart.FileHeader, mode os.FileMode) error {
+func saveUploadScoped(scope scopedFS, header *multipart.FileHeader, mode os.FileMode) error {
+	root := scope.root
 	source, err := header.Open()
 	if err != nil {
 		return err
@@ -130,6 +136,9 @@ func saveUploadScoped(root *os.Root, header *multipart.FileHeader, mode os.FileM
 	name := filepath.Base(filepath.Clean(header.Filename))
 	if name == "" || name == "." || name == ".." {
 		return errors.New("invalid filename")
+	}
+	if !scope.private && privateFilesystemPath(filepath.Join(root.Name(), name)) {
+		return fs.ErrPermission
 	}
 	target, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if errors.Is(err, os.ErrExist) {

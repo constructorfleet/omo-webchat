@@ -50,6 +50,9 @@ func (s *Server) aclRoots() []aclRoot {
 // aclTarget confines path strictly beneath rootDir, homesDir or stateDir and
 // refuses engine rpc directories.
 func (s *Server) aclTarget(path string) (aclRoot, string, error) {
+	if privproto.PrivatePath(path) {
+		return aclRoot{}, "", reject("ACLs are never applied to private runtime or history")
+	}
 	for _, root := range s.aclRoots() {
 		rel, ok := beneath(root.dir, path)
 		if !ok {
@@ -98,6 +101,12 @@ func (p aclPlan) argv(isDir bool, count int) []string {
 }
 
 func (s *Server) applyACL(ctx context.Context, a privproto.ApplyACLArgs) (any, error) {
+	s.runtimeMu.Lock()
+	defer s.runtimeMu.Unlock()
+	protected, err := s.protectedRuntimeInodes(ctx)
+	if err != nil {
+		return nil, err
+	}
 	root, rel, err := s.aclTarget(a.Path)
 	if err != nil {
 		return nil, err
@@ -107,7 +116,7 @@ func (s *Server) applyACL(ctx context.Context, a privproto.ApplyACLArgs) (any, e
 		return nil, err
 	}
 	defer unix.Close(rootFD)
-	target, isDir, err := openACLTarget(rootFD, rel)
+	target, isDir, err := protected.openTarget(rootFD, rel)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +130,7 @@ func (s *Server) applyACL(ctx context.Context, a privproto.ApplyACLArgs) (any, e
 	}
 	applied := 1
 	if a.Recursive && isDir {
-		walker := aclWalker{s: s, plan: plan, homes: root.homes}
+		walker := aclWalker{s: s, plan: plan, homes: root.homes, protected: protected}
 		if err := walker.walk(ctx, int(target.Fd()), rel); err != nil {
 			return nil, err
 		}
@@ -158,10 +167,11 @@ func (s *Server) setfacl(ctx context.Context, targets []*os.File, args []string)
 }
 
 type aclWalker struct {
-	s       *Server
-	plan    aclPlan
-	homes   bool
-	applied int
+	s         *Server
+	plan      aclPlan
+	homes     bool
+	protected runtimeInodes
+	applied   int
 }
 
 // walk applies the plan to every entry beneath dirFD, re-pinning each child
@@ -193,7 +203,7 @@ func (w *aclWalker) walkBatch(ctx context.Context, dirFD int, rel string, names 
 			return err
 		}
 		childRel := rel + "/" + name
-		if w.homes && isEngineRPCPath(childRel) {
+		if privproto.PrivatePath(childRel) || w.homes && isEngineRPCPath(childRel) {
 			continue
 		}
 		child, isDir, err := openACLTarget(dirFD, name)
@@ -202,6 +212,14 @@ func (w *aclWalker) walkBatch(ctx context.Context, dirFD int, rel string, names 
 		}
 		if err != nil {
 			return err
+		}
+		private, err := w.protected.contains(child)
+		if err != nil || private {
+			child.Close()
+			if err != nil {
+				return err
+			}
+			continue
 		}
 		if isDir {
 			dirs = append(dirs, child)

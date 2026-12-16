@@ -54,7 +54,10 @@ func appendAdoptableUserMessage(t *testing.T, path, id, text string) {
 		t.Fatal(err)
 	}
 	defer file.Close()
-	message := map[string]any{"type": "message", "id": id, "parentId": nil, "message": map[string]any{"role": "user", "content": text}}
+	message := map[string]any{
+		"type": "message", "id": id, "parentId": nil,
+		"message": map[string]any{"role": "user", "content": []map[string]string{{"type": "text", "text": text}}},
+	}
 	encoded, err := json.Marshal(message)
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +69,21 @@ func appendAdoptableUserMessage(t *testing.T, path, id, text string) {
 
 func adoptWorkspaceSession(t *testing.T, s *Server, wsID string, body any) *httptest.ResponseRecorder {
 	t.Helper()
+	if s.runtimes == nil {
+		withWorkspaceRuntime()(s)
+	}
 	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["mode"] == nil {
+		payload["mode"] = "isolated"
+	}
+	raw, err = json.Marshal(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,6 +181,7 @@ func TestLegacyChatCreateRequiresAdoptionBeforeProviderOpen(t *testing.T) {
 		ChatVersion: func(chatID string) uint64 { return server.chatLifecycleVersion(chatID) },
 	})
 	server = New(t.Context(), &config.Config{Root: dir}, store, sessionStore, manager, bridge, logger)
+	withWorkspaceRuntime()(server)
 	testServer := httptest.NewServer(server.Handler())
 	t.Cleanup(func() {
 		testServer.Close()
@@ -243,6 +261,7 @@ func TestAdoptionHTTPToBridgePreservesOriginalThroughCompletedTurn(t *testing.T)
 		ChatVersion: func(chatID string) uint64 { return server.chatLifecycleVersion(chatID) },
 	})
 	server = New(t.Context(), &config.Config{Root: dir}, store, sessionStore, manager, bridge, logger)
+	withWorkspaceRuntime()(server)
 	testServer := httptest.NewServer(server.Handler())
 	t.Cleanup(func() {
 		testServer.Close()
@@ -313,7 +332,7 @@ func TestAdoptionHTTPToBridgePreservesOriginalThroughCompletedTurn(t *testing.T)
 	}
 
 	resp := post("/api/workspaces/"+ws.ID+"/sessions/adopt", map[string]string{
-		"id": "durable-e2e", "resumeIdentity": source,
+		"id": "durable-e2e", "resumeIdentity": source, "mode": "isolated",
 	})
 	if resp.StatusCode != http.StatusOK {
 		raw, _ := io.ReadAll(resp.Body)
@@ -333,7 +352,7 @@ func TestAdoptionHTTPToBridgePreservesOriginalThroughCompletedTurn(t *testing.T)
 	if err != nil {
 		t.Fatalf("migrated chat is not openable: %v", err)
 	}
-	if !cursorstore.IsOwnedSession(stored, store.OwnedSessionDir()) || stored.SessionFile == source {
+	if !cursorstore.IsRuntimePrivateSession(stored) || stored.SessionFile == source {
 		t.Fatalf("migration did not install an owned copy: %+v", stored)
 	}
 	if err := daemon.LoadSessionFile(stored.SessionFile); err != nil {
@@ -669,7 +688,7 @@ func TestAdoptWorkspaceSessionStopsLiveOriginalBeforeInstallingCopy(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stored.SessionFile == source || !cursorstore.IsOwnedSession(stored, st.OwnedSessionDir()) {
+	if stored.SessionFile == source || !cursorstore.IsRuntimePrivateSession(stored) {
 		t.Fatalf("stored identity was not replaced with owned copy: %+v", stored)
 	}
 }
@@ -743,12 +762,12 @@ func TestAdoptWorkspaceSessionSerializesWithInflightOriginalOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stored.SessionFile == source || !cursorstore.IsOwnedSession(stored, st.OwnedSessionDir()) {
+	if stored.SessionFile == source || !cursorstore.IsRuntimePrivateSession(stored) {
 		t.Fatalf("racing adoption stored unsafe identity: %+v", stored)
 	}
 }
 
-func TestAdoptWorkspaceSessionCreatesOwnedChatWithoutTouchingOriginal(t *testing.T) {
+func TestPrivateContinuationCopiesIntoRuntimeHistory(t *testing.T) {
 	s, st, ws := newChatCreateTestServer(t)
 	agentDir := t.TempDir()
 	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
@@ -780,8 +799,12 @@ func TestAdoptWorkspaceSessionCreatesOwnedChatWithoutTouchingOriginal(t *testing
 	if chat.DurableSessionID != "durable-1" {
 		t.Fatalf("durable id = %q", chat.DurableSessionID)
 	}
-	if filepath.Dir(chat.SessionFile) != filepath.Join(st.StateDir(), "adopted") || chat.SessionFile == source {
-		t.Fatalf("session file = %q, want owned adopted copy", chat.SessionFile)
+	if !cursorstore.IsRuntimePrivateSession(chat) || chat.SessionFile == source {
+		t.Fatalf("session file = %q, want runtime-private adopted copy", chat.SessionFile)
+	}
+	migrated, err := st.MigrateLegacySession(t.Context(), chat.ID)
+	if err != nil || migrated.SessionFile != chat.SessionFile {
+		t.Fatalf("runtime-private history was re-adopted during open preparation: %+v, %v", migrated, err)
 	}
 	copyBytes, err := os.ReadFile(chat.SessionFile)
 	if err != nil {
@@ -896,7 +919,7 @@ func TestAdoptWorkspaceSessionCreatesChatWithCompleteIdentityInOneSave(t *testin
 	calls := 0
 	saveAdoptedChat = func(store *cursorstore.Store, chat cursorstore.Chat) error {
 		calls++
-		if chat.SessionFile == "" || chat.DurableSessionID != "durable-atomic" || !cursorstore.IsOwnedSession(chat, store.OwnedSessionDir()) {
+		if chat.SessionFile == "" || chat.DurableSessionID != "durable-atomic" || !cursorstore.IsRuntimePrivateSession(chat) {
 			t.Fatalf("incomplete adopted chat reached save: %+v", chat)
 		}
 		if _, err := store.GetChat(chat.ID); !errors.Is(err, cursorstore.ErrNotFound) {
@@ -951,7 +974,7 @@ func TestAdoptWorkspaceSessionIsIdempotentAndCatalogSuppressesSource(t *testing.
 	if firstChat.ID != secondChat.ID || len(st.ListChats(ws.ID)) != 1 {
 		t.Fatalf("chat ids = %q, %q; chats = %+v", firstChat.ID, secondChat.ID, st.ListChats(ws.ID))
 	}
-	entries, err := os.ReadDir(filepath.Join(st.StateDir(), "adopted"))
+	entries, err := os.ReadDir(filepath.Dir(firstStored.SessionFile))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -137,12 +137,7 @@ func writeFileAtomicAt(destination atomicFileDestination, data []byte) error {
 }
 
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
-	root, err := s.projectFSRoot(r)
-	if err != nil {
-		s.writeScopedPathError(w, err)
-		return
-	}
-	target, err := openScopedFS(root, "")
+	target, err := s.openProjectFS(r, "")
 	if err != nil {
 		s.writeScopedPathError(w, err)
 		return
@@ -160,7 +155,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	uploaded := make([]string, 0, len(files))
 	for _, fh := range files {
-		if err := saveUploadScoped(target.root, fh, s.newFileMode()); err != nil {
+		if err := saveUploadScoped(target, fh, s.newFileMode()); err != nil {
 			s.logger.Error("saving upload", "file", fh.Filename, "err", err)
 			writeError(w, http.StatusInternalServerError, "failed to save "+fh.Filename)
 			return

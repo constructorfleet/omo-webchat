@@ -3,8 +3,10 @@ package wsbridge
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
+	"github.com/DevNewbie1826/omo-webchat/internal/identity"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
 	"github.com/DevNewbie1826/omo-webchat/internal/wscontract"
 )
@@ -26,6 +28,12 @@ func (c *connection) subscribeActivity(frame *wscontract.SessionsSubscribeFrame)
 		return
 	}
 
+	for _, id := range ids {
+		if c.bridge.cfg.AuthorizeChat != nil && c.chatRole(id) == identity.RoleNone {
+			c.sendError("no_chat", "chat not found", "sessions.subscribe", "")
+			return
+		}
+	}
 	c.activityMu.Lock()
 	if c.closed.Load() {
 		c.activityMu.Unlock()
@@ -37,6 +45,15 @@ func (c *connection) subscribeActivity(frame *wscontract.SessionsSubscribeFrame)
 	}
 	if frame.Mode == "none" {
 		c.activityMu.Unlock()
+		c.sendAck("sessions.subscribe", "")
+		return
+	}
+	_, sharedChatID, sharedGeneration, _ := c.bindingSnapshot()
+	if c.isSharedObserverBinding(sharedChatID, sharedGeneration) {
+		c.activityMu.Unlock()
+		if frame.Mode == "all_live" || slices.Contains(ids, sharedChatID) {
+			c.writeSharedProjection(sharedChatID, sharedGeneration)
+		}
 		c.sendAck("sessions.subscribe", "")
 		return
 	}

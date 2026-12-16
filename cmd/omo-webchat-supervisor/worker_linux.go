@@ -23,26 +23,27 @@ import (
 // stdin; Path and Dst are already confined relative to the user's home, or
 // to RootDir for project operations.
 type workerRequest struct {
-	Op            privproto.Op `json:"op"`
-	HomesDir      string       `json:"homesDir"`
-	RootDir       string       `json:"rootDir,omitempty"`
-	Username      string       `json:"username"`
-	Path          string       `json:"path,omitempty"`
-	Dst           string       `json:"dst,omitempty"`
-	ContentBase64 string       `json:"contentBase64,omitempty"`
-	Mode          uint32       `json:"mode,omitempty"`
-	MaxBytes      int64        `json:"maxBytes,omitempty"`
-	Recursive     bool         `json:"recursive,omitempty"`
-	Limit         int          `json:"limit,omitempty"`
-	ZipBase64     string       `json:"zipBase64,omitempty"`
-	SourceFD      bool         `json:"sourceFd,omitempty"`
-	URL           string       `json:"url,omitempty"`
-	GitPath       string       `json:"gitPath,omitempty"`
-	Hooks         []string     `json:"hooks,omitempty"`
-	GTPath        string       `json:"gtPath,omitempty"`
-	Action        string       `json:"action,omitempty"`
-	Host          string       `json:"host,omitempty"`
-	User          string       `json:"user,omitempty"`
+	Op            privproto.Op              `json:"op"`
+	HomesDir      string                    `json:"homesDir"`
+	RootDir       string                    `json:"rootDir,omitempty"`
+	Username      string                    `json:"username"`
+	Path          string                    `json:"path,omitempty"`
+	Dst           string                    `json:"dst,omitempty"`
+	ContentBase64 string                    `json:"contentBase64,omitempty"`
+	Mode          uint32                    `json:"mode,omitempty"`
+	MaxBytes      int64                     `json:"maxBytes,omitempty"`
+	Recursive     bool                      `json:"recursive,omitempty"`
+	Limit         int                       `json:"limit,omitempty"`
+	ZipBase64     string                    `json:"zipBase64,omitempty"`
+	SourceFD      bool                      `json:"sourceFd,omitempty"`
+	URL           string                    `json:"url,omitempty"`
+	GitPath       string                    `json:"gitPath,omitempty"`
+	Hooks         []string                  `json:"hooks,omitempty"`
+	GTPath        string                    `json:"gtPath,omitempty"`
+	Action        string                    `json:"action,omitempty"`
+	Host          string                    `json:"host,omitempty"`
+	User          string                    `json:"user,omitempty"`
+	RuntimeGit    *privproto.RuntimeGitArgs `json:"runtimeGit,omitempty"`
 }
 
 type workerResponse struct {
@@ -78,6 +79,10 @@ func workerMain(stdin io.Reader) (any, error) {
 	}
 	if req.Op == privproto.OpCloneProjectAs || req.Op == privproto.OpRunProjectHooksAs {
 		return runProjectGit(req)
+	}
+	if req.Op == privproto.OpRuntimeGit {
+		syscall.Umask(0o077)
+		return runRuntimeGitWorker(req)
 	}
 	homesFD, err := openTrustedDir(req.HomesDir)
 	if err != nil {

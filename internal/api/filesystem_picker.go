@@ -28,6 +28,9 @@ func (s *Server) handlePickerBrowse(w http.ResponseWriter, r *http.Request) {
 	}
 	dirs := make([]string, 0, len(entries))
 	for _, entry := range entries {
+		if privateFilesystemPath(filepath.Join(target.displayPath(), entry.Name())) {
+			continue
+		}
 		if entry.IsDir() && s.pickerCanBrowse(principal, filepath.Join(target.displayPath(), entry.Name())) {
 			dirs = append(dirs, entry.Name())
 		}
@@ -64,6 +67,10 @@ func (s *Server) handlePickerMakeDir(w http.ResponseWriter, r *http.Request) {
 	leaf, err := newLeafName(request.Name)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if privateFilesystemPath(filepath.Join(targetRoot.Name(), leaf)) {
+		s.writeFsError(w, fs.ErrPermission)
 		return
 	}
 	if err := targetRoot.Mkdir(leaf, 0o755); err != nil {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -77,6 +78,9 @@ func resolveUnder(root, base, rel string) (string, error) {
 		start = filepath.Join(base, cleaned)
 	}
 
+	if privateFilesystemPath(start) {
+		return "", fs.ErrPermission
+	}
 	resolved, err := filepath.EvalSymlinks(start)
 	if err != nil {
 		return "", err
@@ -109,6 +113,9 @@ func listMentionDir(root, cwdAbs, resolved string, entries []os.DirEntry) (out [
 	var dirs, files []fileSearchResult
 	for _, e := range entries {
 		name := e.Name()
+		if privateFilesystemPath(filepath.Join(resolved, name)) {
+			continue
+		}
 		if e.IsDir() {
 			if searchIgnoreDirs[name] {
 				continue

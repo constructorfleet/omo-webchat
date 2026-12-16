@@ -18,7 +18,7 @@ import (
 func TestSystemVersionAndUpdateMultiUserUseSupervisor(t *testing.T) {
 	s, _, _ := newChatCreateTestServer(t)
 	s.cfg = &config.Config{MultiUser: true}
-	s.managedByImage = true
+	s.managedByImage = false
 	fake := privhelper.NewFake()
 	s.supervisor = fake
 	if err := fake.SetResult(privproto.OpInstallationVersion, struct {
@@ -45,10 +45,11 @@ func TestSystemVersionAndUpdateMultiUserUseSupervisor(t *testing.T) {
 				Version        string `json:"version"`
 				CanUpdate      bool   `json:"canUpdate"`
 				ManagedByImage bool   `json:"managedByImage"`
+				UpdatePolicy   string `json:"updatePolicy"`
 			}
 			wantCanUpdate := runtime.GOOS != "windows"
 			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Version != "5.4.1" ||
-				result.CanUpdate != wantCanUpdate || !result.ManagedByImage {
+				result.CanUpdate != wantCanUpdate || result.ManagedByImage || result.UpdatePolicy != "supervisor" {
 				t.Fatalf("version response %d %s", w.Code, w.Body.String())
 			}
 		} else {
@@ -67,6 +68,84 @@ func TestSystemVersionAndUpdateMultiUserUseSupervisor(t *testing.T) {
 	}
 }
 
+func TestSystemUpdateImageManagedRefusesBeforeSupervisorUpdate(t *testing.T) {
+	s, _, _ := newChatCreateTestServer(t)
+	s.cfg = &config.Config{MultiUser: true}
+	s.managedByImage = true
+	fake := privhelper.NewFake()
+	if err := fake.SetResult(privproto.OpInstallationVersion, struct {
+		Version string `json:"version"`
+	}{"5.4.1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := fake.SetResult(privproto.OpUpdateInstallation, struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+	s.supervisor = fake
+	handler := s.Handler()
+
+	versionRequest := httptest.NewRequest(http.MethodGet, "/api/system/version", nil)
+	versionRequest.AddCookie(adminCookie(t, s))
+	versionResponse := httptest.NewRecorder()
+	handler.ServeHTTP(versionResponse, versionRequest)
+	var versionResult struct {
+		CanUpdate    bool   `json:"canUpdate"`
+		UpdatePolicy string `json:"updatePolicy"`
+	}
+	if versionResponse.Code != http.StatusOK || json.Unmarshal(versionResponse.Body.Bytes(), &versionResult) != nil ||
+		versionResult.CanUpdate || versionResult.UpdatePolicy != "update_via_image" {
+		t.Fatalf("version response = %d %s", versionResponse.Code, versionResponse.Body.String())
+	}
+
+	updateResponse := httptest.NewRecorder()
+	handler.ServeHTTP(updateResponse, systemUpdateRequest(t, s, t.Context(), "{}", true))
+	var updateResult struct {
+		Code  string `json:"code"`
+		Error string `json:"error"`
+	}
+	if updateResponse.Code != http.StatusConflict ||
+		json.Unmarshal(updateResponse.Body.Bytes(), &updateResult) != nil ||
+		updateResult.Code != "update_via_image" || updateResult.Error == "" {
+		t.Fatalf("update response = %d %s", updateResponse.Code, updateResponse.Body.String())
+	}
+	calls := fake.Calls()
+	if len(calls) != 1 || calls[0].Op != privproto.OpInstallationVersion {
+		t.Fatalf("image-managed update called supervisor: %+v", calls)
+	}
+}
+
+func TestSystemUpdateSingleUserRequiresWebchatRelease(t *testing.T) {
+	s, _, _ := newChatCreateTestServer(t)
+	s.cfg = &config.Config{MultiUser: false}
+	s.installedVersion = func(context.Context) (string, error) { return "5.4.1", nil }
+	handler := s.Handler()
+
+	versionRequest := httptest.NewRequest(http.MethodGet, "/api/system/version", nil)
+	versionRequest.AddCookie(adminCookie(t, s))
+	versionResponse := httptest.NewRecorder()
+	handler.ServeHTTP(versionResponse, versionRequest)
+	var versionResult struct {
+		CanUpdate    bool   `json:"canUpdate"`
+		UpdatePolicy string `json:"updatePolicy"`
+	}
+	if versionResponse.Code != http.StatusOK || json.Unmarshal(versionResponse.Body.Bytes(), &versionResult) != nil ||
+		versionResult.CanUpdate || versionResult.UpdatePolicy != "update_via_webchat_release" {
+		t.Fatalf("version response = %d %s", versionResponse.Code, versionResponse.Body.String())
+	}
+
+	updateResponse := httptest.NewRecorder()
+	handler.ServeHTTP(updateResponse, systemUpdateRequest(t, s, t.Context(), "{}", true))
+	var updateResult struct {
+		Code  string `json:"code"`
+		Error string `json:"error"`
+	}
+	if updateResponse.Code != http.StatusConflict ||
+		json.Unmarshal(updateResponse.Body.Bytes(), &updateResult) != nil ||
+		updateResult.Code != "update_via_webchat_release" || updateResult.Error == "" {
+		t.Fatalf("update response = %d %s", updateResponse.Code, updateResponse.Body.String())
+	}
+}
+
 func TestSystemVersionReportsSingleUserImageManagement(t *testing.T) {
 	s, _, _ := newChatCreateTestServer(t)
 	s.managedByImage = true
@@ -78,9 +157,12 @@ func TestSystemVersionReportsSingleUserImageManagement(t *testing.T) {
 	s.Handler().ServeHTTP(w, r)
 
 	var result struct {
-		ManagedByImage bool `json:"managedByImage"`
+		ManagedByImage bool   `json:"managedByImage"`
+		CanUpdate      bool   `json:"canUpdate"`
+		UpdatePolicy   string `json:"updatePolicy"`
 	}
-	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &result) != nil || !result.ManagedByImage {
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &result) != nil ||
+		!result.ManagedByImage || result.CanUpdate || result.UpdatePolicy != "update_via_image" {
 		t.Fatalf("version response %d %s", w.Code, w.Body.String())
 	}
 }

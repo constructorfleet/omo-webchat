@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,9 +15,11 @@ import (
 	"github.com/lxzan/gws"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
+	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc/omorpctest"
+	"github.com/DevNewbie1826/omo-webchat/internal/sendqueue"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 	"github.com/DevNewbie1826/omo-webchat/internal/wscontract"
@@ -41,6 +44,11 @@ type wsAuthzFixture struct {
 // real router, session middleware and a bridge wired exactly like Run.
 func newWSAuthzFixture(t *testing.T) wsAuthzFixture {
 	t.Helper()
+	return newWSAuthzFixtureAt(t, "")
+}
+
+func newWSAuthzFixtureAt(t *testing.T, address string) wsAuthzFixture {
+	t.Helper()
 	f := newAuthzFixture(t)
 	daemonDir, err := os.MkdirTemp("", "ws-authz-")
 	if err != nil {
@@ -59,14 +67,30 @@ func newWSAuthzFixture(t *testing.T) wsAuthzFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	queue, err := sendqueue.Load(f.cursors.StateDir() + "/sendqueue.json")
+	if err != nil {
+		t.Fatal(err)
+	}
 	manager := session.NewManager(session.Config{Client: client, Store: (*wsbridge.CursorStore)(f.cursors)})
 	server := f.server
+	server.manager = manager
+	server.queue = queue
 	bridge := newRunWebSocketBridge(func() *Server { return server }, f.identities, wsbridge.Config{
-		Context: t.Context(), Manager: manager, Store: f.cursors, ServerVersion: client.ServerVersion(), Logger: server.logger,
+		Context: t.Context(), Manager: manager, Store: f.cursors, SendQueue: queue, ServerVersion: client.ServerVersion(), Logger: server.logger,
 		PrepareChatVersion: server.prepareChatVersion, ChatVersion: server.chatLifecycleVersion,
 	})
 	server.bridge = bridge
-	httpServer := httptest.NewServer(server.Handler())
+	httpServer := httptest.NewUnstartedServer(server.Handler())
+	if address != "" {
+		if err := httpServer.Listener.Close(); err != nil {
+			t.Fatal(err)
+		}
+		httpServer.Listener, err = net.Listen("tcp", address)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	httpServer.Start()
 	t.Cleanup(func() {
 		httpServer.Close()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -112,17 +136,31 @@ func (f wsAuthzFixture) create(t *testing.T, conn *gws.Conn, frames *activityE2E
 	return code
 }
 
-// bind attaches userID to chat-owned and leaves it with its matrix role. A
-// follower joins a route an owner keeps live; the outsider column is a user
-// whose team grant is removed after the attach, the only way an outsider can
-// hold a bound socket.
+// bind gives the actor their own private chat, then applies the matrix role.
+// A follower's route is opened before downgrade; the outsider loses a team
+// grant after attach. Neither case grants access to another creator's chat.
 func (f wsAuthzFixture) bind(t *testing.T, userID string) (*gws.Conn, *activityE2ECollector) {
 	t.Helper()
+	f.server.cfg.MultiUser = true
+	chat, err := f.cursors.GetChat("chat-owned")
+	if err != nil {
+		t.Fatal(err)
+	}
+	chat.Mode, chat.CreatedBy = cursorstore.ChatModeIsolated, userID
+	if err := f.cursors.UpdateChat(chat); err != nil {
+		t.Fatal(err)
+	}
 	switch userID {
 	case "follower":
-		anchor, anchorFrames := f.connect(t, "owner")
+		if err := f.identities.PutGrant(identity.Grant{ProjectID: "ws-matrix", Principal: "user:follower", Role: identity.RoleEditor}); err != nil {
+			t.Fatal(err)
+		}
+		anchor, anchorFrames := f.connect(t, "follower")
 		if got := f.create(t, anchor, anchorFrames, "chat-owned"); got != wsReady {
-			t.Fatalf("owner anchor create = %s", got)
+			t.Fatalf("creator anchor = %s", got)
+		}
+		if err := f.identities.PutGrant(identity.Grant{ProjectID: "ws-matrix", Principal: "user:follower", Role: identity.RoleFollower}); err != nil {
+			t.Fatal(err)
 		}
 	case "outsider":
 		f.setTeam(t, "outsider")
@@ -225,7 +263,6 @@ func TestWSFramePermissionMatrix(t *testing.T) {
 		}
 	}
 
-	f := newWSAuthzFixture(t)
 	types := make([]string, 0, len(matrix))
 	for typ := range matrix {
 		types = append(types, typ)
@@ -235,9 +272,11 @@ func TestWSFramePermissionMatrix(t *testing.T) {
 		want := matrix[typ]
 		var row [5]string
 		for column, userID := range matrixUsers {
-			conn, frames := f.bind(t, userID)
-			row[column] = outcome(t, conn, frames, boundFrame(typ), typ+"-"+userID)
-			_ = conn.WriteClose(1000, nil)
+			t.Run(typ+"/"+userID, func(t *testing.T) {
+				f := newWSAuthzFixture(t)
+				conn, frames := f.bind(t, userID)
+				row[column] = outcome(t, conn, frames, boundFrame(typ), typ+"-"+userID)
+			})
 		}
 		t.Logf("%-18s admin=%-14s owner=%-14s editor=%-14s follower=%-14s outsider=%s", typ, row[0], row[1], row[2], row[3], row[4])
 		if row != want {
@@ -245,8 +284,18 @@ func TestWSFramePermissionMatrix(t *testing.T) {
 		}
 	}
 
+	f := newWSAuthzFixture(t)
+	f.server.cfg.MultiUser = true
 	t.Run("chat.create", func(t *testing.T) {
-		// chat-editor has never been opened: following it would start a route.
+		chat, err := f.cursors.GetChat("chat-editor")
+		if err != nil {
+			t.Fatal(err)
+		}
+		chat.Mode = cursorstore.ChatModeIsolated
+		if err := f.cursors.UpdateChat(chat); err != nil {
+			t.Fatal(err)
+		}
+		// Only this private chat's creator may open or attach.
 		idle := map[string]string{}
 		for _, userID := range []string{"follower", "outsider", "admin", "owner", "editor"} {
 			conn, frames := f.connect(t, userID)
@@ -259,8 +308,8 @@ func TestWSFramePermissionMatrix(t *testing.T) {
 		}
 		t.Logf("chat.create idle  admin=%s owner=%s editor=%s follower=%s outsider=%s", idle["admin"], idle["owner"], idle["editor"], idle["follower"], idle["outsider"])
 		t.Logf("chat.create live  admin=%s owner=%s editor=%s follower=%s outsider=%s", live["admin"], live["owner"], live["editor"], live["follower"], live["outsider"])
-		wantIdle := map[string]string{"admin": wsReady, "owner": wsReady, "editor": wsReady, "follower": wsForbidden, "outsider": wsHidden}
-		wantLive := map[string]string{"admin": wsReady, "owner": wsReady, "editor": wsReady, "follower": wsReady, "outsider": wsHidden}
+		wantIdle := map[string]string{"admin": "no_chat", "owner": "no_chat", "editor": wsReady, "follower": "no_chat", "outsider": wsHidden}
+		wantLive := map[string]string{"admin": "no_chat", "owner": "no_chat", "editor": wsReady, "follower": "no_chat", "outsider": wsHidden}
 		for _, userID := range matrixUsers {
 			if idle[userID] != wantIdle[userID] || live[userID] != wantLive[userID] {
 				t.Errorf("%s create idle=%s live=%s, want idle=%s live=%s", userID, idle[userID], live[userID], wantIdle[userID], wantLive[userID])

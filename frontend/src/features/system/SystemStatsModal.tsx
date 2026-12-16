@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { ModalDialog } from "../../components/ModalDialog";
 import { IconAlert } from "../../components/icons";
-import { getSystemStats } from "./system";
+import { StorageUsagePanel } from "../storage/StorageUsagePanel";
+import type { StoragePanelState } from "../storage/StorageUsagePanel";
+import { getSystemStats, getUserStorage } from "./system";
 import type { SystemStats } from "./system";
 
 export interface SystemStatsModalProps {
@@ -33,6 +35,7 @@ export function SystemStatsModal({ open, onClose }: SystemStatsModalProps) {
   const { t } = useT();
   const [stats, setStats] = useState<SystemStats | null>(null);
   const [error, setError] = useState("");
+  const [storageState, setStorageState] = useState<StoragePanelState>({ kind: "loading" });
 
   useEffect(() => {
     if (!open) return;
@@ -62,6 +65,24 @@ export function SystemStatsModal({ open, onClose }: SystemStatsModalProps) {
       window.clearInterval(timer);
     };
   }, [open, t]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    setStorageState({ kind: "loading" });
+    void getUserStorage(controller.signal)
+      .then((usage) => {
+        if (!cancelled) setStorageState({ kind: "loaded", usage });
+      })
+      .catch((_error: unknown) => {
+        if (!cancelled) setStorageState({ kind: "error" });
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [open]);
 
   const rows: ReadonlyArray<readonly [string, string]> = stats
     ? [
@@ -99,6 +120,7 @@ export function SystemStatsModal({ open, onClose }: SystemStatsModalProps) {
               ))}
             </dl>
           )}
+          <StorageUsagePanel idBase="th-user-storage" state={storageState} />
         </div>
       </div>
     </ModalDialog>

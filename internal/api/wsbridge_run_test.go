@@ -8,6 +8,15 @@ import (
 
 func TestRunWebSocketBridgeWiresPrincipalAndProjectAuthorization(t *testing.T) {
 	f := newWSAuthzFixture(t)
+	f.server.cfg.MultiUser = true
+	chat, err := f.cursors.GetChat("chat-owned")
+	if err != nil {
+		t.Fatal(err)
+	}
+	chat.Mode = "isolated"
+	if err := f.cursors.UpdateChat(chat); err != nil {
+		t.Fatal(err)
+	}
 	if got := f.server.wsRole("admin", ""); got != identity.RoleOwner {
 		t.Fatalf("admin role on an unassigned live session = %v, want owner", got)
 	}

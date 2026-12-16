@@ -85,8 +85,8 @@ func TestEditorCannotRestartSystemEngine(t *testing.T) {
 func TestLiveSessionCatalogFiltersByCurrentProjectVisibility(t *testing.T) {
 	fixture := newAuthzFixture(t)
 	for _, chat := range []cursorstore.Chat{
-		{ID: "live-granted", WorkspaceID: "ws-matrix", DurableSessionID: "durable-granted", CWD: fixture.cursors.StateDir()},
-		{ID: "live-ungranted", WorkspaceID: "ws-other", DurableSessionID: "durable-ungranted", CWD: fixture.cursors.StateDir()},
+		{ID: "live-granted", Mode: cursorstore.ChatModeShared, WorkspaceID: "ws-matrix", DurableSessionID: "durable-granted", CWD: fixture.cursors.StateDir()},
+		{ID: "live-ungranted", Mode: cursorstore.ChatModeShared, WorkspaceID: "ws-other", DurableSessionID: "durable-ungranted", CWD: fixture.cursors.StateDir()},
 	} {
 		if err := fixture.cursors.SaveChat(chat); err != nil {
 			t.Fatal(err)

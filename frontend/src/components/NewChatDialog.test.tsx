@@ -43,8 +43,12 @@ describe("NewChatDialog", () => {
           { id: "omo", label: "omo", binary: "omo", available: true },
         ],
       },
+      authMode: "multi-user",
+      creating: false,
+      createErrorKey: null,
       onRetryProviders: () => undefined,
       onClose: () => undefined,
+      onCreate: () => undefined,
       ...overrides,
     };
     act(() => {

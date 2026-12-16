@@ -205,7 +205,7 @@ Use this when the device you connect from cannot run Tailscale. **Anyone who kno
 
 ## Features
 
-`omo-webchat` is a single Go binary that serves an embedded React SPA and runs every chat as a logical session on one shared omo process (`omo --mode rpc --multi-session`).
+`omo-webchat` is a single Go binary that serves an embedded React SPA. In single-user mode, chats are logical sessions on one shared omo process (`omo --mode rpc --multi-session`). Multi-user mode manages a separate engine per user through the root supervisor.
 
 - Password-gated chat SPA, WebSocket streaming, GFM markdown
 - Workspaces, file browser (upload / edit / download), `@` file mentions
@@ -225,6 +225,10 @@ The action requires login and rejects concurrent update requests. Installation
 failures remain visible without automatic retries. Closing the dialog does not
 cancel installation; submit `/update` again in the same chat to see its result.
 Unrecognized custom installations fail instead of updating a different installation.
+For image-managed deployments, in-place installation updates are refused with
+`update_via_image`. Upgrade the webchat container image so its server and sealed
+engine companion stay on the same release. See the
+[workspace runtime guide](docs/workspace-runtime.md).
 
 Global npm-prefix and Bun installations are supported on macOS and Linux.
 Windows in-place updates are rejected because loaded native-module locks can
@@ -264,9 +268,9 @@ Binds to loopback (`127.0.0.1`) by default and has no in-process TLS — put a T
 
 ## Multi-user mode
 
-A team can share one server. People sign in through your OpenID Connect provider and each gets their own Linux account, home directory and omo engine inside a single container. Projects and teams share work through owner, editor and follower roles. Multi-user mode runs on Linux, from the container image, and needs a TLS reverse proxy in front.
+A team can share one server. People sign in through your OpenID Connect provider and each gets their own Linux account, home directory and omo engine inside a single container. New chats are private by default; shared workspace mode is an explicit choice, and each actor's turns run on their own engine. Multi-user mode runs on Linux, from the container image, and needs a TLS reverse proxy in front.
 
-The [multi-user guide](docs/multi-user.md) covers deployment with `docker-compose.example.yml`, identity provider setup, roles, the threat model, and importing an existing single-user install.
+The [multi-user guide](docs/multi-user.md) covers deployment with `docker-compose.example.yml`, identity provider setup, roles, the threat model, and importing an existing single-user install. The [workspace runtime guide](docs/workspace-runtime.md) explains chat privacy, project-local runtime files, recovery, storage reporting, and sealed engine upgrades.
 
 ## Other install options
 

@@ -29,6 +29,7 @@ function makeActions(overrides: Partial<SplitActions> = {}): SplitActions {
 	return {
 		onFocusPane: () => undefined,
 		onOpenSession: async () => "opened",
+		onContinueLegacy: async () => undefined,
 		onLoadMoreSessions: async () => undefined,
 		onCreateTerminal: () => undefined,
 		onSplit: () => undefined,

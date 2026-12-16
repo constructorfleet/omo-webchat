@@ -49,7 +49,7 @@ export async function followerCanStreamButCannotSend(fixture) {
   }
 }
 
-export async function promotedEditorUsesChatOwnerEngine(fixture) {
+export async function promotedEditorCannotUseOwnerPrivateChat(fixture) {
   const a = person(fixture, "A");
   const b = person(fixture, "B");
   const promoted = await a.client.request(
@@ -62,27 +62,10 @@ export async function promotedEditorUsesChatOwnerEngine(fixture) {
   );
   expect(promoted.status).toBe(200);
   const chat = await createChat(a.client, fixture.pa.id, "engine owner identity");
-  fixture.ownerEngineChat = chat;
-  await resetModel(fixture);
-  await queueModelScript(fixture.suite, {
-    id: "scenario-4-owner-engine",
-    authorization: `Bearer row37-direct-provider-key-${a.account}`,
-    command: "id -un",
-    expectedResult: a.account,
-    completion: "row37-owner-engine-confirmed",
-    failureCompletion: "row37-wrong-engine-owner",
-  });
   const socket = new ChatSocket(b.client);
   try {
     await socket.connect();
-    expect(await socket.bind(fixture.pa.id, chat.id)).toMatchObject({ type: "ready" });
-    await socket.setModel();
-    socket.sendPrompt(chat.id, "Report the OS account running this owner chat scenario-4-owner-engine");
-    const { result } = await assertChatToolResult(fixture.suite, socket, {
-      id: "scenario-4-owner-engine",
-      expectedResult: a.account,
-    });
-    expect(result).toContain(a.account);
+    expect((await socket.bind(fixture.pa.id, chat.id)).type).toBe("error");
   } finally {
     socket.close();
   }
@@ -91,10 +74,21 @@ export async function promotedEditorUsesChatOwnerEngine(fixture) {
 export async function revokedMemberLosesLiveBinding(fixture) {
   const a = person(fixture, "A");
   const b = person(fixture, "B");
+  const promoted = await a.client.request(
+    `/api/workspaces/${fixture.pa.id}/members/${encodeURIComponent(`user:${b.userId}`)}`,
+    {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ role: "editor" }),
+    },
+  );
+  expect(promoted.status).toBe(200);
+  const chat = await createChat(a.client, fixture.pa.id, "revocable shared chat", "shared");
+  fixture.ownerEngineChat = chat;
   const socket = new ChatSocket(b.client);
   try {
     await socket.connect();
-    expect(await socket.bind(fixture.pa.id, fixture.ownerEngineChat.id)).toMatchObject({ type: "ready" });
+    expect(await socket.bind(fixture.pa.id, chat.id)).toMatchObject({ type: "ready" });
     const removed = await a.client.request(
       `/api/workspaces/${fixture.pa.id}/members/${encodeURIComponent(`user:${b.userId}`)}`,
       { method: "DELETE" },

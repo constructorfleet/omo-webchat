@@ -62,6 +62,9 @@ type launchedEngine struct {
 func NewEngineLauncher(ctx context.Context, cfg EngineLauncherConfig) *EngineLauncher {
 	if cfg.ReadyTimeout <= 0 {
 		cfg.ReadyTimeout = 10 * time.Second
+		if cfg.Client.RuntimeContract != nil {
+			cfg.ReadyTimeout = 17 * time.Second
+		}
 	}
 	if cfg.PeerUID == nil {
 		cfg.PeerUID = connectionPeerUID
@@ -92,6 +95,11 @@ func (l *EngineLauncher) Ensure(ctx context.Context, account identity.Account) (
 	}
 	l.mu.Unlock()
 
+	if l.client.RuntimeContract != nil {
+		if err := l.client.RuntimeContract.verify(ctx); err != nil {
+			return nil, err
+		}
+	}
 	agentDir := filepath.Join(account.Home, ".omo", "agent")
 	var placeholders []privproto.ProviderKeyPlaceholder
 	if l.providerKeyPlaceholders != nil {

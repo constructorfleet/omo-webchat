@@ -88,6 +88,20 @@ func (k *keyedFlight) enter(ctx context.Context, key string) (func(), error) {
 	}
 }
 
+func (k *keyedFlight) busy(key string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	flight := k.flights[key]
+	return flight != nil && (flight.owned || len(flight.waiters) != 0)
+}
+
+func (k *keyedFlight) hasWaiters(key string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	flight := k.flights[key]
+	return flight != nil && len(flight.waiters) != 0
+}
+
 func (k *keyedFlight) release(key string, x *chatFlight) {
 	k.mu.Lock()
 	if len(x.waiters) == 0 {
@@ -182,6 +196,12 @@ type durableTombstoneRecord struct {
 	binding *durableEpochBinding
 }
 
+type cleanupStopEvidence struct {
+	durableID, sessionFile string
+	lifecycleEpoch         uint64
+	lifecycleSeq           uint64
+}
+
 type Manager struct {
 	cfg        Config
 	instanceID string
@@ -193,6 +213,7 @@ type Manager struct {
 	byRoute               map[string]*Session
 	routeCleanup          map[string]chan struct{}
 	operationOwners       map[string]*sendOperationOwner
+	cleanupStops          residencyLRU[cleanupStopEvidence]
 	byDurableEpoch        map[omorpc.EpochToken]map[string]*durableEpochBinding
 	durableTombstones     []durableTombstoneRecord
 	durableToChat         map[string]string
@@ -307,6 +328,7 @@ func NewManager(cfg Config) *Manager {
 	m.overviewOwners = newResidencyLRU[string](maxIdentityTombstones)
 	m.overviewExposed = newResidencyLRU[overviewExposure](maxIdentityTombstones)
 	m.overviewPrevious = overviewPublications{ids: newResidencyLRU[string](maxOverviewPublications)}
+	m.cleanupStops = newResidencyLRU[cleanupStopEvidence](maxIdentityTombstones)
 	m.durableChatResolver, _ = cfg.Store.(DurableChatResolver)
 	if cfg.Client != nil {
 		m.eventWG.Add(1)
@@ -876,6 +898,7 @@ func (m *Manager) retireSessionIdentityLocked(s *Session, bumpGeneration bool) {
 func (m *Manager) RetireIdentity(chatID string, durableIDs ...string) {
 	m.mu.Lock()
 	m.retireChatIdentityLocked(chatID)
+	m.cleanupStops.Delete(chatID)
 	for _, durable := range durableIDs {
 		if !m.durableRetiredLocked(durable) {
 			m.retireDurableLocked(durable, chatID)
@@ -953,6 +976,13 @@ func (m *Manager) Acquire(ctx context.Context, chat ChatRef, sub Subscriber) (*S
 	return m.acquire(ctx, chat, sub, nil, nil, nil, nil, false, false, false)
 }
 
+// AcquireSharedActionInFlight opens the actor's native route and runs one
+// already-authorized shared action while the caller's EnqueueChat permit stays
+// held.
+func (m *Manager) AcquireSharedActionInFlight(ctx context.Context, chat ChatRef, sub Subscriber, validate func() error, run func(*Session) error) (*Session, bool, func(), error) {
+	return m.acquire(ctx, chat, sub, nil, validate, run, nil, false, false, true)
+}
+
 // AcquireInitialized keeps the per-chat flight through initialize, allowing a
 // transport to publish its binding and complete initial state/history queries
 // without cross-socket controls interleaving.
@@ -1026,6 +1056,9 @@ func (m *Manager) AcquireInitializedCheckedAndRunRecovering(ctx context.Context,
 	if chat == nil || chat.ChatID() == "" {
 		return nil, false, nil, errors.New("session: empty chat id")
 	}
+	if sharedChat, ok := chat.(SharedChatActorRef); ok {
+		ctx = WithSharedActorContext(ctx, sharedChat.SharedActor())
+	}
 	unlock, err := m.chats.enter(ctx, chat.ChatID())
 	if err != nil {
 		return nil, false, nil, err
@@ -1060,6 +1093,9 @@ func (m *Manager) acquire(ctx context.Context, chat ChatRef, sub Subscriber, ini
 	if chat == nil || chat.ChatID() == "" {
 		return nil, false, nil, errors.New("session: empty chat id")
 	}
+	if sharedChat, ok := chat.(SharedChatActorRef); ok {
+		ctx = WithSharedActorContext(ctx, sharedChat.SharedActor())
+	}
 	if m.cfg.Client == nil {
 		return nil, false, nil, errors.New("session: nil rpc client")
 	}
@@ -1088,6 +1124,9 @@ func (m *Manager) acquire(ctx context.Context, chat ChatRef, sub Subscriber, ini
 		}
 		defer unlock()
 	}
+	m.mu.Lock()
+	m.cleanupStops.Delete(chatID)
+	m.mu.Unlock()
 
 	// A delete that acquired the flight first has already invalidated callers
 	// prepared against its prior metadata generation. Reject them before they
@@ -1112,7 +1151,7 @@ func (m *Manager) acquire(ctx context.Context, chat ChatRef, sub Subscriber, ini
 	}
 	sendOwner := m.operationOwners[chatID]
 	if sendOwner == nil {
-		sendOwner = &sendOperationOwner{operations: make(map[string]sendOperation), sessions: make(map[*Session]struct{})}
+		sendOwner = &sendOperationOwner{operations: make(map[sendOperationKey]sendOperation), sessions: make(map[*Session]struct{})}
 		m.operationOwners[chatID] = sendOwner
 	}
 	m.mu.Unlock()
@@ -1219,7 +1258,8 @@ func (m *Manager) acquire(ctx context.Context, chat ChatRef, sub Subscriber, ini
 	}
 
 	resumed := cur.SessionFile != ""
-	if resumeOnly && !resumed {
+	_, sharedChat := chat.(SharedChatActorRef)
+	if resumeOnly && !resumed && !sharedChat {
 		return nil, false, nil, ErrNoDurableCursor
 	}
 	engine, err := m.engineFor(ctx, chatID)
@@ -1227,6 +1267,18 @@ func (m *Manager) acquire(ctx context.Context, chat ChatRef, sub Subscriber, ini
 		return nil, false, nil, err
 	}
 	defer engine.release()
+	importedCursor, imported, err := m.importSharedCheckpoints(ctx, chat, engine, cur)
+	if err != nil {
+		return nil, false, nil, err
+	}
+	cur = importedCursor
+	if imported {
+		resumed = true
+		resumeOnly = true
+	}
+	if resumeOnly && !resumed {
+		return nil, false, nil, ErrNoDurableCursor
+	}
 	var data omorpc.OpenSessionData
 	var epoch omorpc.EpochToken
 	var openErr error
@@ -1306,7 +1358,8 @@ func (m *Manager) acquire(ctx context.Context, chat ChatRef, sub Subscriber, ini
 		if resumeOnly {
 			return nil, false, nil, &ResumeError{Info: info, Cause: openErr}
 		}
-		if cur.InPlace {
+		if cur.InPlace || m.cfg.RuntimeFor != nil {
+			// Managed and in-place cursors must never fall back to a new identity.
 			// An in-place cursor names the user's original file. Opening without
 			// that path would create launch debris and then mislabel it in-place.
 			// Preserve the typed provider error (notably session_path_in_use) and
@@ -1351,7 +1404,17 @@ func (m *Manager) acquire(ctx context.Context, chat ChatRef, sub Subscriber, ini
 	if providerName := strings.TrimSpace(data.State.SessionName); providerName != "" && name == "" && cur.NameSource != NameSourceUser {
 		name = providerName
 	}
-	s := newSession(m, chatID, chat.CWD(), data, resumed, epoch, name, cur.NameSource)
+	cwd := chat.CWD()
+	if data.WorkspaceRuntime != nil {
+		cwd = data.WorkspaceRuntime.CWD()
+	}
+	s := newSession(m, chatID, cwd, data, resumed, epoch, name, cur.NameSource)
+	if actor, ok := SharedActorContextFrom(ctx); ok {
+		s.sharedActor = actor
+	}
+	if sharedChat, ok := chat.(SharedChatControllerRef); ok {
+		s.sharedEpoch = sharedChat.SharedControllerEpoch()
+	}
 	s.client, s.engine, s.engineTag = engine.Client, engine.Client, m.engineTag(engine.Client)
 	if attachClient != nil {
 		s.client, s.attachClient, s.attachStop = attachClient, attachClient, make(chan struct{})
@@ -1887,7 +1950,7 @@ func (m *Manager) open(ctx context.Context, chatID, cwd, path string, autoEnroll
 			return omorpc.OpenSessionData{}, omorpc.EpochToken{}, fmt.Errorf("session: waiting for in-flight open: %w", ctx.Err())
 		}
 	}
-	opCtx, cancel := context.WithCancel(context.Background())
+	opCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	result := make(chan openResult, 1)
 	m.cleanupWG.Add(1)
 	go func() {
@@ -2077,7 +2140,10 @@ func (m *Manager) recoverOpenFence(chatID string, marker chan struct{}) bool {
 }
 
 func (m *Manager) openCall(ctx context.Context, chatID, cwd, path string, marker chan struct{}, autoEnrolled bool) (omorpc.OpenSessionData, omorpc.EpochToken, bool, error) {
-	cmd := omorpc.OpenSession{CWD: cwd, SessionPath: path}
+	cmd, err := m.runtimeCommand(ctx, chatID, omorpc.OpenSession{CWD: cwd, SessionPath: path})
+	if err != nil {
+		return omorpc.OpenSessionData{}, omorpc.EpochToken{}, false, err
+	}
 	var last error
 	var epoch omorpc.EpochToken
 	for attempt := 0; attempt < m.cfg.RetryAttempts; attempt++ {
@@ -2109,7 +2175,7 @@ func (m *Manager) openCall(ctx context.Context, chatID, cwd, path string, marker
 				return out, epoch, false, fmt.Errorf("session: decode open_session: %w", err)
 			}
 			m.rememberMainAttached(out, epoch)
-			return out, epoch, false, nil
+			return out, epoch, false, validateRuntimeReply(cmd, out)
 		}
 		last = err
 		var stable *omorpc.StableError
@@ -2389,6 +2455,177 @@ func (m *Manager) LiveSummaries() []Summary {
 
 func (m *Manager) Stop(chatID string) error { return m.stopContext(context.Background(), chatID) }
 
+// ChatHasActiveWork treats missing or changing manager state as active.
+func (m *Manager) ChatHasActiveWork(chatID string) bool {
+	if m.chats.busy(chatID) {
+		return true
+	}
+	m.mu.Lock()
+	s := m.byChat[chatID]
+	pending := len(m.retiringByChat[chatID]) != 0 || m.pendingOpen[chatID] != nil
+	m.mu.Unlock()
+	if pending || s == nil {
+		return true
+	}
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	return s.quiescenceLocked() != nil
+}
+
+// ChatCleanupState reports whether the manager can prove that the exact chat
+// session has no work which could still mutate its runtime. A chat with no
+// durable session identity is known to have never opened a route.
+func (m *Manager) ChatCleanupState(chatID, durableSessionID, sessionFile string) ChatCleanupState {
+	return m.chatCleanupState(chatID, durableSessionID, sessionFile, false)
+}
+
+// ChatCleanupStateInFlight is the form for a caller that already owns the
+// chat's keyed flight; it rejects any work queued behind that owner.
+func (m *Manager) ChatCleanupStateInFlight(chatID, durableSessionID, sessionFile string) ChatCleanupState {
+	return m.chatCleanupState(chatID, durableSessionID, sessionFile, true)
+}
+
+// ChatQuiescentAfterStopInFlight verifies that the preceding guarded stop
+// drained the route and manager-owned writes before filesystem mutation.
+func (m *Manager) ChatQuiescentAfterStopInFlight(chatID string) bool {
+	if m.chats.hasWaiters(chatID) {
+		return false
+	}
+	m.mu.Lock()
+	s := m.byChat[chatID]
+	owner := m.operationOwners[chatID]
+	pending := len(m.retiringByChat[chatID]) != 0 || m.pendingOpen[chatID] != nil
+	m.mu.Unlock()
+	return s == nil && !pending && !owner.unsettled()
+}
+
+func (m *Manager) chatCleanupState(chatID, durableSessionID, sessionFile string, inFlight bool) ChatCleanupState {
+	if inFlight {
+		if m.chats.hasWaiters(chatID) {
+			return ChatCleanupState{Known: true}
+		}
+	} else if m.chats.busy(chatID) {
+		return ChatCleanupState{Known: true}
+	}
+	m.mu.Lock()
+	s := m.byChat[chatID]
+	owner := m.operationOwners[chatID]
+	pending := len(m.retiringByChat[chatID]) != 0 || m.pendingOpen[chatID] != nil
+	stopped, hasStopped := m.cleanupStops.Get(chatID)
+	m.mu.Unlock()
+	if pending {
+		return ChatCleanupState{Known: true}
+	}
+	if s == nil {
+		if owner.unsettled() {
+			return ChatCleanupState{Known: true}
+		}
+		if durableSessionID == "" && sessionFile == "" {
+			return ChatCleanupState{Known: true, Quiescent: true, Discardable: true}
+		}
+		if hasStopped && stopped.durableID == durableSessionID && stopped.sessionFile == sessionFile {
+			return ChatCleanupState{
+				Known: true, Quiescent: true, Discardable: true,
+				LifecycleEpoch: stopped.lifecycleEpoch, LifecycleSeq: stopped.lifecycleSeq,
+			}
+		}
+		return ChatCleanupState{}
+	}
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if s.durableID != durableSessionID || s.sessionFile != sessionFile {
+		return ChatCleanupState{}
+	}
+	quiescent := s.quiescenceLocked() == nil && !owner.unsettled()
+	discardable := !s.closed && !s.closing && !s.resumable && !s.invalidated &&
+		s.quarantineErr == nil && !s.abortInFlight && !s.enrolledAttached && !s.mainAttached
+	return ChatCleanupState{
+		Known: true, Quiescent: quiescent, Discardable: discardable,
+		LifecycleEpoch: s.runtimeLifecycleEpoch, LifecycleSeq: s.runtimeLifecycleSeq,
+	}
+}
+
+// RuntimeCompletionGuard binds automatic cleanup to the exact route, runtime
+// generation, transport epoch, and terminal lifecycle sequence that emitted it.
+func (m *Manager) RuntimeCompletionGuard(completion RuntimeCompletion) func() bool {
+	m.mu.Lock()
+	s := m.byChat[completion.ChatID]
+	m.mu.Unlock()
+	if s == nil {
+		return nil
+	}
+	matches := func(requireOpen bool) bool {
+		m.mu.Lock()
+		current := m.byChat[completion.ChatID] == s
+		owner := m.operationOwners[completion.ChatID]
+		pending := len(m.retiringByChat[completion.ChatID]) != 0 || m.pendingOpen[completion.ChatID] != nil
+		m.mu.Unlock()
+		if !current || pending || owner.unsettled() || m.chats.hasWaiters(completion.ChatID) {
+			return false
+		}
+		s.lifecycleMu.Lock()
+		defer s.lifecycleMu.Unlock()
+		if requireOpen && s.quiescenceLocked() != nil {
+			return false
+		}
+		return s.chatID == completion.ChatID && s.durableID == completion.SessionID &&
+			s.sessionFile == completion.SessionFile && s.epoch == completion.TransportEpoch &&
+			s.workspaceRuntime != nil && *s.workspaceRuntime == completion.WorkspaceRuntime &&
+			s.runtimeLifecycleEpoch == completion.LifecycleEpoch && s.runtimeLifecycleSeq == completion.LifecycleSeq &&
+			s.runtimeCompletionID == completion.CompletionID
+	}
+	if completion.CompletionID == "" || !matches(true) {
+		return nil
+	}
+	return func() bool { return matches(true) }
+}
+
+// StopAndMutateGuardedContext serializes a compare-before-stop transaction
+// with every per-chat operation. The guard runs after acquiring the chat
+// flight but before retiring the route, then mutate runs after quiescent stop.
+func (m *Manager) StopAndMutateGuardedContext(ctx context.Context, chatID string, guard func() error, mutate func() error) error {
+	unlock, err := m.chats.enter(ctx, chatID)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if guard != nil {
+		if err := guard(); err != nil {
+			return err
+		}
+	}
+	m.mu.Lock()
+	stopping := m.byChat[chatID]
+	m.mu.Unlock()
+	if err := m.stopChatInFlight(ctx, chatID); err != nil {
+		return err
+	}
+	if stopping != nil {
+		stopping.lifecycleMu.Lock()
+		canRecord := stopping.closed && !stopping.abortInFlight &&
+			!stopping.enrolledAttached && !stopping.mainAttached
+		evidence := cleanupStopEvidence{
+			durableID: stopping.durableID, sessionFile: stopping.sessionFile,
+			lifecycleEpoch: stopping.runtimeLifecycleEpoch, lifecycleSeq: stopping.runtimeLifecycleSeq,
+		}
+		stopping.lifecycleMu.Unlock()
+		if canRecord && !m.chats.hasWaiters(chatID) {
+			m.mu.Lock()
+			if m.byChat[chatID] == nil && len(m.retiringByChat[chatID]) == 0 && m.pendingOpen[chatID] == nil {
+				m.cleanupStops.Put(chatID, evidence)
+			}
+			m.mu.Unlock()
+		}
+	}
+	if !m.ChatQuiescentAfterStopInFlight(chatID) {
+		return ErrChatCleanupNotQuiescent
+	}
+	if mutate == nil {
+		return nil
+	}
+	return mutate()
+}
+
 // StopContext is the cancellable form used by request-bound transports.
 func (m *Manager) StopContext(ctx context.Context, chatID string) error {
 	return m.stopContext(ctx, chatID)
@@ -2410,6 +2647,44 @@ func (m *Manager) StopAndMutateContext(ctx context.Context, chatID string, mutat
 		return nil
 	}
 	return mutate()
+}
+
+// StopAndMutateSharedController holds the per-chat flight, verifies the
+// published native route is quiescent, retires it, then commits the shared
+// controller transfer. The callback runs while later chat operations remain
+// excluded; callers must keep it bounded and must not call Manager again.
+func (m *Manager) StopAndMutateSharedController(ctx context.Context, chatID string, transfer func() error) error {
+	unlock, err := m.chats.enter(ctx, chatID)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return m.stopAndMutateSharedControllerInFlight(ctx, chatID, transfer)
+}
+
+// StopAndMutateSharedControllerInFlight is the EnqueueChat-owned form of
+// StopAndMutateSharedController; it must only be called by the current chat
+// flight owner.
+func (m *Manager) StopAndMutateSharedControllerInFlight(ctx context.Context, chatID string, transfer func() error) error {
+	return m.stopAndMutateSharedControllerInFlight(ctx, chatID, transfer)
+}
+
+func (m *Manager) stopAndMutateSharedControllerInFlight(ctx context.Context, chatID string, transfer func() error) error {
+	m.mu.Lock()
+	current := m.byChat[chatID]
+	m.mu.Unlock()
+	if current != nil {
+		if err := current.SharedQuiescence(); err != nil {
+			return err
+		}
+	}
+	if err := m.stopChatInFlight(ctx, chatID); err != nil {
+		return err
+	}
+	if transfer != nil {
+		return transfer()
+	}
+	return nil
 }
 
 func (m *Manager) stopContext(ctx context.Context, chatID string) error {
@@ -2489,6 +2764,7 @@ func (m *Manager) CloseAll(ctx context.Context) error {
 	m.overviewOwners = newResidencyLRU[string](maxIdentityTombstones)
 	m.overviewExposed = newResidencyLRU[overviewExposure](maxIdentityTombstones)
 	m.overviewPrevious = overviewPublications{ids: newResidencyLRU[string](maxOverviewPublications)}
+	m.cleanupStops = newResidencyLRU[cleanupStopEvidence](maxIdentityTombstones)
 	for id, sub := range m.overviewSubscribers {
 		delete(m.overviewSubscribers, id)
 		close(sub.stop)

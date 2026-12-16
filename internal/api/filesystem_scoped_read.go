@@ -24,6 +24,9 @@ func (s *Server) handleProjectBrowse(w http.ResponseWriter, r *http.Request) {
 	}
 	dirs := make([]string, 0, len(entries))
 	for _, entry := range entries {
+		if !target.private && privateFilesystemPath(filepath.Join(target.displayPath(), entry.Name())) {
+			continue
+		}
 		if entry.IsDir() {
 			dirs = append(dirs, entry.Name())
 		}
@@ -58,6 +61,9 @@ func (f fileSurface) list(w http.ResponseWriter, r *http.Request) {
 	}
 	list := make([]dirEntry, 0, len(entries))
 	for _, entry := range entries {
+		if !target.private && privateFilesystemPath(filepath.Join(target.displayPath(), entry.Name())) {
+			continue
+		}
 		info, err := entry.Info()
 		if err != nil {
 			continue

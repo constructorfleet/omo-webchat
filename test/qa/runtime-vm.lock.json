@@ -1,0 +1,738 @@
+{
+  "version": 1,
+  "architecture": "linux-x86_64",
+  "kernel": "6.12.117+deb13-amd64",
+  "qemu": "10.0.13+ds-0+deb13u1",
+  "upstream": {
+    "index": "https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.xz",
+    "indexSHA256": "be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412",
+    "signedReleaseSHA256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870",
+    "packages": [
+      {
+        "package": "qemu-system-x86",
+        "version": "1:10.0.13+ds-0+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/q/qemu/qemu-system-x86_10.0.13+ds-0+deb13u1_amd64.deb",
+        "sha256": "5e841d0723a657fd8bc2e9e1a085d24f47fcb3e4a0f94762e6c38b429f22fbb1",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/qemu-system-x86_10.0.13+ds-0+deb13u1_amd64.deb"
+      },
+      {
+        "package": "qemu-system-common",
+        "version": "1:10.0.13+ds-0+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/q/qemu/qemu-system-common_10.0.13+ds-0+deb13u1_amd64.deb",
+        "sha256": "3a99dc23c42c66bb7e96dc1f2ba12b1797d154a472fbdb1cfcd822d9fb69e85b",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/qemu-system-common_10.0.13+ds-0+deb13u1_amd64.deb"
+      },
+      {
+        "package": "qemu-system-data",
+        "version": "1:10.0.13+ds-0+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/q/qemu/qemu-system-data_10.0.13+ds-0+deb13u1_all.deb",
+        "sha256": "a0e03c526cc09d4c2ab20aa19a8c12e916cdc49a170acb16a6563c28f70eafd3",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/qemu-system-data_10.0.13+ds-0+deb13u1_all.deb"
+      },
+      {
+        "package": "seabios",
+        "version": "1.16.3-2",
+        "url": "https://deb.debian.org/debian/pool/main/s/seabios/seabios_1.16.3-2_all.deb",
+        "sha256": "2b590534250b940f43222eeab9a8f57f337a9d9a73fc412a43ab8cd07a7e56f6",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/seabios_1.16.3-2_all.deb"
+      },
+      {
+        "package": "cpio",
+        "version": "2.15+dfsg-2",
+        "url": "https://deb.debian.org/debian/pool/main/c/cpio/cpio_2.15+dfsg-2_amd64.deb",
+        "sha256": "d8faece250bcf72e91ac15a5fef198be173af18c9f48bae257e7ee937fbc6cdc",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/cpio_2.15+dfsg-2_amd64.deb"
+      },
+      {
+        "package": "busybox-static",
+        "version": "1:1.37.0-6+b9",
+        "url": "https://deb.debian.org/debian/pool/main/b/busybox/busybox-static_1.37.0-6+b9_amd64.deb",
+        "sha256": "598a3fd92bdafc34cd81196b2952ad36e910e47a4ecf162f8ce5e8e262598e53",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/busybox-static_1.37.0-6+b9_amd64.deb"
+      },
+      {
+        "package": "acl",
+        "version": "2.3.2-2+b1",
+        "url": "https://deb.debian.org/debian/pool/main/a/acl/acl_2.3.2-2+b1_amd64.deb",
+        "sha256": "fa89b05576c590211c8e8965761fc76b830e3eeb3dd100ac59c8440f11ea18fd",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/acl_2.3.2-2+b1_amd64.deb"
+      },
+      {
+        "package": "libacl1",
+        "version": "2.3.2-2+b1",
+        "url": "https://deb.debian.org/debian/pool/main/a/acl/libacl1_2.3.2-2+b1_amd64.deb",
+        "sha256": "08074f01e384bc07c0c2d79a58cf4a6523f71cf75d1808101c79617656c9a39d",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libacl1_2.3.2-2+b1_amd64.deb"
+      },
+      {
+        "package": "libc6",
+        "version": "2.41-12+deb13u5",
+        "url": "https://deb.debian.org/debian/pool/main/g/glibc/libc6_2.41-12+deb13u5_amd64.deb",
+        "sha256": "b59b0625cd1a791375d40dab23a4d5d3d0641e3d0a773501becdc3725b7f99cf",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libc6_2.41-12+deb13u5_amd64.deb"
+      },
+      {
+        "package": "linux-image-amd64",
+        "version": "6.12.117-1",
+        "url": "https://deb.debian.org/debian/pool/main/l/linux-signed-amd64/linux-image-amd64_6.12.117-1_amd64.deb",
+        "sha256": "c91bd9b74771215b734ac74717b7994f654d694091336f381c9f6b5368a88b5d",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/linux-image-amd64_6.12.117-1_amd64.deb"
+      },
+      {
+        "package": "strace",
+        "version": "6.13+ds-1",
+        "url": "https://deb.debian.org/debian/pool/main/s/strace/strace_6.13+ds-1_amd64.deb",
+        "sha256": "cae290b67cf835350a2cde58ca332256fba475784b3e02a9a8677d73eaf47511",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/strace_6.13+ds-1_amd64.deb"
+      },
+      {
+        "package": "linux-image-6.12.117+deb13-amd64",
+        "version": "6.12.117-1",
+        "url": "https://deb.debian.org/debian/pool/main/l/linux-signed-amd64/linux-image-6.12.117+deb13-amd64_6.12.117-1_amd64.deb",
+        "sha256": "ca712d36790184f6ac125ce2b20ea4e2202ae6bb7817b7de268f1f0115ccda73",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/linux-image-6.12.117+deb13-amd64_6.12.117-1_amd64.deb"
+      },
+      {
+        "package": "libcapstone5",
+        "version": "5.0.7-1~deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/c/capstone/libcapstone5_5.0.7-1~deb13u1_amd64.deb",
+        "sha256": "775187a7be26bb0b076d1979a02163b943dbc13eb4adb0efc503223a03c75422",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libcapstone5_5.0.7-1~deb13u1_amd64.deb"
+      },
+      {
+        "package": "libjpeg62-turbo",
+        "version": "1:2.1.5-4",
+        "url": "https://deb.debian.org/debian/pool/main/libj/libjpeg-turbo/libjpeg62-turbo_2.1.5-4_amd64.deb",
+        "sha256": "5504299ad0e3c0a9ca9f962a68a650a040db52f9f416a109e74df48d55601d3f",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libjpeg62-turbo_2.1.5-4_amd64.deb"
+      },
+      {
+        "package": "libpmem1",
+        "version": "1.13.1-1.1+b1",
+        "url": "https://deb.debian.org/debian/pool/main/p/pmdk/libpmem1_1.13.1-1.1+b1_amd64.deb",
+        "sha256": "7d972d6958e915ce602e4b90debc6b4b91a01dfea1fe003d0b013756e7d9d863",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libpmem1_1.13.1-1.1+b1_amd64.deb"
+      },
+      {
+        "package": "libfdt1",
+        "version": "1.7.2-2+b1",
+        "url": "https://deb.debian.org/debian/pool/main/d/device-tree-compiler/libfdt1_1.7.2-2+b1_amd64.deb",
+        "sha256": "8e37034d7864807ae2063efcc82fc79aad59069546212e6e0908ed67f9f7e107",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libfdt1_1.7.2-2+b1_amd64.deb"
+      },
+      {
+        "package": "libnuma1",
+        "version": "2.0.19-1",
+        "url": "https://deb.debian.org/debian/pool/main/n/numactl/libnuma1_2.0.19-1_amd64.deb",
+        "sha256": "e578583f73f8208564e5035b18aa729c441fc7ecb389c666923552e123f4d655",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libnuma1_2.0.19-1_amd64.deb"
+      },
+      {
+        "package": "librdmacm1t64",
+        "version": "56.1-1",
+        "url": "https://deb.debian.org/debian/pool/main/r/rdma-core/librdmacm1t64_56.1-1_amd64.deb",
+        "sha256": "5b56911725905b8e2a8389c99416ca078395c4ca8ce0d516bc758d5be0134687",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/librdmacm1t64_56.1-1_amd64.deb"
+      },
+      {
+        "package": "libibverbs1",
+        "version": "56.1-1",
+        "url": "https://deb.debian.org/debian/pool/main/r/rdma-core/libibverbs1_56.1-1_amd64.deb",
+        "sha256": "4c3b889607586e6328964a5f98e01ef01daa415be24334d743d6654aab4c47a4",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libibverbs1_56.1-1_amd64.deb"
+      },
+      {
+        "package": "libslirp0",
+        "version": "4.8.0-1+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/libs/libslirp/libslirp0_4.8.0-1+deb13u1_amd64.deb",
+        "sha256": "6125698173f8be0d0de01ff897a0df3c5e50fb09f70238b26dd6574aaa0934e1",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libslirp0_4.8.0-1+deb13u1_amd64.deb"
+      },
+      {
+        "package": "libvdeplug2t64",
+        "version": "4.0.1-5.1+b1",
+        "url": "https://deb.debian.org/debian/pool/main/v/vdeplug4/libvdeplug2t64_4.0.1-5.1+b1_amd64.deb",
+        "sha256": "01291e2c8e28e91eac6b59c983a3a44e29ad0ddb8622699fbb84cbd5f26334a4",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libvdeplug2t64_4.0.1-5.1+b1_amd64.deb"
+      },
+      {
+        "package": "libbpf1",
+        "version": "1:1.5.0-3",
+        "url": "https://deb.debian.org/debian/pool/main/libb/libbpf/libbpf1_1.5.0-3_amd64.deb",
+        "sha256": "04c96ead3024888d80d08c8d08cc8cf4589f4614627acc69519f87ffb5adc1c2",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libbpf1_1.5.0-3_amd64.deb"
+      },
+      {
+        "package": "libfuse3-4",
+        "version": "3.17.2-3",
+        "url": "https://deb.debian.org/debian/pool/main/f/fuse3/libfuse3-4_3.17.2-3_amd64.deb",
+        "sha256": "92e2d521ff872755a13aa69dba7b24025a7dc0f0f5aa708c9a86cd3565f570da",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libfuse3-4_3.17.2-3_amd64.deb"
+      },
+      {
+        "package": "libaio1t64",
+        "version": "0.3.113-8+b1",
+        "url": "https://deb.debian.org/debian/pool/main/liba/libaio/libaio1t64_0.3.113-8+b1_amd64.deb",
+        "sha256": "490c8a2d116001a5f3b0a6d7a7aabf6a7b629366590dc5c3f75b078e931dd129",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libaio1t64_0.3.113-8+b1_amd64.deb"
+      },
+      {
+        "package": "liburing2",
+        "version": "2.9-1",
+        "url": "https://deb.debian.org/debian/pool/main/libu/liburing/liburing2_2.9-1_amd64.deb",
+        "sha256": "4b589c00c7a51172aace2cb2fb3d3ff32daf86c644023126dcfcaa840cc941ea",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/liburing2_2.9-1_amd64.deb"
+      },
+      {
+        "package": "gpgv",
+        "version": "2.4.7-21+deb13u1+b5",
+        "url": "https://deb.debian.org/debian/pool/main/g/gnupg2/gpgv_2.4.7-21+deb13u1+b5_amd64.deb",
+        "sha256": "104e4c57b98f0b883aa94c68fbe7ec7b48bcdec7c0f9dedf2a51a5054aaeb5ae",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/gpgv_2.4.7-21+deb13u1+b5_amd64.deb"
+      },
+      {
+        "package": "libndctl6",
+        "version": "81-1",
+        "url": "https://deb.debian.org/debian/pool/main/n/ndctl/libndctl6_81-1_amd64.deb",
+        "sha256": "fe60a05d42e61cb9f49a90b872aa5ca569363b13459ee0d405243c37a7de7c93",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libndctl6_81-1_amd64.deb"
+      },
+      {
+        "package": "libdaxctl1",
+        "version": "81-1",
+        "url": "https://deb.debian.org/debian/pool/main/n/ndctl/libdaxctl1_81-1_amd64.deb",
+        "sha256": "6296eb5c976743ba0defb7a061ef081238ca072cf569c6bb96fd3f9095c58a30",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libdaxctl1_81-1_amd64.deb"
+      },
+      {
+        "package": "libnl-3-200",
+        "version": "3.7.0-2",
+        "url": "https://deb.debian.org/debian/pool/main/libn/libnl3/libnl-3-200_3.7.0-2_amd64.deb",
+        "sha256": "ce5c153953016be42def7b105f37d55eae07a9608d1dfe6bcb03cc017fc384cb",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libnl-3-200_3.7.0-2_amd64.deb"
+      },
+      {
+        "package": "libnl-route-3-200",
+        "version": "3.7.0-2",
+        "url": "https://deb.debian.org/debian/pool/main/libn/libnl3/libnl-route-3-200_3.7.0-2_amd64.deb",
+        "sha256": "1c8c95542688996cff8e954583642b10a3bd78b69954f565fda62144c2bc3897",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libnl-route-3-200_3.7.0-2_amd64.deb"
+      },
+      {
+        "package": "libgcrypt20",
+        "version": "1.11.0-7+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/libg/libgcrypt20/libgcrypt20_1.11.0-7+deb13u1_amd64.deb",
+        "sha256": "f0eb41f8cb40896e0822e9ab65611e8383c12b721c76c54764f744abb4a8c247",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libgcrypt20_1.11.0-7+deb13u1_amd64.deb"
+      },
+      {
+        "package": "libgpg-error0",
+        "version": "1.51-4",
+        "url": "https://deb.debian.org/debian/pool/main/libg/libgpg-error/libgpg-error0_1.51-4_amd64.deb",
+        "sha256": "22b95570fd41c113ef6f5651563b4d748292844baab1278a46eb940c1dec2322",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libgpg-error0_1.51-4_amd64.deb"
+      },
+      {
+        "package": "kmod",
+        "version": "34.2-2",
+        "url": "https://deb.debian.org/debian/pool/main/k/kmod/kmod_34.2-2_amd64.deb",
+        "sha256": "d56f9311beb17cd15447d11d91fd4de94d23a47d4619e8806b1b807b40c72e53",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/kmod_34.2-2_amd64.deb"
+      },
+      {
+        "package": "e2fsprogs",
+        "version": "1.47.2-3+b12",
+        "url": "https://deb.debian.org/debian/pool/main/e/e2fsprogs/e2fsprogs_1.47.2-3+b12_amd64.deb",
+        "sha256": "e9e638eb3e22b5f14d01ce0b28aa512a5a22fcc0e70d1c733444579b67ea236b",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/e2fsprogs_1.47.2-3+b12_amd64.deb"
+      },
+      {
+        "package": "libkmod2",
+        "version": "34.2-2",
+        "url": "https://deb.debian.org/debian/pool/main/k/kmod/libkmod2_34.2-2_amd64.deb",
+        "sha256": "ee6c50ebac79aa9795e8bf9aa01d94c99984d09d22598c66be0f8ba917b62179",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libkmod2_34.2-2_amd64.deb"
+      },
+      {
+        "package": "libext2fs2t64",
+        "version": "1.47.2-3+b12",
+        "url": "https://deb.debian.org/debian/pool/main/e/e2fsprogs/libext2fs2t64_1.47.2-3+b12_amd64.deb",
+        "sha256": "9f5783fa48239e42260d41846fbc6c8b19c233251063524456096195660eaa09",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libext2fs2t64_1.47.2-3+b12_amd64.deb"
+      },
+      {
+        "package": "libcom-err2",
+        "version": "1.47.2-3+b12",
+        "url": "https://deb.debian.org/debian/pool/main/e/e2fsprogs/libcom-err2_1.47.2-3+b12_amd64.deb",
+        "sha256": "bd43e020b8fed399db3eebf098111f10fba4c436fff99ccad72cc7e27c9764ec",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libcom-err2_1.47.2-3+b12_amd64.deb"
+      },
+      {
+        "package": "libss2",
+        "version": "1.47.2-3+b12",
+        "url": "https://deb.debian.org/debian/pool/main/e/e2fsprogs/libss2_1.47.2-3+b12_amd64.deb",
+        "sha256": "c5d38d71984c1bf774c1254238636e605fc4e0dc24d853f709921eb740327f4a",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libss2_1.47.2-3+b12_amd64.deb"
+      },
+      {
+        "package": "libglib2.0-0t64",
+        "version": "2.84.4-3~deb13u5",
+        "url": "https://deb.debian.org/debian/pool/main/g/glib2.0/libglib2.0-0t64_2.84.4-3~deb13u5_amd64.deb",
+        "sha256": "e2baf92c57d1db1753e5781a61450d9a01e7833c7bd2dfe87776a6811c11ecc2",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libglib2.0-0t64_2.84.4-3~deb13u5_amd64.deb"
+      },
+      {
+        "package": "libgmp10",
+        "version": "2:6.3.0+dfsg-3",
+        "url": "https://deb.debian.org/debian/pool/main/g/gmp/libgmp10_6.3.0+dfsg-3_amd64.deb",
+        "sha256": "d0d0265eb01770f17afd0f7c8c0622f80479dcfbbe13653a0debeec61464e622",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libgmp10_6.3.0+dfsg-3_amd64.deb"
+      },
+      {
+        "package": "libgnutls30t64",
+        "version": "3.8.9-3+deb13u4",
+        "url": "https://deb.debian.org/debian/pool/main/g/gnutls28/libgnutls30t64_3.8.9-3+deb13u4_amd64.deb",
+        "sha256": "18a8bdfd91c7e3bcb01719d55a2b56849c7160b34f1f52b1c4fdfdd41bf1352b",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libgnutls30t64_3.8.9-3+deb13u4_amd64.deb"
+      },
+      {
+        "package": "libhogweed6t64",
+        "version": "3.10.1-1",
+        "url": "https://deb.debian.org/debian/pool/main/n/nettle/libhogweed6t64_3.10.1-1_amd64.deb",
+        "sha256": "b059ed155115ac09da295322de48ee1ed58ef5fa45edcc9e12ff0e94636ef25f",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libhogweed6t64_3.10.1-1_amd64.deb"
+      },
+      {
+        "package": "libnettle8t64",
+        "version": "3.10.1-1",
+        "url": "https://deb.debian.org/debian/pool/main/n/nettle/libnettle8t64_3.10.1-1_amd64.deb",
+        "sha256": "1b03d4a9cd9c8143ba50fe6396f36937e901a317d492d179f4596862c1731cfe",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libnettle8t64_3.10.1-1_amd64.deb"
+      },
+      {
+        "package": "libpixman-1-0",
+        "version": "0.44.0-3",
+        "url": "https://deb.debian.org/debian/pool/main/p/pixman/libpixman-1-0_0.44.0-3_amd64.deb",
+        "sha256": "3862c87596f6b4b60fc916395fd69aa10af28a875a8e5c081a8cf30ddd120bd6",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libpixman-1-0_0.44.0-3_amd64.deb"
+      },
+      {
+        "package": "libpng16-16t64",
+        "version": "1.6.48-1+deb13u6",
+        "url": "https://deb.debian.org/debian/pool/main/libp/libpng1.6/libpng16-16t64_1.6.48-1+deb13u6_amd64.deb",
+        "sha256": "0f8034d1c2547760430c81e8d87e5d6acd533a3493c80cf76dbecd0343b6773c",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libpng16-16t64_1.6.48-1+deb13u6_amd64.deb"
+      },
+      {
+        "package": "libsasl2-2",
+        "version": "2.1.28+dfsg1-9",
+        "url": "https://deb.debian.org/debian/pool/main/c/cyrus-sasl2/libsasl2-2_2.1.28+dfsg1-9_amd64.deb",
+        "sha256": "66e49d7ae026811b49a0050f18b0325960a2625ffd1ff60d91b7844a815fa9d2",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libsasl2-2_2.1.28+dfsg1-9_amd64.deb"
+      },
+      {
+        "package": "libseccomp2",
+        "version": "2.6.0-2",
+        "url": "https://deb.debian.org/debian/pool/main/libs/libseccomp/libseccomp2_2.6.0-2_amd64.deb",
+        "sha256": "89d5138e05fb6a86b9afd8b54dc0fb4b14f4c27c05e6c5f767c2132bdf808531",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libseccomp2_2.6.0-2_amd64.deb"
+      },
+      {
+        "package": "libudev1",
+        "version": "257.13-1~deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/s/systemd/libudev1_257.13-1~deb13u1_amd64.deb",
+        "sha256": "5d41c284f5a93b05bc7d648b61a02dd2bb9ff05b2261ad1a8b7d96044a0cfa88",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libudev1_257.13-1~deb13u1_amd64.deb"
+      },
+      {
+        "package": "libzstd1",
+        "version": "1.5.7+dfsg-1",
+        "url": "https://deb.debian.org/debian/pool/main/libz/libzstd/libzstd1_1.5.7+dfsg-1_amd64.deb",
+        "sha256": "2f6a2aeacfc925eba8b00ac9139bc4bfccf8cacb09eb93de067074b26948eef9",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libzstd1_1.5.7+dfsg-1_amd64.deb"
+      },
+      {
+        "package": "zlib1g",
+        "version": "1:1.3.dfsg+really1.3.1-1+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/z/zlib/zlib1g_1.3.dfsg+really1.3.1-1+deb13u1_amd64.deb",
+        "sha256": "8c27c342230503b73dfde629642c3b352e87b554e06d60cf58772f236a305ceb",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/zlib1g_1.3.dfsg+really1.3.1-1+deb13u1_amd64.deb"
+      },
+      {
+        "package": "ipxe-qemu",
+        "version": "1.21.1+git20250501.dad20602+dfsg-1",
+        "url": "https://deb.debian.org/debian/pool/main/i/ipxe/ipxe-qemu_1.21.1+git20250501.dad20602+dfsg-1_all.deb",
+        "sha256": "b3b799d90b87ef2d6defa925cd48cf1691a19806f08041733a4f884d4a218b17",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/ipxe-qemu_1.21.1+git20250501.dad20602+dfsg-1_all.deb"
+      },
+      {
+        "package": "libp11-kit0",
+        "version": "0.25.5-3",
+        "url": "https://deb.debian.org/debian/pool/main/p/p11-kit/libp11-kit0_0.25.5-3_amd64.deb",
+        "sha256": "784bf2063e166c8bc851a32623b74ebd85c499043a9d57c5bbd64fa63447f45a",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libp11-kit0_0.25.5-3_amd64.deb"
+      },
+      {
+        "package": "libidn2-0",
+        "version": "2.3.8-2",
+        "url": "https://deb.debian.org/debian/pool/main/libi/libidn2/libidn2-0_2.3.8-2_amd64.deb",
+        "sha256": "90b039bcdc4578f8e1c4935adf8dbb525e36a164deefdbbb8c45bac347d48278",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libidn2-0_2.3.8-2_amd64.deb"
+      },
+      {
+        "package": "libunistring5",
+        "version": "1.3-2",
+        "url": "https://deb.debian.org/debian/pool/main/libu/libunistring/libunistring5_1.3-2_amd64.deb",
+        "sha256": "6dd3490bef06ea1096f32d10766b7e016cf579bfae8451d1b7df15ce05b8aa46",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libunistring5_1.3-2_amd64.deb"
+      },
+      {
+        "package": "libtasn1-6",
+        "version": "4.20.0-2+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/libt/libtasn1-6/libtasn1-6_4.20.0-2+deb13u1_amd64.deb",
+        "sha256": "23fec6e06583ce2bad9b2c04c9b485e90440e259b1abf8677cd80d3ce60831ad",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libtasn1-6_4.20.0-2+deb13u1_amd64.deb"
+      },
+      {
+        "package": "libssl3t64",
+        "version": "3.5.9-1~deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/o/openssl/libssl3t64_3.5.9-1~deb13u1_amd64.deb",
+        "sha256": "ffefb9af363e0e4592251b2533eb06453c8e470f7772e40263c4b2129251a6d5",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libssl3t64_3.5.9-1~deb13u1_amd64.deb"
+      },
+      {
+        "package": "libcap2",
+        "version": "1:2.75-10+deb13u1+b3",
+        "url": "https://deb.debian.org/debian/pool/main/libc/libcap2/libcap2_2.75-10+deb13u1+b3_amd64.deb",
+        "sha256": "89fc4d34fc7a28ad6f0fcd0c561ab253b9dedf6f77f5a000b47c276c8295bf67",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libcap2_2.75-10+deb13u1+b3_amd64.deb"
+      },
+      {
+        "package": "libmount1",
+        "version": "2.41.5-0+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/u/util-linux/libmount1_2.41.5-0+deb13u1_amd64.deb",
+        "sha256": "6d00f45f2e80e078e906e3eedecd3ba6913e39fef49bff361ee583f17f00ec05",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libmount1_2.41.5-0+deb13u1_amd64.deb"
+      },
+      {
+        "package": "libselinux1",
+        "version": "3.8.1-1",
+        "url": "https://deb.debian.org/debian/pool/main/libs/libselinux/libselinux1_3.8.1-1_amd64.deb",
+        "sha256": "68bb8d32bd8d6d7d2f5952a169db03d1484b46ae1e52abccdec42a19dccea5d5",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libselinux1_3.8.1-1_amd64.deb"
+      },
+      {
+        "package": "libffi8",
+        "version": "3.4.8-2",
+        "url": "https://deb.debian.org/debian/pool/main/libf/libffi/libffi8_3.4.8-2_amd64.deb",
+        "sha256": "0ebdc340de33333639c3c63874cd4b15ac2e83dfa1ef3053b7eefaf4919f4f68",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libffi8_3.4.8-2_amd64.deb"
+      },
+      {
+        "package": "libatomic1",
+        "version": "14.2.0-19",
+        "url": "https://deb.debian.org/debian/pool/main/g/gcc-14/libatomic1_14.2.0-19_amd64.deb",
+        "sha256": "212b399aae2f7299203d261a57e49372e09565a9a5ea971905f94a3960366c05",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libatomic1_14.2.0-19_amd64.deb"
+      },
+      {
+        "package": "libpcre2-8-0",
+        "version": "10.46-1~deb13u3",
+        "url": "https://deb.debian.org/debian/pool/main/p/pcre2/libpcre2-8-0_10.46-1~deb13u3_amd64.deb",
+        "sha256": "e226f661d918f04daf38cdbc4806b7ed7d6ef95c7eb0ade692fc350e31970040",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libpcre2-8-0_10.46-1~deb13u3_amd64.deb"
+      },
+      {
+        "package": "libelf1t64",
+        "version": "0.192-4",
+        "url": "https://deb.debian.org/debian/pool/main/e/elfutils/libelf1t64_0.192-4_amd64.deb",
+        "sha256": "94497b7e17b6f574a0605b380d454e20d3f01a9c63b70c2a2263f679d30053e1",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libelf1t64_0.192-4_amd64.deb"
+      },
+      {
+        "package": "libuuid1",
+        "version": "2.41.5-0+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/u/util-linux/libuuid1_2.41.5-0+deb13u1_amd64.deb",
+        "sha256": "c1bf4c4c3ff48c57fabf93307dfb56996b60cfa33927afc4158b5db36fb2721e",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libuuid1_2.41.5-0+deb13u1_amd64.deb"
+      },
+      {
+        "package": "libblkid1",
+        "version": "2.41.5-0+deb13u1",
+        "url": "https://deb.debian.org/debian/pool/main/u/util-linux/libblkid1_2.41.5-0+deb13u1_amd64.deb",
+        "sha256": "81535f3c2c0efc732965907c8749103a0a26377c761622c9ce39b4c92dcde52f",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libblkid1_2.41.5-0+deb13u1_amd64.deb"
+      },
+      {
+        "package": "libgcc-s1",
+        "version": "14.2.0-19",
+        "url": "https://deb.debian.org/debian/pool/main/g/gcc-14/libgcc-s1_14.2.0-19_amd64.deb",
+        "sha256": "3c71917b490d1a17aed43196a2787a256ecf060526cdb20216a74bedc061b150",
+        "file": "/projects/omo-webchat/.omo/cache/issue-140/node20/tools/debs/libgcc-s1_14.2.0-19_amd64.deb"
+      }
+    ]
+  },
+  "guestSourceSHA256": "9e4c9256d688db921f8815acf60efe836e0ad5b728e93f03e039b4ff88e64bf5",
+  "files": [
+    {
+      "path": "base.ext4",
+      "sha256": "40f6ebf7e813d28f7cc7ab8091f210e874732fe2e6b0eedbc79569fc0c597dde"
+    },
+    {
+      "path": "host/bios.bin",
+      "sha256": "fc6d2ea888862e6b26d53fb877ab712324726eb8f44eb6baf076c64a31f1c3fb"
+    },
+    {
+      "path": "host/busybox",
+      "sha256": "7ae95c260622412ceba6eb9f45d68f616cdc091a1d71d6c0a08b5875bb2c31dd"
+    },
+    {
+      "path": "host/debugfs",
+      "sha256": "deb37b9515718738f369dfe0546a50a74fdd7d5837046adac272ef6a3381ccee"
+    },
+    {
+      "path": "host/kvmvapic.bin",
+      "sha256": "8bbe341af0ab06c3008d65b29fb961f21f63a1419297dd4db80632261046cd98"
+    },
+    {
+      "path": "host/ld-linux-x86-64.so.2",
+      "sha256": "8642358c60bdf4579911381070c69cc7b1a447809b73d483ce799c4421609d21"
+    },
+    {
+      "path": "host/lib/libaio.so.1t64",
+      "sha256": "2ec6c02399430aa4e118fa80974af1005d8d43f112f6247fe3920b7f902b6313"
+    },
+    {
+      "path": "host/lib/libatomic.so.1",
+      "sha256": "9558489f171274c220104894258f483055853ed8a23d4ff754c850ce55765aa2"
+    },
+    {
+      "path": "host/lib/libblkid.so.1",
+      "sha256": "116b712c143ac68bb59f6d8e32ed8e05e0772c730a9ba55ec544dd28916af58c"
+    },
+    {
+      "path": "host/lib/libbpf.so.1",
+      "sha256": "0c49fc88c249ba8f584103d5db55a84bd84735d8529e64122a3433c50b21a5b7"
+    },
+    {
+      "path": "host/lib/libc.so.6",
+      "sha256": "cc7377e8816cefadbb4ee083f5387f67a4a883d90bc273160842a6ac075af662"
+    },
+    {
+      "path": "host/lib/libcap.so.2",
+      "sha256": "41217b0af128444f66dee8adda52b2ceaf19da00e5b0b155e2b87b857671286b"
+    },
+    {
+      "path": "host/lib/libcapstone.so.5",
+      "sha256": "6db7eb6c4b7899a9f7b236e63f0aec33940fb6c7029384e33d69807e4d5fc201"
+    },
+    {
+      "path": "host/lib/libcom_err.so.2",
+      "sha256": "dc4828400674492839b630c001db424cd38e5cecfcf46dbf705a637647e04bea"
+    },
+    {
+      "path": "host/lib/libcrypto.so.3",
+      "sha256": "a4e00ad0bb09d820ba5c41672567e965d4ca03153f7842751ef243355a569805"
+    },
+    {
+      "path": "host/lib/libdaxctl.so.1",
+      "sha256": "64198a872b99e1bdc81c80355146b26bfb775c86961d82e00eca77e8dad4d42b"
+    },
+    {
+      "path": "host/lib/libe2p.so.2",
+      "sha256": "e436d442d0453c844163c2a5e62b67891d1ceacf19560d4d38bb3444d8099c90"
+    },
+    {
+      "path": "host/lib/libelf.so.1",
+      "sha256": "9750ae785e2718a570c42b3f757eb263a3ba8abf057945e84f749f6ae5a896c5"
+    },
+    {
+      "path": "host/lib/libext2fs.so.2",
+      "sha256": "fa8293e8dfd3a3a5f699e769c60d39a723c5e9ed192e91bd3840765efd162c95"
+    },
+    {
+      "path": "host/lib/libfdt.so.1",
+      "sha256": "1eedcd10de71a828fc152edcc24f7a752314f59e33d4a0ed8d79c4ccb6c13eec"
+    },
+    {
+      "path": "host/lib/libffi.so.8",
+      "sha256": "922024ec5a23f7de1095b1cff2f6cbfb377b5d58cd51fd0ec2e8fe35427653e2"
+    },
+    {
+      "path": "host/lib/libfuse3.so.4",
+      "sha256": "5ff190343ed1396bb4b13d4f264070b513541391ab5dd3d07755b174a50dff28"
+    },
+    {
+      "path": "host/lib/libgio-2.0.so.0",
+      "sha256": "ada55aa768da50c23a114736ac39dd8d8c62f77a5519747f99e8836e86a1fd35"
+    },
+    {
+      "path": "host/lib/libglib-2.0.so.0",
+      "sha256": "980ab64e995225de1543779e3bafafac9d705904d42ca3b5eb76e7a336cc5e1d"
+    },
+    {
+      "path": "host/lib/libgmodule-2.0.so.0",
+      "sha256": "cb391dc09732706a0b2b9e2bf44ebe5539708cdeb8e8dd9c4ba910a958b78bb4"
+    },
+    {
+      "path": "host/lib/libgmp.so.10",
+      "sha256": "d15e1585c6c267296459570c8ac217ca9123044bcd4e896d2f686b32333445d2"
+    },
+    {
+      "path": "host/lib/libgnutls.so.30",
+      "sha256": "4b14edde42e7cbeefd8a6d88d035e096f2e6412a535388bb1d073a1c196e2822"
+    },
+    {
+      "path": "host/lib/libgobject-2.0.so.0",
+      "sha256": "ea1b3b14267d075022abfb2a8ab1c61d568124ebba97553d7b45a4f6444abebe"
+    },
+    {
+      "path": "host/lib/libhogweed.so.6",
+      "sha256": "2663d9bdca20ba67d2d72f1d4c24b6fd0a3e97d5ee23e7b739788176cf904380"
+    },
+    {
+      "path": "host/lib/libibverbs.so.1",
+      "sha256": "f03279101ba818e361754126f0877b6d92534561d5e347f1f5a312f6b80d008e"
+    },
+    {
+      "path": "host/lib/libidn2.so.0",
+      "sha256": "299cdc741f1dd0834a49d5cb44f3da26b1960bb110c1f521a084400d9b603cbf"
+    },
+    {
+      "path": "host/lib/libjpeg.so.62",
+      "sha256": "0928fd49fa79e10f72eb3276f1cf603d928201a628cd78e0118a2e9c01fd2dac"
+    },
+    {
+      "path": "host/lib/libkmod.so.2",
+      "sha256": "809c34b8243c8833ee21781e7688f34a0282db75ef5158d16f838f91ef43c251"
+    },
+    {
+      "path": "host/lib/libm.so.6",
+      "sha256": "6d567d53e895273ca14a1f9dc164fc6c8d39aed2f60aa46a733c2784228915f3"
+    },
+    {
+      "path": "host/lib/libmount.so.1",
+      "sha256": "1654d2cf948e3608cc0d38340807d4ddac1114315a3a77f7b274c4c859cb2181"
+    },
+    {
+      "path": "host/lib/libndctl.so.6",
+      "sha256": "e19454e98d2aee225751b85bffe4221af6490133c8394e53876ee9a005cea7f1"
+    },
+    {
+      "path": "host/lib/libnettle.so.8",
+      "sha256": "34ac695c167a593d3587bd88592d33d53e5dc4035984f84446100962f57376fd"
+    },
+    {
+      "path": "host/lib/libnl-3.so.200",
+      "sha256": "11639cedd19a9072df31c3e6a7ad6ad674af8543f12202624a883244e79f99ba"
+    },
+    {
+      "path": "host/lib/libnl-route-3.so.200",
+      "sha256": "5079e4a0efdb25d1ad281f1d5cb11888c9188b2bcc4df79c876a97684609d62b"
+    },
+    {
+      "path": "host/lib/libnuma.so.1",
+      "sha256": "c3c046679e00b24819cc9410f9efb63a402a96ebd7cabf7f787234fc933ced0e"
+    },
+    {
+      "path": "host/lib/libp11-kit.so.0",
+      "sha256": "e4ae39be74740511cf8e49e80fdfc16aeee7b822ee313793da1b78ce148ba05f"
+    },
+    {
+      "path": "host/lib/libpcre2-8.so.0",
+      "sha256": "92e9b4167f9bbc237ca8f5526d82ee99ec9f8dbd0270ef1dd0ab24e2217f48e3"
+    },
+    {
+      "path": "host/lib/libpixman-1.so.0",
+      "sha256": "806ef6cd6ff8dace4332b8d611afe2f1c5ec0c1b743ea7ed0ebd48ed307618cd"
+    },
+    {
+      "path": "host/lib/libpmem.so.1",
+      "sha256": "525bc393f269a69a1e15deb7b0e00b2e8b61ca5673f426ba4470be7a32e95a55"
+    },
+    {
+      "path": "host/lib/libpng16.so.16",
+      "sha256": "7dd8e62ca2f3b2b3bb642e485b1324b01950aad82eb63bad2c783ac94d80c001"
+    },
+    {
+      "path": "host/lib/librdmacm.so.1",
+      "sha256": "7046c7ea771d79c1ef90a33efa667dd44a81048d5d4d7c017dd5529cbfdd6bda"
+    },
+    {
+      "path": "host/lib/libsasl2.so.2",
+      "sha256": "3f93968591811eb3972c3467c69c2968dd9cb2b51f7b7bb48de22ba8e17d13fd"
+    },
+    {
+      "path": "host/lib/libseccomp.so.2",
+      "sha256": "c851a2378b4ef3a42ada5f8ff1604ad38f6bbcafa2aeea3f6680160d628c2f27"
+    },
+    {
+      "path": "host/lib/libselinux.so.1",
+      "sha256": "5cb5293b4e7590463b94f7b23152d54807a6a2ccaf8cac9e343908c6692c086c"
+    },
+    {
+      "path": "host/lib/libslirp.so.0",
+      "sha256": "12ee83fb069a5be30b9e450f69a5e07eec4861f2e9b574c46a4052f086c341f3"
+    },
+    {
+      "path": "host/lib/libss.so.2",
+      "sha256": "dfb6a1cb7aff3e210a4bcccf7a16e9fc775b5070fd467cf81c7dbb8195cb5fc2"
+    },
+    {
+      "path": "host/lib/libtasn1.so.6",
+      "sha256": "cea637336b0855f91260714181894bcea9f345a3a97ce68d6447f6031728cabd"
+    },
+    {
+      "path": "host/lib/libudev.so.1",
+      "sha256": "902fd5e300dacfd8f8292ce18fb8aca4775d67218cb44414a2a6fd89e09cc9a9"
+    },
+    {
+      "path": "host/lib/libunistring.so.5",
+      "sha256": "9c200ec975ff24c0a259d4f6cf0d0fc1736d0c86da30fff3d499ad3d9a368b65"
+    },
+    {
+      "path": "host/lib/liburing.so.2",
+      "sha256": "27e394244c998e6deeff5f49d2cac4ee5c399d35f8d502e8adb86d12e6fa554f"
+    },
+    {
+      "path": "host/lib/libuuid.so.1",
+      "sha256": "632fd43a9d8d6f3496833b7e62e7840f397163373dddf8b8eb0b2b7f36593117"
+    },
+    {
+      "path": "host/lib/libvdeplug.so.2",
+      "sha256": "1b31e7147c87894132dd151be0403f0da2b87a55711e38a7fe6ebb09e75c8bfc"
+    },
+    {
+      "path": "host/lib/libz.so.1",
+      "sha256": "6c13931760210e8b391b63a337dfe4071346c4ad6e3827694edb7b6989bb16dd"
+    },
+    {
+      "path": "host/lib/libzstd.so.1",
+      "sha256": "27f07c9a49c2c956bcfb64cd4712976586a66facbf15fc7f09bc37413b5f2b21"
+    },
+    {
+      "path": "host/linuxboot_dma.bin",
+      "sha256": "08e33c5b398f5115bcce1312a7144f6b52cd140a4300de9b9a115d243f195983"
+    },
+    {
+      "path": "host/linuxboot.bin",
+      "sha256": "1ecfb26c19da9dc00cdec0d0d738db69aeea4f1231c0c0ffc483ff69b3cda6ce"
+    },
+    {
+      "path": "host/qemu-system-x86_64",
+      "sha256": "d3c1a558ad220e77a4412048c8d96b44f8c2b41c7ad2a4ecfe522a4b122fe067"
+    },
+    {
+      "path": "kernel.config",
+      "sha256": "a3d4ca3e2a1b8cd86ed458b9fd8887e0420f58c05f32d4f32197edd82323c037"
+    },
+    {
+      "path": "rootfs.cpio.gz",
+      "sha256": "574582724683c2d11ddf66608316328ccb5986a4d9937069ece38f1c8c7bb66d"
+    },
+    {
+      "path": "vmlinuz",
+      "sha256": "14159c607ad9762133db41e479dafecde1d6a5fe715a8d65d292a3262e4b6bed"
+    }
+  ]
+}

@@ -12,7 +12,35 @@ import (
 	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
+	"github.com/DevNewbie1826/omo-webchat/internal/config"
+	"github.com/DevNewbie1826/omo-webchat/internal/privhelper"
+	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
+
+type systemUpdateTestSupervisor struct {
+	*privhelper.Fake
+	update func(context.Context) error
+}
+
+func (s *systemUpdateTestSupervisor) UpdateInstallation(ctx context.Context) error {
+	return s.update(ctx)
+}
+
+func configureSystemUpdateSupervisor(
+	t *testing.T,
+	s *Server,
+	update func(context.Context) error,
+) {
+	t.Helper()
+	s.cfg = &config.Config{MultiUser: true}
+	fake := privhelper.NewFake()
+	if err := fake.SetResult(privproto.OpInstallationVersion, struct {
+		Version string `json:"version"`
+	}{"5.4.1"}); err != nil {
+		t.Fatal(err)
+	}
+	s.supervisor = &systemUpdateTestSupervisor{Fake: fake, update: update}
+}
 
 func systemUpdateRequest(t *testing.T, s *Server, ctx context.Context, body string, authenticated bool) *http.Request {
 	t.Helper()
@@ -42,13 +70,13 @@ func assertSystemUpdateError(t *testing.T, w *httptest.ResponseRecorder, status 
 func TestSystemUpdateAuthenticationAndContract(t *testing.T) {
 	s, _, _ := newChatCreateTestServer(t)
 	calls := 0
-	s.updateInstallation = func(ctx context.Context) error {
+	configureSystemUpdateSupervisor(t, s, func(ctx context.Context) error {
 		calls++
 		if _, ok := ctx.Deadline(); !ok {
 			t.Error("installation context is not bounded")
 		}
 		return nil
-	}
+	})
 	handler := s.Handler()
 	for _, authenticated := range []bool{false, true} {
 		r := systemUpdateRequest(t, s, t.Context(), "{}", authenticated)
@@ -76,7 +104,10 @@ func TestSystemUpdateAuthenticationAndContract(t *testing.T) {
 
 func TestSystemUpdateRejectsRequestCommands(t *testing.T) {
 	s, _, _ := newChatCreateTestServer(t)
-	s.updateInstallation = func(context.Context) error { t.Fatal("invalid request started installer"); return nil }
+	configureSystemUpdateSupervisor(t, s, func(context.Context) error {
+		t.Fatal("invalid request started installer")
+		return nil
+	})
 	handler := s.Handler()
 	for _, body := range []string{`{"command":"npm","args":["anything"]}`, `{"version":"latest"}`, `[]`, `null`, `{} {}`, ``, strings.Repeat("x", 2048)} {
 		r := systemUpdateRequest(t, s, t.Context(), body, true)
@@ -110,7 +141,7 @@ func TestSystemUpdateDisconnectAndConcurrentRequests(t *testing.T) {
 	started := make(chan context.Context, 1)
 	release := make(chan struct{})
 	var calls atomic.Int32
-	s.updateInstallation = func(ctx context.Context) error {
+	configureSystemUpdateSupervisor(t, s, func(ctx context.Context) error {
 		if calls.Add(1) != 1 {
 			return nil
 		}
@@ -121,7 +152,7 @@ func TestSystemUpdateDisconnectAndConcurrentRequests(t *testing.T) {
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-	}
+	})
 	handler := s.Handler()
 	requestCtx, disconnect := context.WithCancel(t.Context())
 	defer disconnect()
@@ -168,13 +199,13 @@ func TestSystemUpdateErrorsReleaseMutex(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, _, _ := newChatCreateTestServer(t)
 			calls := 0
-			s.updateInstallation = func(context.Context) error {
+			configureSystemUpdateSupervisor(t, s, func(context.Context) error {
 				calls++
 				if calls == 1 {
 					return tc.err
 				}
 				return nil
-			}
+			})
 			handler := s.Handler()
 			first := httptest.NewRecorder()
 			handler.ServeHTTP(first, systemUpdateRequest(t, s, t.Context(), "{}", true))
@@ -197,7 +228,11 @@ func TestSystemUpdateServerCancellation(t *testing.T) {
 	defer cancel()
 	s.ctx = ctx
 	started := make(chan struct{})
-	s.updateInstallation = func(ctx context.Context) error { close(started); <-ctx.Done(); return ctx.Err() }
+	configureSystemUpdateSupervisor(t, s, func(ctx context.Context) error {
+		close(started)
+		<-ctx.Done()
+		return ctx.Err()
+	})
 	handler := s.Handler()
 	request := systemUpdateRequest(t, s, t.Context(), "{}", true)
 	done := make(chan *httptest.ResponseRecorder, 1)
