@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
@@ -148,6 +149,8 @@ func runTestEngine(args []string) int {
 		select {}
 	case "listen":
 		return listenTestEngine(args)
+	case "orphan":
+		return orphanTestEngine()
 	default:
 		terms := make(chan os.Signal, 1)
 		signal.Notify(terms, syscall.SIGTERM)
@@ -193,6 +196,16 @@ func listenTestEngine(args []string) int {
 		fmt.Fprintf(conn, "hello from uid %d\n", os.Getuid())
 		conn.Close()
 	}
+}
+
+// orphanTestEngine leaves a child in its process group and exits, like an omo
+// host that outlives its launcher; the child's pid goes to OMO_TEST_REPORT.
+func orphanTestEngine() int {
+	child := exec.Command("/bin/sleep", "300")
+	if err := child.Start(); err != nil {
+		return 1
+	}
+	return boolExit(os.WriteFile(os.Getenv("OMO_TEST_REPORT"), []byte(strconv.Itoa(child.Process.Pid)), 0o600) == nil)
 }
 
 func boolExit(ok bool) int {

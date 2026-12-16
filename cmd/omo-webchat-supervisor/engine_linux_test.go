@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -164,6 +165,37 @@ func Test_spawnEngine_clears_session_claims_a_previous_engine_left(t *testing.T)
 	}
 	if _, err := os.Stat(claim); !os.IsNotExist(err) {
 		t.Fatalf("stale claim survived the engine start: %v", err)
+	}
+}
+
+func Test_engine_exit_kills_processes_left_in_its_group(t *testing.T) {
+	requireRoot(t)
+	fx := newFixture(t)
+	report := filepath.Join(fx.makeHome(t, alice), ".omo", "agent", "orphan.pid")
+	e, rpcErr := fx.spawn(t, alice, map[string]string{"OMO_TEST_ENGINE": "orphan", "OMO_TEST_REPORT": report})
+	if rpcErr != nil {
+		t.Fatal(rpcErr.Message)
+	}
+	<-e.done
+	data, err := os.ReadFile(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(string(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pidfd, err := unix.PidfdOpen(pid, 0)
+	if errors.Is(err, unix.ESRCH) {
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(pidfd)
+	fds := []unix.PollFd{{Fd: int32(pidfd), Events: unix.POLLIN}}
+	if n, err := unix.Poll(fds, 5000); err != nil || n != 1 {
+		t.Fatalf("process %d left in the exited engine's group still runs (poll=%d, %v)", pid, n, err)
 	}
 }
 

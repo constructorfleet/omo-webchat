@@ -150,6 +150,13 @@ func (s *Server) reap(e *engine, cmd *exec.Cmd) {
 	if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
 		status.Signal = ws.Signal().String()
 	}
+	// An omo host can outlive its launcher in the engine's session. Left alone it
+	// keeps the user's rpc socket and sessions, and every later engine for the
+	// user fails to start, so kill the rest of the group before the slot frees.
+	if err := s.signal(-e.pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
+		s.log.Error("kill engine leftovers", "engineId", e.id, "err", err)
+	}
+	s.log.Info("engine exited", "engineId", e.id, "username", e.username, "code", status.Code, "signal", status.Signal)
 	s.engines.drop(e.id)
 	close(e.done)
 	event, err := privproto.NewEvent(privproto.EventEngineExited, privproto.EngineExited{EngineID: e.id, Username: e.username, Status: status})
