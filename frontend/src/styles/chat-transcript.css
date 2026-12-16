@@ -803,3 +803,31 @@
   font-family: var(--th-font-mono);
   color: var(--th-text-dim);
 }
+
+/* Turn time in the left gutter: out of flow (no layout shift), revealed on
+   row hover or keyboard focus-within. The gutter only has room once the pane
+   is wider than the row cap plus the label; below that the label is skipped
+   (narrow panes and phones have no spare gutter). */
+.th-chat-turn-time {
+  position: absolute;
+  top: var(--th-space-2);
+  right: calc(100% + var(--th-space-2));
+  display: none;
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+@container chat-pane (min-width: 920px) {
+  .th-chat-turn-time {
+    display: block;
+  }
+
+  .th-chat-row:is(:hover, :focus-within) > .th-chat-turn-time {
+    opacity: 1;
+  }
+}

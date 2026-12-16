@@ -34,6 +34,7 @@ import { ModalDialog } from "../../components/ModalDialog";
 import { ChatAuthorChip } from "./ChatAuthorChip";
 import { CopyControl } from "./CopyControl";
 import { AssistantTurnActions } from "./AssistantTurnActions";
+import { TurnGutterTime } from "./TurnGutterTime";
 import { ToolGroupSummary } from "./ToolGroupSummary";
 import { assistantTurnMarkdown } from "./turnCopy";
 import type { WorkspaceParticipant } from "../workspace/workspace";
@@ -1688,6 +1689,11 @@ export function ChatTranscript({
                   className={`th-chat-row th-chat-row--${message.role}${userTurnStart(rows, virtualItem.index) ? " th-chat-row--turn-start" : ""}${hasAuthor ? " th-chat-row--attributed" : ""}`}
                   style={{ position: "absolute", top: 0, transform: `translateY(${virtualItem.start}px)` }}
                 >
+                  {(message.role === "user" || message.role === "assistant")
+                    && message.summaryKind === undefined
+                    && message.ts !== undefined && message.ts > 0
+                    ? <TurnGutterTime at={message.ts} />
+                    : null}
                   {message.role === "user"
                     ? <ChatAuthorChip
                       message={message}
