@@ -57,6 +57,9 @@ jobs:
 
   build:
     needs: [contracts]
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -81,6 +84,18 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Require immutable companion input identity
+        env:
+          ENGINE_ARTIFACT_ID: ${{ vars.SEALED_ENGINE_ARTIFACT_ID }}
+          ENGINE_RUN_ID: ${{ vars.SEALED_ENGINE_RUN_ID }}
+        run: test -n "$ENGINE_ARTIFACT_ID" && test -n "$ENGINE_RUN_ID"
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ vars.SEALED_ENGINE_ARTIFACT_ID }}
+          run-id: ${{ vars.SEALED_ENGINE_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: sealed-engine-inputs
+          merge-multiple: true
       - name: Build archives without publication
         uses: goreleaser/goreleaser-action@v6
         with:
@@ -89,11 +104,12 @@ jobs:
           args: ${{ startsWith(github.ref, 'refs/tags/v') && 'release --clean --skip=publish' || 'release --clean --skip=publish --snapshot' }}
       - name: Pack once and bind exact source, version and archive bytes
         run: |
+          cp sealed-engine-inputs/engine-release.json sealed-engine-inputs/*.engine-manifest.json sealed-engine-inputs/*.engine-parent.json sealed-engine-inputs/omo-webchat_engine_*.tar.gz dist/
           node npm/release.mjs pack --out release-artifacts
           cp -R frontend/dist release-artifacts/frontend-dist
       - name: Check the multi-platform image builds
         env:
-          OMO_VERSION: 'latest'
+          OMO_VERSION: '5.1.108'
           EXTRA_TOOLS: ''
         run: |
           docker buildx build \

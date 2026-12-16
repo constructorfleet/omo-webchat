@@ -9,6 +9,10 @@ import (
 // Config tunes the client. Zero-valued fields are replaced field-wise by
 // DefaultConfig values, so partial configs keep sane defaults.
 type Config struct {
+	// RuntimeContract gates every negotiated epoch, including reconnects.
+	RuntimeContract *RuntimeContract
+	// ProtocolTimeout bounds wire negotiation independently of seal hashing.
+	ProtocolTimeout      time.Duration
 	EventBuffer          int
 	MaxLineBytes         int
 	WriteTimeout         time.Duration

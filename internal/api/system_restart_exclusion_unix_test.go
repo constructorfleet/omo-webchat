@@ -12,7 +12,6 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -74,8 +73,6 @@ func TestSystemEngineRestartTimeoutKeepsInstallationExcluded(t *testing.T) {
 		return before, after, finished, err
 	}
 	var finished <-chan struct{}
-	var updates atomic.Int32
-	s.updateInstallation = func(context.Context) error { updates.Add(1); return nil }
 	server := httptest.NewServer(s.Handler())
 	defer server.Close()
 	defer func() {
@@ -124,7 +121,7 @@ func TestSystemEngineRestartTimeoutKeepsInstallationExcluded(t *testing.T) {
 	}
 
 	// When: the caller's budget expires without releasing owned retirement.
-	t.Log("PASS=restart500 within2s while gated; update409/installer0 and second restart409; release/join then update200/installer1")
+	t.Log("PASS=restart500 within2s while gated; typed update refusal and second restart409; release/join then same refusal")
 	status, body, elapsed := post("/api/system/engine/restart")
 	finished = <-completion
 	awaitRestartSignal(t, entered, "retirement gate not entered")
@@ -135,16 +132,16 @@ func TestSystemEngineRestartTimeoutKeepsInstallationExcluded(t *testing.T) {
 		t.Fatalf("old group not live at gate: %v", err)
 	}
 
-	// Then: adjacent installation and restart stay excluded until completion.
-	updateStatus, _, _ := post("/api/system/update")
+	// Then: the release-managed update refusal is stable during retirement.
+	updateStatus, updateBody, _ := post("/api/system/update")
 	select {
 	case <-release:
 		t.Fatal("retirement gate released before update observation")
 	default:
 	}
-	t.Logf("retirement gate held=true oldGroup=%d live=true installerCalls=%d updateHTTP=%d", pid, updates.Load(), updateStatus)
-	if updateStatus != http.StatusConflict || updates.Load() != 0 {
-		t.Fatalf("installation overlapped unfinished restart: update HTTP%d installerCalls=%d while old retirement gated", updateStatus, updates.Load())
+	t.Logf("retirement gate held=true oldGroup=%d live=true updateHTTP=%d", pid, updateStatus)
+	if updateStatus != http.StatusConflict || !strings.Contains(updateBody, "update_via_webchat_release") {
+		t.Fatalf("single-user update policy = HTTP%d body=%s while old retirement gated", updateStatus, updateBody)
 	}
 	secondStatus, _, _ := post("/api/system/engine/restart")
 	if secondStatus != http.StatusConflict {
@@ -167,8 +164,8 @@ func TestSystemEngineRestartTimeoutKeepsInstallationExcluded(t *testing.T) {
 	if err := syscall.Kill(-pid, 0); !errors.Is(err, syscall.ESRCH) {
 		t.Fatalf("cleanup old group %d: %v", pid, err)
 	}
-	updateStatus, _, _ = post("/api/system/update")
-	if updateStatus != http.StatusOK || updates.Load() != 1 {
-		t.Fatalf("installation not admitted after completion: HTTP%d installerCalls=%d, want200 and1", updateStatus, updates.Load())
+	updateStatus, updateBody, _ = post("/api/system/update")
+	if updateStatus != http.StatusConflict || !strings.Contains(updateBody, "update_via_webchat_release") {
+		t.Fatalf("single-user policy refusal after restart = HTTP%d %s", updateStatus, updateBody)
 	}
 }

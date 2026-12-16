@@ -13,6 +13,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/projecthooks"
+	"github.com/DevNewbie1826/omo-webchat/internal/session"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 )
 
@@ -21,9 +22,10 @@ const chatStopTimeout = 10 * time.Second
 var newChatStopContext = context.WithTimeout
 
 type createChatRequest struct {
-	Name                   string           `json:"name"`
-	Provider               string           `json:"provider"`
-	RejectedResumeIdentity *json.RawMessage `json:"resumeIdentity"`
+	Name                   string               `json:"name"`
+	Provider               string               `json:"provider"`
+	Mode                   cursorstore.ChatMode `json:"mode"`
+	RejectedResumeIdentity *json.RawMessage     `json:"resumeIdentity"`
 }
 
 func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
@@ -45,6 +47,21 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "provider must be omo")
 		return
 	}
+	principal, _ := auth.PrincipalFrom(r.Context())
+	mode := req.Mode
+	switch mode {
+	case cursorstore.ChatModeUnclassified:
+		mode = cursorstore.ChatModeIsolated
+	case cursorstore.ChatModeIsolated:
+	case cursorstore.ChatModeShared:
+		if err := s.sharedAdmissionError(principal.UserID, ws.ID); err != nil {
+			writeChatAdmissionError(w, err)
+			return
+		}
+	default:
+		writeError(w, http.StatusBadRequest, "mode must be isolated or shared")
+		return
+	}
 	name := strings.TrimSpace(req.Name)
 	placeholder := name == ""
 	if placeholder {
@@ -55,18 +72,45 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 		s.writeStoreError(w, err)
 		return
 	}
-	principal, _ := auth.PrincipalFrom(r.Context())
-	c := cursorstore.Chat{ID: id, WorkspaceID: ws.ID, CreatedBy: principal.UserID, CWD: ws.Path, Name: name, NameSource: cursorstore.NameSourceAuto, TitleIsPlaceholder: placeholder, CreatedAt: time.Now().UnixMilli()}
+	creator := principal.UserID
+	if s.singleUser() {
+		creator = "local"
+	}
+	c := cursorstore.Chat{ID: id, WorkspaceID: ws.ID, CreatedBy: creator, Mode: mode, CWD: ws.Path, Name: name, NameSource: cursorstore.NameSourceAuto, TitleIsPlaceholder: placeholder, CreatedAt: time.Now().UnixMilli()}
+	runtimeCtx := r.Context()
+	var sharedActor session.SharedActor
+	if mode == cursorstore.ChatModeShared {
+		sharedActor, err = s.sharedActor(creator)
+		if err != nil {
+			writeChatAdmissionError(w, &wsbridge.ChatAdmissionError{Code: "requires_multi_user", Message: "Shared execution requires an active actor-owned engine."})
+			return
+		}
+		runtimeCtx = session.WithSharedActorContext(runtimeCtx, sharedActor)
+	}
+	if s.runtimes != nil && (s.singleUser() || s.cfg.MultiUser) {
+		runtime, err := s.ensureChatRuntime(runtimeCtx, c)
+		if err != nil {
+			s.writeStoreError(w, err)
+			return
+		}
+		c.CWD = runtime.CWD()
+	}
 	if err = s.cursors.SaveChat(c); err != nil {
 		s.writeStoreError(w, err)
 		return
 	}
-	// Run once after persistence, not on each lazy engine open or reconnect.
+	if mode == cursorstore.ChatModeShared {
+		if _, err := s.sharedExecution.Admit(c.ID, sharedActor, true); err != nil {
+			s.writeStoreError(w, err)
+			return
+		}
+	}
 	writeJSON(w, http.StatusCreated, struct {
 		chatResponse
 		projecthooks.Result
 	}{projectChat(c), s.runNewSessionHooks(r.Context(), ws)})
 }
+
 func (s *Server) defaultChatName(ws cursorstore.Workspace) string {
 	base := filepath.Base(filepath.Clean(ws.Path))
 	if base == "" || base == "." || base == string(filepath.Separator) {
@@ -84,6 +128,7 @@ func (s *Server) defaultChatName(ws cursorstore.Workspace) string {
 	}
 	return "chat"
 }
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"
@@ -120,12 +165,14 @@ func (s *Server) prepareChatVersion(_ context.Context, wsID, chatID string) (uin
 	}
 	return s.chatLifecycleVersion(chatID), nil
 }
+
 func (s *Server) chatLifecycleVersion(id string) uint64 {
 	if v, ok := s.chatLifecycleGeneration.Load(id); ok {
 		return v.(uint64)
 	}
 	return 0
 }
+
 func (s *Server) bumpChatLifecycleVersion(id string) {
 	g := s.chatLifecycleVersion(id) + 1
 	s.chatLifecycleGeneration.Store(id, g)
@@ -201,6 +248,7 @@ func (s *Server) handleDeleteChat(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
 func (s *Server) handleRenameChat(w http.ResponseWriter, r *http.Request) {
 	var req renameRequest
 	if decodeJSON(r, &req) != nil {
@@ -227,8 +275,17 @@ func (s *Server) handleRenameChat(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.manager != nil {
 		s.manager.ApplyChatTitle(id, name)
-		if sess, ok := s.manager.Get(id); ok {
-			_ = sess.SetSessionName(r.Context(), name)
+		switch c.Mode {
+		case cursorstore.ChatModeIsolated:
+			if s.admitChat(principalFromRequest(r).UserID, id) == nil {
+				if sess, ok := s.manager.Get(id); ok {
+					if err := sess.SetSessionName(r.Context(), name); err != nil {
+						s.logger.Warn("updating native chat title failed", "chat_id", id, "err", err)
+					}
+				}
+			}
+		case cursorstore.ChatModeUnclassified, cursorstore.ChatModeShared:
+			// Catalog metadata must not mutate legacy/shared native history.
 		}
 	}
 	writeJSON(w, http.StatusOK, projectChat(c))

@@ -76,6 +76,49 @@ func (p *Pool) SessionEngines(chat func(chatID string) (cursorstore.Chat, error)
 	}
 }
 
+// SessionActors resolves each chat to its executing actor's engine for
+// session.Config.EngineFor. Shared chats route to the controller actorFor
+// reports: every admitted shared action runs on the authenticated actor's own
+// engine through Pool.Acquire, never on the creator's or a takeover owner's
+// engine, and EngineOwner is never consulted or rewritten. A shared chat
+// without an established controller fails closed with ErrOwnerRequired.
+// Every other chat keeps SessionEngines owner routing.
+func (p *Pool) SessionActors(chat func(chatID string) (cursorstore.Chat, error), actorFor func(ctx context.Context, chatID string) (string, error)) func(context.Context, string) (session.Engine, error) {
+	return func(ctx context.Context, chatID string) (session.Engine, error) {
+		stored, err := chat(chatID)
+		if err != nil {
+			return session.Engine{}, err
+		}
+		owner := ChatOwner(stored)
+		if stored.Mode == cursorstore.ChatModeShared {
+			if boundActor, ok := session.SharedActorContextFrom(ctx); ok {
+				owner = boundActor.ID
+			} else {
+				actor, err := actorFor(ctx, chatID)
+				if err != nil {
+					return session.Engine{}, err
+				}
+				owner = actor
+			}
+			if owner == "" || owner == "local" {
+				return session.Engine{}, ErrOwnerRequired
+			}
+		} else if owner == "local" {
+			return session.Engine{}, ErrOwnerRequired
+		}
+		engine, release, err := p.Acquire(ctx, owner)
+		if err != nil {
+			return session.Engine{}, err
+		}
+		return session.Engine{
+			Client:     engine.Client,
+			DialAttach: engine.DialAttach,
+			Done:       engine.done,
+			Release:    release,
+		}, nil
+	}
+}
+
 func provisionError(err error) error {
 	switch {
 	case errors.Is(err, accounts.ErrDisabled):

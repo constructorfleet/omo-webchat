@@ -29,7 +29,7 @@ test('pack runs strict generator and real npm pack for all seven exact packages 
     } else assert.deepEqual(payload.optionalDependencies, Object.fromEntries(targets.map((p) => [`@constructorfleet/omo-webchat-${p.replace(/^win32-/, 'windows-')}`, version])));
   }
   assert.deepEqual(fs.readFileSync(path.join(ctx.root, 'npm/cli/package.json')), before);
-  assert.equal(m.archives.length, 9); // Six archives, checksums and both notices.
+  assert.equal(m.archives.length, 28); // Server archives, sealed companions/manifests, checksums and notices.
   for (const a of m.archives) assert.equal(a.sha256, createHash('sha256').update(fs.readFileSync(path.join(ctx.out, a.file))).digest('hex'));
   ok(await command(ctx.root, ['verify', '--manifest', path.join(ctx.out, 'manifest.json')], ctx.env));
   const repeat = await command(ctx.root, ['pack', '--out', ctx.out], ctx.env);

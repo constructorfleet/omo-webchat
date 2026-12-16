@@ -1,19 +1,20 @@
 import { useId, useRef, useState } from "react";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
-import { apiVoid } from "../../lib/api";
+import { apiErrorCode, apiVoid } from "../../lib/api";
 import type { CommandEntry } from "../../lib/chatWs";
-import { restartEngine } from "../system/system";
 import type { ChatDraft } from "./chatSessionTypes";
 import { UPDATE_COMMAND } from "./curatedCommands";
+import { startMultiUserRestart } from "../system/system";
 
 type UpdatePhase =
   | "confirm"
   | "running"
   | "success"
   | "error"
+  | "refused"
   | "applying"
-  | "applied"
+  | "apply-started"
   | "apply-failed";
 
 const MESSAGE_KEYS = {
@@ -21,8 +22,9 @@ const MESSAGE_KEYS = {
   running: "chat.updateRunning",
   success: "chat.updateSuccess",
   error: "chat.updateFailed",
+  refused: "chat.updateRefused",
   applying: "chat.updateApplying",
-  applied: "chat.updateApplied",
+  "apply-started": "chat.updateRestartStarted",
   "apply-failed": "chat.updateApplyFailed",
 } as const;
 
@@ -35,7 +37,7 @@ export function useUpdateDialog(
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<UpdatePhase>("confirm");
   const [error, setError] = useState("");
-  const [applied, setApplied] = useState<{ before: string; after: string } | null>(null);
+  const [restartJobId, setRestartJobId] = useState<string | null>(null);
   const inFlight = useRef(false);
   const applyInFlight = useRef(false);
 
@@ -56,8 +58,18 @@ export function useUpdateDialog(
       await apiVoid("/api/system/update", { method: "POST", body: {} });
       setPhase("success");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("chat.updateFailed"));
-      setPhase("error");
+      const code = apiErrorCode(cause);
+      const refusalKey = code === "update_via_image" ? "chat.updateViaImage"
+        : code === "update_via_webchat_release" ? "chat.updateViaWebchatRelease"
+          : code === "unsupported" ? "chat.updateUnsupported"
+            : null;
+      if (refusalKey !== null) {
+        setError(t(refusalKey));
+        setPhase("refused");
+      } else {
+        setError(cause instanceof Error ? cause.message : t("chat.updateFailed"));
+        setPhase("error");
+      }
     } finally {
       inFlight.current = false;
     }
@@ -68,10 +80,10 @@ export function useUpdateDialog(
     applyInFlight.current = true;
     setPhase("applying");
     setError("");
+    setRestartJobId(null);
     try {
-      const result = await restartEngine();
-      setApplied({ before: result.engineVersionBefore, after: result.engineVersionAfter });
-      setPhase("applied");
+      setRestartJobId(await startMultiUserRestart());
+      setPhase("apply-started");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("chat.updateApplyFailed"));
       setPhase("apply-failed");
@@ -85,7 +97,9 @@ export function useUpdateDialog(
       <div className="th-confirm th-update-dialog" data-update-state={phase}>
         <h2 id={titleId} className="th-confirm-title">{t("chat.updateTitle")}</h2>
         <p className="th-confirm-message" role="status" aria-live="polite">
-          {phase === "applied" && applied ? t("chat.updateApplied", applied) : t(MESSAGE_KEYS[phase])}
+          {phase === "apply-started" && restartJobId !== null
+            ? t(MESSAGE_KEYS[phase], { jobId: restartJobId })
+            : t(MESSAGE_KEYS[phase])}
         </p>
         {error && <pre className="th-update-output" role="alert" tabIndex={0}>{error}</pre>}
         <div className="th-confirm-actions">

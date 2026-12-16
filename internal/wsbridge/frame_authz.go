@@ -42,7 +42,11 @@ func (c *connection) role(wsID string) identity.Role {
 // any frame on an unbound socket.
 func (c *connection) authorizeBoundFrame(wsID string, generation uint64, typ string, frame wscontract.ClientFrame) bool {
 	minRole, bound := frameMinRole(frame)
+	_, chatID, _, _ := c.bindingSnapshot()
 	role := c.role(wsID)
+	if c.bridge.cfg.AuthorizeChat != nil {
+		role = c.chatRole(chatID)
+	}
 	switch {
 	case role == identity.RoleNone:
 		if !c.revokeBinding(generation, typ, requestID(frame)) {
@@ -52,6 +56,12 @@ func (c *connection) authorizeBoundFrame(wsID string, generation uint64, typ str
 	case !bound || role < minRole:
 		c.sendError("forbidden", "insufficient role", typ, requestID(frame))
 		return false
+	}
+	if minRole >= identity.RoleEditor {
+		if err := c.admitChat(chatID); err != nil {
+			c.sendSessionError(err, typ, requestID(frame))
+			return false
+		}
 	}
 	return true
 }

@@ -17,11 +17,13 @@ import (
 )
 
 type userEngineDeps struct {
+	runtimeContract   *omorpc.RuntimeContract
 	accounts          *accounts.Manager
 	supervisor        privhelper.Client
 	identities        *identity.Store
 	cursors           *cursorstore.Store
 	sharedCredentials *credentials.Store
+	sharedExecution   *session.SharedStore
 	// active reports server-side work on an engine; it is first called once
 	// an engine exists, after the session manager is built.
 	active        func(*omorpc.Client) bool
@@ -33,7 +35,7 @@ type userEngineDeps struct {
 // the resolver that routes each chat to its owner's engine, plus teardown.
 func startUserEngines(ctx context.Context, cfg *config.Config, deps userEngineDeps) (func(context.Context, string) (session.Engine, error), *engines.Pool, func()) {
 	launcher := omorpc.NewEngineLauncher(ctx, omorpc.EngineLauncherConfig{
-		Supervisor: deps.supervisor, Client: omorpc.Config{EventBuffer: 1024},
+		Supervisor: deps.supervisor, Client: omorpc.Config{EventBuffer: 1024, RuntimeContract: deps.runtimeContract},
 		ProviderKeyPlaceholders: providerKeyPlaceholders(deps.sharedCredentials, deps.logger),
 	})
 	pool, stopPool := deps.startPool(ctx, cfg, launcher)
@@ -44,7 +46,17 @@ func startUserEngines(ctx context.Context, cfg *config.Config, deps userEngineDe
 			deps.logger.Error("closing engine launcher", "err", err)
 		}
 	}
-	return pool.SessionEngines(deps.cursors.GetChat), pool, stop
+	actorFor := func(_ context.Context, chatID string) (string, error) {
+		if deps.sharedExecution == nil {
+			return "", session.ErrSharedNoController
+		}
+		controller, ok := deps.sharedExecution.Controller(chatID)
+		if !ok {
+			return "", session.ErrSharedNoController
+		}
+		return controller.Actor.ID, nil
+	}
+	return pool.SessionActors(deps.cursors.GetChat, actorFor), pool, stop
 }
 
 // startPool builds the engine pool over launcher and keeps it in step with

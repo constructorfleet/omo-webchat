@@ -58,6 +58,9 @@ func (m *Manager) SyncProject(ctx context.Context, workspace cursorstore.Workspa
 			return nil, err
 		}
 	}
+	if err := m.reserveProjectRuntime(ctx, workspace); err != nil {
+		return nil, err
+	}
 	if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
 		Path: workspace.Path, Entries: projectACLEntries(group.GID), Default: true, Recursive: recursive,
 	}); err != nil {
@@ -90,6 +93,11 @@ func (m *Manager) ensureAccountACLs(ctx context.Context, account identity.Accoun
 				return provisioningError("create "+name+" directory for "+account.UserID, err)
 			}
 		}
+	}
+	if _, err := m.supervisor.ProvisionRuntime(ctx, privproto.ProvisionRuntimeArgs{
+		RuntimeAccount: privproto.RuntimeAccount{Username: account.Username, UID: account.UID, GID: account.GID},
+	}); err != nil {
+		return provisioningError("reserve private history "+account.UserID, err)
 	}
 	for _, path := range []string{account.Home, filepath.Join(account.Home, ".omo"), agent} {
 		if err := m.supervisor.ApplyACL(ctx, privproto.ApplyACLArgs{

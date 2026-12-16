@@ -47,6 +47,7 @@ describe("App chat creation on a provisioning project", () => {
     const button = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
       .find((candidate) => candidate.textContent === "Add chat ws-1");
     await act(async () => button?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>("[data-new-chat-create]")?.click());
     return container.querySelector(".th-toast--error")?.textContent;
   }
 

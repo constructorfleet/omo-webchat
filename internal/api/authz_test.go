@@ -57,6 +57,8 @@ func newAuthzFixture(t *testing.T) authzFixture {
 		{ID: "chat-editor", WorkspaceID: "ws-matrix", Name: "Editor", CreatedBy: "editor", CWD: dir},
 		{ID: "chat-other", WorkspaceID: "ws-other", Name: "Other", CreatedBy: "owner", CWD: dir},
 	} {
+		// This fixture exercises project-role policies on explicitly shared chats.
+		chat.Mode = cursorstore.ChatModeShared
 		if err := cursors.SaveChat(chat); err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +154,7 @@ func TestRouteTableEveryRouteHasPolicy(t *testing.T) {
 		switch rt.policy.kind {
 		case policyUnset:
 			t.Errorf("route %s has no policy", key)
-		case policyProject, policyChat:
+		case policyProject, policyChat, policyChatExecution:
 			if rt.policy.minRole == identity.RoleNone {
 				t.Errorf("route %s has a role policy without a minimum role", key)
 			}

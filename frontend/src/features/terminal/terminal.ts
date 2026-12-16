@@ -1,6 +1,6 @@
 import { apiJson, apiRaw, apiVoid, qs } from "../../lib/api";
 import { currentUserIsAdmin, isAdmin } from "../auth/auth";
-import type { ChatProvider, Terminal } from "../workspace/workspace";
+import type { ChatMode, ChatProvider, Terminal } from "../workspace/workspace";
 
 type FsRoute = "browse" | "list" | "download" | "read" | "search" | "write" | "mkdir";
 
@@ -36,13 +36,17 @@ export async function createTerminal(
   wsId: string,
   name: string,
   provider: ChatProvider,
+  mode: ChatMode = "isolated",
 ): Promise<Terminal & {
   readonly failedHooks?: readonly string[];
   readonly hookMessages?: readonly { readonly id: string; readonly message: string }[];
 }> {
-  return apiJson<Terminal>(`/api/workspaces/${encodeURIComponent(wsId)}/chats`, {
+  return apiJson<Terminal & {
+    readonly failedHooks?: readonly string[];
+    readonly hookMessages?: readonly { readonly id: string; readonly message: string }[];
+  }>(`/api/workspaces/${encodeURIComponent(wsId)}/chats`, {
     method: "POST",
-    body: { name, provider },
+    body: { name, provider, mode },
   });
 }
 

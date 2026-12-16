@@ -101,6 +101,25 @@ describe("SettingsDialog", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const path = new URL(String(input), window.location.origin).pathname;
       requests.push(path);
+      if (path === "/api/me/storage") {
+        return jsonResponse({
+          measuredAt: "2026-12-15T10:20:30.000Z",
+          enforcement: "unbounded",
+          shared: { state: "not-scoped", logicalBytes: null },
+          runtime: { state: "measured", logicalBytes: 0 },
+          home: { state: "measured", logicalBytes: 1536 },
+          skippedSymlinks: 0,
+          filesystems: [{
+            kind: "home",
+            state: "measured",
+            totalBytes: 10_000,
+            availableBytes: 1_000,
+            utilization: 0.9,
+            warning: true,
+          }],
+        });
+      }
+      if (path === "/api/runtime/retained") return jsonResponse({ items: [] });
       if (path === "/api/me/tools") return jsonResponse({ tools: [] });
       if (path === "/api/workspaces") {
         return jsonResponse([{ id: "ws-1", name: "Demo", path: "/proj/demo", role: "owner", chats: [] }]);
@@ -171,6 +190,9 @@ describe("SettingsDialog", () => {
     expect(document.querySelector("#th-settings-panel-general")?.textContent).toContain("Language");
     expect(document.querySelector("#th-settings-tab-turnDisplay")?.textContent).toContain("Transcript settings");
     expect(document.body.textContent).not.toContain("Server administration");
+    expect(document.querySelector('#th-settings-panel-general button[aria-label="My storage"]')).not.toBeNull();
+    expect(document.querySelector('#th-settings-panel-general button[aria-label="Retained work"]')).not.toBeNull();
+    expect(document.querySelector('#th-settings-panel-general button[aria-label="System status"]')).toBeNull();
 
     await mount(<Harness user={admin} />);
     const adminPanel = document.querySelector("#th-settings-panel-general");
@@ -182,6 +204,53 @@ describe("SettingsDialog", () => {
         .find((button) => button.textContent?.trim() === label);
       expect(found, `Missing admin action ${label}`).toBeDefined();
     }
+  });
+
+  it("lets a non-admin open only their storage summary from general settings", async () => {
+    await mount(<Harness user={member} />);
+    const button = document.querySelector<HTMLButtonElement>(
+      '#th-settings-panel-general button[aria-label="My storage"]',
+    );
+    if (button === null) throw new Error("Missing authenticated-user storage action");
+
+    await act(async () => {
+      button.click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(requests).toContain("/api/me/storage");
+    const dialog = document.querySelector("#th-user-storage-dialog");
+    expect(dialog?.textContent).toContain("My storage");
+    expect(dialog?.textContent).toContain("0 B");
+    expect(dialog?.textContent).toContain("Unbounded");
+    expect(dialog?.textContent).toContain("90.0%");
+    expect(dialog?.textContent).not.toContain("System status");
+    expect(dialog?.textContent).not.toContain("Restart omo engine");
+    expect(dialog?.textContent).not.toContain("Server administration");
+  });
+
+  it("lets a non-admin review only their retained work from general settings", async () => {
+    await mount(<Harness user={member} />);
+    const retainedButton = document.querySelector<HTMLButtonElement>(
+      '#th-settings-panel-general button[aria-label="Retained work"]',
+    );
+    if (retainedButton === null) throw new Error("Missing authenticated-user retained-work action");
+
+    await act(async () => {
+      retainedButton.click();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(requests).toContain("/api/runtime/retained");
+    expect(document.querySelector("#th-retained-work-dialog")?.textContent).toContain("Retained work");
+    expect(document.querySelector("#th-retained-work-dialog")?.textContent).toContain("No retained work");
+    expect(document.querySelector("#th-retained-work-dialog")?.textContent).not.toContain("System status");
+    expect(document.querySelector("#th-retained-work-dialog")?.textContent).not.toContain("Server administration");
   });
 
   it("opens the signed-in user's omo config from general settings", async () => {

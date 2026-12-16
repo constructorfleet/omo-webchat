@@ -9,6 +9,8 @@ import { UserAvatar } from "./UserAvatar";
 import { AdminConsoleDialog } from "../features/admin/AdminConsoleDialog";
 import { EngineRestartDialog } from "../features/system/EngineRestartDialog";
 import { SystemStatsModal } from "../features/system/SystemStatsModal";
+import { UserStorageModal } from "../features/storage/UserStorageModal";
+import { RetainedWorkModal } from "../features/workspace/RetainedWork";
 import { ProvidersDialog } from "../features/providers/ProvidersDialog";
 import { SshKeysDialog } from "../features/sshKeys/SshKeysDialog";
 import { SkillsPluginsDialog } from "../features/resources/SkillsPluginsDialog";
@@ -127,6 +129,8 @@ export function SettingsDialog({
   const [providersDirty, setProvidersDirty] = useState(false);
   const [pluginsDirty, setPluginsDirty] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [userStorageOpen, setUserStorageOpen] = useState(false);
+  const [retainedWorkOpen, setRetainedWorkOpen] = useState(false);
   const [engineRestartOpen, setEngineRestartOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [omoConfigOpen, setOmoConfigOpen] = useState(false);
@@ -416,6 +420,42 @@ export function SettingsDialog({
                           </button>
                         ))}
                       </div>
+                    </div>
+                    <div className="th-settings-row">
+                      <div className="th-settings-row-copy">
+                        <span className="th-settings-row-label">{t("settings.userStorage")}</span>
+                        <span className="th-settings-row-hint">{t("settings.userStorageHint")}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="th-btn th-btn--ghost th-settings-item"
+                        aria-label={t("settings.userStorage")}
+                        aria-haspopup="dialog"
+                        aria-controls="th-user-storage-dialog"
+                        title={t("settings.userStorage")}
+                        onClick={() => setUserStorageOpen(true)}
+                      >
+                        <IconFolder size={14} />
+                        <span className="th-settings-item-label">{t("settings.userStorage")}</span>
+                      </button>
+                    </div>
+                    <div className="th-settings-row">
+                      <div className="th-settings-row-copy">
+                        <span className="th-settings-row-label">{t("workspace.retained.settingsTitle")}</span>
+                        <span className="th-settings-row-hint">{t("workspace.retained.settingsHint")}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="th-btn th-btn--ghost th-settings-item"
+                        aria-label={t("workspace.retained.settingsTitle")}
+                        aria-haspopup="dialog"
+                        aria-controls="th-retained-work-dialog"
+                        title={t("workspace.retained.settingsTitle")}
+                        onClick={() => setRetainedWorkOpen(true)}
+                      >
+                        <IconActivity size={14} />
+                        <span className="th-settings-item-label">{t("workspace.retained.settingsTitle")}</span>
+                      </button>
                     </div>
                     {isMultiUser || isAdmin ? (
                       <div className="th-settings-row">
@@ -730,6 +770,8 @@ export function SettingsDialog({
       </ModalDialog>
       {discardDialog}
       <SystemStatsModal open={statsOpen} onClose={() => setStatsOpen(false)} />
+      <UserStorageModal open={userStorageOpen} onClose={() => setUserStorageOpen(false)} />
+      <RetainedWorkModal open={retainedWorkOpen} onClose={() => setRetainedWorkOpen(false)} />
       <EngineRestartDialog
         open={engineRestartOpen}
         onClose={() => setEngineRestartOpen(false)}

@@ -1,0 +1,257 @@
+--- a/packages/coding-agent/src/core/session-file-mode.ts
++++ b/packages/coding-agent/src/core/session-file-mode.ts
+@@ -0,0 +1,4 @@
++/** The reserved durable-session namespace stays private even outside an asynchronous session scope. */
++export function sessionFileCreationMode(path: string): 0o600 | undefined {
++	return path.replaceAll("\\", "/").includes("/sessions/webchat-private/") ? 0o600 : undefined;
++}
+--- a/packages/coding-agent/src/core/session-manager.ts
++++ b/packages/coding-agent/src/core/session-manager.ts
+@@ -79,6 +79,7 @@
+ import { archivedFlagOf } from "./session-archived.ts";
+ import { NOT_SETTLED, type SessionSettled, settledStateOf } from "./session-settled.ts";
+ import { replaceFileAtomically } from "./session-file-replace.ts";
++import { sessionFileCreationMode } from "./session-file-mode.ts";
+ import { type HistoryReducer, HistoryReductions, LoadFolds } from "./session-history-reduce.ts";
+ import type { SpawnedBy } from "./session-lifecycle-types.ts";
+ import { engineBuildIdentity } from "./engine-build-identity.ts";
+@@ -2069,7 +2070,7 @@
+ 		const serialize = (batch: readonly FileEntry[]): string =>
+ 			batch.map((e) => `${this._transcriptEntryBytes(e)}\n`).join("");
+ 		let written = 0;
+-		let handle: FileHandle | undefined = await open(sessionFile, "wx");
++		let handle: FileHandle | undefined = await open(sessionFile, "wx", sessionFileCreationMode(sessionFile));
+ 		try {
+ 			while (written < entries.length) {
+ 				const batch = entries.slice(written);
+@@ -2087,7 +2088,7 @@
+ 			while (written < entries.length && this.sessionFile === sessionFile && this.fileEntries === entries) {
+ 				const batch = entries.slice(written);
+ 				written += batch.length;
+-				await appendFile(sessionFile, serialize(batch));
++				await appendFile(sessionFile, serialize(batch), { mode: sessionFileCreationMode(sessionFile) });
+ 			}
+ 		} catch (error) {
+ 			// This write created the file: a part-written one would fail every later first flush with
+@@ -2235,7 +2236,7 @@
+ 			}
+ 			const bytes = bound?.line ?? this._transcriptEntryBytes(entry);
+ 			try {
+-				appendFileSync(this.sessionFile, `${bytes}\n`);
++				appendFileSync(this.sessionFile, `${bytes}\n`, { mode: sessionFileCreationMode(this.sessionFile) });
+ 			} catch (error) {
+ 				this.tailMayBeTorn = true;
+ 				this.tornTailCause = sessionRecoveryCause(error);
+@@ -2267,7 +2268,7 @@
+ 		if (this.headerWrite) return;
+ 		let fd: number;
+ 		try {
+-			fd = openSync(this.sessionFile, "wx");
++			fd = openSync(this.sessionFile, "wx", sessionFileCreationMode(this.sessionFile));
+ 		} catch (error) {
+ 			if (durable) {
+ 				this.flushed = true;
+@@ -3876,12 +3877,12 @@
+ 			parentSession: resolvedSourcePath,
+ 		};
+ 		reserveSessionWrite(newSessionFile);
+-		writeFileSync(newSessionFile, `${JSON.stringify(newHeader)}\n`, { flag: "wx" });
++		writeFileSync(newSessionFile, `${JSON.stringify(newHeader)}\n`, { flag: "wx", mode: sessionFileCreationMode(newSessionFile) });
+ 
+ 		// Copy all non-header entries from source
+ 		for (const entry of sourceEntries) {
+ 			if (entry.type !== "session") {
+-				appendFileSync(newSessionFile, `${JSON.stringify(entry)}\n`);
++				appendFileSync(newSessionFile, `${JSON.stringify(entry)}\n`, { mode: sessionFileCreationMode(newSessionFile) });
+ 			}
+ 		}
+ 
+--- a/packages/coding-agent/src/core/session-file-replace.ts
++++ b/packages/coding-agent/src/core/session-file-replace.ts
+@@ -12,6 +12,7 @@
+ } from "node:fs";
+ import { basename, dirname, join } from "node:path";
+ import { captureAndCloseFileIdentity } from "./session-file-identity.ts";
++import { sessionFileCreationMode } from "./session-file-mode.ts";
+ import type { FileIdentity } from "./session-transcript-journal.ts";
+ 
+ type CaptureIdentity = (identity: Promise<FileIdentity | undefined>) => void;
+@@ -35,16 +36,16 @@
+ function resolveTarget(filePath: string): ReplaceTarget {
+ 	try {
+ 		const path = realpathSync(filePath);
+-		return { path, mode: statSync(path).mode & 0o7777 };
++		return { path, mode: sessionFileCreationMode(path) ?? (statSync(path).mode & 0o7777) };
+ 	} catch (error) {
+-		if (errnoCode(error) === "ENOENT") return { path: filePath, mode: undefined };
++		if (errnoCode(error) === "ENOENT") return { path: filePath, mode: sessionFileCreationMode(filePath) };
+ 		throw error;
+ 	}
+ }
+ 
+ function openTemp(tempPath: string): number | undefined {
+ 	try {
+-		return openSync(tempPath, "wx");
++		return openSync(tempPath, "wx", sessionFileCreationMode(tempPath));
+ 	} catch (error) {
+ 		const code = errnoCode(error);
+ 		if (code !== undefined && DIRECTORY_NOT_WRITABLE.has(code)) return undefined;
+@@ -54,7 +55,7 @@
+ 
+ /** The pre-atomic rewrite, kept for a writable file in a directory that takes no new entries. */
+ function rewriteInPlace(path: string, chunks: Iterable<string | Uint8Array>, capture?: CaptureIdentity): void {
+-	const fd = openSync(path, "w");
++	const fd = openSync(path, "w", sessionFileCreationMode(path));
+ 	try {
+ 		for (const chunk of chunks) {
+ 			writeFileSync(fd, chunk);
+--- a/packages/coding-agent/src/modes/rpc/session-router-errors.ts
++++ b/packages/coding-agent/src/modes/rpc/session-router-errors.ts
+@@ -1,4 +1,5 @@
+ import type { AgentSession } from "../../core/agent-session.ts";
++import { WorkspaceRuntimeError } from "../../core/workspace-runtime.ts";
+ 
+ import type { RpcResponse } from "./rpc-types.ts";
+ import { RPC_ERROR_OPEN_FAILED, RPC_ERROR_SESSION_CLOSING, RPC_ERROR_UNKNOWN_SESSION } from "./rpc-types.ts";
+@@ -26,6 +27,7 @@
+ }
+ 
+ export function code(cause: unknown): string {
++	if (cause instanceof WorkspaceRuntimeError && cause.reason === "workspace_runtime_immutable") return cause.reason;
+ 	if (cause instanceof RpcSessionRegistryError) {
+ 		return cause.code === RPC_ERROR_OPEN_FAILED ? cause.message : cause.code;
+ 	}
+@@ -41,6 +43,7 @@
+ 
+ /** The machine-readable half of a refusal, when the registry attached one. */
+ export function detail(cause: unknown): Readonly<Record<string, unknown>> | undefined {
++	if (cause instanceof WorkspaceRuntimeError && cause.reason === "workspace_runtime_immutable") return { reason: cause.reason };
+ 	return cause instanceof RpcSessionRegistryError ? cause.detail : undefined;
+ }
+ 
+--- a/packages/coding-agent/test/session-manager-workspace-runtime.test.ts
++++ b/packages/coding-agent/test/session-manager-workspace-runtime.test.ts
+@@ -0,0 +1,123 @@
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import * as fs from "node:fs";
++import * as files from "node:fs/promises";
++import { syncBuiltinESMExports } from "node:module";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { expect, spyOn, test } from "bun:test";
++import { z } from "zod";
++import { SessionManager } from "../src/core/session-manager.ts";
++
++/** Observe actual creation before the descriptor reaches SessionManager; no filesystem behavior is replaced. */
++function observeCreation(root: string) {
++	const observed: { readonly path: string; readonly mode: number }[] = [];
++	const originalAsync = files.open;
++	const originalSync = fs.openSync;
++	const asyncSpy = spyOn(files, "open").mockImplementation(async (...args: Parameters<typeof files.open>) => {
++		const handle = await originalAsync(...args);
++		if (args[1] === "wx" && typeof args[0] === "string" && args[0].startsWith(root)) {
++			observed.push({ path: args[0], mode: (await handle.stat()).mode & 0o777 });
++		}
++		return handle;
++	});
++	const syncSpy = spyOn(fs, "openSync").mockImplementation((...args: Parameters<typeof fs.openSync>) => {
++		const fd = originalSync(...args);
++		if (args[1] === "wx" && typeof args[0] === "string" && args[0].startsWith(root)) {
++			observed.push({ path: args[0], mode: fs.fstatSync(fd).mode & 0o777 });
++		}
++		return fd;
++	});
++	syncBuiltinESMExports();
++	return { observed, [Symbol.dispose]() { asyncSpy.mockRestore(); syncSpy.mockRestore(); syncBuiltinESMExports(); } };
++}
++
++async function fixture(managed: boolean) {
++	const root = await files.mkdtemp(join(tmpdir(), "session-manager-private-"));
++	const directory = join(root, managed ? "sessions/webchat-private/owner/chat" : "sessions/ordinary");
++	await files.mkdir(directory, { recursive: true, mode: 0o700 });
++	const manager = SessionManager.create(root, directory);
++	const file = manager.getSessionFile();
++	assert.ok(file);
++	return { root, directory, manager, file, async [Symbol.asyncDispose]() {
++		manager.dispose();
++		await files.rm(root, { recursive: true, force: true });
++	} };
++}
++
++for (const managed of [true, false]) {
++	for (const strategy of ["async", "sync"] as const) {
++		test(`creates ${managed ? "managed" : "stock"} transcripts with correct initial mode when ${strategy} persistence runs`, async () => {
++			// Given: umask 0022 and an observer of real exclusive filesystem creation.
++			assert.equal(process.umask(), 0o022);
++			await using input = await fixture(managed);
++			using observation = observeCreation(input.root);
++			// When: the real manager creates the transcript via either public persistence path.
++			switch (strategy) {
++				case "async": await input.manager.persistHeaderNow(); break;
++				case "sync": input.manager.appendMessage({ role: "user", content: "fixture", timestamp: 1 }); break;
++				default: { const exhaustive: never = strategy; assert.fail(exhaustive); }
++			}
++			// Then: permissions are correct before the descriptor is exposed, not repaired with chmod later.
++			const created = observation.observed.find(row => row.path === input.file);
++			assert.ok(created, "the observer must see actual exclusive creation");
++			expect(created.mode).toBe(managed ? 0o600 : 0o644);
++			expect((await files.stat(input.file)).mode & 0o777).toBe(managed ? 0o600 : 0o644);
++		});
++	}
++}
++
++test("creates private replacement files when branching a managed transcript", async () => {
++	// Given: a real private conversation and an observer armed before a branch writes its new file.
++	await using input = await fixture(true);
++	const entry = input.manager.appendMessage({ role: "user", content: "branch fixture", timestamp: 1 });
++	using observation = observeCreation(input.root);
++	// When: a branch takes the atomic replacement path.
++	const branch = await input.manager.createBranchedSession(entry);
++	// Then: every temporary create is private before exposure, and the published branch stays private.
++	assert.ok(branch);
++	assert.ok(observation.observed.length > 0);
++	for (const created of observation.observed) expect(created.mode).toBe(0o600);
++	expect((await files.stat(branch)).mode & 0o777).toBe(0o600);
++});
++
++test("creates private forks when the target uses the managed durable namespace", async () => {
++	// Given: a persisted conversation whose fork target is the private session directory.
++	await using input = await fixture(true);
++	input.manager.appendMessage({ role: "user", content: "fork fixture", timestamp: 1 });
++	// When: the public fork operation creates its native transcript.
++	const fork = SessionManager.forkFrom(input.file, input.root, input.directory);
++	try {
++		// Then: the new transcript can satisfy strict private admission immediately.
++		const file = fork.getSessionFile();
++		assert.ok(file);
++		expect((await files.stat(file)).mode & 0o777).toBe(0o600);
++	} finally { fork.dispose(); }
++});
++
++const AdmissionReport = z.object({
++	status: z.literal("PASS"),
++	admissions: z.array(z.object({ modeAtExposure: z.literal(0o600), mismatchCode: z.literal("workspace_runtime_immutable"),
++		durableSessionId: z.string().min(1), attachedSessionId: z.string().min(1), reopenedSessionId: z.string().min(1) })),
++});
++
++for (const runtime of ["worker", "in-process"] as const) {
++	test(`attaches and reopens the same profile while coding mismatches specifically when using ${runtime} sessions`, async () => {
++		// Given: the actual sealed package and the real RPC admission harness, not a registry substitute.
++		const engineDir = process.env.WORKSPACE_RUNTIME_ENGINE_DIR;
++		const qaRoot = process.env.WORKSPACE_RUNTIME_QA_ROOT;
++		const evidenceRoot = process.env.EVIDENCE;
++		assert.ok(engineDir && qaRoot && evidenceRoot);
++		const evidence = await files.mkdtemp(join(evidenceRoot, `admission-test-${runtime}-`));
++		// When: real sessions attach, close, reopen, and reject a conflicting workspace identity.
++		const result = spawnSync("node", [join(qaRoot, "test/qa/engine-runtime-roots.mjs"), "--engine-dir", engineDir,
++			"--scenario", "session-admission", "--runtime", runtime, "--evidence-dir", evidence], {
++			cwd: qaRoot, encoding: "utf8", timeout: 180_000,
++		});
++		// Then: positive operations succeed and refusal is exactly workspace_runtime_immutable, never any failure.
++		assert.equal(result.error, undefined);
++		assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
++		const report = AdmissionReport.parse(JSON.parse(await files.readFile(join(evidence, "session-admission.result.json"), "utf8")));
++		expect(report.admissions).toHaveLength(2);
++	}, 200_000);
++}

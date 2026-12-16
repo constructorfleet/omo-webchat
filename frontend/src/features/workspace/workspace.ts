@@ -3,6 +3,7 @@ import { isRecord } from "../../lib/chatWsParseFields";
 import { parseDagDigest, parseTaskDigest, type DagDigest, type TaskDigest } from "./activityDigest";
 
 export type ChatProvider = "omo";
+export type ChatMode = "isolated" | "shared";
 export type WorkspaceRole = "owner" | "editor" | "follower";
 
 export interface ProviderStatus {
@@ -21,6 +22,8 @@ export interface Terminal {
   readonly id: string;
   readonly name: string;
   readonly provider: ChatProvider;
+  readonly mode?: ChatMode;
+  readonly cwd?: string;
   readonly canDelete?: boolean;
   /** Effective user account that runs messages for this chat. */
   readonly engineOwner?: string;
@@ -124,6 +127,7 @@ export interface WorkspaceSession {
   readonly id: string;
   readonly name: string;
   readonly source: "stored";
+  readonly mode?: ChatMode;
   readonly recencyMs: number;
   readonly resumeIdentity?: string;
   /** Stored rows only: the session's stored identity file no longer exists. */
@@ -137,6 +141,35 @@ export interface WorkspaceSession {
   readonly live?: boolean;
   /** Durable id of the daemon session this row is bound to, when known. */
   readonly durableSessionID?: string;
+}
+
+export interface LegacyWorkspaceSession {
+  readonly id: string;
+  readonly name: string;
+  readonly recencyMs: number;
+}
+
+export async function listLegacyWorkspaceSessions(wsId: string): Promise<readonly LegacyWorkspaceSession[]> {
+  const page = await apiJson<{ readonly items: readonly LegacyWorkspaceSession[] }>(
+    `/api/workspaces/${encodeURIComponent(wsId)}/sessions/legacy`,
+  );
+  return page.items;
+}
+
+export async function continueLegacyWorkspaceSession(
+  wsId: string,
+  sessionId: string,
+  name: string,
+  mode: ChatMode,
+): Promise<Pick<Terminal, "id" | "name" | "provider" | "mode" | "cwd">> {
+  const path = mode === "isolated" ? "adopt" : "open";
+  return apiJson<Pick<Terminal, "id" | "name" | "provider" | "mode" | "cwd">>(
+    `/api/workspaces/${encodeURIComponent(wsId)}/sessions/${path}`,
+    {
+      method: "POST",
+      body: { id: sessionId, name, mode },
+    },
+  );
 }
 
 export interface WorkspaceSessionPage {

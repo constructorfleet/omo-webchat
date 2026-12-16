@@ -34,6 +34,7 @@ import (
 	giteatoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/gitea"
 	githubtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/github"
 	glabtoolauth "github.com/DevNewbie1826/omo-webchat/internal/toolauth/adapters/glab"
+	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 	"github.com/DevNewbie1826/omo-webchat/internal/wscontract"
 )
@@ -274,11 +275,12 @@ func engineRestarterWithBudget(lifecycle *recoveryDaemonLifecycle, client *omorp
 
 func runEnsureConfig(cfg *config.Config, stateDir string) omorpc.EnsureConfig {
 	return omorpc.EnsureConfig{
-		BinaryPath:   os.Getenv("CHAT_PI_BINARY"),
-		WorkingDir:   cfg.Root,
-		StateDir:     stateDir,
-		Env:          os.Environ(),
-		ReadyTimeout: 17 * time.Second,
+		RequireApprovedRuntime: true,
+		BinaryPath:             os.Getenv("CHAT_PI_BINARY"),
+		WorkingDir:             cfg.Root,
+		StateDir:               stateDir,
+		Env:                    os.Environ(),
+		ReadyTimeout:           17 * time.Second,
 	}
 }
 
@@ -343,6 +345,14 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	cursors, err := cursorstore.Open(filepath.Join(stateDir, "state-v2.json"))
 	if err != nil {
 		return fmt.Errorf("opening cursor store: %w", err)
+	}
+	sharedExecution, err := session.OpenSharedStore(filepath.Join(cursors.StateDir(), "shared-execution-v1.json"))
+	if err != nil {
+		return fmt.Errorf("opening shared execution state: %w", err)
+	}
+	sharedCheckpointCapability := false
+	if protocolInfo := ensured.Client.ProtocolInfo(); protocolInfo != nil {
+		sharedCheckpointCapability = supportsSharedCheckpoint(protocolInfo.Capabilities)
 	}
 	identities, err := openIdentityStore(filepath.Join(stateDir, "identity-v1.json"), cursors)
 	if err != nil {
@@ -441,7 +451,7 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		var stopEngines func()
 		engineFor, enginePool, stopEngines = startUserEngines(ctx, cfg, userEngineDeps{
 			accounts: accountManager, supervisor: supervisor, identities: identities, cursors: cursors,
-			sharedCredentials: sharedRuntime.store, logger: logger,
+			sharedCredentials: sharedRuntime.store, sharedExecution: sharedExecution, logger: logger, runtimeContract: ensured.Client.RuntimeContract(),
 			active: func(client *omorpc.Client) bool { return manager.EngineActive(client, queue.HasBacklog) },
 			engineChanged: func(userID string, engine *engines.Engine) {
 				if apiServer != nil {
@@ -463,9 +473,18 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		return fmt.Errorf("opening send queue: %w", err)
 	}
 	manager = session.NewManager(session.Config{
-		Client: ensured.Client, EngineFor: engineFor, Store: (*wsbridge.CursorStore)(cursors), NoticeDir: filepath.Join(cursors.StateDir(), "notices"),
+		RuntimeFor: func(ctx context.Context, chatID string) (*workspaceruntime.Profile, error) {
+			return apiServer.runtimeForOpen(ctx, chatID)
+		},
+		Client: ensured.Client, EngineFor: engineFor, Store: session.NewSharedCursorStore((*wsbridge.CursorStore)(cursors), sharedExecution), NoticeDir: filepath.Join(cursors.StateDir(), "notices"),
 		DialAttach: func(ctx context.Context) (*omorpc.Client, error) {
-			return omorpc.DialWithConfig(ctx, ensured.Client.SocketPath(), omorpc.Config{NoReconnect: true, EventBuffer: 1024})
+			return omorpc.DialWithConfig(ctx, ensured.Client.SocketPath(), omorpc.Config{NoReconnect: true, EventBuffer: 1024, RuntimeContract: ensured.Client.RuntimeContract()})
+		},
+		OnRuntimeTerminal: func(completion session.RuntimeCompletion) {
+			if apiServer != nil {
+				version := apiServer.chatLifecycleVersion(completion.ChatID)
+				go apiServer.reclaimRuntimeOnTerminal(completion, version)
+			}
 		},
 	})
 	var bridge *wsbridge.Handler
@@ -491,7 +510,9 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	if providerLogins != nil {
 		providerAnswer = providerLogins.Answer
 	}
-	bridge = newRunWebSocketBridge(func() *Server { return apiServer }, identities, wsbridge.Config{Context: ctx, Manager: manager, Store: cursors, SendQueue: queue, MultiUser: cfg.MultiUser, ServerVersionFunc: ensured.Client.ServerVersion, Logger: logger,
+	bridge = newRunWebSocketBridge(func() *Server { return apiServer }, identities, wsbridge.Config{
+		Context: ctx, Manager: manager, Store: cursors, SendQueue: queue, MultiUser: cfg.MultiUser, ServerVersionFunc: ensured.Client.ServerVersion, Logger: logger,
+		SharedExecution: sharedExecution, SharedCheckpointReady: sharedCheckpointCapability,
 		ProviderAnswer: providerAnswer,
 		AgentDirFor: func(chat cursorstore.Chat) (string, error) {
 			if apiServer == nil {
@@ -523,10 +544,11 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 		WithUserAccounts(userAccounts), WithEnginePool(enginePool), WithSupervisor(supervisor),
 		WithResourceController(resourceController, resourceRestarter), WithSSHKeys(sshKeys), WithHomeFiles(homeFiles), WithTerminals(terminals), WithOmoConfig(omoConfigs, serverHome), WithAgentSettings(agentSettings), WithNativeConfigs(accountManager), WithTools(tools), WithToolAuth(toolAuth), WithToolAuthCatalog(toolAuthCatalog), WithProjectLifecycle(projectLifecycleHook),
 	}
+	options = append(options, withSharedExecution(sharedExecution, sharedCheckpointCapability))
 	if sharedRuntime != nil {
 		options = append(options, WithSharedCredentials(sharedRuntime.store))
 	}
-	options = append(options, WithDefaultOmoConfig(defaultsStore))
+	options = append(options, WithDefaultOmoConfig(defaultsStore), withWorkspaceRuntime())
 	if providerLogins != nil {
 		options = append(options, WithProviderLoginManager(providerLogins))
 	}
@@ -538,6 +560,8 @@ func Run(ctx context.Context, cfg *config.Config, logger *slog.Logger, onReady f
 	sessions.OnRevoke(func(tokens []string, _ string) { apiServer.terminals.closeTokens(tokens) })
 	defer identities.Subscribe(apiServer.terminals.recheck)()
 	apiServer.queue = queue
+	stopRuntimeSweeper := apiServer.startWorkspaceRuntimeSweeper(ctx)
+	defer stopRuntimeSweeper()
 	if cfg.OIDCIssuer != "" {
 		if apiServer.oidc, err = newOIDCLogin(cfg, logger, oidc.Clock{}); err != nil {
 			return fmt.Errorf("configuring OIDC sign-in: %w", err)

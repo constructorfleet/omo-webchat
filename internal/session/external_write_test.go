@@ -560,7 +560,7 @@ func TestInPlaceReattachRehydratesDiskAndReportsExternalLeafLegacyEmptyUnknownHi
 	}
 	owner := recovered.operationOwner()
 	owner.mu.Lock()
-	retained := owner.operations["survives-quarantine-recovery"]
+	retained := owner.operations[recovered.operationKey("survives-quarantine-recovery")]
 	owner.mu.Unlock()
 	if retained.phase != sendOperationTerminal || retained.outcome.Kind != FrameAck || retained.outcome.Phase != "completed" {
 		t.Fatalf("late retained outcome = %+v", retained)

@@ -68,7 +68,7 @@ test('GitHub draft holds exact assets until complete; accepted disconnect resume
   await deliver();
   assert.equal(state.release.draft, false);
   assert.equal(state.release.prerelease, true);
-  assert.equal(state.release.assets.length, 11);
+  assert.equal(state.release.assets.length, 30);
   for (const asset of state.release.assets) {
     const record = [...m.archives, ...m.githubReleaseAssets].find((a) => path.basename(a.file) === asset.name);
     assert.deepEqual(state.bytes.get(asset.id), await fs.readFile(path.join(ctx.out, record.file)));

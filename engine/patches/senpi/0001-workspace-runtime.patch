@@ -1,0 +1,822 @@
+--- a/packages/coding-agent/src/core/workspace-runtime.ts
++++ b/packages/coding-agent/src/core/workspace-runtime.ts
+@@ -0,0 +1,92 @@
++import { AsyncLocalStorage } from "node:async_hooks";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { z } from "zod";
++import { hasFunctions, realmRegistry } from "@earendil-works/pi-realm-registry";
++import type { ToolRuntimeKind } from "../cli/tool-runtime.ts";
++
++const identifier = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/);
++const root = z.string().min(1).max(4096);
++
++/** Managed paths are chosen once by the opener, never from process-global environment variables. */
++export const WorkspaceRuntimeSchema = z.strictObject({
++	version: z.literal(1),
++	workspaceId: identifier.brand("WorkspaceId"),
++	workspaceRoot: root.brand("WorkspaceRoot"),
++	chatId: identifier.brand("ChatId"),
++	generation: identifier.brand("RuntimeGeneration"),
++	artifactRoot: root.brand("ArtifactRoot"),
++	taskStateRoot: root.brand("TaskStateRoot"),
++	durableSessionDir: root.brand("DurableSessionDirectory"),
++	mode: z.enum(["isolated", "shared"]),
++}).readonly();
++export type WorkspaceRuntime = z.infer<typeof WorkspaceRuntimeSchema>;
++
++export function supportsWorkspaceRuntime(runtime: ToolRuntimeKind | undefined): boolean {
++	switch (runtime) {
++		case undefined:
++		case "in-process": return true;
++		case "child": return false;
++		default: {
++			const exhaustive: never = runtime;
++			throw new WorkspaceRuntimeError(`unsupported_tool_runtime_${exhaustive}`);
++		}
++	}
++}
++
++type RuntimeScope = {
++	readonly run: <T>(profile: WorkspaceRuntime | undefined, action: () => T) => T;
++	readonly getStore: () => WorkspaceRuntime | undefined;
++};
++const scope = realmRegistry<RuntimeScope>("senpi.webchat.workspaceRuntime.v1", () => {
++	const storage = new AsyncLocalStorage<WorkspaceRuntime | undefined>();
++	return { run: <T>(profile: WorkspaceRuntime | undefined, action: () => T) => storage.run(profile, action),
++		getStore: () => storage.getStore() };
++}, (value): value is RuntimeScope => hasFunctions(value, ["run", "getStore"]));
++
++export function runWithWorkspaceRuntime<T>(profile: WorkspaceRuntime | undefined, action: () => T): T {
++	return scope.run(profile, action);
++}
++
++export function currentWorkspaceRuntime(): WorkspaceRuntime | undefined {
++	return scope.getStore();
++}
++
++/** Both RPC bash and tool output accumulators use the session's internal helper root. */
++export function workspaceTemporaryDirectory(): string {
++	const profile = currentWorkspaceRuntime();
++	return profile === undefined ? tmpdir() : join(profile.artifactRoot, "tmp");
++}
++
++export function workspaceRuntimeEnvironment(profile: WorkspaceRuntime): Readonly<Record<string, string>> {
++	const tmp = join(profile.artifactRoot, "tmp");
++	return Object.freeze({
++		TMPDIR: tmp, TMP: tmp, TEMP: tmp,
++		OMO_WORKSPACE_ID: profile.workspaceId,
++		OMO_WORKSPACE_ROOT: profile.workspaceRoot,
++		OMO_ARTIFACT_ROOT: profile.artifactRoot,
++		OMO_TASK_STATE_ROOT: profile.taskStateRoot,
++		OMO_EVIDENCE_ROOT: join(profile.artifactRoot, "evidence"),
++		OMO_SCRIPT_ROOT: join(profile.artifactRoot, "scripts"),
++	});
++}
++
++export class WorkspaceRuntimeError extends Error {
++	readonly name = "WorkspaceRuntimeError";
++	readonly reason: string;
++	readonly path: string | undefined;
++	constructor(reason: string, path?: string) {
++		super(`invalid_workspace_runtime: ${reason}${path === undefined ? "" : ` (${path})`}`);
++		this.reason = reason;
++		this.path = path;
++	}
++}
++
++export function assertWorkspaceRuntimeIdentity(
++	requested: WorkspaceRuntime | undefined,
++	stored: WorkspaceRuntime | undefined,
++): void {
++	if (JSON.stringify(requested) !== JSON.stringify(stored)) {
++		throw new WorkspaceRuntimeError("workspace_runtime_immutable");
++	}
++}
+--- a/packages/coding-agent/src/core/workspace-runtime-paths.ts
++++ b/packages/coding-agent/src/core/workspace-runtime-paths.ts
+@@ -0,0 +1,86 @@
++import { lstat, realpath } from "node:fs/promises";
++import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
++import { WorkspaceRuntimeError, type WorkspaceRuntime } from "./workspace-runtime.ts";
++
++function contains(root: string, path: string): boolean {
++	const child = relative(root, path);
++	return child !== "" && child !== ".." && !child.startsWith(`..${sep}`) && !isAbsolute(child);
++}
++
++/** No-follow walk. Provisioning owns private ancestors before the engine is permitted to use them. */
++async function directory(path: string, privateRoot = false): Promise<void> {
++	if (!isAbsolute(path) || resolve(path) !== path) throw new WorkspaceRuntimeError("noncanonical_path", path);
++	let current = parse(path).root;
++	for (const part of path.slice(current.length).split(sep).filter(Boolean)) {
++		current = join(current, part);
++		const info = await lstat(current);
++		if (info.isSymbolicLink() || !info.isDirectory()) throw new WorkspaceRuntimeError("symlink_or_non_directory", current);
++	}
++	if (await realpath(path) !== path) throw new WorkspaceRuntimeError("noncanonical_path", path);
++	if (privateRoot) {
++		const info = await lstat(path);
++		if (process.getuid === undefined || info.uid !== process.getuid() || (info.mode & 0o077) !== 0) {
++			throw new WorkspaceRuntimeError("private_directory_required", path);
++		}
++	}
++}
++
++export type WorkspaceRuntimeOpen = {
++	readonly cwd: string;
++	readonly sessionPath?: string;
++	readonly persistence?: "file" | "none";
++	readonly workspaceRuntime?: WorkspaceRuntime;
++};
++
++/** Reject before session creation; managed mode never creates or guesses a replacement root. */
++export async function validateWorkspaceRuntimePaths(open: WorkspaceRuntimeOpen, agentDir: string): Promise<void> {
++	const profile = open.workspaceRuntime;
++	if (profile === undefined) return;
++	const chatRoot = dirname(profile.taskStateRoot);
++	const ownerRoot = dirname(chatRoot);
++	const owner = relative(dirname(ownerRoot), ownerRoot);
++	const namespace = join(profile.workspaceRoot, ".omo", "webchat-runtime", "v1");
++	if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(owner) || dirname(ownerRoot) !== namespace ||
++		chatRoot !== join(ownerRoot, profile.chatId) || profile.taskStateRoot !== join(chatRoot, "state") ||
++		profile.artifactRoot !== join(chatRoot, "generations", profile.generation)) {
++		throw new WorkspaceRuntimeError("managed_namespace_mismatch", profile.artifactRoot);
++	}
++	if (profile.durableSessionDir !== join(agentDir, "sessions", "webchat-private", owner, profile.chatId)) {
++		throw new WorkspaceRuntimeError("private_session_namespace_mismatch", profile.durableSessionDir);
++	}
++	await directory(profile.workspaceRoot);
++	for (const path of [ownerRoot, chatRoot, profile.taskStateRoot, profile.artifactRoot,
++		dirname(profile.durableSessionDir), profile.durableSessionDir,
++		... ["tmp", "evidence", "scripts", "worktrees"].map(name => join(profile.artifactRoot, name))]) {
++		await directory(path, true);
++	}
++	switch (profile.mode) {
++		case "isolated":
++			if (!contains(join(profile.artifactRoot, "worktrees"), open.cwd)) {
++				throw new WorkspaceRuntimeError("isolated_cwd_required", open.cwd);
++			}
++			break;
++		case "shared":
++			if (open.cwd !== profile.workspaceRoot) throw new WorkspaceRuntimeError("shared_cwd_mismatch", open.cwd);
++			break;
++		default: {
++			const unreachable: never = profile.mode;
++			throw new WorkspaceRuntimeError(`unsupported_mode_${unreachable}`);
++		}
++	}
++	await directory(open.cwd);
++	if (open.persistence === "none") throw new WorkspaceRuntimeError("durable_session_required");
++	if (open.sessionPath !== undefined) {
++		if (dirname(open.sessionPath) !== profile.durableSessionDir || resolve(open.sessionPath) !== open.sessionPath) {
++			throw new WorkspaceRuntimeError("session_path_escape", open.sessionPath);
++		}
++		try {
++			const info = await lstat(open.sessionPath);
++			if (!info.isFile() || info.isSymbolicLink() || info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0) {
++				throw new WorkspaceRuntimeError("private_session_file_required", open.sessionPath);
++			}
++		} catch (error) {
++			if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
++		}
++	}
++}
+--- a/packages/coding-agent/src/core/workspace-runtime-build.ts
++++ b/packages/coding-agent/src/core/workspace-runtime-build.ts
+@@ -0,0 +1,14 @@
++declare const WEBCHAT_ENGINE_BUILD_ID: string | undefined;
++
++/** Replaced at bundle build, not read from the daemon's mutable environment. */
++export function workspaceRuntimeBuild() {
++	if (typeof WEBCHAT_ENGINE_BUILD_ID !== "string" || WEBCHAT_ENGINE_BUILD_ID.length !== 64) return undefined;
++	return Object.freeze({
++		artifactId: WEBCHAT_ENGINE_BUILD_ID,
++		profileVersion: 1,
++		omoVersion: "5.1.108",
++		omoSource: "269b764f4593cf79c4646cf505d8a166215bebf3",
++		senpiVersion: "2026.12.12",
++		senpiSource: "35b3e1ac995a3fefc8b46a828a6b9739630c16a7",
++	});
++}
+--- a/packages/coding-agent/src/core/bash-executor.ts
++++ b/packages/coding-agent/src/core/bash-executor.ts
+@@ -9,7 +9,7 @@
+ import { randomBytes } from "node:crypto";
+ import { createWriteStream, type WriteStream } from "node:fs";
+ import { rm } from "node:fs/promises";
+-import { tmpdir } from "node:os";
++import { workspaceTemporaryDirectory as tmpdir, currentWorkspaceRuntime, workspaceRuntimeEnvironment } from "./workspace-runtime.ts";
+ import { join } from "node:path";
+ import { stripAnsi } from "../utils/ansi.ts";
+ import { sanitizeBinaryOutput } from "../utils/shell.ts";
+@@ -314,12 +314,14 @@
+ 	};
+ 
+ 	let result: Awaited<ReturnType<BashOperations["exec"]>>;
++	const profile = currentWorkspaceRuntime();
++	const env = profile === undefined ? options?.env : { ...process.env, ...options?.env, ...workspaceRuntimeEnvironment(profile) };
+ 	try {
+ 		result = await operations.exec(command, cwd, {
+ 			onData,
+ 			signal: executionSignal,
+ 			redactSecretsInOutput: options?.redactSecretsInOutput === true,
+-			...(options?.env === undefined ? {} : { env: options.env }),
++			...(env === undefined ? {} : { env }),
+ 		});
+ 	} catch (err) {
+ 		if (options?.signal?.aborted && !hasCallbackError) {
+--- a/packages/coding-agent/src/core/tools/output-accumulator.ts
++++ b/packages/coding-agent/src/core/tools/output-accumulator.ts
+@@ -1,7 +1,7 @@
+ import { randomBytes } from "node:crypto";
+ import { createWriteStream, type WriteStream } from "node:fs";
+ import { open, rm } from "node:fs/promises";
+-import { tmpdir } from "node:os";
++import { workspaceTemporaryDirectory as tmpdir } from "../workspace-runtime.ts";
+ import { join } from "node:path";
+ import {
+ 	OutputAccumulator as CoreOutputAccumulator,
+--- a/packages/coding-agent/src/core/extensions/builtin/goal/store-ref.ts
++++ b/packages/coding-agent/src/core/extensions/builtin/goal/store-ref.ts
+@@ -2,16 +2,18 @@
+ import { join } from "node:path";
+ import { getAgentDir } from "../../../../config.ts";
+ import type { SessionManager } from "../../../session-manager.ts";
++import { currentWorkspaceRuntime } from "../../../workspace-runtime.ts";
+ import type { GoalStoreRef } from "./types.ts";
+ 
+ type GoalStoreSession = Pick<SessionManager, "getSessionFile" | "getSessionDir" | "getSessionId">;
+ 
+ export function goalStoreRef(sessionManager: GoalStoreSession, cwd: string): GoalStoreRef {
+ 	const sessionFile = sessionManager.getSessionFile();
+-	const baseDir =
++	const managed = currentWorkspaceRuntime();
++	const baseDir = managed === undefined ? (
+ 		sessionFile === undefined
+ 			? join(getAgentDir(), "extensions", "goal", "no-session", cwdStoreKey(cwd))
+-			: join(sessionManager.getSessionDir(), "extensions", "goal");
++			: join(sessionManager.getSessionDir(), "extensions", "goal")) : join(managed.taskStateRoot, "goal");
+ 
+ 	return {
+ 		baseDir,
+--- a/packages/coding-agent/src/index.ts
++++ b/packages/coding-agent/src/index.ts
+@@ -1,3 +1,4 @@
++export { currentWorkspaceRuntime, workspaceTemporaryDirectory, WorkspaceRuntimeError, type WorkspaceRuntime } from "./core/workspace-runtime.ts";
+ // Core session management
+ export { attachHostTools, HOST_TOOL_ROUTE_CHANNEL, HOST_TOOL_ROUTE_UNAVAILABLE } from "./host-tools.ts";
+ export { showHtmlPageTool, type ShowHtmlPageDetails, writeHtmlPage } from "./extensions/html-render/tool.ts";
+--- a/packages/coding-agent/src/modes/rpc/session-registry-types.ts
++++ b/packages/coding-agent/src/modes/rpc/session-registry-types.ts
+@@ -1,5 +1,6 @@
+ /** The shapes the in-process session registry hands out: entries, launch profiles, rows and its typed error. */
+ import type { RetryWait } from "../../core/retry-wait.ts";
++import type { WorkspaceRuntime } from "../../core/workspace-runtime.ts";
+ import type { ProviderScope } from "@earendil-works/pi-ai/node/provider-scope";
+ import type { AgentSessionLaunchProfile, AgentSessionRuntime } from "../../core/agent-session-runtime.ts";
+ import type { EventLoopSlicer } from "../../core/event-loop-slicer.ts";
+@@ -18,6 +19,7 @@
+ 
+ /** The immutable flags selected when a routing session is opened. */
+ export interface RpcSessionLaunchProfile extends AgentSessionLaunchProfile {
++	readonly workspaceRuntime?: WorkspaceRuntime;
+ 	attended?: false;
+ 	/** Host-internal: a successor reopens a session that was live on its predecessor (senpi#7020). */
+ 	continued?: true;
+@@ -222,6 +224,7 @@
+ 		...(profile.creationModel ? { creationModel: Object.freeze({ ...profile.creationModel }) } : {}),
+ 		...(profile.sessionContext ? { sessionContext: Object.freeze({ ...profile.sessionContext }) } : {}),
+ 		...(profile.sessionEnv ? { sessionEnv: Object.freeze({ ...profile.sessionEnv }) } : {}),
++		...(profile.workspaceRuntime ? { workspaceRuntime: Object.freeze({ ...profile.workspaceRuntime }) } : {}),
+ 		...(profile.persona ? { persona: frozenPersona(profile.persona) } : {}),
+ 		...(profile.retryFallback
+ 			? {
+--- a/packages/coding-agent/src/modes/rpc/rpc-host-command-types.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-host-command-types.ts
+@@ -1,4 +1,5 @@
+ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
++import type { WorkspaceRuntime } from "../../core/workspace-runtime.ts";
+ 
+ import type { SessionRetryFallbackProfile } from "../../core/agent-session-runtime.ts";
+ import type { SessionPersona } from "../../core/session-persona.ts";
+@@ -34,6 +35,7 @@
+ 	| {
+ 			id?: string;
+ 			type: "open_session";
++			readonly workspaceRuntime?: WorkspaceRuntime;
+ 			admissionId?: string;
+ 			/** A C4.4 resend of `admissionId` (RULING-125, docs/rpc.md "Admission retries"); ignored with the flag off. */
+ 			retry?: true;
+--- a/packages/coding-agent/src/modes/rpc/method-classes-schema-host.ts
++++ b/packages/coding-agent/src/modes/rpc/method-classes-schema-host.ts
+@@ -50,6 +50,7 @@
+ 	expectedHostInstance: OptId,
+ 	sessionPath: OptPath,
+ 	cwd: OptPath,
++	workspaceRuntime: Opt(Type.Unknown()),
+ 	provider: OptId,
+ 	modelId: OptId,
+ 	thinkingLevel: Opt(ThinkingLevel),
+--- a/packages/coding-agent/src/modes/rpc/session-router-open-profile.ts
++++ b/packages/coding-agent/src/modes/rpc/session-router-open-profile.ts
+@@ -1,4 +1,5 @@
+ import { sessionPersonaError } from "../../core/session-persona.ts";
++import { WorkspaceRuntimeSchema, workspaceRuntimeEnvironment, supportsWorkspaceRuntime } from "../../core/workspace-runtime.ts";
+ import { sessionPersistenceError } from "../../core/session-persistence.ts";
+ import { isSpawnedBy } from "../../core/session-spawned-by.ts";
+ import { HOST_DAEMON_DIR_ENV } from "./host-daemon-paths.ts";
+@@ -104,9 +105,23 @@
+ 		return error(command.id, "open_session", RPC_ERROR_INVALID_TELEMETRY_CONSENT, { reason: telemetryError });
+ 	const envError = sessionEnvError(command.env);
+ 	if (envError) return error(command.id, "open_session", `${RPC_ERROR_INVALID_SESSION_ENV}: ${envError}`);
+-	const sessionEnv = inheritedSessionEnv(parentSessionEnv(host, command.spawnedBy?.parentSessionId), command.env);
++	const parentEnv = parentSessionEnv(host, command.spawnedBy?.parentSessionId);
++	const parsed = WorkspaceRuntimeSchema.optional().safeParse(command.workspaceRuntime);
++	if (!parsed.success) return error(command.id, "open_session", "invalid_workspace_runtime", { reason: "invalid_profile" });
++	const workspaceRuntime = parsed.data;
++	if (workspaceRuntime !== undefined && !supportsWorkspaceRuntime(host.defaults.toolRuntime))
++		return error(command.id, "open_session", "invalid_workspace_runtime", { reason: "unsupported_tool_runtime" });
++	if (workspaceRuntime === undefined && command.sessionPath?.replaceAll("\\", "/").includes("/sessions/webchat-private/"))
++		return error(command.id, "open_session", "invalid_workspace_runtime", { reason: "managed_resume_profile_required" });
++	if (parentEnv?.OMO_ARTIFACT_ROOT !== undefined && workspaceRuntime === undefined)
++		return error(command.id, "open_session", "invalid_workspace_runtime", { reason: "managed_child_profile_required" });
++	if (workspaceRuntime !== undefined && command.forkFrom !== undefined)
++		return error(command.id, "open_session", "invalid_workspace_runtime", { reason: "managed_fork_requires_private_import" });
++	const inheritedEnv = inheritedSessionEnv(parentEnv, command.env);
++	const sessionEnv = workspaceRuntime === undefined ? inheritedEnv : { ...inheritedEnv, ...workspaceRuntimeEnvironment(workspaceRuntime) };
+ 	return {
+ 		cwd: command.cwd ?? host.defaults.cwd,
++		...(workspaceRuntime === undefined ? {} : { workspaceRuntime }),
+ 		...(command.attended === false ? { attended: false as const } : {}),
+ 		sessionPath: command.sessionPath,
+ 		holderEndpoint: {
+--- a/packages/coding-agent/src/modes/rpc/session-registry-open.ts
++++ b/packages/coding-agent/src/modes/rpc/session-registry-open.ts
+@@ -1,6 +1,8 @@
+ import { runWithProviderScope } from "@earendil-works/pi-ai/node/provider-scope";
+ import { createAgentSessionRuntime } from "../../core/agent-session-runtime.ts";
+ import { SessionManager } from "../../core/session-manager.ts";
++import { runWithWorkspaceRuntime } from "../../core/workspace-runtime.ts";
++import { validateWorkspaceRuntimePaths } from "../../core/workspace-runtime-paths.ts";
+ import { ClientAdmissions } from "./client-admissions.ts";
+ import { EffectLedger } from "./effect-ledger.ts";
+ 
+@@ -51,7 +53,8 @@
+ 	options?: RpcSessionOpenOptions,
+ ): Promise<OpenRpcSession> {
+ 	host.validateProfile(requested);
+-	const profile = resolveMovedProfile(requested);
++	if (requested.workspaceRuntime !== undefined) await validateWorkspaceRuntimePaths(requested, host.options.agentDir);
++	const profile = requested.workspaceRuntime === undefined ? resolveMovedProfile(requested) : requested;
+ 	host.syncRuntimeMetadata();
+ 	const sessionPath = profile.sessionPath ? canonicalSessionPath(profile.sessionPath, outsideThisMachine) : undefined;
+ 	// Taken SYNCHRONOUSLY, before any await, exactly like the path reservation below: a
+@@ -154,28 +157,29 @@
+ 			...(requestedDurableId !== undefined ? { id: requestedDurableId } : {}),
+ 			...(storedProfile.spawnedBy ? { spawnedBy: storedProfile.spawnedBy } : {}),
+ 		};
++		const sessionDir = storedProfile.workspaceRuntime?.durableSessionDir;
+ 		const manager = sessionPath
+ 			? host.options.sessionFileLoad === "blocking"
+-				? SessionManager.open(sessionPath, undefined, storedProfile.cwd, newSessionOptions)
++				? SessionManager.open(sessionPath, sessionDir, storedProfile.cwd, newSessionOptions)
+ 				: await SessionManager.openAsync(
+ 						sessionPath,
+-						undefined,
++						sessionDir,
+ 						storedProfile.cwd,
+ 						newSessionOptions,
+ 						host.options.createSlicer?.(),
+ 					)
+ 			: options?.speculative || storedProfile.persistence === "none"
+ 				? SessionManager.inMemory(storedProfile.cwd, newSessionOptions)
+-				: SessionManager.create(storedProfile.cwd, undefined, newSessionOptions);
++				: SessionManager.create(storedProfile.cwd, sessionDir, newSessionOptions);
+ 		timer.mark("session_manager");
+-		entry.runtime = await runWithProviderScope(entry.scope, () =>
++		entry.runtime = await runWithProviderScope(entry.scope, () => runWithWorkspaceRuntime(storedProfile.workspaceRuntime, () =>
+ 			createAgentSessionRuntime(host.options.createRuntime, {
+ 				cwd: manager.getCwd(),
+ 				agentDir: host.options.agentDir,
+ 				sessionManager: manager,
+ 				sessionStartEvent,
+ 				launchProfile: runtimeProfile,
+-			}),
++			})),
+ 		);
+ 		timer.mark("runtime");
+ 		entry.runtime.setAfterSessionSwap(() =>
+--- a/packages/coding-agent/src/modes/rpc/session-worker.ts
++++ b/packages/coding-agent/src/modes/rpc/session-worker.ts
+@@ -1,4 +1,6 @@
+ import { randomUUID } from "node:crypto";
++import { runWithWorkspaceRuntime } from "../../core/workspace-runtime.ts";
++import { validateWorkspaceRuntimePaths } from "../../core/workspace-runtime-paths.ts";
+ import { join } from "node:path";
+ import { parentPort, workerData } from "node:worker_threads";
+ import "../../windows-power-throttling-startup.ts";
+@@ -266,7 +268,8 @@
+ 			if (prepared) throw new Error("Session worker already prepared");
+ 			for (const limits of message.subscriptionLimits) subscriptionLimits.adopt(limits);
+ 			// Resolved here, not on the host loop, which never inspects caller paths (senpi#2898).
+-			const profile = resolveMovedProfile(message.profile);
++			const profile = message.profile.workspaceRuntime === undefined ? resolveMovedProfile(message.profile) : message.profile;
++			await validateWorkspaceRuntimePaths(profile, message.configuration.agentDir);
+ 			// A memory-only session is named by no file, here or on the host (senpi#7567).
+ 			if (profile.persistence === "none") {
+ 				prepared = { ...message, profile };
+@@ -276,7 +279,7 @@
+ 			const path =
+ 				profile.sessionPath ??
+ 				join(
+-					getDefaultSessionDir(profile.cwd, message.configuration.agentDir),
++					profile.workspaceRuntime?.durableSessionDir ?? getDefaultSessionDir(profile.cwd, message.configuration.agentDir),
+ 					`${new Date().toISOString().replace(/[:.]/g, "-")}_${randomUUID()}.jsonl`,
+ 				);
+ 			prepared = {
+@@ -404,7 +407,7 @@
+ 			const run =
+ 				resolved?.kind === "conflict"
+ 					? async () => void writer.enqueue("", authorityConflict(message.command))
+-					: () => activeBinding.handle(message.command);
++					: () => runWithWorkspaceRuntime(entry?.profile.workspaceRuntime, () => activeBinding.handle(message.command));
+ 			const authority = new CommandAuthority(
+ 				message.connection,
+ 				resolved === undefined || resolved.kind === "conflict" ? message.delegation : resolved.descriptor,
+--- a/packages/coding-agent/src/modes/rpc/session-router-routing.ts
++++ b/packages/coding-agent/src/modes/rpc/session-router-routing.ts
+@@ -19,6 +19,7 @@
+ import { attachmentGate } from "./session-attachment-gate.ts";
+ import { answererGate, withoutAnswerKey } from "./prompt-answerer-gate.ts";
+ import { runWithSessionAttribution } from "./session-attribution.ts";
++import { runWithWorkspaceRuntime } from "../../core/workspace-runtime.ts";
+ import { dispatchSessionBinding } from "./session-held.ts";
+ import { findSession } from "./find-session.ts";
+ import { retireSessionById } from "./retire-session.ts";
+@@ -98,9 +99,15 @@
+ 			cwd: host.defaults.cwd,
+ 			hostContext: host.defaults.hostContext,
+ 		});
++	if (sessionId !== undefined && host.registry.peek(sessionId)?.profile.workspaceRuntime !== undefined &&
++		["switch_session", "import_jsonl", "move_session", "release_session"].includes(command.type))
++		return Promise.resolve(error(command.id, command.type, "workspace_runtime_operation_unsupported"));
+ 	host.activeRequests.set(sessionId, (host.activeRequests.get(sessionId) ?? 0) + 1);
+ 	return withAdmissionRequest(command, host.writer.currentConnection(), () =>
+-		runWithSessionAttribution({ sessionId }, () => dispatch(host, command)).finally(() => {
++		runWithSessionAttribution({ sessionId }, () => runWithWorkspaceRuntime(
++			sessionId === undefined ? undefined : host.registry.peek(sessionId)?.profile.workspaceRuntime,
++			() => dispatch(host, command),
++		)).finally(() => {
+ 			const remaining = (host.activeRequests.get(sessionId) ?? 1) - 1;
+ 			if (remaining > 0) host.activeRequests.set(sessionId, remaining);
+ 			else host.activeRequests.delete(sessionId);
+--- a/packages/coding-agent/src/modes/rpc/session-router-open-result.ts
++++ b/packages/coding-agent/src/modes/rpc/session-router-open-result.ts
+@@ -86,6 +86,7 @@
+ 				sessionId: opened.sessionId,
+ 				durableSessionId: opened.durableSessionId,
+ 				state,
++				...(entry.profile.workspaceRuntime === undefined ? {} : { workspaceRuntime: entry.profile.workspaceRuntime }),
+ 				...(host.writer.currentConnection()?.startsWith("generation-route-") && opened.sessionPath
+ 					? {
+ 							routeRow: host.registry.list().find((row) => row.sessionId === opened.sessionId),
+--- a/packages/coding-agent/src/modes/rpc/session-registry-attach.ts
++++ b/packages/coding-agent/src/modes/rpc/session-registry-attach.ts
+@@ -10,6 +10,7 @@
+ import { recordOpenerRefusal, refusesApprovals } from "../../core/opener-approvals.ts";
+ import { clientNamedPreset, withClientPreset } from "../../core/permission-mode.ts";
+ import { attachPersonaMismatch } from "../../core/session-persona.ts";
++import { assertWorkspaceRuntimeIdentity } from "../../core/workspace-runtime.ts";
+ import type { SessionPathOwner, SessionPathReservations } from "./host-reservations.ts";
+ import { hostInstanceId } from "./protocol-identity.ts";
+ import {
+@@ -112,6 +113,7 @@
+ 		});
+ 	}
+ 	const [handle, entry] = existing;
++	assertWorkspaceRuntimeIdentity(profile.workspaceRuntime, entry.profile.workspaceRuntime);
+ 	const personaMismatch = attachPersonaMismatch(profile.persona, entry.profile.persona);
+ 	if (personaMismatch !== undefined)
+ 		throw new RpcSessionRegistryError(
+--- a/packages/coding-agent/src/modes/rpc/worker-session-registry.ts
++++ b/packages/coding-agent/src/modes/rpc/worker-session-registry.ts
+@@ -2,6 +2,7 @@
+ import { refusesApprovals, replacementLaunchProfile } from "../../core/opener-approvals.ts";
+ import { clientNamedPreset, withClientPreset } from "../../core/permission-mode.ts";
+ import { attachPersonaMismatch } from "../../core/session-persona.ts";
++import { assertWorkspaceRuntimeIdentity } from "../../core/workspace-runtime.ts";
+ import { outsideCommand } from "./command-authority.ts";
+ import type { SessionPathReservations as DaemonPathReservations } from "./host-reservations.ts";
+ import { refreshesSessionActivity } from "./session-command-activity.ts";
+@@ -221,6 +222,7 @@
+ 		// A host-default preset folded into a preset-less attach is not a client choice (see session-registry-attach.ts).
+ 		const permissionPreset = clientNamedPreset(requested);
+ 		const entry = this.entries.get(owner);
++		if (entry !== undefined) assertWorkspaceRuntimeIdentity(requested.workspaceRuntime, entry.profile.workspaceRuntime);
+ 		// A different persona is refused with its reason first, whatever state the worker is in (omo#13057).
+ 		const personaMismatch =
+ 			entry === undefined ? undefined : attachPersonaMismatch(requested.persona, entry.profile.persona);
+--- a/packages/coding-agent/src/modes/rpc/session-router-host-reads.ts
++++ b/packages/coding-agent/src/modes/rpc/session-router-host-reads.ts
+@@ -1,4 +1,6 @@
+ import { VERSION } from "../../config.ts";
++import { workspaceRuntimeBuild } from "../../core/workspace-runtime-build.ts";
++import { supportsWorkspaceRuntime } from "../../core/workspace-runtime.ts";
+ import { readSessionRetirement, RetirementFault } from "../../core/session-retirement.ts";
+ import { sharedPathIdentityResolver } from "../../core/extensions/builtin/permission-system/path-identity-host.ts";
+ import { subscriptionLimits } from "../../core/subscription-limits/limit-store.ts";
+@@ -27,8 +29,12 @@
+ 		negotiated: host.connectionOptions?.capabilities ?? [],
+ 		mcpPresenters: host.writer.mcpPresenters !== undefined,
+ 	});
+-	const capabilities =
+-		host.defaults.handSelection === undefined ? hostCapabilities : [...hostCapabilities, HAND_SELECTION_CAPABILITY];
++	const runtimeIdentity = workspaceRuntimeBuild();
++	const capabilities = [
++		...hostCapabilities,
++		...(host.defaults.handSelection === undefined ? [] : [HAND_SELECTION_CAPABILITY]),
++		...(runtimeIdentity === undefined || !supportsWorkspaceRuntime(host.defaults.toolRuntime) ? [] : ["workspace_runtime_v1"]),
++	];
+ 	return {
+ 		id: command.id,
+ 		type: "response",
+@@ -37,6 +43,7 @@
+ 		data: {
+ 			protocolVersion: 1,
+ 			serverVersion: VERSION,
++			...(runtimeIdentity === undefined ? {} : { runtimeIdentity }),
+ 			capabilities: advertisedCompactCapabilities(
+ 				capabilities,
+ 				host.writer.currentConnection() !== undefined && host.compactAvailable(),
+--- a/packages/coding-agent/src/modes/rpc/rpc-protocol-info-types.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-protocol-info-types.ts
+@@ -3,6 +3,7 @@
+ import type { SessionRuntimeKind } from "../../cli/args.ts";
+ 
+ import type { EngineOrdinal } from "../../core/engine-build-identity.ts";
++import type { workspaceRuntimeBuild } from "../../core/workspace-runtime-build.ts";
+ 
+ // ============================================================================
+ // RPC Responses (stdout)
+@@ -64,6 +65,7 @@
+ 	readonly protocolVersion: 1;
+ 	/** Informational engine version. Never compare it for compatibility - use the fields above. */
+ 	readonly serverVersion: string;
++	readonly runtimeIdentity?: ReturnType<typeof workspaceRuntimeBuild>;
+ 	readonly capabilities: string[];
+ 	readonly mode: "classic" | "multi";
+ 	/**
+--- a/scripts/build-coding-agent-bundle.mjs
++++ b/scripts/build-coding-agent-bundle.mjs
+@@ -98,7 +98,7 @@
+ 		absWorkingDir: repoRoot,
+ 		banner,
+ 		bundle: true,
+-		define: { PI_BUNDLED_NODE: "true" },
++		define: { PI_BUNDLED_NODE: "true", WEBCHAT_ENGINE_BUILD_ID: JSON.stringify(process.env.WEBCHAT_ENGINE_BUILD_ID ?? "") },
+ 		external: [
+ 			"@earendil-works/chord",
+ 			"@silvia-odwyer/photon-node",
+--- a/packages/coding-agent/test/suite/workspace-runtime.test.ts
++++ b/packages/coding-agent/test/suite/workspace-runtime.test.ts
+@@ -0,0 +1,138 @@
++import { expect, test } from "bun:test";
++import { chmod, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { dirname, join } from "node:path";
++import { applyHookOutputSafety } from "../../src/core/extensions/builtin/hooks/output-bounds.ts";
++import { frozenProfile } from "../../src/modes/rpc/session-registry-types.ts";
++import { SessionManager } from "../../src/core/session-manager.ts";
++import { goalStoreRef } from "../../src/core/extensions/builtin/goal/store-ref.ts";
++import { validateWorkspaceRuntimePaths } from "../../src/core/workspace-runtime-paths.ts";
++import {
++	assertWorkspaceRuntimeIdentity, currentWorkspaceRuntime, runWithWorkspaceRuntime,
++	WorkspaceRuntimeSchema, workspaceTemporaryDirectory,
++} from "../../src/core/workspace-runtime.ts";
++
++const rawProfile = {
++	version: 1, workspaceId: "workspace-a", workspaceRoot: "/workspace", chatId: "chat-a",
++	generation: "one", artifactRoot: "/workspace/.omo/webchat-runtime/v1/owner/chat-a/generations/one",
++	taskStateRoot: "/workspace/.omo/webchat-runtime/v1/owner/chat-a/state",
++	durableSessionDir: "/home/owner/.omo/agent/sessions/webchat-private/owner/chat-a", mode: "isolated",
++};
++
++test("freezes workspace roots when a session launch profile is stored", () => {
++	// Given: a caller owns the mutable launch request.
++	const workspaceRuntime = { ...WorkspaceRuntimeSchema.parse(rawProfile) };
++	const requested = { cwd: "/workspace", workspaceRuntime };
++	// When: the registry stores its immutable launch contract.
++	const stored = frozenProfile(requested);
++	workspaceRuntime.artifactRoot = WorkspaceRuntimeSchema.parse({ ...rawProfile, artifactRoot: "/changed" }).artifactRoot;
++	// Then: subsequent caller mutation cannot redirect the session.
++	expect<string | undefined>(stored.workspaceRuntime?.artifactRoot).toBe(rawProfile.artifactRoot);
++	expect(Object.isFrozen(stored.workspaceRuntime)).toBe(true);
++});
++
++test("preserves separate helper roots when asynchronous sessions overlap", async () => {
++	// Given: two session profiles and an event barrier inside each scope.
++	const profiles = ["a", "b"].map(chatId => WorkspaceRuntimeSchema.parse({ ...rawProfile,
++		chatId, artifactRoot: `/workspace/${chatId}` }));
++	const gate = Promise.withResolvers<void>();
++	let entered = 0;
++	// When: both sessions hold live async work before either observes its helper root.
++	const observed = await Promise.all(profiles.map(profile => runWithWorkspaceRuntime(profile, async () => {
++		if (++entered === 2) gate.resolve();
++		await gate.promise;
++		return workspaceTemporaryDirectory();
++	})));
++	// Then: the async chains retain distinct roots and leave no ambient profile.
++	expect(observed).toEqual(["/workspace/a/tmp", "/workspace/b/tmp"]);
++	expect(currentWorkspaceRuntime()).toBeUndefined();
++}, 1000);
++
++test("refuses changed roots when attaching to an existing managed session", () => {
++	// Given: a stored profile and a different generation requested by an attacher.
++	const stored = WorkspaceRuntimeSchema.parse(rawProfile);
++	const requested = WorkspaceRuntimeSchema.parse({ ...rawProfile, generation: "two" });
++	// When/Then: the identity check refuses to retarget the existing session.
++	expect(() => assertWorkspaceRuntimeIdentity(requested, stored)).toThrow("workspace_runtime_immutable");
++});
++
++test("places goal records in stable task state when a managed session is active", () => {
++	// Given: a managed session with durable history distinct from task state.
++	const profile = WorkspaceRuntimeSchema.parse(rawProfile);
++	const manager = SessionManager.inMemory("/workspace");
++	// When: the goal component resolves its actual storage contract.
++	const ref = runWithWorkspaceRuntime(profile, () => goalStoreRef(manager, "/workspace"));
++	// Then: goal state belongs to the stable project-private task root, not HOME history.
++	expect(ref.baseDir).toBe(join(rawProfile.taskStateRoot, "goal"));
++});
++
++test("keeps hook spill files private when caller policy names another root", async () => {
++	// Given: a managed session and a conflicting legacy hook output policy.
++	await using input = await fixture();
++	// When: the real hook helper spills truncated output.
++	const output = runWithWorkspaceRuntime(input.profile, () => applyHookOutputSafety("stdout", "x".repeat(100), {
++		maxStdoutBytes: 10, spillDir: join(input.root, "legacy-spill"),
++	}));
++	// Then: the managed generation owns the helper output, regardless of legacy policy.
++	expect(output.safety.spillPath && dirname(output.safety.spillPath)).toBe(join(input.profile.artifactRoot, "tmp", "senpi-hook-output"));
++});
++
++test("accepts the logical root when explicitly opening shared mode", async () => {
++	// Given: private artifacts with an explicit shared execution selection.
++	await using input = await fixture();
++	const profile = WorkspaceRuntimeSchema.parse({ ...input.profile, mode: "shared" });
++	// When/Then: only the logical workspace is selected for shared execution.
++	await expect(validateWorkspaceRuntimePaths({ cwd: profile.workspaceRoot, workspaceRuntime: profile }, input.agentDir)).resolves.toBeUndefined();
++});
++
++test("refuses group-readable roots when admitting a managed profile", async () => {
++	// Given: an incorrectly provisioned artifact directory.
++	await using input = await fixture();
++	await chmod(input.profile.artifactRoot, 0o750);
++	// When/Then: an exposed root is refused before session creation.
++	await expect(validateWorkspaceRuntimePaths({ cwd: input.cwd, workspaceRuntime: input.profile }, input.agentDir)).rejects.toThrow("private_directory_required");
++});
++
++async function fixture() {
++	const root = await mkdtemp(join(tmpdir(), "workspace-profile-"));
++	const workspaceRoot = join(root, "project");
++	const chatRoot = join(workspaceRoot, ".omo/webchat-runtime/v1/owner/chat-a");
++	const agentDir = join(root, "home/.omo/agent");
++	const artifactRoot = join(chatRoot, "generations/one");
++	const profile = WorkspaceRuntimeSchema.parse({ ...rawProfile, workspaceRoot, artifactRoot,
++		taskStateRoot: join(chatRoot, "state"), durableSessionDir: join(agentDir, "sessions/webchat-private/owner/chat-a") });
++	const cwd = join(artifactRoot, "worktrees/main");
++	for (const path of [cwd, profile.taskStateRoot, profile.durableSessionDir,
++		... ["tmp", "evidence", "scripts"].map(name => join(artifactRoot, name))]) {
++		await mkdir(path, { recursive: true, mode: 0o700 });
++	}
++	return { root, agentDir, profile, cwd, async [Symbol.asyncDispose]() { await rm(root, { recursive: true, force: true }); } };
++}
++
++test("accepts provisioned roots when all managed directories are private and canonical", async () => {
++	// Given: actual provisioned private directories, without a session file yet.
++	await using input = await fixture();
++	// When: the engine admits the managed launch paths.
++	const admitted = validateWorkspaceRuntimePaths({ cwd: input.cwd, workspaceRuntime: input.profile }, input.agentDir);
++	// Then: the private profile is accepted without creating fallback directories.
++	await expect(admitted).resolves.toBeUndefined();
++});
++
++test("refuses a symlinked helper root when admitting a managed session", async () => {
++	// Given: the helper root points outside the generation.
++	await using input = await fixture();
++	const tmp = join(input.profile.artifactRoot, "tmp");
++	await rm(tmp, { recursive: true });
++	await symlink(input.root, tmp);
++	// When/Then: admission refuses the no-follow violation.
++	await expect(validateWorkspaceRuntimePaths({ cwd: input.cwd, workspaceRuntime: input.profile }, input.agentDir))
++		.rejects.toThrow("symlink_or_non_directory");
++});
++
++test("refuses a durable session escape when a managed opener supplies sessionPath", async () => {
++	// Given: a valid profile but a session path in the wrong durable namespace.
++	await using input = await fixture();
++	// When/Then: admission rejects the caller's path instead of changing the private directory.
++	await expect(validateWorkspaceRuntimePaths({ cwd: input.cwd, workspaceRuntime: input.profile,
++		sessionPath: join(input.agentDir, "public.jsonl") }, input.agentDir)).rejects.toThrow("session_path_escape");
++});
+--- a/packages/coding-agent/src/core/extensions/builtin/hooks/output-bounds.ts
++++ b/packages/coding-agent/src/core/extensions/builtin/hooks/output-bounds.ts
+@@ -1,6 +1,7 @@
+ import { randomUUID } from "node:crypto";
+ import { mkdirSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
++import { currentWorkspaceRuntime } from "../../../workspace-runtime.ts";
+ import { join } from "node:path";
+ import { redactSensitiveOutput, redactSensitiveTokenValues } from "../../../sensitive-output.ts";
+ 
+@@ -69,7 +70,9 @@
+ }
+ 
+ function spillRedactedOutput(stream: "stderr" | "stdout", text: string, policy: HookOutputPolicy | undefined): string {
+-	const spillDir = policy?.spillDir ?? join(tmpdir(), "senpi-hook-output");
++	const managed = currentWorkspaceRuntime();
++	const spillDir = managed === undefined ? policy?.spillDir ?? join(tmpdir(), "senpi-hook-output")
++		: join(managed.artifactRoot, "tmp", "senpi-hook-output");
+ 	mkdirSync(spillDir, { recursive: true });
+ 	const path = join(spillDir, `hook-${stream}-${process.pid}-${randomUUID()}.txt`);
+ 	writeFileSync(path, text);
+--- a/scripts/bundle-file-attribute-plugin.mjs
++++ b/scripts/bundle-file-attribute-plugin.mjs
+@@ -1,6 +1,7 @@
+ #!/usr/bin/env node
+ 
+ import { readFileSync } from "node:fs";
++import { relative, resolve } from "node:path";
+ 
+ const assetPrefix = "senpi-bundle-file-asset:";
+ const assetNamespace = "senpi-bundle-file-asset";
+@@ -19,12 +20,13 @@
+ export const fileAttributePlugin = {
+ 	name: "file-attribute",
+ 	setup(build) {
++		const root = build.initialOptions.absWorkingDir ?? process.cwd();
+ 		build.onLoad({ filter: /./, namespace: "file" }, (args) => {
+ 			if (args.with.type !== "file") return undefined;
+ 			return {
+ 				contents: [
+ 					'import { fileURLToPath } from "node:url";',
+-					`import emittedPath from ${JSON.stringify(`${assetPrefix}${args.path}`)};`,
++					`import emittedPath from ${JSON.stringify(`${assetPrefix}${relative(root, args.path).replaceAll("\\", "/")}`)};`,
+ 					"export default fileURLToPath(new URL(emittedPath, import.meta.url));",
+ 				].join("\n"),
+ 				loader: "js",
+@@ -35,7 +37,7 @@
+ 			namespace: assetNamespace,
+ 		}));
+ 		build.onLoad({ filter: /./, namespace: assetNamespace }, (args) => ({
+-			contents: readFileSync(args.path),
++			contents: readFileSync(resolve(root, args.path)),
+ 			loader: "file",
+ 		}));
+ 	},
+--- a/scripts/bundle-file-attribute-plugin.test.mjs
++++ b/scripts/bundle-file-attribute-plugin.test.mjs
+@@ -4,7 +4,7 @@
+ import { spawnSync } from "node:child_process";
+ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+-import { join } from "node:path";
++import { join, relative } from "node:path";
+ import { afterEach, describe, it } from "node:test";
+ import { build } from "esbuild";
+ import { fileAttributePlugin } from "./bundle-file-attribute-plugin.mjs";
+@@ -48,6 +48,21 @@
+ ];
+ 
+ describe("bundled file-attribute imports", () => {
++	it("emits identical bytes when checkout roots differ", async () => {
++		// Given: identical source assets in two distinct checkout paths.
++		tempDir = mkdtempSync(join(tmpdir(), "senpi-reproducible-assets-"));
++		const sources = [writeFixture(join(tempDir, "first")), writeFixture(join(tempDir, "second"))];
++		// When: the real release plugin bundles each checkout independently.
++		const outputs = await Promise.all(sources.map(async (source) => {
++			const outdir = join(source, "bundle");
++			const result = await build({ absWorkingDir: source, bundle: true, write: false, minifyWhitespace: true,
++				minifySyntax: true, entryPoints: [join(source, "entry.mjs")], format: "esm", platform: "node",
++				outdir, plugins: [fileAttributePlugin] });
++			return result.outputFiles.map(file => [relative(outdir, file.path), Buffer.from(file.contents).toString("base64")]);
++		}));
++		// Then: paths and payload bytes are reproducible, not just behaviorally equivalent.
++		assert.deepEqual(outputs[0], outputs[1]);
++	});
+ 	for (const layout of layouts) {
+ 		for (const runtime of runtimes) {
+ 			it(`resolve to the shipped asset from a foreign cwd (${layout.name}, ${runtime})`, async () => {
+--- a/packages/coding-agent/package.json
++++ b/packages/coding-agent/package.json
+@@ -21,6 +21,10 @@
+ 			"types": "./dist/index.d.ts",
+ 			"import": "./dist/bundle/index.js"
+ 		},
++		"./workspace-runtime": {
++			"types": "./dist/core/workspace-runtime.d.ts",
++			"import": "./dist/bundle/workspace-runtime.js"
++		},
+ 		"./bun-runtime": {
+ 			"types": "./dist/bun/runtime-modules.d.ts",
+ 			"import": "./dist/bundle/bun-runtime.js"

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 )
 
 var (
@@ -36,6 +38,9 @@ type AgentDirScope struct {
 // external anchor is resolved from the chat owner, never from client input.
 func resolveActivityStore(scope AgentDirScope) (activityStoreLocation, error) {
 	agentDir, cwd := scope.AgentDir, scope.CWD
+	if state, managed := workspaceruntime.StateRootForCWD(cwd); managed {
+		return activityStoreLocation{anchor: state, pinned: true}, nil
+	}
 	absolute, err := filepath.Abs(cwd)
 	if err != nil {
 		return activityStoreLocation{}, ErrActivityStoreInaccessible

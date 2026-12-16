@@ -13,11 +13,12 @@ func (s *Server) handleProjectSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	defer target.root.Close()
 	query := strings.TrimSpace(strings.ToLower(r.URL.Query().Get("q")))
+	root := searchFilesystem{fs: target.root.FS(), base: target.base, private: target.private}
 	var results []fileSearchResult
 	if query == "" {
-		results = recentFilesFS(target.root.FS(), target.relative)
+		results = recentFilesFS(root, target.relative)
 	} else {
-		results = searchFilesInFS(target.root.FS(), target.relative, query)
+		results = searchFilesInFS(root, target.relative, query)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"path": scopedDisplayPath(r, target), "results": results})
 }

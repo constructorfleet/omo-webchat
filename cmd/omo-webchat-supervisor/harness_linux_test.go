@@ -31,6 +31,17 @@ func TestMain(m *testing.M) {
 		if strings.HasPrefix(os.Args[1], "__") {
 			reportInheritedFDs(os.Args[1])
 		}
+		// The credential/rlimit fixture deliberately uses this Go test binary
+		// instead of a sealed engine. Adapt only that exact self-exec; arbitrary
+		// launchers still traverse the production approved-runtime helper.
+		if len(os.Args) > 3 && os.Args[1] == roleApprovedEngineExec {
+			self, selfErr := os.Stat("/proc/self/exe")
+			target, targetErr := os.Stat(os.Args[3])
+			if selfErr == nil && targetErr == nil && os.SameFile(self, target) {
+				os.Args[1] = roleEngineExec
+				os.Args = append(os.Args[:2], os.Args[3:]...)
+			}
+		}
 		if handled, code := runHelperRole(os.Args); handled {
 			os.Exit(code)
 		}
@@ -245,9 +256,11 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(base) })
-	fx := &fixture{base: base, homes: filepath.Join(base, "homes"), root: filepath.Join(base, "root"),
+	fx := &fixture{
+		base: base, homes: filepath.Join(base, "homes"), root: filepath.Join(base, "root"),
 		state: filepath.Join(base, "state"), legacy: filepath.Join(base, "legacy"), outside: filepath.Join(base, "outside"),
-		accounts: newFakeAccounts(), runner: &recordingRunner{real: map[string]bool{}}}
+		accounts: newFakeAccounts(), runner: &recordingRunner{real: map[string]bool{}},
+	}
 	for _, dir := range []string{base, fx.homes, fx.root, fx.state, filepath.Join(fx.state, "uploads"), fx.legacy, fx.outside} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
@@ -259,8 +272,10 @@ func newFixture(t *testing.T) *fixture {
 	for name, uid := range testUIDs {
 		fx.accounts.addUser(name, uid)
 	}
-	cfg := Config{SocketPath: filepath.Join(base, "supervisor.sock"), ServerUser: "omo-webchat", HomesDir: fx.homes, RootDir: fx.root,
-		StateDir: fx.state, LegacyAgentDir: fx.legacy, UIDMin: 20000, UIDMax: 29999, OmoBinary: testHelperExe}
+	cfg := Config{
+		SocketPath: filepath.Join(base, "supervisor.sock"), ServerUser: "omo-webchat", HomesDir: fx.homes, RootDir: fx.root,
+		StateDir: fx.state, LegacyAgentDir: fx.legacy, UIDMin: 20000, UIDMax: 29999, OmoBinary: testHelperExe,
+	}
 	fx.server = newServer(cfg, os.Getuid(), testHelperExe)
 	fx.server.run, fx.server.accounts = fx.runner, fx.accounts
 	fx.server.subIDDir, fx.server.runtimeRoot, fx.server.podman = filepath.Join(base, "etc"), filepath.Join(base, "run-user"), false

@@ -3,6 +3,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
+	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 )
 
 // REST route policies and guards live in this file; team-scoped authorization
@@ -30,6 +32,7 @@ const (
 	policyChatFilesWrite
 	policyPicker
 	policyChat
+	policyChatExecution
 	policyFollowerTouchNoop
 	policyEditorOwnChatOrOwner
 )
@@ -69,6 +72,10 @@ func pickerPolicy() policy {
 
 func chatPolicy(minRole identity.Role) policy {
 	return policy{kind: policyChat, minRole: minRole}
+}
+
+func chatExecutionPolicy(minRole identity.Role) policy {
+	return policy{kind: policyChatExecution, minRole: minRole}
 }
 
 type route struct {
@@ -125,6 +132,8 @@ func (s *Server) guard(rt route) http.Handler {
 		return s.requirePicker(rt.handler)
 	case policyChat:
 		return s.requireChat(rt.policy.minRole, rt.handler)
+	case policyChatExecution:
+		return s.requireChat(rt.policy.minRole, s.requireChatExecution(rt.handler))
 	case policyFollowerTouchNoop:
 		return s.requireChat(identity.RoleFollower, followerTouchNoop(rt.handler))
 	case policyEditorOwnChatOrOwner:
@@ -306,6 +315,21 @@ func (s *Server) requireProject(minRole identity.Role, next http.Handler) http.H
 	})
 }
 
+func (s *Server) requireChatExecution(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := s.admitChat(principalFromRequest(r).UserID, chatFrom(r.Context()).ID); err != nil {
+			var admission *wsbridge.ChatAdmissionError
+			if errors.As(err, &admission) {
+				writeChatAdmissionError(w, admission)
+			} else {
+				s.writeStoreError(w, err)
+			}
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (s *Server) requireChat(minRole identity.Role, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		access, ok := s.resolveProject(w, r)
@@ -313,7 +337,7 @@ func (s *Server) requireChat(minRole identity.Role, next http.Handler) http.Hand
 			return
 		}
 		chat, err := s.cursors.GetChat(r.PathValue("chatId"))
-		if err != nil || chat.WorkspaceID != access.workspace.ID {
+		if err != nil || chat.WorkspaceID != access.workspace.ID || s.chatRole(principalFromRequest(r).UserID, chat) == identity.RoleNone {
 			s.writeStoreError(w, cursorstore.ErrNotFound)
 			return
 		}
@@ -396,10 +420,6 @@ func principalFromRequest(r *http.Request) auth.Principal {
 		return auth.Principal{}
 	}
 	return principal
-}
-
-func (s *Server) canSeeUnassignedLiveSessions(r *http.Request) bool {
-	return principalFromRequest(r).Admin
 }
 
 func followerTouchNoop(next http.Handler) http.Handler {

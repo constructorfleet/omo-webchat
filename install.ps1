@@ -126,6 +126,39 @@ try {
         Stop-WithError "checksum mismatch for ${asset}: expected $expected, got $actual"
     }
 
+    $engineAsset = "${Binary}_engine_windows_${arch}.tar.gz"
+    $engineArchive = Join-Path $tmp $engineAsset
+    Invoke-WebRequest -Uri "$BaseUrl/$engineAsset" -OutFile $engineArchive -UseBasicParsing
+    $engineChecksums = @(Get-Content -LiteralPath $checksumPath | ForEach-Object {
+        $fields = $_ -split '\s+', 2
+        if ($fields.Count -eq 2 -and $fields[1].Trim() -eq $engineAsset) { $fields[0].Trim() }
+    })
+    $engineDigest = (Get-FileHash -LiteralPath $engineArchive -Algorithm SHA256).Hash
+    if ($engineChecksums.Count -ne 1 -or $engineDigest -ne $engineChecksums[0]) {
+        Stop-WithError "checksum mismatch for $engineAsset"
+    }
+    $engineStage = Join-Path $tmp 'companion'
+    New-Item -ItemType Directory -Path $engineStage | Out-Null
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    & $tar -xzf $engineArchive -C $engineStage
+    if ($LASTEXITCODE -ne 0) { Stop-WithError "could not extract $engineAsset" }
+    $engineSource = Join-Path $engineStage 'engine'
+    foreach ($entry in @('engine-manifest.json', 'bin\omo.js')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $engineSource $entry) -PathType Leaf)) {
+            Stop-WithError "companion is missing $entry"
+        }
+    }
+    $engineTarget = Join-Path $InstallDir ("omo-webchat-engine-" + $engineDigest.ToLowerInvariant())
+    if (Test-Path -LiteralPath $engineTarget) {
+        $expectedFiles = @(Get-ChildItem -LiteralPath $engineSource -Recurse -File | ForEach-Object {
+            $_.FullName.Substring($engineSource.Length) + ':' + (Get-FileHash -LiteralPath $_.FullName).Hash
+        })
+        $installedFiles = @(Get-ChildItem -LiteralPath $engineTarget -Recurse -File | ForEach-Object {
+            $_.FullName.Substring($engineTarget.Length) + ':' + (Get-FileHash -LiteralPath $_.FullName).Hash
+        })
+        if (Compare-Object $expectedFiles $installedFiles) { Stop-WithError 'existing sealed companion differs; select a new install directory' }
+    }
+
     $extractDir = Join-Path $tmp 'extract'
     New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
     try {
@@ -147,6 +180,9 @@ try {
         Stop-WithError "cannot create ${InstallDir}: $($_.Exception.Message)"
     }
 
+    if (-not (Test-Path -LiteralPath $engineTarget)) {
+        Move-Item -LiteralPath $engineSource -Destination $engineTarget
+    }
     $target = Join-Path $InstallDir $ExeName
     try {
         Copy-Item -LiteralPath $extracted.FullName -Destination $target -Force
@@ -178,10 +214,7 @@ else {
     }
 }
 
-if (-not (Get-Command omo -ErrorAction SilentlyContinue)) {
-    Write-Warn "'omo' is required at runtime to create chats but was not found on your PATH."
-    Write-Warn 'install it with:  npm install -g omo-ai'
-}
+Write-Host ('Select this release companion (Node 24+ required): $env:CHAT_PI_BINARY = "' + (Join-Path $engineTarget 'bin\omo.js') + '"')
 
 Write-Host ''
 Write-Host 'Done. Run it with:'

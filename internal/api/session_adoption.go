@@ -12,20 +12,24 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/adoptcopy"
 	"github.com/DevNewbie1826/omo-webchat/internal/auth"
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
+	"github.com/DevNewbie1826/omo-webchat/internal/identity"
+	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 )
 
 type adoptWorkspaceSessionRequest struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	ResumeIdentity string `json:"resumeIdentity"`
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	ResumeIdentity string               `json:"resumeIdentity"`
+	Mode           cursorstore.ChatMode `json:"mode"`
 }
 
 type openWorkspaceSessionRequest struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	ResumeIdentity string `json:"resumeIdentity"`
-	Force          bool   `json:"force"`
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	ResumeIdentity string               `json:"resumeIdentity"`
+	Force          bool                 `json:"force"`
+	Mode           cursorstore.ChatMode `json:"mode"`
 }
 
 type sessionActivity struct {
@@ -73,6 +77,10 @@ func (s *Server) handleAdoptWorkspaceSession(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if req.Mode != cursorstore.ChatModeIsolated {
+		writeChatAdmissionError(w, &wsbridge.ChatAdmissionError{Code: "runtime_mode_required", Message: "Choose Continue privately to fork legacy history into this workspace's private session storage."})
+		return
+	}
 
 	s.adoptionMu.Lock()
 	defer s.adoptionMu.Unlock()
@@ -87,23 +95,12 @@ func (s *Server) handleAdoptWorkspaceSession(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusBadRequest, "session does not belong to workspace catalog")
 		return
 	}
-	ownedDir := s.cursors.OwnedSessionDir()
-	destination := filepath.Join(ownedDir, adoptcopy.DestinationName(source.ID))
 	var existing *cursorstore.Chat
 	for _, candidate := range s.cursors.ListChats(ws.ID) {
 		candidate := candidate
-		if candidate.DurableSessionID == source.ID && candidate.SessionFile == destination && cursorstore.IsOwnedSession(candidate, ownedDir) {
-			info, statErr := os.Lstat(destination)
-			if statErr == nil && info.Mode().IsRegular() {
-				writeJSON(w, http.StatusOK, projectChat(candidate))
-				return
-			}
-			if statErr != nil && !errors.Is(statErr, os.ErrNotExist) {
-				s.writeAdoptionError(w, &adoptcopy.Error{Kind: adoptcopy.KindIO, Op: "inspect owned copy", Path: destination, Err: statErr})
-				return
-			}
-			existing = &candidate
-			break
+		if sessionMatchesChat(source, candidate) && s.chatRole(principal.UserID, candidate) == identity.RoleNone {
+			s.writeStoreError(w, cursorstore.ErrNotFound)
+			return
 		}
 		if existing == nil && sessionMatchesChat(source, candidate) {
 			existing = &candidate
@@ -111,7 +108,7 @@ func (s *Server) handleAdoptWorkspaceSession(w http.ResponseWriter, r *http.Requ
 	}
 
 	if existing != nil {
-		chat, transitionErr := s.adoptExistingChat(r, *existing, source, ownedDir)
+		chat, transitionErr := s.adoptExistingChat(r, *existing, source)
 		if transitionErr != nil {
 			s.writeAdoptionTransitionError(w, transitionErr)
 			return
@@ -120,37 +117,41 @@ func (s *Server) handleAdoptWorkspaceSession(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	result, err := adoptcopy.Adopt(r.Context(), source.Path, ownedDir, source.ID)
-	if err != nil {
-		s.writeAdoptionError(w, err)
-		return
-	}
 	name := strings.TrimSpace(req.Name)
-	fileName, established := readSessionNameSource(source.Path)
+	fileName, established := source.Name, source.NameEstablished
 	if established || name == "" {
 		name = fileName
 	}
 	if name == "" {
 		name = s.defaultChatName(ws)
 	}
-	placeholder := !established
 	id, err := newID("chat-")
 	if err != nil {
 		s.writeStoreError(w, err)
 		return
 	}
+	draft := cursorstore.Chat{
+		ID: id, WorkspaceID: ws.ID, CreatedBy: principal.UserID, CWD: ws.Path,
+		Mode: cursorstore.ChatModeIsolated, Name: name, NameSource: cursorstore.NameSourceAuto,
+		TitleIsPlaceholder: !established, CreatedAt: time.Now().UnixMilli(),
+	}
+	runtimeChat := draft
+	runtimeChat.SessionFile = ""
+	record, err := s.ensureChatRuntime(r.Context(), runtimeChat)
+	if err != nil {
+		s.writeAdoptionTransitionError(w, err)
+		return
+	}
+	result, err := s.copyLegacySession(r.Context(), principal.UserID, source, record.Profile.DurableSessionDir)
+	if err != nil {
+		s.writeAdoptionError(w, err)
+		return
+	}
 	chat := cursorstore.Chat{
-		ID:                 id,
-		WorkspaceID:        ws.ID,
-		CreatedBy:          principal.UserID,
-		CWD:                ws.Path,
-		SessionFile:        result.Path,
-		DurableSessionID:   result.SessionID,
-		SessionProvenance:  cursorstore.SessionProvenanceAdopted,
-		Name:               name,
-		NameSource:         cursorstore.NameSourceAuto,
-		TitleIsPlaceholder: placeholder,
-		CreatedAt:          time.Now().UnixMilli(),
+		ID: id, WorkspaceID: ws.ID, CreatedBy: principal.UserID, CWD: record.CWD(),
+		Mode: cursorstore.ChatModeIsolated, SessionFile: result.Path, DurableSessionID: result.SessionID,
+		SessionProvenance: cursorstore.SessionProvenanceAdopted, Name: name, NameSource: cursorstore.NameSourceAuto,
+		TitleIsPlaceholder: !established, CreatedAt: draft.CreatedAt,
 	}
 	if err := saveAdoptedChat(s.cursors, chat); err != nil {
 		s.writeStoreError(w, err)
@@ -159,7 +160,7 @@ func (s *Server) handleAdoptWorkspaceSession(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusCreated, projectChat(chat))
 }
 
-func (s *Server) adoptExistingChat(r *http.Request, chat cursorstore.Chat, source diskSession, ownedDir string) (cursorstore.Chat, error) {
+func (s *Server) adoptExistingChat(r *http.Request, chat cursorstore.Chat, source diskSession, ownedDirs ...string) (cursorstore.Chat, error) {
 	s.chatLifecycleMu.Lock()
 	current, err := s.cursors.GetChat(chat.ID)
 	if err != nil || current.WorkspaceID != chat.WorkspaceID || s.chatDeleting[chat.ID] {
@@ -169,9 +170,9 @@ func (s *Server) adoptExistingChat(r *http.Request, chat cursorstore.Chat, sourc
 	// Once provenance binds this chat to the deterministic owned destination,
 	// later web turns are expected to change its hash. That is idempotent
 	// re-adoption, not an untracked destination collision.
-	destination := filepath.Join(ownedDir, adoptcopy.DestinationName(source.ID))
-	if current.SessionFile == destination && cursorstore.IsOwnedSession(current, ownedDir) {
-		info, statErr := os.Lstat(destination)
+	if current.DurableSessionID == source.ID && current.Mode == cursorstore.ChatModeIsolated &&
+		(cursorstore.IsRuntimePrivateSession(current) || cursorstore.IsOwnedSession(current, append([]string{s.cursors.OwnedSessionDir()}, ownedDirs...)...)) {
+		info, statErr := os.Lstat(current.SessionFile)
 		if statErr == nil && info.Mode().IsRegular() {
 			s.chatLifecycleMu.Unlock()
 			return current, nil
@@ -181,12 +182,19 @@ func (s *Server) adoptExistingChat(r *http.Request, chat cursorstore.Chat, sourc
 	s.chatLifecycleMu.Unlock()
 	afterAdoptionInvalidated(chat.ID)
 
+	runtimeChat := current
+	runtimeChat.Mode = cursorstore.ChatModeIsolated
+	runtimeChat.SessionFile = ""
+	record, err := s.ensureChatRuntime(r.Context(), runtimeChat)
+	if err != nil {
+		return cursorstore.Chat{}, err
+	}
 	install := func() error {
-		result, copyErr := adoptcopy.Adopt(r.Context(), source.Path, ownedDir, source.ID)
+		result, copyErr := s.copyLegacySession(r.Context(), current.AccessOwner(s.singleUser()), source, record.Profile.DurableSessionDir)
 		if copyErr != nil {
 			return copyErr
 		}
-		return s.cursors.UpdateOwnedIdentity(chat.ID, result.Path, result.SessionID)
+		return s.cursors.UpdateOwnedIdentity(chat.ID, result.Path, result.SessionID, record.Profile.DurableSessionDir)
 	}
 	if s.manager != nil {
 		err = s.manager.StopAndMutateContext(r.Context(), chat.ID, install)
@@ -208,6 +216,38 @@ func (s *Server) writeAdoptionTransitionError(w http.ResponseWriter, err error) 
 	s.writeStoreError(w, err)
 }
 
+func (s *Server) copyLegacySession(ctx context.Context, owner string, source diskSession, destinationDir string) (adoptcopy.Result, error) {
+	if !s.cfg.MultiUser {
+		return adoptcopy.Adopt(ctx, source.Path, destinationDir, source.ID)
+	}
+	if _, err := adoptcopy.Validate(ctx, source.Path, source.ID); err != nil {
+		return adoptcopy.Result{}, err
+	}
+	account, ok := s.identities.Account(owner)
+	if !ok || !account.Provisioned || account.Locked || s.supervisor == nil {
+		return adoptcopy.Result{}, errors.New("legacy session owner account is unavailable")
+	}
+	agentDir, err := s.agentDirForUser(owner)
+	if err != nil {
+		return adoptcopy.Result{}, err
+	}
+	home := filepath.Dir(filepath.Dir(agentDir))
+	destination := filepath.Join(destinationDir, adoptcopy.DestinationName(source.ID))
+	relative, err := filepath.Rel(home, destination)
+	if err != nil || filepath.IsAbs(relative) || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return adoptcopy.Result{}, errors.New("private session destination is outside the owner home")
+	}
+	if err := s.supervisor.CopyFileAs(ctx, privproto.CopyFileAsArgs{
+		Username: account.Username, Src: source.Path, Dst: relative, Mode: 0o600,
+	}); err != nil {
+		return adoptcopy.Result{}, err
+	}
+	if _, err := adoptcopy.Validate(ctx, destination, source.ID); err != nil {
+		return adoptcopy.Result{}, err
+	}
+	return adoptcopy.Result{SessionID: source.ID, Path: destination}, nil
+}
+
 // handleOpenWorkspaceSession binds a catalog-discovered session directly to
 // its original file. Validation is read-only; the provider is opened later by
 // the normal chat.create bridge flow.
@@ -225,11 +265,23 @@ func (s *Server) handleOpenWorkspaceSession(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if req.Mode != cursorstore.ChatModeShared {
+		writeChatAdmissionError(w, &wsbridge.ChatAdmissionError{Code: "runtime_mode_required", Message: "Choose Continue in shared workspace to keep using this original session in place."})
+		return
+	}
+	if admissionErr := s.sharedAdmissionError(principal.UserID, ws.ID); admissionErr != nil {
+		writeChatAdmissionError(w, admissionErr)
+		return
+	}
 	// Auto-enrolled identities can be live before their first disk persist.
 	// Return the ordinary chat; WS acquisition attaches its existing route.
 	for _, chat := range s.cursors.ListChats(ws.ID) {
 		if chat.AutoEnrolled && (strings.TrimSpace(req.ID) == chat.ID || strings.TrimSpace(req.ID) == chat.DurableSessionID ||
 			strings.TrimSpace(req.ResumeIdentity) != "" && strings.TrimSpace(req.ResumeIdentity) == chat.SessionFile) {
+			if chat.Mode != cursorstore.ChatModeShared {
+				writeChatAdmissionError(w, &wsbridge.ChatAdmissionError{Code: "session_active", Message: "An externally active session cannot be reclassified for shared execution."})
+				return
+			}
 			writeJSON(w, http.StatusOK, projectChat(chat))
 			return
 		}
@@ -256,7 +308,31 @@ func (s *Server) handleOpenWorkspaceSession(w http.ResponseWriter, r *http.Reque
 	var existing *cursorstore.Chat
 	for _, candidate := range s.cursors.ListChats(ws.ID) {
 		candidate := candidate
+		if sessionMatchesChat(source, candidate) && s.chatRole(principal.UserID, candidate) == identity.RoleNone {
+			s.writeStoreError(w, cursorstore.ErrNotFound)
+			return
+		}
 		if cursorstore.IsInPlaceSession(candidate) && candidate.SessionFile == source.Path && candidate.DurableSessionID == source.ID {
+			if candidate.Mode != cursorstore.ChatModeShared {
+				activity, activityErr := s.activityCheck(r.Context(), source.Path, takeoverActivityWindow)
+				if activityErr != nil {
+					s.writeAdoptionError(w, activityErr)
+					return
+				}
+				if activity.Changed || activity.SizeDelta != 0 || activity.MtimeDeltaNano != 0 {
+					writeJSON(w, http.StatusConflict, sessionActiveResponse{State: "session-active", SizeDelta: activity.SizeDelta, MtimeDeltaNano: activity.MtimeDeltaNano})
+					return
+				}
+				if err := s.seedSharedLegacyConversation(agentDir, candidate.ID, principal.UserID, source); err != nil {
+					writeChatAdmissionError(w, &wsbridge.ChatAdmissionError{Code: "shared_legacy_seed_failed", Message: "This conversation cannot be safely continued in shared mode."})
+					return
+				}
+				if err := s.cursors.UpdateMode(candidate.ID, cursorstore.ChatModeShared); err != nil {
+					s.writeStoreError(w, err)
+					return
+				}
+				candidate, _ = s.cursors.GetChat(candidate.ID)
+			}
 			s.authorizeInPlaceOpen(candidate.ID, req.Force)
 			writeJSON(w, http.StatusOK, projectChat(candidate))
 			return
@@ -283,17 +359,30 @@ func (s *Server) handleOpenWorkspaceSession(w http.ResponseWriter, r *http.Reque
 	}
 
 	if existing != nil {
+		if existing.Mode != cursorstore.ChatModeShared {
+			if err := s.seedSharedLegacyConversation(agentDir, existing.ID, principal.UserID, source); err != nil {
+				writeChatAdmissionError(w, &wsbridge.ChatAdmissionError{Code: "shared_legacy_seed_failed", Message: "This conversation cannot be safely continued in shared mode."})
+				return
+			}
+		}
 		chat, transitionErr := s.openExistingChat(r.Context(), *existing, source, req.Force)
 		if transitionErr != nil {
 			s.writeStoreError(w, transitionErr)
 			return
+		}
+		if chat.Mode != cursorstore.ChatModeShared {
+			if err := s.cursors.UpdateMode(chat.ID, cursorstore.ChatModeShared); err != nil {
+				s.writeStoreError(w, err)
+				return
+			}
+			chat, _ = s.cursors.GetChat(chat.ID)
 		}
 		writeJSON(w, http.StatusOK, projectChat(chat))
 		return
 	}
 
 	name := strings.TrimSpace(req.Name)
-	fileName, established := readSessionNameSource(source.Path)
+	fileName, established := source.Name, source.NameEstablished
 	if established || name == "" {
 		name = fileName
 	}
@@ -306,7 +395,11 @@ func (s *Server) handleOpenWorkspaceSession(w http.ResponseWriter, r *http.Reque
 		s.writeStoreError(w, err)
 		return
 	}
-	chat := cursorstore.Chat{ID: id, WorkspaceID: ws.ID, CreatedBy: principal.UserID, CWD: ws.Path, SessionFile: source.Path, DurableSessionID: source.ID, SessionProvenance: cursorstore.SessionProvenanceInPlace, Name: name, NameSource: cursorstore.NameSourceAuto, TitleIsPlaceholder: placeholder, CreatedAt: time.Now().UnixMilli()}
+	chat := cursorstore.Chat{ID: id, WorkspaceID: ws.ID, CreatedBy: principal.UserID, Mode: cursorstore.ChatModeShared, CWD: ws.Path, SessionFile: source.Path, DurableSessionID: source.ID, SessionProvenance: cursorstore.SessionProvenanceInPlace, Name: name, NameSource: cursorstore.NameSourceAuto, TitleIsPlaceholder: placeholder, CreatedAt: time.Now().UnixMilli()}
+	if err := s.seedSharedLegacyConversation(agentDir, chat.ID, principal.UserID, source); err != nil {
+		writeChatAdmissionError(w, &wsbridge.ChatAdmissionError{Code: "shared_legacy_seed_failed", Message: "This conversation cannot be safely continued in shared mode."})
+		return
+	}
 	s.authorizeInPlaceOpen(chat.ID, req.Force)
 	if err := s.cursors.SaveChat(chat); err != nil {
 		s.writeStoreError(w, err)

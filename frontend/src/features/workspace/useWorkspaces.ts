@@ -771,6 +771,7 @@ export function useWorkspaces({ notify, t, layout, confirm, discoveryEnabled = f
     recenciesRef.current.set(wsId, recencies);
     const created = {
       id: tm.id, name: tm.name, source: "stored" as const,
+      ...(tm.mode !== undefined ? { mode: tm.mode } : {}),
       recencyMs: Math.max(recency.confirmedMs, recency.pendingUse?.recencyMs ?? 0, recency.creationFallbackMs),
     };
     const mergeCreated = (items: readonly WorkspaceSession[]): readonly WorkspaceSession[] =>
@@ -810,7 +811,10 @@ export function useWorkspaces({ notify, t, layout, confirm, discoveryEnabled = f
     const chat = workspaces.find(ws => ws.id === wsId)?.chats.find(row => row.id === id);
     const entry = listed.find(item => item.id === id)
       ?? pendingCreatedSessionsRef.current.get(wsId)?.find(item => item.id === id)
-      ?? (chat ? { id, name: chat.name, source: "stored" as const, recencyMs: 0 } : undefined);
+      ?? (chat ? {
+        id, name: chat.name, source: "stored" as const, recencyMs: 0,
+        ...(chat.mode !== undefined ? { mode: chat.mode } : {}),
+      } : undefined);
     if (!entry || deletedSessionsRef.current.get(wsId)?.has(id)
       || workspaces.find(workspace => workspace.id === wsId)?.role === "follower") return;
     const recencies = recenciesRef.current.get(wsId) ?? new Map<string, SessionRecency>();
@@ -856,7 +860,7 @@ export function useWorkspaces({ notify, t, layout, confirm, discoveryEnabled = f
           name: tm.name,
           wsId: ws.id,
           wsName: ws.name,
-          cwd: ws.path,
+          cwd: tm.cwd ?? ws.path,
           provider: tm.provider,
           ...(tm.engineOwner !== undefined ? { engineOwner: tm.engineOwner } : {}),
           ...(tm.engineOwnerName !== undefined ? { engineOwnerName: tm.engineOwnerName } : {}),

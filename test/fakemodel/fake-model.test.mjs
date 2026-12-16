@@ -122,6 +122,44 @@ test("scripts an Omo eval call and records the fake authorization header", async
   }
 });
 
+test("watches a single model request when count is one", async () => {
+  const fixture = await startFakeModelServer(0);
+  try {
+    const registration = await fetch(`${fixture.url}/__watch`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scriptId: "row37-default", count: 1 }),
+    });
+    expect(registration.status).toBe(202);
+    const { watchId } = await registration.json();
+
+    const modelResponse = await fetch(`${fixture.url}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        model: "fake-model",
+        stream: true,
+        messages: [{ role: "user", content: "single watched request" }],
+      }),
+    });
+    expect(modelResponse.status).toBe(200);
+    await modelResponse.text();
+
+    const watchedResponse = await fetch(`${fixture.url}/__watch/${watchId}`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    expect(watchedResponse.status).toBe(200);
+    const watchedRequests = await watchedResponse.json();
+    expect(watchedRequests).toHaveLength(1);
+    expect(watchedRequests[0]?.scriptId).toBe("row37-default");
+    expect(watchedRequests[0]?.messageRoles).toEqual(["user"]);
+  } finally {
+    await new Promise((resolve, reject) => {
+      fixture.server.close((error) => error ? reject(error) : resolve());
+    });
+  }
+});
+
 test("routes queued scripts by authorization regardless of request arrival order", async () => {
   const fixture = await startFakeModelServer(0);
   const scripts = [

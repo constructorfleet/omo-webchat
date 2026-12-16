@@ -39,11 +39,24 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.release-please.outputs.sha }}
           persist-credentials: false
+      - name: Require immutable companion input identity
+        env:
+          ENGINE_ARTIFACT_ID: ${{ vars.SEALED_ENGINE_ARTIFACT_ID }}
+          ENGINE_RUN_ID: ${{ vars.SEALED_ENGINE_RUN_ID }}
+        run: test -n "$ENGINE_ARTIFACT_ID" && test -n "$ENGINE_RUN_ID"
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ vars.SEALED_ENGINE_ARTIFACT_ID }}
+          run-id: ${{ vars.SEALED_ENGINE_RUN_ID }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-artifacts/archives
+          merge-multiple: true
       - name: Resolve image name
         id: meta
         env:
@@ -62,7 +75,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           build-args: |
-            OMO_VERSION=latest
+            OMO_VERSION=5.1.108
             EXTRA_TOOLS=
           push: true
           # The bare semver tag never collides with release.yaml's v-prefixed tag.

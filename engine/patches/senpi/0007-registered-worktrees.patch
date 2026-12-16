@@ -1,0 +1,214 @@
+--- a/packages/coding-agent/src/core/extensions/builtin/hooks/output-bounds.ts
++++ b/packages/coding-agent/src/core/extensions/builtin/hooks/output-bounds.ts
+@@ -1,7 +1,7 @@
+ import { randomUUID } from "node:crypto";
+ import { mkdirSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+-import { currentWorkspaceRuntime } from "../../../workspace-runtime.ts";
++import { currentWorkspaceRuntime, workspaceArtifactRoot } from "../../../workspace-runtime.ts";
+ import { join } from "node:path";
+ import { redactSensitiveOutput, redactSensitiveTokenValues } from "../../../sensitive-output.ts";
+ 
+@@ -72,7 +72,7 @@
+ function spillRedactedOutput(stream: "stderr" | "stdout", text: string, policy: HookOutputPolicy | undefined): string {
+ 	const managed = currentWorkspaceRuntime();
+ 	const spillDir = managed === undefined ? policy?.spillDir ?? join(tmpdir(), "senpi-hook-output")
+-		: join(managed.artifactRoot, "tmp", "senpi-hook-output");
++		: join(workspaceArtifactRoot(managed), "tmp", "senpi-hook-output");
+ 	mkdirSync(spillDir, { recursive: true });
+ 	const path = join(spillDir, `hook-${stream}-${process.pid}-${randomUUID()}.txt`);
+ 	writeFileSync(path, text);
+--- a/packages/coding-agent/src/core/workspace-runtime-paths.ts
++++ b/packages/coding-agent/src/core/workspace-runtime-paths.ts
+@@ -1,6 +1,7 @@
+-import { lstat, realpath } from "node:fs/promises";
++import { lstat, readFile, realpath } from "node:fs/promises";
++import { z } from "zod";
+ import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+-import { WorkspaceRuntimeError, type WorkspaceRuntime } from "./workspace-runtime.ts";
++import { workspaceArtifactRoot, WorkspaceRuntimeError, type WorkspaceRuntime } from "./workspace-runtime.ts";
+ 
+ function contains(root: string, path: string): boolean {
+ 	const child = relative(root, path);
+@@ -69,6 +70,25 @@
+ 		}
+ 	}
+ 	await directory(open.cwd);
++	if (profile.taskId !== undefined) {
++		const registrationPath = join(profile.taskStateRoot, "worktrees", `${profile.taskId}.json`);
++		const info = await lstat(registrationPath);
++		if (!info.isFile() || info.isSymbolicLink() || info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0) {
++			throw new WorkspaceRuntimeError("private_registration_required", registrationPath);
++		}
++		const registration = z.object({ taskId: z.string(), owner: z.string(), chatId: z.string(), generation: z.string(),
++			repository: z.string(), cwd: z.string(), status: z.enum(["ready", "retained"]),
++			repositoryIdentity: z.object({ device: z.number(), inode: z.number() }) }).parse(JSON.parse(await readFile(registrationPath, "utf8")));
++		const repository = join(profile.artifactRoot, "repo.git");
++		const identity = await lstat(repository);
++		if (registration.taskId !== profile.taskId || registration.owner !== owner || registration.chatId !== profile.chatId ||
++			registration.generation !== profile.generation || registration.repository !== repository || registration.cwd !== open.cwd ||
++			open.cwd !== join(profile.artifactRoot, "worktrees", profile.taskId) || registration.repositoryIdentity.device !== identity.dev ||
++			registration.repositoryIdentity.inode !== identity.ino) throw new WorkspaceRuntimeError("child_registration_mismatch", registrationPath);
++		for (const path of [workspaceArtifactRoot(profile), ...["tmp", "evidence", "scripts"].map(name => join(workspaceArtifactRoot(profile), name))]) {
++			await directory(path, true);
++		}
++	}
+ 	if (open.persistence === "none") throw new WorkspaceRuntimeError("durable_session_required");
+ 	if (open.sessionPath !== undefined) {
+ 		if (dirname(open.sessionPath) !== profile.durableSessionDir || resolve(open.sessionPath) !== open.sessionPath) {
+--- a/packages/coding-agent/src/core/workspace-runtime.ts
++++ b/packages/coding-agent/src/core/workspace-runtime.ts
+@@ -19,6 +19,7 @@
+ 	taskStateRoot: root.brand("TaskStateRoot"),
+ 	durableSessionDir: root.brand("DurableSessionDirectory"),
+ 	mode: z.enum(["isolated", "shared"]),
++	taskId: identifier.optional(),
+ }).readonly();
+ export type WorkspaceRuntime = z.infer<typeof WorkspaceRuntimeSchema>;
+ 
+@@ -55,19 +56,24 @@
+ /** Both RPC bash and tool output accumulators use the session's internal helper root. */
+ export function workspaceTemporaryDirectory(): string {
+ 	const profile = currentWorkspaceRuntime();
+-	return profile === undefined ? tmpdir() : join(profile.artifactRoot, "tmp");
++	return profile === undefined ? tmpdir() : join(workspaceArtifactRoot(profile), "tmp");
++}
++
++export function workspaceArtifactRoot(profile: WorkspaceRuntime): string {
++	return profile.taskId === undefined ? profile.artifactRoot : join(profile.artifactRoot, "tasks", profile.taskId);
+ }
+ 
+ export function workspaceRuntimeEnvironment(profile: WorkspaceRuntime): Readonly<Record<string, string>> {
+-	const tmp = join(profile.artifactRoot, "tmp");
++	const artifacts = workspaceArtifactRoot(profile);
++	const tmp = join(artifacts, "tmp");
+ 	return Object.freeze({
+ 		TMPDIR: tmp, TMP: tmp, TEMP: tmp,
+ 		OMO_WORKSPACE_ID: profile.workspaceId,
+ 		OMO_WORKSPACE_ROOT: profile.workspaceRoot,
+-		OMO_ARTIFACT_ROOT: profile.artifactRoot,
++		OMO_ARTIFACT_ROOT: artifacts,
+ 		OMO_TASK_STATE_ROOT: profile.taskStateRoot,
+-		OMO_EVIDENCE_ROOT: join(profile.artifactRoot, "evidence"),
+-		OMO_SCRIPT_ROOT: join(profile.artifactRoot, "scripts"),
++		OMO_EVIDENCE_ROOT: join(artifacts, "evidence"),
++		OMO_SCRIPT_ROOT: join(artifacts, "scripts"),
+ 	});
+ }
+ 
+--- a/packages/coding-agent/test/suite/workspace-runtime.test.ts
++++ b/packages/coding-agent/test/suite/workspace-runtime.test.ts
+@@ -66,15 +66,17 @@
+ 	expect(ref.baseDir).toBe(join(rawProfile.taskStateRoot, "goal"));
+ });
+ 
+-test("keeps hook spill files private when caller policy names another root", async () => {
++test.each([undefined, "child"])("keeps hook spill files private when caller policy names another root (%s)", async (taskId) => {
+ 	// Given: a managed session and a conflicting legacy hook output policy.
+ 	await using input = await fixture();
+ 	// When: the real hook helper spills truncated output.
+-	const output = runWithWorkspaceRuntime(input.profile, () => applyHookOutputSafety("stdout", "x".repeat(100), {
++	const profile = WorkspaceRuntimeSchema.parse({ ...input.profile, taskId });
++	const output = runWithWorkspaceRuntime(profile, () => applyHookOutputSafety("stdout", "x".repeat(100), {
+ 		maxStdoutBytes: 10, spillDir: join(input.root, "legacy-spill"),
+ 	}));
+ 	// Then: the managed generation owns the helper output, regardless of legacy policy.
+-	expect(output.safety.spillPath && dirname(output.safety.spillPath)).toBe(join(input.profile.artifactRoot, "tmp", "senpi-hook-output"));
++	const root = taskId === undefined ? profile.artifactRoot : join(profile.artifactRoot, "tasks", taskId);
++	expect(output.safety.spillPath && dirname(output.safety.spillPath)).toBe(join(root, "tmp", "senpi-hook-output"));
+ });
+ 
+ test("accepts the logical root when explicitly opening shared mode", async () => {
+--- a/packages/senpi-codemode/src/extension/runtime-factory.ts
++++ b/packages/senpi-codemode/src/extension/runtime-factory.ts
+@@ -85,6 +85,7 @@
+ 	options: RuntimeFactoryOptions,
+ 	handles?: HandleRegistry,
+ ): Promise<SessionRuntime> {
++	const managedRoot = ctx.sessionEnv?.OMO_ARTIFACT_ROOT;
+ 	const projectTrusted = typeof ctx.isProjectTrusted === "function" ? ctx.isProjectTrusted() : false;
+ 	const loaded = await loadCodemodeSettings({ cwd: ctx.cwd, projectTrusted });
+ 	const trusted = withoutUntrustedInterpreter(
+@@ -96,6 +97,7 @@
+ 	const settings: ResolvedCodemodeSettings = {
+ 		...trusted.settings,
+ 		languages: resolveEnabledLanguages(trusted.settings),
++		...(managedRoot === undefined ? {} : { environments: { ...trusted.settings.environments, managedRoot: join(managedRoot, "evidence", "eval") } }),
+ 	};
+ 	const detector = options.detector ?? createInterpreterDetector();
+ 	const peeked = peekInterpreterAvailability(settings, detector);
+@@ -128,18 +130,20 @@
+ 				jsRuntimeInfo(process.versions, process.execPath, jsProcessIsolation),
+ 		),
+ 	};
+-	const artifacts = resolveSessionArtifactsDir(ctx.sessionManager.getSessionFile());
++	const artifacts = resolveSessionArtifactsDir(ctx.sessionManager.getSessionFile(), managedRoot);
+ 	const activeTools = reachableToolNames(pi);
+ 	// Kernels and their children never see the RPC host's supervisor hand-off (senpi#5635) or an engine-only name.
+-	const inheritedEnv = () => agentChildEnvironmentOf(process.env);
++	const inheritedEnv = () => ({ ...agentChildEnvironmentOf(process.env), ...ctx.sessionEnv });
+ 	const writtenFiles = new WrittenFiles({
+ 		cwd: ctx.cwd,
+ 		artifactsDir: artifacts.dir,
+ 		git: createGitRunner(inheritedEnv),
+ 		fs: createNodeFsAccess(),
+-		...(typeof ctx.agentDir === "string" && ctx.agentDir !== "" && existsSync(ctx.agentDir)
+-			? { cwdCachePath: join(ctx.agentDir, "cache", "codemode-written-files-cwd.json") }
+-			: {}),
++		...(managedRoot !== undefined
++			? { cwdCachePath: join(managedRoot, "tmp", "codemode-written-files-cwd.json") }
++			: typeof ctx.agentDir === "string" && ctx.agentDir !== "" && existsSync(ctx.agentDir)
++				? { cwdCachePath: join(ctx.agentDir, "cache", "codemode-written-files-cwd.json") }
++				: {}),
+ 		hooksRunHere: () => pi.isLoopRemote?.() !== true,
+ 	});
+ 	const executeTool = createExecuteTool(pi, activeTools, (toolName, params) =>
+--- a/packages/senpi-codemode/src/output/output-meta.ts
++++ b/packages/senpi-codemode/src/output/output-meta.ts
+@@ -16,7 +16,12 @@
+ 	return `[Full output: ${path}]`;
+ }
+ 
+-export function resolveSessionArtifactsDir(sessionFile: string | undefined): SessionArtifactsDir {
++export function resolveSessionArtifactsDir(sessionFile: string | undefined, managedRoot?: string): SessionArtifactsDir {
++	if (managedRoot !== undefined) {
++		const dir = join(managedRoot, "evidence", "eval");
++		mkdirSync(dir, { recursive: true, mode: 0o700 });
++		return { dir, temp: false };
++	}
+ 	const temp = sessionFile === undefined;
+ 	const dir =
+ 		sessionFile === undefined
+--- a/packages/senpi-codemode/test/output/output-meta.test.ts
++++ b/packages/senpi-codemode/test/output/output-meta.test.ts
+@@ -1,5 +1,8 @@
+ import { describe, expect, it } from "vitest";
+-import { formatTruncationWarning, stripOutputNotice, type TruncationMeta } from "../../src/output/output-meta.ts";
++import { mkdtempSync, existsSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { resolveSessionArtifactsDir, formatTruncationWarning, stripOutputNotice, type TruncationMeta } from "../../src/output/output-meta.ts";
+ import { artifactNotice } from "../../src/output/streaming-output.ts";
+ 
+ const tailMeta = {
+@@ -15,6 +18,20 @@
+ } satisfies TruncationMeta;
+ 
+ describe("output metadata", () => {
++	it("places managed eval artifacts in the runtime rather than beside the durable transcript", () => {
++		// Given: durable history and runtime roots are deliberately different.
++		const root = mkdtempSync(join(tmpdir(), "managed-eval-artifacts-"));
++		const history = join(root, "home/sessions/child.jsonl");
++		const runtime = join(root, "workspace/runtime/child");
++		try {
++			// When: eval allocates its actual on-disk artifact directory.
++			const artifacts = resolveSessionArtifactsDir(history, runtime);
++			// Then: no transcript-adjacent scratch is created.
++			expect(artifacts).toEqual({ dir: join(runtime, "evidence/eval"), temp: false });
++			expect(existsSync(artifacts.dir)).toBe(true);
++			expect(existsSync(join(root, "home"))).toBe(false);
++		} finally { rmSync(root, { recursive: true, force: true }); }
++	});
+ 	it("formats a plain tail truncation warning with its artifact path", () => {
+ 		// Given
+ 		const meta = tailMeta;

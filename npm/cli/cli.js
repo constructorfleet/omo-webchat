@@ -28,9 +28,9 @@ const PLATFORM_PACKAGES = {
 const AGENT_HINT = [
   'omo-webchat: no omo agent binary found (the webchat server spawns it to answer chats).',
   '  fix with one of:',
-  '    1. export CHAT_PI_BINARY=/path/to/your/omo-agent',
-  '    2. install the `omo` CLI so it is on your PATH',
-  '    3. bundle omo-ai via optionalDependencies (see README, "Enabling bundled omo")',
+  '    1. unpack the matching omo-webchat_engine_<os>_<arch>.tar.gz release companion',
+  '    2. export CHAT_PI_BINARY=/absolute/path/to/engine/bin/omo.js',
+  '  Stock npm engines and mismatched companions are rejected by the server.',
 ].join('\n');
 
 function resolvePlatformPackage(platform = process.platform, arch = process.arch) {

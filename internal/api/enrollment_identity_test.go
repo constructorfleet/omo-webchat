@@ -5,12 +5,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/rpcwatch"
-	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 )
 
 func TestEnrollmentIdentityCanonicalDurableAndEmptyNative(t *testing.T) {
@@ -104,7 +104,7 @@ func TestEnrollmentIdentityMatchesCanonicalSessionFileWithoutDurable(t *testing.
 	}
 }
 
-func TestEnrollmentOpenSkipsRESTAndCursorTakeoverActivity(t *testing.T) {
+func TestEnrollmentOpenRefusesImplicitSharedClassification(t *testing.T) {
 	s, store, caller, ws := enrollmentFixture(t)
 	caller.sessions = []rpcwatch.Session{observedEnrollment(ws, "running-not-persisted")}
 	s.rpcWatcher.Tick(t.Context())
@@ -114,15 +114,10 @@ func TestEnrollmentOpenSkipsRESTAndCursorTakeoverActivity(t *testing.T) {
 		return sessionActivity{}, nil
 	}
 	response := openWorkspaceSession(t, s, ws.ID, map[string]any{"id": chat.DurableSessionID, "resumeIdentity": chat.SessionFile})
-	if response.Code != http.StatusOK {
-		t.Fatalf("REST open = %d: %s", response.Code, response.Body.String())
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), `"session_active"`) {
+		t.Fatalf("auto-enrolled unclassified session open = %d: %s", response.Code, response.Body.String())
 	}
-	wsbridge.AuthorizeInPlaceOpen(store, chat.ID, false, func(context.Context, string, time.Duration) (wsbridge.SessionActivity, error) {
-		t.Fatal("auto-enrolled cursor performed takeover activity check")
-		return wsbridge.SessionActivity{}, nil
-	})
-	cur, err := (*wsbridge.CursorStore)(store).CursorForOpen(t.Context(), chat.ID)
-	if err != nil || !cur.AutoEnrolled || cur.SessionFile != chat.SessionFile {
-		t.Fatalf("auto-enrolled cursor = %+v, %v", cur, err)
+	if after, err := store.GetChat(chat.ID); err != nil || after.Mode != cursorstore.ChatModeUnclassified {
+		t.Fatalf("auto-enrolled session was implicitly reclassified: chat=%+v err=%v", after, err)
 	}
 }

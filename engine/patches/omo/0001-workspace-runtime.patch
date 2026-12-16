@@ -1,0 +1,152 @@
+--- a/packages/omo-native/bin/omo.js
++++ b/packages/omo-native/bin/omo.js
+@@ -1,5 +1,6 @@
+ #!/usr/bin/env node
+ ":" //; if [ "$OMO_RUNTIME" != node ]; then for b in "${BUN_INSTALL:-$HOME/.bun}/bin/bun" "$HOME/.bun/bin/bun"; do if [ -x "$b" ]; then exec "$b" "$0" "$@"; fi; done; if command -v bun >/dev/null 2>&1; then exec bun "$0" "$@"; fi; fi; if command -v node >/dev/null 2>&1; then exec node "$0" "$@"; fi; echo "omo: no JavaScript runtime found: put Node.js (>= 24) or Bun (>= 1.4) on PATH, or install the standalone omo: curl -fsSL https://get.omo.dev/install.sh | bash" >&2; exit 127
++import "../engine-verify.mjs"
+ import "./lib/private-fds.js"
+ import { fileURLToPath } from "node:url"
+ import { ensureBunBinShim } from "./lib/bun-bin-shim.js"
+--- a/packages/omo-senpi/src/components/config-resolution/index.ts
++++ b/packages/omo-senpi/src/components/config-resolution/index.ts
+@@ -1,5 +1,7 @@
++import { currentWorkspaceRuntime } from "@code-yeongyu/senpi/workspace-runtime"
+ import {
+   loadOmoConfig,
++  OmoTaskSettingsSchema,
+   resolveModelReferences,
+   type LoadOmoConfigOptions,
+   type LoadOmoConfigResult,
+@@ -18,11 +20,15 @@
+ /** Loads the profile-selected Senpi view and expands shared model catalog entries for task consumers. */
+ export function loadSenpiOmoConfig(options: LoadOmoConfigOptions = {}): SenpiOmoConfigResult {
+   const { harness: _ignoredHarness, ...loadOptions } = options
+-  const loaded = loadOmoConfig({ ...loadOptions, harness: "senpi" })
++  const runtime = currentWorkspaceRuntime()
++  const loaded = loadOmoConfig({ ...loadOptions, ...(runtime === undefined ? {} : { cwd: runtime.workspaceRoot }), harness: "senpi" })
+   const resolvedModels = resolveModelReferences(loaded.config)
+   return {
+     ...loaded,
+-    config: resolvedModels.view,
++    config: runtime === undefined ? resolvedModels.view : {
++      ...resolvedModels.view,
++      task: { ...(resolvedModels.view.task ?? OmoTaskSettingsSchema.parse({})), state_dir: runtime.taskStateRoot },
++    },
+     diagnostics: [
+       ...loaded.diagnostics,
+       ...resolvedModels.diagnostics,
+--- a/packages/senpi-task/src/isolation/runtime.ts
++++ b/packages/senpi-task/src/isolation/runtime.ts
+@@ -1,4 +1,5 @@
+ import { userHomeDir } from "@oh-my-opencode/utils/home-directory"
++import { currentWorkspaceRuntime, WorkspaceRuntimeError } from "@code-yeongyu/senpi/workspace-runtime"
+ import { join } from "node:path"
+ 
+ import {
+@@ -74,6 +75,7 @@
+ }
+ 
+ export function createIsolationRuntime(options: { readonly homeDir?: string } = {}): IsolationRuntime {
++  const managed = currentWorkspaceRuntime()
+   const homeDir = options.homeDir ?? userHomeDir()
+   const backends = isolationBackends()
+   return {
+@@ -87,21 +89,23 @@
+       }
+     },
+     captureBaseline: (repoRoot) => captureBaseline(repoRoot),
+-    ensure: (input) =>
+-      ensureIsolation({
++    ensure: (input) => {
++      if (managed !== undefined) throw new WorkspaceRuntimeError("managed_child_profile_required")
++      return ensureIsolation({
+         repoRoot: input.repoRoot,
+         id: input.id,
+         preferred: input.preferred,
+         backends,
+         homeDir,
+         ...(input.owner === undefined ? {} : { owner: input.owner }),
+-      }),
++      })
++    },
+     captureDelta: (mergedDir, baseline) => captureDeltaPatch(mergedDir, baseline),
+     merge: (mergeOptions) => mergeIsolatedChanges(mergeOptions),
+     cleanup: (handle) => cleanupIsolation(handle),
+     retain: (handle, reason) => retainIsolation(handle, reason),
+     writeOwner: (baseDir, id, owner) => writeOwnerMarker(baseDir, id, owner),
+     sweep: (roots, probe) => sweepStaleIsolations(roots, { backends, probe }),
+-    sweepRoots: [join(homeDir, ".omo", "wt")],
++    sweepRoots: managed === undefined ? [join(homeDir, ".omo", "wt")] : [],
+   }
+ }
+--- a/packages/senpi-task/src/manager/launch-task.ts
++++ b/packages/senpi-task/src/manager/launch-task.ts
+@@ -1,3 +1,4 @@
++import { currentWorkspaceRuntime, WorkspaceRuntimeError } from "@code-yeongyu/senpi/workspace-runtime"
+ import type { ChildCreationPort, GuardedChild, ResumedChildTurn, RunPauseOwner } from "../pause/ports"
+ import type { EffectiveModelRecord, ResolvedModelRecord, TaskRecord } from "../state"
+ import type { TaskRecordStore } from "../store"
+@@ -109,6 +110,8 @@
+     const { record, managedSpec, runner } = context
+     try {
+       managedSpec.admission?.assertOpen()
++      // Delegation needs a registered child profile; reusing the parent's roots would share private artifacts.
++      if (currentWorkspaceRuntime() !== undefined) throw new WorkspaceRuntimeError("managed_child_profile_required")
+       managedSpec.admission?.creating()
+       guarded =
+         ports.creation === undefined || managedSpec.admission === undefined
+--- a/packages/omo-senpi/src/components/config-resolution/workspace-runtime.test.ts
++++ b/packages/omo-senpi/src/components/config-resolution/workspace-runtime.test.ts
+@@ -0,0 +1,41 @@
++import { expect, test } from "bun:test"
++import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
++import { tmpdir } from "node:os"
++import { join } from "node:path"
++import { loadSenpiOmoConfig } from "./index"
++import { WorkspaceRuntimeSchema, runWithWorkspaceRuntime } from "@code-yeongyu/senpi/workspace-runtime"
++
++async function fixture() {
++  const root = await mkdtemp(join(tmpdir(), "omo-workspace-profile-"))
++  const home = join(root, "home")
++  const workspaceRoot = join(root, "logical")
++  const executionRoot = join(root, "execution")
++  await mkdir(home)
++  await mkdir(join(workspaceRoot, ".omo"), { recursive: true })
++  await mkdir(join(executionRoot, ".omo"), { recursive: true })
++  await writeFile(join(workspaceRoot, ".omo/omo.json"), JSON.stringify({ task: { state_dir: join(root, "legacy-state") },
++    categories: { quick: { model: "provider/logical" } } }))
++  await writeFile(join(executionRoot, ".omo/omo.json"), JSON.stringify({ categories: { quick: { model: "provider/execution" } } }))
++  const profile = WorkspaceRuntimeSchema.parse({ version: 1, workspaceId: "workspace", workspaceRoot,
++    chatId: "chat", generation: "one", artifactRoot: join(root, "artifacts"), taskStateRoot: join(root, "stable-state"),
++    durableSessionDir: join(home, "sessions"), mode: "isolated" })
++  return { home, profile, executionRoot, async [Symbol.asyncDispose]() { await rm(root, { recursive: true, force: true }) } }
++}
++
++test("uses logical workspace configuration when execution is in a private worktree", async () => {
++  // Given: the private CWD and logical workspace deliberately select different models.
++  await using input = await fixture()
++  // When: the production adapter resolves configuration inside the managed session scope.
++  const result = runWithWorkspaceRuntime(input.profile, () => loadSenpiOmoConfig({ cwd: input.executionRoot, env: { HOME: input.home } }))
++  // Then: execution placement does not change configuration identity.
++  expect(result.config.categories?.quick?.model).toBe("provider/logical")
++})
++
++test("uses stable task state when legacy config selects another directory", async () => {
++  // Given: a conflicting project configuration and an immutable runtime profile.
++  await using input = await fixture()
++  // When: the adapter produces the task engine's storage configuration.
++  const result = runWithWorkspaceRuntime(input.profile, () => loadSenpiOmoConfig({ cwd: input.executionRoot, env: { HOME: input.home } }))
++  // Then: managed state overrides the legacy selection, independently of execution CWD.
++  expect(result.config.task?.state_dir).toBe(input.profile.taskStateRoot)
++})
+--- a/packages/omo-senpi/plugin/scripts/stage-ast-grep-mcp-runtime.mjs
++++ b/packages/omo-senpi/plugin/scripts/stage-ast-grep-mcp-runtime.mjs
+@@ -41,7 +41,7 @@
+         {
+           sha256: stagedSha256,
+           mode: stagedStat.mode & 0o777,
+-          stagedAtUtc: new Date().toISOString(),
++          stagedAtUtc: new Date(process.env.SOURCE_DATE_EPOCH === undefined ? Date.now() : Number(process.env.SOURCE_DATE_EPOCH) * 1000).toISOString(),
+         },
+         null,
+         2,

@@ -21,6 +21,7 @@ import { projectStatus } from "../features/workspace/workspace";
 import type { Terminal, Workspace, WorkspaceParticipant, WorkspaceSession } from "../features/workspace/workspace";
 import { canDeleteChat, PROJECT_PERMISSIONS } from "../features/workspace/projectPermissions";
 import type { WorkspaceSessionPaging } from "../features/workspace/useWorkspaces";
+import { WorkspaceStorage } from "../features/workspace/WorkspaceStorage";
 import type { AuthUser } from "../features/auth/auth";
 import { ModalDialog } from "./ModalDialog";
 import { ProjectShareDialog } from "./ProjectShareDialog";
@@ -160,6 +161,8 @@ export function SessionTree({
   const [rename, setRename] = useState<RenameTarget | null>(null);
   const [shareWorkspaceId, setShareWorkspaceId] = useState<string | null>(null);
   const shareWorkspace = workspaces.find((workspace) => workspace.id === shareWorkspaceId) ?? null;
+  const [storageWorkspaceId, setStorageWorkspaceId] = useState<string | null>(null);
+  const storageWorkspace = workspaces.find((workspace) => workspace.id === storageWorkspaceId) ?? null;
   const [omoConfigWorkspaceId, setOmoConfigWorkspaceId] = useState<string | null>(null);
   const [toolingWorkspaceId, setToolingWorkspaceId] = useState<string | null>(null);
   const omoConfigWorkspace = workspaces.find((workspace) => workspace.id === omoConfigWorkspaceId) ?? null;
@@ -352,6 +355,22 @@ export function SessionTree({
               >
                 <IconShare size={13} />
                 {t("sidebar.ws.share")}
+              </button>
+            ) : null}
+            {permissions.manageProject ? (
+              <button
+                type="button"
+                className="th-tree-overflow-item"
+                role="menuitem"
+                aria-haspopup="dialog"
+                aria-controls="th-workspace-storage-dialog"
+                onClick={() => {
+                  closeOverflow();
+                  setStorageWorkspaceId(ws.id);
+                }}
+              >
+                <IconFolder size={13} />
+                {t("sidebar.ws.storage")}
               </button>
             ) : null}
           </>
@@ -765,6 +784,10 @@ export function SessionTree({
       <ProjectToolingDialog
         workspace={toolingWorkspace}
         onClose={() => setToolingWorkspaceId(null)}
+      />
+      <WorkspaceStorage
+        workspace={storageWorkspace}
+        onClose={() => setStorageWorkspaceId(null)}
       />
     </div>
   );

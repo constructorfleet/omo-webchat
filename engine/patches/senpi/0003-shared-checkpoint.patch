@@ -1,0 +1,827 @@
+--- /dev/null
++++ b/changes/unreleased/140.md
+@@ -0,0 +1,41 @@
++<!-- changes-log: packages/coding-agent/src/core/changes.md -->
++## 2026-12-13 - Import actor-owned shared checkpoints (omo-webchat#140)
++
++### What changed
++
++- `packages/coding-agent/src/core/shared-checkpoint.ts`: validate and import attributed user, assistant, and completed tool-result text plus explicit images into one actor's private native session, with exclusive-writer protection and idempotent revision mappings.
++
++### Why
++
++- Shared turns execute on each participant's own engine. A participant must receive the shared conversation without inheriting another actor's native transcript, tools, credentials, or filesystem capabilities.
++
++### Why an extension could not handle it
++
++- The session file's exclusive holder lock and native transcript entry writer are core session persistence boundaries.
++
++### Expected merge conflict zones
++
++- LOW: the new `shared-checkpoint.ts` module and its session persistence call.
++
++<!-- changes-log: packages/coding-agent/src/modes/rpc/changes.md -->
++## 2026-12-13 - Expose shared checkpoint import through RPC (omo-webchat#140)
++
++### What changed
++
++- `packages/coding-agent/src/modes/rpc/rpc-host-command-types.ts`, `rpc-host-response-types.ts`, `method-classes-schema-host.ts`, `method-classes.ts`, `method-effects.ts`, `host-capabilities.ts`, `rpc-input-validation.ts`, and `session-router-routing.ts`: add the sessionless, device-admin `import_shared_checkpoint` command and advertise `shared_checkpoint_v1`. Classify `open_session.workspaceRuntime` as device-admin.
++
++### Why
++
++- The webchat server needs a typed engine boundary that imports a published shared revision into the authenticated actor's offline native session before opening it.
++
++### Why an extension could not handle it
++
++- Only the RPC host can validate the durable session profile and coordinate the native session move lock and writer lifecycle.
++
++### Expected merge conflict zones
++
++- LOW: RPC host command and response types, exhaustive method-class/effect/schema tables, and the sessionless command dispatch chain.
++
++<!-- changes-log: packages/coding-agent/CHANGELOG.md -->
++### Added
++- Actor-owned shared checkpoint import over RPC, with idempotent native session revisions, completed tool results, and explicit shared images (omo-webchat#140).
+
+--- a/packages/coding-agent/docs/engine-socket/fixtures/rpc-inbound-samples.json
++++ b/packages/coding-agent/docs/engine-socket/fixtures/rpc-inbound-samples.json
+@@ -1,9 +1,9 @@
+ {
+ 	"methodClassesVersion": 1,
+-	"methodClassesDigest": "f277c98063a8749d039ea2a94d881ca2b57b6acd8f41ab714e687b8ac3837c7f",
++	"methodClassesDigest": "e6efde01d04fd0e5b4f70248c0650efa313d6e1e92c38d4055347094fa964d4d",
+ 	"sampleId": "00000000-0000-7000-8000-000000000000",
+ 	"samplePathRoot": "/nonexistent/senpi-rpc-inbound-sample",
+-	"methodCount": 142,
++	"methodCount": 143,
+ 	"methods": [
+ 		{
+ 			"method": "abort",
+@@ -729,6 +729,40 @@
+ 			}
+ 		},
+ 		{
++			"method": "import_shared_checkpoint",
++			"class": "device_admin",
++			"sampleClass": "device_admin",
++			"connectionLocal": false,
++			"sample": {
++				"type": "import_shared_checkpoint",
++				"sessionPath": "/nonexistent/senpi-rpc-inbound-sample/agent/sessions/webchat-private/owner/shared-chat/shared-00000000-0000-7000-8000-000000000000.jsonl",
++				"durableSessionId": "00000000-0000-7000-8000-000000000000",
++				"createIfMissing": true,
++				"workspaceRuntime": {
++					"version": 1,
++					"workspaceId": "rpc-sample-workspace",
++					"workspaceRoot": "/nonexistent/senpi-rpc-inbound-sample/workspace",
++					"chatId": "shared-chat",
++					"generation": "g1",
++					"artifactRoot": "/nonexistent/senpi-rpc-inbound-sample/workspace/.omo/webchat-runtime/v1/owner/shared-chat/generations/g1",
++					"taskStateRoot": "/nonexistent/senpi-rpc-inbound-sample/workspace/.omo/webchat-runtime/v1/owner/shared-chat/state",
++					"durableSessionDir": "/nonexistent/senpi-rpc-inbound-sample/agent/sessions/webchat-private/owner/shared-chat",
++					"mode": "shared"
++				},
++				"checkpoint": {
++					"chatId": "shared-chat",
++					"revision": 1,
++					"messages": [
++						{
++							"actor": "alice",
++							"role": "user",
++							"text": "sample shared input"
++						}
++					]
++				}
++			}
++		},
++		{
+ 			"method": "interrupt",
+ 			"class": "drive",
+ 			"sampleClass": "drive",
+@@ -848,7 +882,7 @@
+ 		{
+ 			"method": "open_session",
+ 			"class": "dynamic",
+-			"dynamicVersion": 3,
++			"dynamicVersion": 4,
+ 			"sampleClass": "thread",
+ 			"connectionLocal": false,
+ 			"sample": {
+
+--- a/packages/coding-agent/docs/rpc.md
++++ b/packages/coding-agent/docs/rpc.md
+@@ -40,6 +40,63 @@
+ that fails after the fork was written removes the fork's file. `claim_session` and a move's import open do not take
+ `forkFrom`.
+ 
++## Shared checkpoint import
++
++Hosts advertising `shared_checkpoint_v1` accept the sessionless
++`import_shared_checkpoint` command for an actor-owned shared chat:
++
++```json
++{
++  "type": "import_shared_checkpoint",
++  "sessionPath": "/home/alice/.omo/agent/sessions/webchat-private/owner/shared-chat/shared-9f2b160b-b150-5fd0-a0f6-2f4c805ab9d4.jsonl",
++  "durableSessionId": "9f2b160b-b150-5fd0-a0f6-2f4c805ab9d4",
++  "createIfMissing": true,
++  "workspaceRuntime": {
++    "version": 1,
++    "workspaceId": "workspace",
++    "workspaceRoot": "/work/project",
++    "chatId": "shared-chat",
++    "generation": "gen-1",
++    "artifactRoot": "/work/project/.omo/webchat-runtime/v1/owner/shared-chat/generations/gen-1",
++    "taskStateRoot": "/work/project/.omo/webchat-runtime/v1/owner/shared-chat/state",
++    "durableSessionDir": "/home/alice/.omo/agent/sessions/webchat-private/owner/shared-chat",
++    "mode": "shared"
++  },
++  "checkpoint": {
++    "chatId": "shared-chat",
++    "revision": 1,
++    "messages": [
++      {
++        "actor": "alice",
++        "role": "user",
++        "text": "Hello",
++        "media": [{ "data": "aW1hZ2U=", "mimeType": "image/png" }]
++      },
++      { "actor": "alice", "role": "tool", "text": "read [private path]" }
++    ]
++  }
++}
++```
++
++The runtime profile must be a valid shared profile, and the native file must be
++directly inside its private `durableSessionDir`. `createIfMissing` creates a
++header-only native session with the supplied durable ID when that path is new.
++Each checkpoint is bounded to 15,000,000 serialized bytes, under the RPC line
++ceiling; each message accepts at most eight explicit image blocks, each with at
++most 2,500,000 base64 characters. The import
++refuses a live native writer and uses the session move lock before appending
++anything. Each revision is stored as one model-visible custom message
++containing attributed user/assistant text, completed tool results, and only
++explicitly shared image blocks. Tool-call arguments are not copied. It never
++copies native session metadata, credentials, pending approvals, tools, tasks,
++or filesystem capabilities.
++
++Replaying the same chat and revision with identical content returns the
++original `entryId` and hash. Reusing a revision with different content is
++refused with `checkpoint_revision_conflict`. A successful response contains
++`durableSessionId`, `sessionFile`, `entryId`, `hash`, and `revision`; clients persist
++that actor's binding before opening the session.
++
+ ## Unattended opens and Resume
+ 
+ `open_session` accepts optional `"attended": false` (other supplied values are
+
+--- a/packages/coding-agent/scripts/rpc-inbound-samples.ts
++++ b/packages/coding-agent/scripts/rpc-inbound-samples.ts
+@@ -24,6 +24,7 @@
+ 	type RpcMethodClassDescription,
+ 	type RpcMethodType,
+ } from "../src/modes/rpc/method-classes.ts";
++import { WorkspaceRuntimeSchema } from "../src/core/workspace-runtime.ts";
+ 
+ export const RPC_INBOUND_SAMPLE_FIXTURE = "docs/engine-socket/fixtures/rpc-inbound-samples.json";
+ 
+@@ -34,12 +35,37 @@
+ const PROVIDER = "rpc-sample-provider";
+ const MODEL = "rpc-sample-model";
+ const ACCOUNT = "rpc-sample-account";
++const sharedChatRoot = join(SAMPLE_PATH_ROOT, "workspace/.omo/webchat-runtime/v1/owner/shared-chat");
++const sharedSessionDir = join(SAMPLE_PATH_ROOT, "agent/sessions/webchat-private/owner/shared-chat");
++const SHARED_WORKSPACE_RUNTIME = WorkspaceRuntimeSchema.parse({
++	version: 1,
++	workspaceId: "rpc-sample-workspace",
++	workspaceRoot: join(SAMPLE_PATH_ROOT, "workspace"),
++	chatId: "shared-chat",
++	generation: "g1",
++	artifactRoot: join(sharedChatRoot, "generations/g1"),
++	taskStateRoot: join(sharedChatRoot, "state"),
++	durableSessionDir: sharedSessionDir,
++	mode: "shared",
++});
+ 
+ type RpcInboundSampleTable = { readonly [K in RpcMethodType]: RpcInboundRecordOf<K> };
+ 
+ export const RPC_INBOUND_SAMPLES = {
+ 	drain_if_idle: { type: "drain_if_idle", instanceId: SAMPLE_ID },
+ 	get_protocol_info: { type: "get_protocol_info" },
++	import_shared_checkpoint: {
++		type: "import_shared_checkpoint",
++		sessionPath: join(sharedSessionDir, `shared-${SAMPLE_ID}.jsonl`),
++		durableSessionId: SAMPLE_ID,
++		createIfMissing: true,
++		workspaceRuntime: SHARED_WORKSPACE_RUNTIME,
++		checkpoint: {
++			chatId: "shared-chat",
++			revision: 1,
++			messages: [{ actor: "alice", role: "user", text: "sample shared input" }],
++		},
++	},
+ 	open_session: { type: "open_session" },
+ 	park_session: { type: "park_session", cwd: `${SAMPLE_PATH_ROOT}/cwd` },
+ 	claim_session: { type: "claim_session", cwd: `${SAMPLE_PATH_ROOT}/cwd` },
+
+--- /dev/null
++++ b/packages/coding-agent/src/core/shared-checkpoint.ts
+@@ -0,0 +1,124 @@
++import { createHash } from "node:crypto";
++import { lstat, open } from "node:fs/promises";
++import { dirname, resolve } from "node:path";
++import { z } from "zod";
++import { WorkspaceRuntimeSchema, type WorkspaceRuntime } from "./workspace-runtime.ts";
++import { withSessionMoveLock } from "./session-holders.ts";
++import { SessionManager } from "./session-manager.ts";
++
++const identifier = z.string().min(1).max(128);
++const sharedMedia = z.strictObject({
++	data: z.string().min(1).max(2_500_000),
++	mimeType: z.string().regex(/^image\/.+$/).max(128),
++}).readonly();
++const sharedMessage = z.strictObject({
++	actor: identifier,
++	role: z.enum(["user", "assistant", "tool"]),
++	text: z.string().max(1_000_000),
++	media: z.array(sharedMedia).max(8).readonly().optional(),
++}).readonly();
++export const SharedCheckpointSchema = z.strictObject({
++	chatId: identifier,
++	revision: z.number().int().positive().safe(),
++	messages: z.array(sharedMessage).min(1).max(1000).readonly(),
++}).readonly().refine((checkpoint) => Buffer.byteLength(JSON.stringify(checkpoint)) <= 15_000_000, {
++	message: "checkpoint exceeds the shared import size limit",
++});
++export type SharedCheckpoint = z.infer<typeof SharedCheckpointSchema>;
++const checkpointMapping = z.strictObject({ chatId: identifier, revision: z.number().int().positive().safe(), hash: z.string().regex(/^[a-f0-9]{64}$/) });
++
++export class SharedCheckpointError extends Error {
++	readonly name = "SharedCheckpointError";
++	readonly code: string;
++	constructor(code: string) {
++		super(code);
++		this.code = code;
++	}
++}
++
++export interface CheckpointImport {
++	readonly sessionFile: string;
++	readonly durableSessionId: string;
++	readonly createIfMissing?: boolean;
++	readonly workspaceRuntime: unknown;
++	readonly checkpoint: unknown;
++}
++
++/** Offline only: the native exclusive holder lock refuses live writers and concurrent opens. */
++export async function importSharedCheckpoint(request: CheckpointImport): Promise<{
++	readonly sessionFile: string;
++	readonly durableSessionId: string;
++	readonly entryId: string;
++	readonly hash: string;
++	readonly revision: number;
++}> {
++	const checkpoint = SharedCheckpointSchema.parse(request.checkpoint);
++	const workspaceRuntime: WorkspaceRuntime = WorkspaceRuntimeSchema.parse(request.workspaceRuntime);
++	const sessionFile = resolve(request.sessionFile);
++	const sessionId = identifier.parse(request.durableSessionId);
++	if (
++		workspaceRuntime.mode !== "shared" ||
++		sessionFile !== request.sessionFile ||
++		dirname(sessionFile) !== workspaceRuntime.durableSessionDir
++	) {
++		throw new SharedCheckpointError("checkpoint_path_invalid");
++	}
++	const hash = createHash("sha256").update(JSON.stringify(checkpoint)).digest("hex");
++	let actualId = sessionId;
++	try {
++		const info = await lstat(sessionFile);
++		if (!info.isFile() || info.isSymbolicLink()) throw new SharedCheckpointError("checkpoint_header_invalid");
++		const file = await open(sessionFile, "r");
++		try {
++			const bytes = Buffer.alloc(64 * 1024);
++			const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
++			const newline = bytes.subarray(0, bytesRead).indexOf(10);
++			if (newline < 0) throw new SharedCheckpointError("checkpoint_header_invalid");
++			const header = z.object({ type: z.literal("session"), id: identifier }).parse(JSON.parse(bytes.subarray(0, newline).toString("utf8")));
++			actualId = header.id;
++		} finally {
++			await file.close();
++		}
++	} catch (error) {
++		if (
++			!(error instanceof Error && "code" in error && error.code === "ENOENT") ||
++			request.createIfMissing !== true
++		) {
++			throw error;
++		}
++	}
++	if (actualId !== sessionId) throw new SharedCheckpointError("checkpoint_session_mismatch");
++	return withSessionMoveLock(sessionFile, actualId, async () => {
++		const manager = await SessionManager.openAsync(
++			sessionFile,
++			workspaceRuntime.durableSessionDir,
++			workspaceRuntime.workspaceRoot,
++			request.createIfMissing === true ? { id: actualId } : undefined,
++		);
++		try {
++			if (manager.getSessionId() !== actualId) throw new SharedCheckpointError("checkpoint_session_mismatch");
++			for await (const entry of manager.entries()) {
++				if (entry.type !== "custom_message" || entry.customType !== "webchat_shared_checkpoint_v1") continue;
++				const mapping = checkpointMapping.parse(entry.details);
++				if (mapping.chatId !== checkpoint.chatId || mapping.revision !== checkpoint.revision) continue;
++				if (mapping.hash !== hash) throw new SharedCheckpointError("checkpoint_revision_conflict");
++				return { sessionFile, durableSessionId: actualId, entryId: entry.id, hash, revision: checkpoint.revision };
++			}
++			const content = checkpoint.messages.flatMap((message) => [
++				{ type: "text" as const, text: `[${message.role} from ${message.actor}]\n${message.text}` },
++				...(message.media ?? []).map((image) => ({
++					type: "image" as const,
++					data: image.data,
++					mimeType: image.mimeType,
++				})),
++			]);
++			const entryId = manager.appendCustomMessageEntry("webchat_shared_checkpoint_v1", content, true, {
++				chatId: checkpoint.chatId, revision: checkpoint.revision, hash,
++			});
++			await manager.persistHeaderNow();
++			return { sessionFile, durableSessionId: actualId, entryId, hash, revision: checkpoint.revision };
++		} finally {
++			manager.dispose();
++		}
++	}, { waitMs: 0 });
++}
+
+--- a/packages/coding-agent/src/modes/rpc/host-capabilities.ts
++++ b/packages/coding-agent/src/modes/rpc/host-capabilities.ts
+@@ -110,6 +110,9 @@
+ /** `find_session`: which session file of this host carries a durable id, read-only (senpi#6429). */
+ const FIND_SESSION_CAPABILITY = "find_session";
+ 
++/** The host can import one actor-attributed shared checkpoint into an offline native session. */
++export const SHARED_CHECKPOINT_CAPABILITY = "shared_checkpoint_v1";
++
+ /** `set_permission_preset`: a live session's approval mode can be set and is echoed back (classic and multi-session). */
+ export const SET_PERMISSION_PRESET_CAPABILITY = "set_permission_preset_v1";
+
+--- a/packages/coding-agent/src/modes/rpc/method-classes-schema-host.ts
++++ b/packages/coding-agent/src/modes/rpc/method-classes-schema-host.ts
+@@ -85,6 +85,13 @@
+ 		auth: Opt(Type.Object({ client_nonce: Id })),
+ 		observe: OptBool,
+ 	}),
++	import_shared_checkpoint: command("import_shared_checkpoint", {
++		sessionPath: PathStr,
++		durableSessionId: Id,
++		createIfMissing: OptBool,
++		workspaceRuntime: Type.Unknown(),
++		checkpoint: Type.Unknown(),
++	}),
+ 	// `forkFrom` belongs to the open alone: a claimed park and a move's import open never fork (omo#13031).
+ 	open_session: command("open_session", {
+ 		...openProperties,
+
+--- a/packages/coding-agent/src/modes/rpc/method-classes.ts
++++ b/packages/coding-agent/src/modes/rpc/method-classes.ts
+@@ -117,10 +117,10 @@
+ }
+ 
+ /**
+- * Opening by id is a thread operation; naming a session file, a cwd, a permission preset, a browser engine (the
+- * user's own signed-in browser) or an environment for the session's tool subprocesses (`env`, version 2) acts on
+- * the device. A fork (`forkFrom`, version 3, omo#13031) reads another session's file on this host, by its path or
+- * by the id `find_session` would look up, so it acts on the device whichever form names it.
++ * Opening by id is a thread operation; naming a session file, a cwd, a workspace runtime profile, a permission preset,
++ * a browser engine (the user's own signed-in browser) or an environment for the session's tool subprocesses (`env`,
++ * version 2) acts on the device. A fork (`forkFrom`, version 3, omo#13031) reads another session's file on this host,
++ * by its path or by the id `find_session` would look up, so it acts on the device whichever form names it.
+  *
+  * A child open (`spawnedBy.parentSessionId`) inherits its parent's caller env without naming `env` and stays a thread
+  * operation: the host hands the env over only when `attach_session`, itself a thread operation, would accept that
+@@ -128,7 +128,7 @@
+  * and drive tools under that env (senpi#5328).
+  */
+ function openSessionClass(record: object): RpcMethodClass {
+-	return namesAny(record, ["sessionPath", "cwd", "permissionPreset", "browserEngine", "env", "forkFrom"])
++	return namesAny(record, ["sessionPath", "cwd", "workspaceRuntime", "permissionPreset", "browserEngine", "env", "forkFrom"])
+ 		? "device_admin"
+ 		: "thread";
+ }
+@@ -267,7 +267,7 @@
+ 	// thread
+ 	// thread by id; device_admin when the record names a host path, a permission preset or a tool environment
+ 	new_session: { classify: newSessionClass, version: 1 },
+-	open_session: { classify: openSessionClass, version: 3 },
++	open_session: { classify: openSessionClass, version: 4 },
+ 	// Both commands require a cwd; claim has the same device authority as a cwd-naming open.
+ 	claim_session: "device_admin",
+ 	park_session: "device_admin",
+@@ -341,6 +341,7 @@
+ 	// switch_session opens (and appends to) the named session file; import_jsonl reads any host file into a session
+ 	switch_session: "device_admin",
+ 	import_jsonl: "device_admin",
++	import_shared_checkpoint: "device_admin",
+ 	// both forms write a file on the host: without `outputPath`, into the session's cwd
+ 	export_html: "device_admin",
+ 	export_jsonl: "device_admin",
+
+--- a/packages/coding-agent/src/modes/rpc/method-effects.ts
++++ b/packages/coding-agent/src/modes/rpc/method-effects.ts
+@@ -139,6 +139,7 @@
+ 	send_custom_message: "new_work",
+ 	switch_session: "other",
+ 	import_jsonl: "other",
++	import_shared_checkpoint: "other",
+ 	export_html: "other",
+ 	export_jsonl: "other",
+ 	drain_if_idle: "other",
+
+--- a/packages/coding-agent/src/modes/rpc/rpc-host-command-types.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-host-command-types.ts
+@@ -34,6 +34,15 @@
+ 	  }
+ 	| {
+ 			id?: string;
++			type: "import_shared_checkpoint";
++			sessionPath: string;
++			durableSessionId: string;
++			createIfMissing?: boolean;
++			workspaceRuntime: WorkspaceRuntime;
++			checkpoint: unknown;
++	  }
++	| {
++			id?: string;
+ 			type: "open_session";
+ 			readonly workspaceRuntime?: WorkspaceRuntime;
+ 			admissionId?: string;
+
+--- a/packages/coding-agent/src/modes/rpc/rpc-host-response-types.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-host-response-types.ts
+@@ -75,6 +75,19 @@
+ 	| {
+ 			id?: string;
+ 			type: "response";
++			command: "import_shared_checkpoint";
++			success: true;
++			data: {
++				durableSessionId: string;
++				sessionFile: string;
++				entryId: string;
++				hash: string;
++				revision: number;
++			};
++	  }
++	| {
++			id?: string;
++			type: "response";
+ 			command: "open_session";
+ 			success: true;
+ 			data: {
+
+--- a/packages/coding-agent/src/modes/rpc/rpc-input-validation.ts
++++ b/packages/coding-agent/src/modes/rpc/rpc-input-validation.ts
+@@ -217,6 +217,17 @@
+ 	if (value.type === "append_session_entry" && !validSessionEntry(value.entry)) {
+ 		return "append_session_entry entry is malformed.";
+ 	}
++	if (value.type === "import_shared_checkpoint") {
++		if (typeof value.sessionPath !== "string" || typeof value.durableSessionId !== "string") {
++			return "sessionPath and durableSessionId must be strings.";
++		}
++		if (value.createIfMissing !== undefined && typeof value.createIfMissing !== "boolean") {
++			return "createIfMissing must be a boolean.";
++		}
++		if (typeof value.workspaceRuntime !== "object" || value.workspaceRuntime === null) {
++			return "workspaceRuntime must be an object.";
++		}
++	}
+ 	if (
+ 		(value.type === "prompt" || value.type === "steer" || value.type === "follow_up") &&
+ 		typeof value.message !== "string"
+
+--- a/packages/coding-agent/src/modes/rpc/session-router-host-reads.ts
++++ b/packages/coding-agent/src/modes/rpc/session-router-host-reads.ts
+@@ -5,7 +5,7 @@
+ import { sharedPathIdentityResolver } from "../../core/extensions/builtin/permission-system/path-identity-host.ts";
+ import { subscriptionLimits } from "../../core/subscription-limits/limit-store.ts";
+ import { HAND_SELECTION_CAPABILITY } from "./custom-capability.ts";
+-import { multiSessionHostCapabilities } from "./host-capabilities.ts";
++import { multiSessionHostCapabilities, SHARED_CHECKPOINT_CAPABILITY } from "./host-capabilities.ts";
+ import { advertisedCompactCapabilities } from "./compact-negotiation.ts";
+ import { pathIdentityResolverStatus } from "./path-identity-status.ts";
+ import { hostGeneration, hostInstanceId, protocolIdentity } from "./protocol-identity.ts";
+@@ -30,10 +30,12 @@
+ 		mcpPresenters: host.writer.mcpPresenters !== undefined,
+ 	});
+ 	const runtimeIdentity = workspaceRuntimeBuild();
++	const sharedWorkspaceRuntimeSupported =
++		runtimeIdentity !== undefined && supportsWorkspaceRuntime(host.defaults.toolRuntime);
+ 	const capabilities = [
+ 		...hostCapabilities,
+ 		...(host.defaults.handSelection === undefined ? [] : [HAND_SELECTION_CAPABILITY]),
+-		...(runtimeIdentity === undefined || !supportsWorkspaceRuntime(host.defaults.toolRuntime) ? [] : ["workspace_runtime_v1"]),
++		...(sharedWorkspaceRuntimeSupported ? ["workspace_runtime_v1", SHARED_CHECKPOINT_CAPABILITY] : []),
+ 	];
+ 	return {
+ 		id: command.id,
+
+--- a/packages/coding-agent/src/modes/rpc/session-router-routing.ts
++++ b/packages/coding-agent/src/modes/rpc/session-router-routing.ts
+@@ -1,5 +1,7 @@
+ import { detachConnection } from "./connection-detach.ts";
+ import { compactUpdatesEnabled } from "../../core/engine-socket-flag.ts";
++import { importSharedCheckpoint, SharedCheckpointError } from "../../core/shared-checkpoint.ts";
++import { validateWorkspaceRuntimePaths } from "../../core/workspace-runtime-paths.ts";
+ import { compactAdmissionGate, declareSessionless, preDeclare } from "./compact-socket-commands.ts";
+ import { invalidCompactAdmission, unknownCompactAdmission } from "./compact-admission-validation.ts";
+ import { withAdmissionRequest } from "./compact-admission-reply.ts";
+@@ -19,7 +21,7 @@
+ import { attachmentGate } from "./session-attachment-gate.ts";
+ import { answererGate, withoutAnswerKey } from "./prompt-answerer-gate.ts";
+ import { runWithSessionAttribution } from "./session-attribution.ts";
+-import { runWithWorkspaceRuntime } from "../../core/workspace-runtime.ts";
++import { runWithWorkspaceRuntime, WorkspaceRuntimeError, WorkspaceRuntimeSchema } from "../../core/workspace-runtime.ts";
+ import { dispatchSessionBinding } from "./session-held.ts";
+ import { findSession } from "./find-session.ts";
+ import { retireSessionById } from "./retire-session.ts";
+@@ -134,6 +136,32 @@
+ 		return compactTransportDisabled(command);
+ 	if (command.type === "get_protocol_info") return answerProtocolInfo(host, command);
+ 	if (command.type === "get_subscription_limits") return answerSubscriptionLimits(command);
++	if (command.type === "import_shared_checkpoint") {
++		try {
++			const workspaceRuntime = WorkspaceRuntimeSchema.parse(command.workspaceRuntime);
++			const agentDir = host.registry.agentDir ?? host.defaults.agentDir;
++			if (workspaceRuntime.mode !== "shared" || agentDir === undefined) {
++				return error(command.id, command.type, "shared_checkpoint_required");
++			}
++			await validateWorkspaceRuntimePaths({
++				cwd: workspaceRuntime.workspaceRoot,
++				sessionPath: command.sessionPath,
++				workspaceRuntime,
++			}, agentDir);
++			const data = await importSharedCheckpoint({
++				sessionFile: command.sessionPath,
++				durableSessionId: command.durableSessionId,
++				createIfMissing: command.createIfMissing,
++				workspaceRuntime,
++				checkpoint: command.checkpoint,
++			});
++			return { id: command.id, type: "response", command: command.type, success: true, data };
++		} catch (cause) {
++			if (cause instanceof SharedCheckpointError) return error(command.id, command.type, cause.code);
++			if (cause instanceof WorkspaceRuntimeError) return error(command.id, command.type, cause.reason);
++			return error(command.id, command.type, "shared_checkpoint_import_failed");
++		}
++	}
+ 	if (command.type === "list_sessions") {
+ 		if (!host.writer.currentConnection()?.startsWith("generation-route-")) {
+ 			try {
+
+--- a/packages/coding-agent/test/characterization/rpc-method-surface-corpus.ts
++++ b/packages/coding-agent/test/characterization/rpc-method-surface-corpus.ts
+@@ -12,7 +12,7 @@
+ export const NO_ID = "00000000-0000-7000-8000-000000000000";
+ /** Host commands carry no `sessionId` routing envelope; every other method is routed to the fresh session. */
+ const HOST_METHODS = new Set(
+-	"get_protocol_info open_session park_session claim_session close_session release_session unload_session detach_connection get_subscription_limits list_sessions find_session retire_session subscribe_sessions unsubscribe_sessions set_session_context set_telemetry_consent warm attach_session release_attachment reclaim_session move_session list_hands select_hand".split(
++	"get_protocol_info import_shared_checkpoint open_session park_session claim_session close_session release_session unload_session detach_connection get_subscription_limits list_sessions find_session retire_session subscribe_sessions unsubscribe_sessions set_session_context set_telemetry_consent warm attach_session release_attachment reclaim_session move_session list_hands select_hand".split(
+ 		" ",
+ 	),
+ );
+@@ -29,6 +29,7 @@
+ 	reset_stream: "no:feature_disabled:feature_disabled",
+ 	get_protocol_info:
+ 		"ok{agentDir,capabilities,connectionId,engineOrdinal,engineVersion,generation,instanceId,launch_profile,memory_pressure,method_classes,mode,path_identity_resolver,protocolVersion,serverVersion}",
++	import_shared_checkpoint: '{"sessionPath":"$PATH","durableSessionId":"$NO","workspaceRuntime":{"mode":"shared"},"checkpoint":{}} => no::shared_checkpoint_import_failed',
+ 	open_session: "ok{durableSessionId,permissionPreset,permissionPresetSource,permissionPresetStatus,sessionId,state}",
+ 	close_session: '{"sessionId":"$SID"} => ok{}',
+ 	release_session:
+
+--- a/packages/coding-agent/test/rpc/method-class-reviewed-fields.ts
++++ b/packages/coding-agent/test/rpc/method-class-reviewed-fields.ts
+@@ -219,8 +219,8 @@
+ 	extension_ui_progress: { fields: ["answerKey", "answers", "comment", "id", "sessionId", "type"] },
+ 	new_session: { version: 1, fields: ["admissionId", "id", "parentSession", "sessionId", "type"] },
+ 	open_session: {
+-		// `forkFrom` (omo#13031) reads another session's file on this host: rule version 3 moves it to device_admin.
+-		version: 3,
++		// `forkFrom` (omo#13031) and `workspaceRuntime` name host-owned paths: rule versions 3 and 4 classify them as device_admin.
++		version: 4,
+ 		fields: [
+ 			"admissionId",
+ 			"attended",
+@@ -259,6 +259,7 @@
+ 			"telemetry",
+ 			"thinkingLevel",
+ 			"type",
++			"workspaceRuntime",
+ 		],
+ 	},
+ 	resume_session: {
+
+--- a/packages/coding-agent/test/rpc/method-class-rule-fixtures.ts
++++ b/packages/coding-agent/test/rpc/method-class-rule-fixtures.ts
+@@ -36,18 +36,19 @@
+  */
+ export const RULE_FIXTURES: Readonly<Record<string, ReadonlyArray<RuleCase>>> = {
+ 	"append_session_entry@1": APPEND_ENTRY_CASES.map(([name, value, expected]) => [name, { entry: value }, expected]),
+-	"open_session@3": [
++	"open_session@4": [
+ 		["by id only", { sessionId: "s" }, "thread"],
+ 		["expected host instance", { expectedHostInstance: "h" }, "thread"],
+ 		["provider and model", { provider: "p", modelId: "m" }, "thread"],
+ 		["session file", { sessionPath: "/x/s.jsonl" }, "device_admin"],
+ 		["cwd", { cwd: "/x" }, "device_admin"],
++		["workspace runtime roots", { workspaceRuntime: { mode: "shared" } }, "device_admin"],
+ 		["permission preset", { permissionPreset: "full-access" }, "device_admin"],
+ 		["browser engine", { browserEngine: "connected" }, "device_admin"],
+ 		["tool environment", { env: { OMOCAT_LANE: "x" } }, "device_admin"],
+ 		["an empty tool environment still names one", { env: {} }, "device_admin"],
+ 		["a null path still names one", { sessionPath: null }, "device_admin"],
+-		["an explicitly undefined field is absent", { cwd: undefined, env: undefined }, "thread"],
++		["an explicitly undefined field is absent", { cwd: undefined, env: undefined, workspaceRuntime: undefined }, "thread"],
+ 		["a fork by durable id", { forkFrom: "0199f0d4-1303-7000-8000-000000000001" }, "device_admin"],
+ 		["a fork by session file", { forkFrom: "/x/s.jsonl" }, "device_admin"],
+ 	],
+
+--- a/packages/coding-agent/test/rpc/method-class-schema.test.ts
++++ b/packages/coding-agent/test/rpc/method-class-schema.test.ts
+@@ -257,7 +257,8 @@
+ 		expect([...Object.keys(TODAY), ...otherInboundRecords].sort()).toEqual(Object.keys(RPC_METHOD_CLASS).sort());
+ 		// senpi#6429 adds find_session and senpi#7446 set_telemetry_consent to the table, so the corpus runs two records more;
+ 		// oh-my-openagent#15268 adds retire_session, one more; senpi#7107 adds read_extension_state, one more; senpi#7862 list_background, one more.
+-		expect(serial).toBe(138);
++		// omo-webchat#140 adds the sessionless shared checkpoint import, one more.
++		expect(serial).toBe(139);
+ 		// X14 probes set_retry_fallback with an empty profile only to reach the host's "single-session only" refusal;
+ 		// the one path that accepts the method refuses that profile with the same check (connection-handler.ts).
+ 		const emptyProfile = corpusRequest("set_retry_fallback", TODAY.set_retry_fallback, opened, tmp).record;
+@@ -305,8 +306,8 @@
+ 				},
+ 			],
+ 		]);
+-		// senpi#7862 adds list_background.
+-		expect(Object.keys(outcomes)).toHaveLength(139);
++		// senpi#7862 adds list_background and omo-webchat#140 adds shared checkpoint import.
++		expect(Object.keys(outcomes)).toHaveLength(140);
+ 		const page = { type: "get_recovery_page", sessionId: NO_ID, token: "t", admissionId: "a", componentRef: "c" };
+ 		expect(validateRpcInboundRecord({ ...page, requestId: "r", cursor: "k" })).toEqual(ACCEPTED);
+ 		const wellFormed = { ...emptyProfile, retryFallback: { modelFallback: true, fallbackChains: { main: ["p/m"] } } };
+
+--- a/packages/coding-agent/test/rpc/method-class-table.test.ts
++++ b/packages/coding-agent/test/rpc/method-class-table.test.ts
+@@ -122,6 +122,7 @@
+ 			new_session: classifyRpcMethod({ type: "new_session" }),
+ 			list_sessions: classifyRpcMethod({ type: "list_sessions" }),
+ 			open_session: classifyRpcMethod({ type: "open_session", sessionId: "s" }),
++			import_shared_checkpoint: classifyRpcMethod({ type: "import_shared_checkpoint", sessionPath: "/private/session.jsonl" }),
+ 			get_state: classifyRpcMethod({ type: "get_state" }),
+ 			get_effect_status: classifyRpcMethod({ type: "get_effect_status", sessionId: "s", effectId: "e" }),
+ 			prompt: classifyRpcMethod({ type: "prompt", message: "x" }),
+@@ -131,6 +132,7 @@
+ 			new_session: "thread",
+ 			list_sessions: "observe",
+ 			open_session: "thread",
++			import_shared_checkpoint: "device_admin",
+ 			get_state: "observe",
+ 			get_effect_status: "observe",
+ 			prompt: "drive",
+@@ -147,11 +149,12 @@
+ 		expect(classifyRpcMethod({ type: "subscribe_sessions", mirror: "all" })).toBe("connection_local");
+ 	});
+ 
+-	it("classifies open_session with a tool environment as device_admin (rule open_session@3)", () => {
++	it("classifies open_session with a tool environment or workspace profile as device_admin (rule open_session@4)", () => {
+ 		const env = { type: "open_session", sessionId: "s", env: { OMOCAT_LANE: "lane" } };
+ 		expect(classifyRpcMethod(env)).toBe("device_admin");
++		expect(classifyRpcMethod({ type: "open_session", workspaceRuntime: { mode: "shared" } })).toBe("device_admin");
+ 		expect(rpcMethodPermitted(env, new Set<RpcMethodClass>(["thread", "drive"]))).toBe(false);
+-		expect(describeRpcMethodClasses().dynamic_versions.open_session).toBe(3);
++		expect(describeRpcMethodClasses().dynamic_versions.open_session).toBe(4);
+ 	});
+ 
+ 	it("pins every dynamic rule's outputs under <type>@<version>", () => {
+@@ -248,7 +251,7 @@
+ 			.map(([type, methodClass]) => `${type}=${methodClass}\n`)
+ 			.sort()
+ 			.join("");
+-		expect(lines).toContain("open_session=dynamic@3\n");
++		expect(lines).toContain("open_session=dynamic@4\n");
+ 		expect(RPC_METHOD_CLASSES_DIGEST).toBe(createHash("sha256").update(lines).digest("hex"));
+ 		expect(rpcMethodClassesDigest(Object.fromEntries(Object.entries(values).reverse()))).toBe(
+ 			RPC_METHOD_CLASSES_DIGEST,
+@@ -262,7 +265,7 @@
+ 	it("changes the digest on one reassignment and on one rule version bump", () => {
+ 		const values = digestValues();
+ 		expect(rpcMethodClassesDigest({ ...values, get_state: "drive" })).not.toBe(RPC_METHOD_CLASSES_DIGEST);
+-		expect(rpcMethodClassesDigest({ ...values, open_session: "dynamic@4" })).not.toBe(RPC_METHOD_CLASSES_DIGEST);
++		expect(rpcMethodClassesDigest({ ...values, open_session: "dynamic@5" })).not.toBe(RPC_METHOD_CLASSES_DIGEST);
+ 		expect(rpcMethodClassesDigest({ ...values, append_session_entry: "dynamic@2" })).not.toBe(
+ 			RPC_METHOD_CLASSES_DIGEST,
+ 		);
+
+--- a/packages/coding-agent/test/suite/regressions/4272-admission-commands-support.ts
++++ b/packages/coding-agent/test/suite/regressions/4272-admission-commands-support.ts
+@@ -121,6 +121,7 @@
+ 	"release_attachment",
+ 	"reclaim_session",
+ 	"get_protocol_info",
++	"import_shared_checkpoint",
+ 	"open_session",
+ 	"park_session",
+ 	"claim_session",
+
+--- /dev/null
++++ b/packages/coding-agent/test/suite/shared-checkpoint.test.ts
+@@ -0,0 +1,90 @@
++import { expect, it } from "vitest";
++import { mkdtemp, mkdir, rm, stat } from "node:fs/promises";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { importSharedCheckpoint, SharedCheckpointSchema } from "../../src/core/shared-checkpoint.ts";
++import { SessionManager } from "../../src/core/session-manager.ts";
++import { WorkspaceRuntimeSchema } from "../../src/core/workspace-runtime.ts";
++
++it("accepts typed image media in a shared checkpoint", () => {
++	const checkpoint = SharedCheckpointSchema.parse({
++		chatId: "shared-chat",
++		revision: 1,
++		messages: [
++			{
++				actor: "alice",
++				role: "user",
++				text: "look at this",
++				media: [{ data: "aW1hZ2U=", mimeType: "image/png" }],
++			},
++			{ actor: "alice", role: "tool", text: "read [private path]" },
++		],
++	});
++
++	expect(checkpoint.messages[0]?.media).toEqual([{ data: "aW1hZ2U=", mimeType: "image/png" }]);
++	expect(checkpoint.messages[1]?.role).toBe("tool");
++});
++
++it("creates an actor-owned native session and imports each revision once", async () => {
++	// Given: one actor's private session directory and a server-owned conversation revision.
++	const root = await mkdtemp(join(tmpdir(), "shared-checkpoint-"));
++	try {
++		const workspaceRoot = join(root, "project");
++		const chatRoot = join(workspaceRoot, ".omo/webchat-runtime/v1/owner/shared-chat");
++		const durableSessionDir = join(root, "home/.omo/agent/sessions/webchat-private/owner/shared-chat");
++		const sessionFile = join(durableSessionDir, "shared-native.jsonl");
++		await mkdir(workspaceRoot, { recursive: true, mode: 0o700 });
++		await mkdir(join(chatRoot, "state"), { recursive: true, mode: 0o700 });
++		await mkdir(join(chatRoot, "generations/g1"), { recursive: true, mode: 0o700 });
++		await mkdir(durableSessionDir, { recursive: true, mode: 0o700 });
++		const workspaceRuntime = WorkspaceRuntimeSchema.parse({
++			version: 1, workspaceId: "workspace", workspaceRoot, chatId: "shared-chat", generation: "g1",
++			artifactRoot: join(chatRoot, "generations/g1"), taskStateRoot: join(chatRoot, "state"),
++			durableSessionDir, mode: "shared",
++		});
++		const checkpoint = {
++			chatId: "shared-chat",
++			revision: 1,
++			messages: [
++				{
++					actor: "alice", role: "user", text: "look at this",
++					media: [{ data: "aW1hZ2U=", mimeType: "image/png" }],
++				},
++				{ actor: "alice", role: "tool", text: "read [private path]" },
++			],
++		};
++
++		// When: the same import is retried after a lost acknowledgment.
++		const first = await importSharedCheckpoint({
++			sessionFile, durableSessionId: "native-shared-session", createIfMissing: true, workspaceRuntime, checkpoint,
++		});
++		const replay = await importSharedCheckpoint({
++			sessionFile, durableSessionId: "native-shared-session", createIfMissing: true, workspaceRuntime, checkpoint,
++		});
++
++		// Then: one private native transcript entry retains the shared text and image.
++		expect(replay).toEqual(first);
++		expect(first.durableSessionId).toBe("native-shared-session");
++		expect(first.sessionFile).toBe(sessionFile);
++		expect((await stat(sessionFile)).mode & 0o777).toBe(0o600);
++		const manager = await SessionManager.openAsync(sessionFile, durableSessionDir, workspaceRoot);
++		try {
++			let checkpointCount = 0;
++			let checkpointContent: unknown[] | undefined;
++			for await (const entry of manager.entries()) {
++				if (entry.type !== "custom_message" || entry.customType !== "webchat_shared_checkpoint_v1") continue;
++				checkpointCount += 1;
++				if (Array.isArray(entry.content)) checkpointContent = entry.content;
++			}
++			expect(checkpointCount).toBe(1);
++			if (checkpointContent === undefined) {
++				throw new Error("shared checkpoint content was not persisted as typed blocks");
++			}
++			expect(checkpointContent).toContainEqual({ type: "image", data: "aW1hZ2U=", mimeType: "image/png" });
++		} finally {
++			manager.dispose();
++		}
++	} finally {
++		await rm(root, { recursive: true, force: true });
++	}
++});

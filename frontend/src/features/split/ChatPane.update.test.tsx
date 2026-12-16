@@ -1,7 +1,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderChatPane, requireElement, setTextareaValue } from "./chatPaneTestHarness";
+import { translate, type I18nValue } from "../../i18n";
+import { chatSession, i18n, renderChatPane, requireElement, setTextareaValue } from "./chatPaneTestHarness";
+
+const localizedI18n: I18nValue = { ...i18n, t: (key, vars) => translate("en", key, vars) };
+const updateRefusals = [
+  { code: "update_via_image", key: "chat.updateViaImage" },
+  { code: "update_via_webchat_release", key: "chat.updateViaWebchatRelease" },
+] as const;
 
 describe("ChatPane update", () => {
   let container: HTMLDivElement;
@@ -93,6 +100,25 @@ describe("ChatPane update", () => {
     expect(updateRequests).toHaveLength(2);
     await act(async () => finishUpdate(new Response('{"restartRequired":true}')));
   });
+
+  for (const refusal of updateRefusals) {
+    it(`keeps ${refusal.code} as an actionable refusal`, async () => {
+      renderChatPane(root, chatSession, localizedI18n);
+      submit("/update");
+      confirmUpdate();
+      await act(async () => finishUpdate(Response.json({
+        code: refusal.code,
+        error: "raw server refusal",
+      }, { status: 409 })));
+
+      expect(document.querySelector("[data-update-state]")?.getAttribute("data-update-state")).toBe("refused");
+      expect(document.querySelector(".th-update-dialog [role=\"alert\"]")?.textContent)
+        .toBe(translate("en", refusal.key));
+      expect(document.querySelector("[data-update-confirm]")).toBeNull();
+      expect(document.querySelector("[data-update-apply]")).toBeNull();
+      expect(updateRequests).toHaveLength(1);
+    });
+  }
 
   it("keeps a provider-owned update command on the provider path", () => {
     // Given the provider advertises its own /update.
