@@ -111,7 +111,6 @@ function sidebarProps(workspaces: readonly Workspace[], rows: readonly Workspace
     onToggleCollapse: () => undefined,
     workspaces,
     activeTerminalId: null,
-    placedSessions: new Set<string>(),
     liveSessions: new Set<string>(),
     expanded: new Set(workspaces.map((ws) => ws.id)),
     sessionLists: new Map([[WORKSPACE.id, rows]]),

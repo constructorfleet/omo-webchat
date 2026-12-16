@@ -42,7 +42,6 @@ describe("SessionTree live-process indicator", () => {
           workspaces={workspaces}
           liveSessions={new Set(["tm-live"])}
           activeTerminalId={null}
-          placedSessions={new Set(["tm-idle"])}
           expanded={new Set(["ws-1"])}
           sessionLists={new Map([["ws-1", [
             { id: "tm-live", name: "Live chat", source: "stored", recencyMs: 2 },
@@ -83,8 +82,6 @@ describe("SessionTree live-process indicator", () => {
     expect(idleNode.querySelector(".th-tree-live")).toBeNull();
     expect(liveNode.querySelector(".th-tree-activation")?.getAttribute("title")).toBe("sidebar.tm.liveProcess");
     expect(idleNode.querySelector(".th-tree-activation")?.getAttribute("title")).toBeNull();
-    expect(liveNode.querySelector(".th-tree-placed")?.classList.contains("th-tree-placed--on")).toBe(false);
-    expect(idleNode.querySelector(".th-tree-placed")?.classList.contains("th-tree-placed--on")).toBe(true);
   });
 
   it("renames a cursor-only stored row through its synthetic terminal", async () => {
@@ -110,7 +107,6 @@ describe("SessionTree live-process indicator", () => {
           workspaces={[workspace]}
           liveSessions={new Set()}
           activeTerminalId={null}
-          placedSessions={new Set()}
           expanded={new Set(["ws-1"])}
           sessionLists={new Map([["ws-1", [
             { id: "cursor-only", name: "Cursor row", source: "stored", recencyMs: 1 },

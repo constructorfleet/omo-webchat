@@ -249,7 +249,7 @@ export function RunSidebar({
       </>
     : <>
         {hasActivity ? <>
-          {section("todo", t("run.thisChat"), todoChip, todoBody)}
+          {section("todo", t("run.tab.todos"), todoChip, todoBody)}
           {section("agents", t("run.subagents"), agentsChip, agentsBody)}
         </> : null}
         {section("processes", t("run.processes"), processTotal > 0 ? t("processes.runningCount", { count: processes.runningCount }) : null, processBody)}

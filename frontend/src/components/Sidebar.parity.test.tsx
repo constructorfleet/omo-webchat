@@ -29,7 +29,7 @@ describe("issue 60 sidebar parity", () => {
   afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
   function render(ws = workspace): void {
     act(() => root.render(<Sidebar collapsed={false} onToggleCollapse={() => undefined} workspaces={[ws]}
-      activeTerminalId="chat" placedSessions={new Set()} liveSessions={new Set(["chat"])} expanded={new Set(["ws"])}
+      activeTerminalId="chat" liveSessions={new Set(["chat"])} expanded={new Set(["ws"])}
       sessionLists={new Map([["ws", [
         { id: "chat", name: "Alpha chat", source: "stored", recencyMs: 0 },
         { id: "other", name: "Beta chat", source: "stored", recencyMs: 0 },

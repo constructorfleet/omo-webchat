@@ -201,11 +201,12 @@ export function ToolCard(props: ToolCardProps) {
     ? (
         <div className="th-tool-subagent-links">
           {subagentIds.map((taskId) => (
-            <button key={taskId} type="button" className="th-btn th-btn--ghost th-tool-subagent-open"
+            <button key={taskId} type="button" className="th-btn-icon th-tool-subagent-open"
               data-subagent-open={taskId}
+              title={subagentIds.length > 1 ? t("subagent.openTask", { id: taskId }) : t("subagent.open")}
               aria-label={t("subagent.openNamed", { name: subagentIds.length > 1 ? taskId : name })}
               onClick={() => openSubagent(taskId)}>
-              {subagentIds.length > 1 ? t("subagent.openTask", { id: taskId }) : t("subagent.open")}
+              <IconExternal size={14} />
             </button>
           ))}
         </div>

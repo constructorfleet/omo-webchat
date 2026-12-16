@@ -195,6 +195,13 @@
   min-width: 0;
 }
 
+/* The to-do section body hangs off a rail under its caret so its phase
+   groups read as children of the section, not as peers of it. */
+.th-run-section[data-run-section="todo"] > :not(summary) {
+  padding-inline-start: var(--th-space-3);
+  border-inline-start: 1px solid var(--th-border-raised);
+}
+
 .th-run-section-count {
   font-size: var(--th-type-micro-size);
   font-weight: var(--th-weight-read);

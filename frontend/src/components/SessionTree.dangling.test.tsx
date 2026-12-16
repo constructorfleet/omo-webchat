@@ -67,7 +67,6 @@ describe("SessionTree dangling stored-row badge", () => {
             workspaces={[workspace]}
             liveSessions={new Set()}
             activeTerminalId="tm-1"
-            placedSessions={new Set()}
             expanded={new Set([workspace.id])}
             sessionLists={new Map([[workspace.id, sessions]])}
             sessionPages={new Map()}

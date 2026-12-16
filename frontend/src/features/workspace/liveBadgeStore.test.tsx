@@ -800,7 +800,6 @@ describe("Sidebar badge over WS overrides", () => {
             },
           ]}
           activeTerminalId={null}
-          placedSessions={new Set()}
           liveSessions={new Set(["tm-1"])}
           expanded={new Set(["ws-1"])}
           sessionLists={new Map([["ws-1", [{ id: "tm-1", name: "Attached session", source: "stored", recencyMs: 1 }]]])}

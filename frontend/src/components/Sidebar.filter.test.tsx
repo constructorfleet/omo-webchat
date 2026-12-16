@@ -64,7 +64,6 @@ describe("Sidebar session filter", () => {
           onToggleCollapse={() => undefined}
           workspaces={[workspace]}
           activeTerminalId={null}
-          placedSessions={new Set()}
           liveSessions={new Set(["tm-run", "tm-idle"])}
           expanded={new Set(["ws-1"])}
           sessionLists={new Map([["ws-1", sessions]])}

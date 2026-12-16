@@ -40,7 +40,6 @@ describe("Sidebar desktop resizing", () => {
         onToggleCollapse={() => setCollapsed((value) => !value)}
         workspaces={[]}
         activeTerminalId={null}
-        placedSessions={new Set()}
         liveSessions={new Set()}
         expanded={new Set()}
         sessionLists={new Map()}

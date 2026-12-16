@@ -33,7 +33,6 @@ describe("SessionTree single chat-row list after rpc auto-enrollment", () => {
         <SessionTree
           workspaces={[workspace]}
           activeTerminalId={null}
-          placedSessions={new Set<string>()}
           liveSessions={new Set<string>()}
           expanded={new Set(["ws-1"])}
           sessionLists={new Map([["ws-1", sessions]])}

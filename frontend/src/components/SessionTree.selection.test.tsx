@@ -81,7 +81,6 @@ describe("SessionTree selection indicator", () => {
           workspaces={[workspace]}
           liveSessions={new Set()}
           activeTerminalId={activeTerminalId}
-          placedSessions={new Set(activeTerminalId ? [activeTerminalId] : [])}
           expanded={expanded}
           sessionLists={new Map([["ws-1", sessions]])}
           sessionPages={new Map()}

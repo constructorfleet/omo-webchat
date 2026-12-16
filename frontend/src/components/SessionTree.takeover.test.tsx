@@ -106,7 +106,6 @@ describe("SessionTree chat takeover", () => {
       workspaces: [ws],
       authUser,
       activeTerminalId: null,
-      placedSessions: new Set<string>(),
       liveSessions: new Set<string>(),
       expanded: new Set([ws.id]),
       sessionLists,
@@ -185,7 +184,6 @@ describe("SessionTree chat takeover", () => {
             sessionLists={sessionLists}
             sessionPages={new Map()}
             activeTerminalId={null}
-            placedSessions={new Set()}
             liveSessions={new Set()}
             onToggle={state.toggleExpanded}
             onLoadMoreSessions={state.loadMoreSessions}

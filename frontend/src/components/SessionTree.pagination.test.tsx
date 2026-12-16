@@ -82,7 +82,6 @@ function Harness({ activeTerminalId = null, liveSessions = EMPTY_SET }: HarnessP
     <SessionTree
       workspaces={state.workspaces}
       activeTerminalId={activeTerminalId}
-      placedSessions={new Set()}
       liveSessions={liveSessions}
       expanded={state.expanded}
       sessionLists={state.sessionLists}
