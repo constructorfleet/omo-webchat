@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { chmod, copyFile, link, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, link, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,28 +23,33 @@ export async function verifyNegativeMatrix({ artifacts, target, fixture, evidenc
     const directory = join(fixture, 'negative', name);
     assertOmoPath(directory);
     await mkdir(directory, { recursive: true });
-    const catalog = JSON.parse(await readFile(join(artifacts, 'engine-release.json'), 'utf8'));
-    const row = catalog.targets.find(entry => entry.target === target.target);
-    await writeFile(join(directory, 'engine-release.json'), `${JSON.stringify(catalog, null, 2)}\n`, { mode: 0o600 });
-    await writeFile(join(directory, row.manifest.file), await readFile(join(artifacts, row.manifest.file)), { mode: 0o600 });
-    await link(join(artifacts, row.parent.file), join(directory, row.parent.file));
-    await link(join(artifacts, row.server.file), join(directory, row.server.file));
-    if (copyEngine) await copyFile(originalArchive, join(directory, row.engine.file));
-    else await link(originalArchive, join(directory, row.engine.file));
-    await mutate({ directory, catalog, row });
-    await writeFile(join(directory, 'engine-release.json'), `${JSON.stringify(catalog, null, 2)}\n`);
+    try {
+      const catalog = JSON.parse(await readFile(join(artifacts, 'engine-release.json'), 'utf8'));
+      const row = catalog.targets.find(entry => entry.target === target.target);
+      await writeFile(join(directory, 'engine-release.json'), `${JSON.stringify(catalog, null, 2)}\n`, { mode: 0o600 });
+      await writeFile(join(directory, row.manifest.file), await readFile(join(artifacts, row.manifest.file)), { mode: 0o600 });
+      await link(join(artifacts, row.parent.file), join(directory, row.parent.file));
+      await link(join(artifacts, row.server.file), join(directory, row.server.file));
+      if (copyEngine) await copyFile(originalArchive, join(directory, row.engine.file));
+      else await link(originalArchive, join(directory, row.engine.file));
+      await mutate({ directory, catalog, row });
+      await writeFile(join(directory, 'engine-release.json'), `${JSON.stringify(catalog, null, 2)}\n`);
 
-    const selection = spawnSync(process.execPath, [selector, '--artifacts', directory, '--target', target.target], {
-      cwd: worktree, env: process.env, encoding: 'utf8', timeout: 120_000,
-    });
-    assert.equal(selection.error, undefined);
-    const output = `${selection.stdout ?? ''}${selection.stderr ?? ''}`;
-    assert.equal(selection.status, 1, `${name} was accepted by the release selector: ${output}`);
-    assert.match(output, expected, `${name} refused for an unexpected reason: ${output}`);
-    cases.push(name);
-    await writeFile(join(evidence, `negative-${name}.json`), JSON.stringify({
-      scenario: name, status: 'REFUSED', reason: expected.source, selectorExitCode: selection.status,
-    }, null, 2));
+      const selection = spawnSync(process.execPath, [selector, '--artifacts', directory, '--target', target.target], {
+        cwd: worktree, env: process.env, encoding: 'utf8', timeout: 120_000,
+      });
+      assert.equal(selection.error, undefined);
+      const output = `${selection.stdout ?? ''}${selection.stderr ?? ''}`;
+      assert.equal(selection.status, 1, `${name} was accepted by the release selector: ${output}`);
+      assert.match(output, expected, `${name} refused for an unexpected reason: ${output}`);
+      cases.push(name);
+      await writeFile(join(evidence, `negative-${name}.json`), JSON.stringify({
+        scenario: name, status: 'REFUSED', reason: expected.source, selectorExitCode: selection.status,
+        output, fixtureRemoved: directory,
+      }, null, 2));
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   }
 
   async function changeManifest(directory, row, change) {
@@ -185,6 +190,8 @@ export async function verifyNegativeMatrix({ artifacts, target, fixture, evidenc
     status: 'REFUSED', engineArtifactId: target.artifactId, goExit: 73, outputAbsent: true,
     stagingRemoved: true, inputManifestSha256: inputSha,
   }, null, 2));
+  await writeFile(join(evidence, 'negative-staging-go-invoked.txt'), await readFile(marker, 'utf8'));
+  await rm(stageRoot, { recursive: true });
   assert.equal(hash(await readFile(originalArchive)), originalArchiveSha, 'negative fixtures changed the approved engine archive');
   await writeFile(join(evidence, 'negative-matrix-summary.json'), JSON.stringify({
     status: 'PASS', artifactId: target.artifactId, cases, builderCases: ['invalid-patch-preimage', 'failed-staging'],
