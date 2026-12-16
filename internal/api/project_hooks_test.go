@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -43,6 +44,9 @@ func TestProjectHookRoutes(t *testing.T) {
 }
 
 func TestProjectHookUsesOwnerAccountForEditorChat(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("multi-user mode is Linux-only: supervisor args require POSIX paths, which a Windows temp root cannot be")
+	}
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
