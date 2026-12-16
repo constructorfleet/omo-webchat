@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { chmod, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -52,6 +52,15 @@ export async function buildEngine(options) {
     await cp(join(omo, 'packages/omo-native/bin'), join(payload, 'bin'), { recursive: true, filter: path => !path.includes('.test.') });
     run('bun', ['script/build-omo-native.ts', '--output', join(payload, 'plugin')], { cwd: omo, env });
     const installed = await stageDependencies(dependency, payload, omo);
+    const codemode = await realpath(join(installed, 'node_modules/@code-yeongyu/senpi-codemode'));
+    const [installedCodemode, patchedCodemode] = await Promise.all([
+      readFile(join(codemode, 'package.json')).then(JSON.parse),
+      readFile(join(senpi, 'packages/senpi-codemode/package.json')).then(JSON.parse),
+    ]);
+    assert.equal(installedCodemode.name, patchedCodemode.name, 'patched CodeMode package name mismatch');
+    assert.equal(installedCodemode.version, patchedCodemode.version, 'patched CodeMode package version mismatch');
+    await rm(join(codemode, 'src'), { recursive: true });
+    await cp(join(senpi, 'packages/senpi-codemode/src'), join(codemode, 'src'), { recursive: true, verbatimSymlinks: true });
     const prepare = await import(pathToFileURL(join(payload, 'bin/lib/engine-prepare.js')).href);
     prepare.prepareInstalledEngine(installed);
     prepare.writeEnginePreparedStamp(installed, lock.omo.version);
