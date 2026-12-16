@@ -70,10 +70,11 @@ func (systemAccounts) GroupByName(name string) (int, bool, error) {
 	return gid, err == nil, err
 }
 
-// parseID reads a uid or gid. Ids are unsigned 32-bit, so an out-of-range
-// value is an error here instead of wrapping when it becomes a credential.
+// parseID reads a uid or gid. Ids are bounded to 31 bits, the managed range's
+// own ceiling, so every id fits int on any platform and converts to a uint32
+// credential without wrapping; a larger value is an error here instead.
 func parseID(value string) (int, error) {
-	id, err := strconv.ParseUint(value, 10, 32)
+	id, err := strconv.ParseUint(value, 10, 31)
 	return int(id), err
 }
 
