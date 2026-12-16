@@ -1,24 +1,3 @@
-.th-new-chat {
-  width: 100%;
-  padding: var(--th-space-12) var(--th-space-6) var(--th-space-6);
-}
-
-.th-new-chat-title {
-  font-size: var(--th-type-title-size);
-  font-weight: var(--th-weight-announce);
-  line-height: var(--th-type-title-line);
-  letter-spacing: var(--th-type-title-tracking);
-  margin-bottom: var(--th-space-1);
-}
-
-.th-new-chat-description {
-  color: var(--th-muted);
-  font-size: var(--th-type-body-size);
-  line-height: var(--th-type-body-line);
-  letter-spacing: var(--th-type-body-tracking);
-  margin-bottom: var(--th-space-4);
-}
-
 .th-provider-cards {
   display: grid;
   min-width: 0;
@@ -116,23 +95,8 @@
   letter-spacing: var(--th-type-micro-tracking);
 }
 
-.th-provider-card-status--unavailable,
-.th-new-chat-error {
+.th-provider-card-status--unavailable {
   color: var(--th-error);
-}
-
-.th-new-chat-error {
-  margin-top: var(--th-space-2);
-  font-size: var(--th-type-body-size);
-  line-height: var(--th-type-body-line);
-  letter-spacing: var(--th-type-body-tracking);
-}
-
-.th-new-chat-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--th-space-2);
-  margin-top: var(--th-space-4);
 }
 
 @media (max-width: 420px) {

@@ -184,7 +184,7 @@ export function WorkspaceWizard({ open, onClose, onCreated, canClone = false }: 
         )}
       </div>
 
-      <div className="th-wizard-foot">
+      <div className="th-wizard-foot th-dialog-footer">
         <button type="button" className="th-btn th-btn--ghost" disabled={creating} onClick={closeWizard}>
           {t("wizard.cancel")}
         </button>

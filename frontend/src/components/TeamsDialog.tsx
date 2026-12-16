@@ -79,11 +79,11 @@ export function TeamsDialog({ open, onClose, user, teams, embedded = false }: Te
   const content = (
     <div className="th-teams">
       {embedded ? null : (
-        <header className="th-teams-header">
-          <h2 id={titleId}>{t("teams.title")}</h2>
+        <header className="th-dialog-header">
+          <h2 id={titleId} className="th-dialog-title">{t("teams.title")}</h2>
         </header>
       )}
-      <div className="th-teams-body" aria-busy={teams.loading || teams.busy}>
+      <div className="th-teams-body th-dialog-scroll" aria-busy={teams.loading || teams.busy}>
             {teams.error !== null ? (
               <div className="th-alert th-alert--error" role="alert">
                 <span>{teams.error}</span>

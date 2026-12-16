@@ -64,7 +64,7 @@
   flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--th-space-5) 0;
+  padding-inline: var(--th-space-dialog-gutter);
   /* Keep scrolled-into-view targets clear of the pinned action row. */
   scroll-padding-bottom: calc(34px + var(--th-space-2) + var(--th-space-4));
 }
@@ -74,9 +74,8 @@
    it disappears behind an opaque band instead of showing through the
    body's side gutters or below the buttons. */
 .th-question-window-body .th-approval-question-actions {
-  margin-left: calc(-1 * var(--th-space-5));
-  margin-right: calc(-1 * var(--th-space-5));
-  padding: var(--th-space-2) var(--th-space-5) var(--th-space-4);
+  margin-inline: calc(-1 * var(--th-space-dialog-gutter));
+  padding: var(--th-space-2) var(--th-space-dialog-gutter) var(--th-space-4);
   border-top: 1px solid var(--th-border-overlay);
   background: var(--th-surface-overlay);
   /* The row sits flush with the modal's bottom edge; round its bottom

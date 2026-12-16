@@ -231,17 +231,14 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: var(--th-space-6);
-}
-
-.th-chat-original .th-confirm-title {
-  padding-right: var(--th-space-5);
 }
 
 .th-chat-original-text {
-  margin-top: var(--th-space-3);
-  min-height: 0;
-  overflow: auto;
+  margin: 0 var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
+  padding: var(--th-space-3);
+  border: 1px solid var(--th-border-overlay);
+  border-radius: var(--th-radius);
+  background: var(--th-surface);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: var(--th-type-body-size);

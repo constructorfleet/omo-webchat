@@ -10,18 +10,8 @@
 }
 
 .th-project-share-header {
-  flex: none;
-  padding: var(--th-space-6) var(--th-space-12) var(--th-space-3) var(--th-space-6);
-}
-
-.th-project-share-header h2 {
-  margin: 0 0 var(--th-space-2);
-  color: var(--th-text);
-  font-size: var(--th-type-title-size);
-  font-weight: var(--th-weight-emphasize);
-  line-height: var(--th-type-title-line);
-  letter-spacing: var(--th-type-title-tracking);
-  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--th-space-1);
 }
 
 .th-project-share-header p {
@@ -35,13 +25,9 @@
 
 .th-project-share-body {
   display: flex;
-  min-height: 0;
   flex-direction: column;
   gap: var(--th-space-3);
-  overflow-y: auto;
-  padding: 0 var(--th-space-6) var(--th-space-6);
-  scrollbar-color: var(--th-muted) var(--th-surface-overlay);
-  scrollbar-width: thin;
+  padding: 0 var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
 }
 
 .th-project-share-section {

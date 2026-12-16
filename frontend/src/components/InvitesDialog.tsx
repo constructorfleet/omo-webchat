@@ -25,10 +25,10 @@ export function InvitesDialog({ open, onClose, inbox }: InvitesDialogProps) {
       variant="default"
     >
       <div className="th-invites">
-        <header className="th-invites-header">
-          <h2 id={titleId}>{t("invites.title")}</h2>
+        <header className="th-dialog-header">
+          <h2 id={titleId} className="th-dialog-title">{t("invites.title")}</h2>
         </header>
-        <div className="th-invites-body" aria-busy={inbox.loading}>
+        <div className="th-invites-body th-dialog-scroll" aria-busy={inbox.loading}>
           {inbox.error !== null ? (
             <div className="th-alert th-alert--error" role="alert">
               <span>{inbox.error}</span>

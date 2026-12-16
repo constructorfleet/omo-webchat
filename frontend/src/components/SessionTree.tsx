@@ -462,13 +462,13 @@ export function SessionTree({
             initialFocusSelector=".th-tree-overflow-item"
             variant="sheet"
           >
-            <h2 id={`th-tree-overflow-title-${ws.id}`} className="th-tree-overflow-title">
+            <h2 id={`th-tree-overflow-title-${ws.id}`} className="th-dialog-title th-dialog-header">
               {t("sidebar.ws.moreActions")}
             </h2>
             <div
               role="menu"
               aria-label={t("sidebar.ws.moreActions")}
-              className="th-tree-overflow th-tree-overflow-sheet"
+              className="th-tree-overflow th-tree-overflow-sheet th-dialog-scroll"
             >
               {actions}
             </div>

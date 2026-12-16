@@ -144,11 +144,11 @@ export function SshKeysDialog({ open, onClose, embedded = false }: SshKeysDialog
   const content = (
     <div className="th-providers" aria-busy={loading || busy}>
       {embedded ? null : (
-        <header className="th-providers-header">
-          <h2 id={titleId}>{t("sshKeys.title")}</h2>
+        <header className="th-dialog-header">
+          <h2 id={titleId} className="th-dialog-title">{t("sshKeys.title")}</h2>
         </header>
       )}
-      <div className="th-provider-body">
+      <div className="th-provider-body th-dialog-scroll">
             <p className="th-provider-status-note">{t("sshKeys.intro")}</p>
             {loadError ? (
               <div className="th-alert th-alert--error" role="alert">

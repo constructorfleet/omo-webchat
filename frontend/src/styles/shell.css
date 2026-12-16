@@ -14,14 +14,11 @@
   display: flex;
   align-items: center;
   gap: var(--th-space-3);
-  min-height: calc(var(--th-space-12) + var(--th-space-2));
-  padding: 0 var(--th-space-11) 0 var(--th-space-4);
+  padding-block: var(--th-space-2);
   border-bottom: 1px solid var(--th-border-surface);
 }
 
 .th-shell-header h2 {
-  margin: 0;
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -43,10 +40,22 @@
 }
 
 .th-shell-status {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--th-muted);
   font-size: var(--th-type-secondary-size);
   line-height: var(--th-type-secondary-line);
+}
+
+@media (max-width: 640px) {
+  .th-shell-header {
+    flex-wrap: wrap;
+    gap: var(--th-space-2);
+  }
+
+  .th-shell-header h2 {
+    flex-basis: 100%;
+    white-space: normal;
+  }
 }
 
 /* The inset lives on this wrapper: the fit addon sizes the terminal from its
@@ -55,9 +64,10 @@
   display: flex;
   flex: 1;
   min-height: 0;
-  margin: 0 var(--th-space-4) var(--th-space-4);
-  padding: var(--th-space-2);
-  border-radius: var(--th-radius-sm);
+  margin: 0 var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
+  padding: var(--th-space-3);
+  border: 1px solid var(--th-border-overlay);
+  border-radius: var(--th-radius);
   background: var(--th-bg);
 }
 

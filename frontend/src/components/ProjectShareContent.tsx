@@ -14,11 +14,11 @@ export function ProjectShareContent({ workspace, sharing }: ProjectShareContentP
 
   return (
     <div className="th-project-share">
-      <header className="th-project-share-header">
-        <h2 id="th-project-share-title">{t("projects.share.title", { name: workspace.name })}</h2>
+      <header className="th-project-share-header th-dialog-header">
+        <h2 id="th-project-share-title" className="th-dialog-title">{t("projects.share.title", { name: workspace.name })}</h2>
         <p>{t("projects.share.warning")}</p>
       </header>
-      <div className="th-project-share-body">
+      <div className="th-project-share-body th-dialog-scroll">
         {sharing.error !== null ? (
           <p className="th-alert th-alert--error" role="alert">{sharing.error}</p>
         ) : null}

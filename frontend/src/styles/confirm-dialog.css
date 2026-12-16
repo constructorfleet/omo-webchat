@@ -1,13 +1,15 @@
 
 .th-confirm {
-  padding: var(--th-space-5) var(--th-space-6) var(--th-space-5);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  padding: var(--th-space-5) var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
 }
 
 .th-confirm-title {
-  font-size: var(--th-type-title-size);
-  font-weight: var(--th-weight-announce);
-  line-height: var(--th-type-title-line);
-  letter-spacing: var(--th-type-title-tracking);
+  min-height: calc(var(--th-space-5) + var(--th-space-2));
+  padding-inline-end: var(--th-space-dialog-title-end);
 }
 
 .th-confirm-message {
@@ -16,18 +18,13 @@
   line-height: var(--th-type-body-line);
   letter-spacing: var(--th-type-body-tracking);
   color: var(--th-muted);
+  text-wrap: pretty;
 }
 
 .th-confirm-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--th-space-2);
   margin-top: var(--th-space-5);
-}
-
-.th-update-dialog {
-  min-height: 0;
-  overflow-y: auto;
+  padding-block-start: var(--th-space-3);
+  border-block-start: 1px solid var(--th-border-overlay);
 }
 
 .th-update-output {

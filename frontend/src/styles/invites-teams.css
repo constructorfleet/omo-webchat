@@ -11,33 +11,12 @@
   flex-direction: column;
 }
 
-.th-invites-header,
-.th-teams-header {
-  flex: none;
-  padding: var(--th-space-6) var(--th-space-12) var(--th-space-3) var(--th-space-6);
-}
-
-.th-invites-header h2,
-.th-teams-header h2 {
-  margin: 0;
-  color: var(--th-text);
-  font-size: var(--th-type-title-size);
-  font-weight: var(--th-weight-emphasize);
-  line-height: var(--th-type-title-line);
-  letter-spacing: var(--th-type-title-tracking);
-  overflow-wrap: anywhere;
-}
-
 .th-invites-body,
 .th-teams-body {
   display: flex;
-  min-height: 0;
   flex-direction: column;
   gap: var(--th-space-3);
-  overflow-y: auto;
-  padding: 0 var(--th-space-6) var(--th-space-6);
-  scrollbar-color: var(--th-muted) var(--th-surface-overlay);
-  scrollbar-width: thin;
+  padding: var(--th-space-1) var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
 }
 
 .th-invites-status,

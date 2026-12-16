@@ -44,11 +44,8 @@
 .th-modal {
   position: relative;
   width: 100%;
+  min-width: 0;
   max-width: 480px;
-  /* The visible height minus the overlay's two --th-space-6 padding steps:
-     the panel always fits inside the bounded overlay (the former 100dvh
-     max-height stayed full-height when the keyboard shrank only the visual
-     viewport). */
   max-height: calc(var(--th-vh-unit, 1dvh) * 100 - var(--th-space-6) - var(--th-space-6));
   display: flex;
   flex-direction: column;
@@ -109,22 +106,31 @@
 
 .th-modal-close {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  z-index: 2;
+  inset-block-start: var(--th-space-2);
+  inset-inline-end: var(--th-space-2);
   width: 44px;
   height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--th-radius-sm);
+  border-radius: var(--th-radius);
   color: var(--th-text);
   transition: color var(--th-dur-fast) var(--th-ease),
     background var(--th-dur-fast) var(--th-ease);
 }
 
 .th-modal-close:hover {
-  color: var(--th-text);
   background: var(--th-hover);
+}
+
+.th-modal-close:active {
+  background: var(--th-active);
+}
+
+.th-modal:has(> .th-modal-media-image) {
+  padding: var(--th-space-2);
+  padding-block-start: var(--th-space-dialog-header-end);
 }
 
 .th-modal-close > svg {
@@ -137,26 +143,79 @@
   min-height: 44px;
 }
 
+/* Shared chrome. Feature layouts can opt in without changing their focus,
+   form, or scroll ownership. Embedded Settings panels inherit the gutters. */
+.th-dialog-header {
+  flex: none;
+  min-width: 0;
+  min-height: var(--th-space-dialog-header-end);
+  padding: var(--th-space-5) var(--th-space-dialog-header-end) var(--th-space-3) var(--th-space-dialog-gutter);
+}
+
+.th-dialog-title,
+.th-confirm-title {
+  min-width: 0;
+  margin: 0;
+  color: var(--th-text);
+  font-size: var(--th-type-title-size);
+  font-weight: var(--th-weight-announce);
+  line-height: var(--th-type-title-line);
+  letter-spacing: var(--th-type-title-tracking);
+  overflow-wrap: anywhere;
+}
+
+.th-dialog-scroll {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-color: var(--th-muted) transparent;
+  scrollbar-width: thin;
+}
+
+.th-dialog-footer {
+  flex: none;
+  padding: var(--th-space-3) var(--th-space-dialog-gutter);
+  border-block-start: 1px solid var(--th-border-overlay);
+}
+
+.th-dialog-actions,
+.th-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--th-space-2);
+}
+
 /* Media variant: a wide photo viewer instead of the 480px dialog column. */
 .th-modal--media {
   width: auto;
-  max-width: min(96vw, 1400px);
+  max-width: min(100%, 1400px);
 }
 
 @media (max-width: 768px) {
+  .th-modal-overlay {
+    padding: var(--th-space-3);
+  }
+
+  .th-modal {
+    max-height: calc(var(--th-vh-unit, 1dvh) * 100 - var(--th-space-3) - var(--th-space-3));
+  }
+
   .th-modal--wide {
     max-width: none;
   }
 
   .th-modal-overlay--sheet {
     align-items: flex-end;
-    padding: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
 
   .th-modal--sheet {
     width: 100%;
     max-width: none;
-    max-height: calc(var(--th-vh-unit, 1dvh) * 100);
+    max-height: calc(var(--th-vh-unit, 1dvh) * 100 - env(safe-area-inset-top));
     padding-bottom: var(--th-space-4);
     border-right: 0;
     border-bottom: 0;
@@ -171,8 +230,31 @@
   }
 }
 
+@media (max-width: 640px) {
+  .th-modal-overlay--wide {
+    align-items: flex-end;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+
+  .th-modal--wide {
+    max-height: calc(var(--th-vh-unit, 1dvh) * 100 - env(safe-area-inset-top));
+    padding-bottom: var(--th-space-4);
+    border-inline: 0;
+    border-block-end: 0;
+    border-radius: var(--th-radius-xl) var(--th-radius-xl) 0 0;
+  }
+
+  .th-modal--wide::after {
+    content: "";
+    flex: none;
+    height: env(safe-area-inset-bottom);
+  }
+}
+
 .th-modal--media .th-modal-media-image {
   display: block;
+  min-height: 0;
+  min-width: 0;
   max-width: 100%;
   max-height: calc(var(--th-vh-unit, 1dvh) * 100 - 120px);
   object-fit: contain;

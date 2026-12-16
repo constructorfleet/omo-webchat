@@ -142,10 +142,10 @@ export function AgentSettingsDialog({ open, onClose }: AgentSettingsDialogProps)
         variant="media"
       >
         <div className="th-providers th-omo-config" aria-busy={saving || (settings === null && loadError === null)}>
-          <header className="th-providers-header">
-            <h2 id={titleId}>{t("agentSettings.title")}</h2>
+          <header className="th-dialog-header">
+            <h2 id={titleId} className="th-dialog-title">{t("agentSettings.title")}</h2>
           </header>
-          <div className="th-provider-body">
+          <div className="th-provider-body th-dialog-scroll">
             <p className="th-provider-status-note">{t("agentSettings.intro")}</p>
             {settings !== null ? (
               <p className="th-omo-config-path">
@@ -190,34 +190,34 @@ export function AgentSettingsDialog({ open, onClose }: AgentSettingsDialogProps)
                 </Suspense>
               </div>
             ) : null}
-            {settings !== null ? (
-              <div className="th-omo-config-footer">
-                <p className="th-provider-status-note" role="status">
-                  {diagnostics.errors > 0
-                    ? t("agentSettings.syntaxErrors", { count: diagnostics.errors })
-                    : t("agentSettings.reload")}
-                </p>
-                <div className="th-provider-actions">
-                  <button
-                    className="th-btn th-btn--ghost"
-                    type="button"
-                    disabled={!dirty || saving}
-                    onClick={() => changeValue(baselineOf(settings))}
-                  >
-                    {t("agentSettings.revert")}
-                  </button>
-                  <button
-                    className="th-btn th-btn--primary"
-                    type="button"
-                    disabled={!dirty || saving || diagnostics.errors > 0}
-                    onClick={() => void save()}
-                  >
-                    {saving ? t("agentSettings.saving") : t("agentSettings.save")}
-                  </button>
-                </div>
-              </div>
-            ) : null}
           </div>
+          {settings !== null ? (
+            <footer className="th-omo-config-footer th-dialog-footer">
+              <p className="th-provider-status-note" role="status">
+                {diagnostics.errors > 0
+                  ? t("agentSettings.syntaxErrors", { count: diagnostics.errors })
+                  : t("agentSettings.reload")}
+              </p>
+              <div className="th-dialog-actions">
+                <button
+                  className="th-btn th-btn--ghost"
+                  type="button"
+                  disabled={!dirty || saving}
+                  onClick={() => changeValue(baselineOf(settings))}
+                >
+                  {t("agentSettings.revert")}
+                </button>
+                <button
+                  className="th-btn th-btn--primary"
+                  type="button"
+                  disabled={!dirty || saving || diagnostics.errors > 0}
+                  onClick={() => void save()}
+                >
+                  {saving ? t("agentSettings.saving") : t("agentSettings.save")}
+                </button>
+              </div>
+            </footer>
+          ) : null}
         </div>
       </ModalDialog>
       {confirmDialog}

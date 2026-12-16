@@ -916,8 +916,8 @@ function ChatPaneContent({
             if (!inspectedOriginal.trigger.isConnected) pane?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
           }}>
           <div className="th-chat-original">
-            <h2 id={originalTitleId} className="th-confirm-title">{t("chat.send.original")}</h2>
-            <div className="th-chat-original-text" tabIndex={0}>{inspectedOriginal.text}</div>
+            <h2 id={originalTitleId} className="th-dialog-title th-dialog-header">{t("chat.send.original")}</h2>
+            <div className="th-chat-original-text th-dialog-scroll" tabIndex={0}>{inspectedOriginal.text}</div>
           </div>
         </ModalDialog>
       )}

@@ -980,6 +980,14 @@ button.th-omo-config-section-toggle:focus-visible {
   gap: var(--th-space-3);
 }
 
+.th-omo-config-footer > p {
+  flex: 1 1 24ch;
+}
+
+.th-omo-config-footer > .th-dialog-actions {
+  margin-inline-start: auto;
+}
+
 @media (max-width: 600px) {
   .th-omo-config-toolbar {
     align-items: flex-start;

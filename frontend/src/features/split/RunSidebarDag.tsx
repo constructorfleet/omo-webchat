@@ -127,10 +127,10 @@ export function RunSidebarDag({
         onClose={() => setDialogOpen(false)}
       >
         <div className="th-run-dag-dialog">
-          <header className="th-run-dag-dialog-head">
+          <header className="th-run-dag-dialog-head th-dialog-header">
             <span className="th-run-dag-dialog-kicker">{t("run.dag")}</span>
             <div className="th-run-dag-dialog-title-row">
-              <h2 id={dialogTitleId} className="th-run-dag-dialog-title">{title}</h2>
+              <h2 id={dialogTitleId} className="th-run-dag-dialog-title th-dialog-title">{title}</h2>
               {dagChip !== null && <span className="th-run-dag-dialog-count">{dagChip}</span>}
             </div>
           </header>

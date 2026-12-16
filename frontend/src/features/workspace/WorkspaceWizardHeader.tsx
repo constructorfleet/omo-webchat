@@ -16,11 +16,11 @@ export function WorkspaceWizardHeader({ step }: WorkspaceWizardHeaderProps) {
   const [title, desc] = titles[step] ?? [t("wizard.title"), ""];
 
   return (
-    <div className="th-wizard-head">
+    <div className="th-wizard-head th-dialog-header">
       <div className="th-wizard-kicker">
         {t("wizard.stepOf", { n: step, total: TOTAL_STEPS })}
       </div>
-      <h2 className="th-wizard-title" id="th-wizard-title">
+      <h2 className="th-dialog-title" id="th-wizard-title">
         {title}
       </h2>
       <p className="th-wizard-desc">{desc}</p>

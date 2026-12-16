@@ -215,6 +215,9 @@ describe("spacing and elevation contracts", () => {
       "--th-space-9": "36px",
       "--th-space-11": "44px",
       "--th-space-12": "48px",
+      "--th-space-dialog-gutter": "clamp(var(--th-space-4), 3vw, var(--th-space-6))",
+      "--th-space-dialog-header-end": "calc(var(--th-space-2) + var(--th-space-11) + var(--th-space-2))",
+      "--th-space-dialog-title-end": "calc(var(--th-space-dialog-header-end) - var(--th-space-dialog-gutter))",
     });
   });
 

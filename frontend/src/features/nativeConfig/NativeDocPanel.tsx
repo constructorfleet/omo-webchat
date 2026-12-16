@@ -121,17 +121,19 @@ export function NativeDocPanel({ option, kind, entry, t, load, changeDraft, save
               </label>
             </div>
             {mode === "code" ? (
-              <Suspense fallback={<p className="th-admin-status" role="status">{t("omoConfig.loadingEditor")}</p>}>
-                <NativeCodeEditor
-                  value={entry.draft}
-                  schema={null}
-                  ariaLabel={t("nativeConfig.editorLabel", { kind: t(kindLabelKey(kind)) })}
-                  format={format}
-                  modelPath={`native-${kind}.${format === "yaml" ? "yaml" : "json"}`}
-                  onChange={(value) => changeDraft(key, value)}
-                  onDiagnostics={() => undefined}
-                />
-              </Suspense>
+              <div className="th-native-code">
+                <Suspense fallback={<p className="th-admin-status" role="status">{t("omoConfig.loadingEditor")}</p>}>
+                  <NativeCodeEditor
+                    value={entry.draft}
+                    schema={null}
+                    ariaLabel={t("nativeConfig.editorLabel", { kind: t(kindLabelKey(kind)) })}
+                    format={format}
+                    modelPath={`native-${kind}.${format === "yaml" ? "yaml" : "json"}`}
+                    onChange={(value) => changeDraft(key, value)}
+                    onDiagnostics={() => undefined}
+                  />
+                </Suspense>
+              </div>
             ) : parsed === null || parsed.value === null ? (
               <p className="th-alert th-alert--error" role="alert">{t("nativeConfig.form.invalid")}</p>
             ) : (
