@@ -1476,5 +1476,15 @@
   "omoConfig.option.number": "숫자",
   "omoConfig.option.boolean": "불리언",
   "omoConfig.option.list": "목록",
-  "omoConfig.option.object": "객체"
+  "omoConfig.option.object": "객체",
+  "omoConfig.option.listOf": "{item} 목록",
+  "omoConfig.option.mixed": "혼합",
+  "omoConfig.general": "일반",
+  "omoConfig.on": "켜짐",
+  "omoConfig.off": "꺼짐",
+  "omoConfig.countSet": "{total}개 중 {count}개 설정됨",
+  "omoConfig.countEntriesOne": "항목 1개",
+  "omoConfig.countEntriesMany": "항목 {count}개",
+  "omoConfig.countItemsOne": "1개",
+  "omoConfig.countItemsMany": "{count}개"
 }

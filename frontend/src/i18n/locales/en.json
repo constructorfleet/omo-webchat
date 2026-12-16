@@ -1476,5 +1476,15 @@
   "omoConfig.option.number": "Number",
   "omoConfig.option.boolean": "Boolean",
   "omoConfig.option.list": "List",
-  "omoConfig.option.object": "Object"
+  "omoConfig.option.object": "Object",
+  "omoConfig.option.listOf": "{item} list",
+  "omoConfig.option.mixed": "Mixed",
+  "omoConfig.general": "General",
+  "omoConfig.on": "On",
+  "omoConfig.off": "Off",
+  "omoConfig.countSet": "{count} of {total} set",
+  "omoConfig.countEntriesOne": "1 entry",
+  "omoConfig.countEntriesMany": "{count} entries",
+  "omoConfig.countItemsOne": "1 item",
+  "omoConfig.countItemsMany": "{count} items"
 }

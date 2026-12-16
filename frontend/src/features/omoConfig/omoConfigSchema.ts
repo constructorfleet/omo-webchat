@@ -31,6 +31,12 @@ function optionBranchTitle(branch: Record<string, unknown>, t: Translate): strin
   if (Array.isArray(values) && values.length > 0) {
     return titleFromKey(String(values[0]));
   }
+  const items = branch["items"];
+  if (branch["type"] === "array" && isRecord(items)) {
+    const mixed = Array.isArray(items["anyOf"]) || Array.isArray(items["oneOf"]);
+    const item = t(mixed ? "omoConfig.option.mixed" : OPTION_TYPE_LABEL_KEYS[String(items["type"])] ?? "omoConfig.option.object");
+    return t("omoConfig.option.listOf", { item });
+  }
   const key = OPTION_TYPE_LABEL_KEYS[String(branch["type"])] ?? "omoConfig.option.object";
   return t(key);
 }
@@ -74,10 +80,18 @@ export function deriveFieldLabels(schema: Record<string, unknown>, t: Translate)
   }
   const properties = schema["properties"];
   if (isRecord(properties)) {
+    const keysByTitle = new Map<string, string[]>();
     for (const [key, property] of Object.entries(properties)) {
       if (!isRecord(property)) continue;
       if (typeof property["title"] !== "string") property["title"] = titleFromKey(key);
+      const title = String(property["title"]);
+      keysByTitle.set(title, [...(keysByTitle.get(title) ?? []), key]);
       deriveFieldLabels(property, t);
+    }
+    // Aliased keys (max_tokens and maxTokens) would otherwise render as two identical labels.
+    for (const [title, keys] of keysByTitle) {
+      if (keys.length < 2) continue;
+      for (const key of keys) (properties[key] as Record<string, unknown>)["title"] = `${title} (${key})`;
     }
   }
   const additional = schema["additionalProperties"];
