@@ -192,6 +192,7 @@ type Daemon struct {
 	serverVersion        string
 	protocolVersion      int
 	capabilities         []string
+	runtimeIdentity      *omorpc.RuntimeIdentity
 	mode                 string
 	handlerGate          map[string]<-chan struct{}
 	handlerGateByPath    map[string]map[string]<-chan struct{}
@@ -477,14 +478,18 @@ func (d *Daemon) handle(conn net.Conn, req map[string]any) {
 		d.mu.Lock()
 		d.handshakes++
 		d.notify(d.handshakeFeed)
-		ver, pv, caps, mode := d.serverVersion, d.protocolVersion, d.capabilities, d.mode
+		ver, pv, caps, mode, runtimeIdentity := d.serverVersion, d.protocolVersion, d.capabilities, d.mode, d.runtimeIdentity
 		d.mu.Unlock()
-		d.write(conn, d.resp(id, cmd, sid, map[string]any{
+		info := map[string]any{
 			"protocolVersion": pv,
 			"serverVersion":   ver,
 			"capabilities":    caps,
 			"mode":            mode,
-		}))
+		}
+		if runtimeIdentity != nil {
+			info["runtimeIdentity"] = runtimeIdentity
+		}
+		d.write(conn, d.resp(id, cmd, sid, info))
 		return
 
 	case omorpc.CmdOpenSession:
@@ -1547,6 +1552,11 @@ func (d *Daemon) SetServerVersion(v string)  { d.mu.Lock(); d.serverVersion = v;
 func (d *Daemon) SetProtocolVersion(v int)   { d.mu.Lock(); d.protocolVersion = v; d.mu.Unlock() }
 func (d *Daemon) SetCapabilities(c []string) { d.mu.Lock(); d.capabilities = c; d.mu.Unlock() }
 func (d *Daemon) SetMode(m string)           { d.mu.Lock(); d.mode = m; d.mu.Unlock() }
+func (d *Daemon) SetRuntimeIdentity(identity omorpc.RuntimeIdentity) {
+	d.mu.Lock()
+	d.runtimeIdentity = &identity
+	d.mu.Unlock()
+}
 
 // SetIgnoreWorkspaceRuntime models a server that advertises the profile
 // capability but drops the supplied runtime profile.

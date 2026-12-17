@@ -92,6 +92,7 @@ func (s *Server) runtimeGit(ctx context.Context, a privproto.RuntimeGitArgs) (an
 		if err := p.unregisterTree(r.Profile.ArtifactRoot, a.UID, a.GID); err != nil {
 			return nil, err
 		}
+		return a.Identity, nil
 	case privproto.RuntimeGitRetire:
 		state, err := runtimeGitStateResult(result)
 		if err != nil {

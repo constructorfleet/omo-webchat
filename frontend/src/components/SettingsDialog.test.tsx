@@ -176,7 +176,9 @@ describe("SettingsDialog", () => {
   it("labels every settings row action with an icon and a visible name", async () => {
     await mount(<Harness user={admin} />);
     const items = [...document.querySelectorAll<HTMLButtonElement>(".th-settings-item")];
-    expect(items.length).toBeGreaterThanOrEqual(5);
+    expect(items.map((item) => item.getAttribute("aria-label"))).toEqual(
+      expect.arrayContaining(["My storage", "Retained work", "System status"]),
+    );
     for (const item of items) {
       expect(item.querySelector("svg"), `${item.getAttribute("aria-label")} icon`).not.toBeNull();
       const label = item.querySelector(".th-settings-item-label");
@@ -196,7 +198,7 @@ describe("SettingsDialog", () => {
 
     await mount(<Harness user={admin} />);
     const adminPanel = document.querySelector("#th-settings-panel-general");
-    expect(adminPanel?.querySelectorAll(".th-settings-item-label")).toHaveLength(7);
+    expect(adminPanel?.querySelectorAll(".th-settings-item-label")).toHaveLength(9);
     expect(adminPanel?.querySelector('button[aria-label="System status"] svg')).not.toBeNull();
     expect(adminPanel?.textContent).toContain("Server administration");
     for (const label of ["Admin console", "System status", "Restart omo engine"]) {

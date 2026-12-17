@@ -11,7 +11,7 @@ import (
 )
 
 func gitCommand(ctx context.Context, dir string, args ...string) (string, error) {
-	fixed := []string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false", "-C", dir}
+	fixed := []string{"-c", "safe.directory=" + dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false", "-C", dir}
 	cmd := exec.CommandContext(ctx, "git", append(fixed, args...)...)
 	for _, entry := range os.Environ() {
 		if !strings.HasPrefix(entry, "GIT_") {
