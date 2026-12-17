@@ -162,7 +162,7 @@ export async function verifyNegativeMatrix({ artifacts, target, fixture, evidenc
   const stageRoot = join(fixture, 'negative', 'failed-staging');
   const fakeBin = join(stageRoot, 'bin');
   const marker = join(stageRoot, 'go-invoked');
-  const engineInput = join(OMO_ROOT, 'build/issue-140/engine/24a83cca/node15/linux-x64');
+  const engineInput = join(OMO_ROOT, 'build/issue-140/engine/24a83cca/node15-fixed-v1/linux-x64');
   const output = join(stageRoot, 'release');
   assertOmoPath(engineInput, 'staging-failure engine');
   await mkdir(fakeBin, { recursive: true });
