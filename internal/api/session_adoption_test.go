@@ -1043,6 +1043,7 @@ func TestAdoptExistingChatReturnsProvenanceDestinationAfterTurnAppend(t *testing
 
 func TestConcurrentWorkspaceSessionAdoptionsCreateOneChat(t *testing.T) {
 	s, st, ws := newChatCreateTestServer(t)
+	withWorkspaceRuntime()(s)
 	agentDir := t.TempDir()
 	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
 	source := writeAdoptableDiskSession(t, agentDir, ws.Path, "durable-concurrent", "")
@@ -1076,12 +1077,23 @@ func TestConcurrentWorkspaceSessionAdoptionsCreateOneChat(t *testing.T) {
 	if created != 1 || len(ids) != 1 || len(st.ListChats(ws.ID)) != 1 {
 		t.Fatalf("created=%d ids=%v chats=%+v", created, ids, st.ListChats(ws.ID))
 	}
-	entries, err := os.ReadDir(filepath.Join(st.StateDir(), "adopted"))
+	chats := st.ListChats(ws.ID)
+	record, err := s.runtimes.Lookup(chats[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(chats[0].SessionFile) != record.Profile.DurableSessionDir {
+		t.Fatalf("adopted history path = %q, want runtime session directory %q", chats[0].SessionFile, record.Profile.DurableSessionDir)
+	}
+	entries, err := os.ReadDir(record.Profile.DurableSessionDir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(entries) != 1 {
-		t.Fatalf("adopted entries = %v", entries)
+		t.Fatalf("private runtime history entries = %v", entries)
+	}
+	if _, err := os.Stat(filepath.Join(st.StateDir(), "adopted")); !os.IsNotExist(err) {
+		t.Fatalf("private history was written to cursorstore adoption state: %v", err)
 	}
 }
 
