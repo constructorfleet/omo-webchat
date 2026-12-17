@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.0](https://github.com/constructorfleet/omo-webchat/compare/v0.17.0...v0.18.0) (2026-12-16)
+
+
+### Features
+
+* add project-local Biome LSP support ([#207](https://github.com/constructorfleet/omo-webchat/issues/207)) ([5468c76](https://github.com/constructorfleet/omo-webchat/commit/5468c769173f318134025f63faf055093b51aa04))
+* copy turns, blocks and whole threads with a highlighted scope and deep links ([#202](https://github.com/constructorfleet/omo-webchat/issues/202)) ([3933779](https://github.com/constructorfleet/omo-webchat/commit/3933779b0665f2e1dbddc1cc5e8dd1014c10eb30))
+* **frontend:** polish UI motion and loading states ([#206](https://github.com/constructorfleet/omo-webchat/issues/206)) ([d535bdf](https://github.com/constructorfleet/omo-webchat/commit/d535bdf19ebd07eb195a2ac61f78390a842111f4))
+* **omo-config:** make the config form's structure, toggles and counts self-explanatory ([#204](https://github.com/constructorfleet/omo-webchat/issues/204)) ([951b853](https://github.com/constructorfleet/omo-webchat/commit/951b8534abe6e803c2c591138c3ff94e8dc0c193))
+* unify dialog styling and responsive layout ([#205](https://github.com/constructorfleet/omo-webchat/issues/205)) ([7128315](https://github.com/constructorfleet/omo-webchat/commit/712831585b76163561a3fc8618120a8f7ede91a1))
+
 ## [0.17.0](https://github.com/constructorfleet/omo-webchat/compare/v0.16.0...v0.17.0) (2026-12-16)
 
 
