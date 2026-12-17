@@ -11,7 +11,7 @@ export async function followerCanStreamButCannotSend(fixture) {
   const a = person(fixture, "A");
   const b = person(fixture, "B");
   await addMember(a.client, fixture.pa.id, b.userId, "follower");
-  const chat = await createChat(a.client, fixture.pa.id, "follower stream");
+  const chat = await createChat(a.client, fixture.pa.id, "follower stream", "shared");
   fixture.followerChat = chat;
   await resetModel(fixture);
   await queueModelScript(fixture.suite, {
