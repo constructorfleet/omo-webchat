@@ -50,8 +50,12 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 }
 
 func searchFilesIn(root, query string) []fileSearchResult {
-	fsRoot, start := searchRootFS(root)
-	return searchFilesInFS(fsRoot, start, query)
+	rootFS, start, base, err := searchRootFS(root)
+	if err != nil {
+		return []fileSearchResult{}
+	}
+	defer rootFS.Close()
+	return searchFilesInFS(searchFilesystem{fs: rootFS.FS(), base: base}, start, query)
 }
 
 // searchFilesystem keeps namespace identity alongside the existing filesystem
@@ -62,13 +66,20 @@ type searchFilesystem struct {
 	private bool
 }
 
-func searchRootFS(root string) (searchFilesystem, string) {
+func searchRootFS(root string) (*os.Root, string, string, error) {
 	info, err := os.Lstat(root)
-	if err != nil || info.IsDir() {
-		return searchFilesystem{fs: os.DirFS(root), base: root}, "."
+	if err != nil {
+		return nil, "", "", err
 	}
-	base := filepath.Dir(root)
-	return searchFilesystem{fs: os.DirFS(base), base: base}, filepath.Base(root)
+	base, start := root, "."
+	if !info.IsDir() {
+		base, start = filepath.Dir(root), filepath.Base(root)
+	}
+	rootFS, err := os.OpenRoot(base)
+	if err != nil {
+		return nil, "", "", err
+	}
+	return rootFS, start, base, nil
 }
 
 func searchFilesInFS(root searchFilesystem, start, query string) []fileSearchResult {
@@ -125,8 +136,12 @@ func searchFilesInFS(root searchFilesystem, start, query string) []fileSearchRes
 // @-mention palette before the user has typed a filter, so a bare "@" is never
 // an empty dead-end.
 func recentFiles(root string) []fileSearchResult {
-	fsRoot, start := searchRootFS(root)
-	return recentFilesFS(fsRoot, start)
+	rootFS, start, base, err := searchRootFS(root)
+	if err != nil {
+		return []fileSearchResult{}
+	}
+	defer rootFS.Close()
+	return recentFilesFS(searchFilesystem{fs: rootFS.FS(), base: base}, start)
 }
 
 func recentFilesFS(root searchFilesystem, start string) []fileSearchResult {

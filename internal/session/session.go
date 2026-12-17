@@ -2169,7 +2169,7 @@ func chunkEntries(arr []json.RawMessage) [][]json.RawMessage {
 	if len(arr) == 0 {
 		return nil
 	}
-	pages := make([][]json.RawMessage, 0, len(arr)/entriesPageMaxCount+1)
+	var pages [][]json.RawMessage
 	var current []json.RawMessage
 	size := 0
 	flush := func() {
@@ -2180,7 +2180,7 @@ func chunkEntries(arr []json.RawMessage) [][]json.RawMessage {
 		}
 	}
 	for _, entry := range arr {
-		if len(current) >= entriesPageMaxCount || (len(current) > 0 && size+len(entry) > entriesPageMaxBytes) {
+		if len(current) >= entriesPageMaxCount || (len(current) > 0 && (size >= entriesPageMaxBytes || len(entry) > entriesPageMaxBytes-size)) {
 			flush()
 		}
 		current = append(current, entry)
