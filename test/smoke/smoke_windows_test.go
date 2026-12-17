@@ -21,6 +21,7 @@ import (
 
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc/omorpctest"
 	"github.com/DevNewbie1826/omo-webchat/internal/procexec"
+	"github.com/DevNewbie1826/omo-webchat/test/runtimefixture"
 	"golang.org/x/sys/windows"
 )
 
@@ -50,13 +51,13 @@ func TestServerSmokeAgainstMockDaemon(t *testing.T) {
 	if !ok {
 		t.Fatal("resolve repository root")
 	}
-	build := exec.Command("go", "build", "-o", binary, "./cmd/server")
-	build.Dir = filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build server: %v: %s", err, out)
-	}
+	repo := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+	engineEntry, identity := runtimefixture.BuildServer(t, repo, binary)
+	daemon.SetCapabilities([]string{"multi_session", "extension_events", "workspace_runtime_v1"})
+	daemon.SetRuntimeIdentity(identity)
 	cmd := exec.Command(binary, "--host", "127.0.0.1", "--port", "0", "--password", "isolated-smoke", "--root", home, "--state-dir", filepath.Join(base, "state"))
 	cmd.Env = isolatedEnv(home, agent)
+	cmd.Env = append(cmd.Env, "CHAT_PI_BINARY="+engineEntry)
 	logs := &reportBuffer{ready: make(chan string, 1)}
 	cmd.Stdout = logs
 	cmd.Stderr = logs

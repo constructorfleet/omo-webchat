@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -11,6 +12,16 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 )
+
+func unsupportedWorkspaceRuntime(err error) *wsbridge.ChatAdmissionError {
+	if errors.Is(err, workspaceruntime.ErrUnsupported) {
+		return &wsbridge.ChatAdmissionError{
+			Code:    "workspace_runtime_unsupported",
+			Message: "Managed private workspace execution is unavailable on this platform. Use a supported Linux deployment.",
+		}
+	}
+	return nil
+}
 
 // Run always installs this option. Standalone transport/metadata fixtures can
 // still construct the API without a filesystem or engine provisioning backend.
@@ -75,6 +86,9 @@ func (s *Server) runtimeForOpen(ctx context.Context, chatID string) (*workspacer
 	}
 	record, err := s.ensureChatRuntime(ctx, chat)
 	if err != nil {
+		if admission := unsupportedWorkspaceRuntime(err); admission != nil {
+			return nil, admission
+		}
 		return nil, err
 	}
 	if chat.CWD != record.CWD() {

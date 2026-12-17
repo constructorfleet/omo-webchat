@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -31,6 +32,18 @@ func TestAdoptWorkspaceSessionSetsCreatedByFromPrincipal(t *testing.T) {
 
 	guardedRoute(t, server, "POST /api/workspaces/{wsId}/sessions/adopt")(response, request)
 
+	if runtime.GOOS != "linux" {
+		var result struct {
+			Code string `json:"code"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != http.StatusConflict || result.Code != "workspace_runtime_unsupported" || len(store.ListChats(ws.ID)) != 0 {
+			t.Fatalf("unsupported adoption = %d %s", response.Code, response.Body.String())
+		}
+		return
+	}
 	if response.Code != http.StatusCreated {
 		t.Fatalf("adopt status = %d, body = %s", response.Code, response.Body.String())
 	}

@@ -48,11 +48,19 @@ func TestSystemVersionAndUpdateMultiUserUseSupervisor(t *testing.T) {
 				UpdatePolicy   string `json:"updatePolicy"`
 			}
 			wantCanUpdate := runtime.GOOS != "windows"
+			wantPolicy := "supervisor"
+			if runtime.GOOS == "windows" {
+				wantPolicy = "unsupported"
+			}
 			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Version != "5.4.1" ||
-				result.CanUpdate != wantCanUpdate || result.ManagedByImage || result.UpdatePolicy != "supervisor" {
+				result.CanUpdate != wantCanUpdate || result.ManagedByImage || result.UpdatePolicy != wantPolicy {
 				t.Fatalf("version response %d %s", w.Code, w.Body.String())
 			}
 		} else {
+			if runtime.GOOS == "windows" {
+				assertSystemUpdateUnsupported(t, w)
+				continue
+			}
 			var result struct {
 				RestartRequired bool   `json:"restartRequired"`
 				Version         string `json:"version"`
@@ -63,6 +71,12 @@ func TestSystemVersionAndUpdateMultiUserUseSupervisor(t *testing.T) {
 		}
 	}
 	calls := fake.Calls()
+	if runtime.GOOS == "windows" {
+		if len(calls) != 1 || calls[0].Op != privproto.OpInstallationVersion {
+			t.Fatalf("unsupported Windows update called supervisor: %+v", calls)
+		}
+		return
+	}
 	if len(calls) != 3 || calls[0].Op != privproto.OpInstallationVersion || calls[1].Op != privproto.OpUpdateInstallation || calls[2].Op != privproto.OpInstallationVersion {
 		t.Fatalf("supervisor calls = %+v", calls)
 	}

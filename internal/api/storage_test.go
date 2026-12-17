@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -51,6 +52,13 @@ func TestStorageAuthorization_workspace_owner_and_current_user(t *testing.T) {
 				if err := json.Unmarshal(response.Body.Bytes(), &usage); err != nil {
 					t.Fatal(err)
 				}
+				if goruntime.GOOS != "linux" {
+					if usage.Shared.State != "unavailable" || usage.Shared.LogicalBytes != nil ||
+						usage.Runtime.State != "unavailable" || usage.Runtime.LogicalBytes != nil || usage.Enforcement != "unbounded" {
+						t.Fatalf("unsupported platform usage=%s", response.Body.String())
+					}
+					return
+				}
 				if usage.Shared.LogicalBytes == nil || *usage.Shared.LogicalBytes != 5 || usage.Runtime.LogicalBytes == nil || *usage.Runtime.LogicalBytes != 14 {
 					t.Fatalf("aggregate=%s", response.Body.String())
 				}
@@ -65,6 +73,18 @@ func TestStorageAuthorization_workspace_owner_and_current_user(t *testing.T) {
 		var usage runtime.StorageUsage
 		if err := json.Unmarshal(response.Body.Bytes(), &usage); err != nil {
 			t.Fatal(err)
+		}
+		if goruntime.GOOS != "linux" {
+			if usage.Home.State != "unavailable" || usage.Home.LogicalBytes != nil ||
+				usage.Runtime.State != "unavailable" || usage.Runtime.LogicalBytes != nil || usage.Enforcement != "unbounded" {
+				t.Fatalf("unsupported platform user usage=%s", response.Body.String())
+			}
+			for _, private := range []string{"private-name", "secret-chat", workspace, "omo-u-owner"} {
+				if strings.Contains(response.Body.String(), private) {
+					t.Fatalf("private detail leaked: %s", response.Body.String())
+				}
+			}
+			return
 		}
 		if usage.Home.LogicalBytes == nil || *usage.Home.LogicalBytes != 11 || usage.Runtime.LogicalBytes == nil || *usage.Runtime.LogicalBytes != 7 || usage.Enforcement != "unbounded" || usage.MeasuredAt.IsZero() {
 			t.Fatalf("user usage=%s", response.Body.String())

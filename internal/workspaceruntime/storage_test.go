@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"testing"
 	"time"
 
@@ -31,7 +32,16 @@ func TestStorageUsage_capacity_pressure_is_advisory(t *testing.T) {
 				return runtime.FilesystemSpace{TotalBytes: 100, AvailableBytes: available}, nil
 			}}).Measure(t.Context(), []runtime.StorageRoot{{Path: root, Kind: runtime.StorageHome}})
 			// Then
+			if len(usage.Filesystems) != 1 {
+				t.Fatalf("filesystem measurements = %+v", usage.Filesystems)
+			}
 			capacity := usage.Filesystems[0]
+			if goruntime.GOOS != "linux" {
+				if capacity.State != "unavailable" || capacity.TotalBytes != nil || capacity.AvailableBytes != nil || capacity.Utilization != nil || usage.Enforcement != "unbounded" {
+					t.Fatalf("unsupported platform capacity: %+v", capacity)
+				}
+				return
+			}
 			if capacity.State != "measured" || capacity.TotalBytes == nil || *capacity.TotalBytes != 100 || capacity.AvailableBytes == nil || *capacity.AvailableBytes != available || capacity.Utilization == nil || capacity.Warning != (available <= 10) || usage.Enforcement != "unbounded" {
 				t.Fatalf("capacity: %+v", capacity)
 			}
@@ -81,6 +91,13 @@ func TestStorageUsage_attributes_logical_bytes_without_links(t *testing.T) {
 	// When
 	usage := (runtime.Accounting{Now: func() time.Time { return measured }}).Measure(t.Context(), []runtime.StorageRoot{{Path: workspace, Kind: runtime.StorageShared, Workspace: true}, {Path: home, Kind: runtime.StorageHome}})
 	// Then: one inode once; no symlink target bytes and no paths in the report.
+	if goruntime.GOOS != "linux" {
+		if usage.Shared.State != "unavailable" || usage.Shared.LogicalBytes != nil || usage.Runtime.LogicalBytes != nil || usage.Home.LogicalBytes != nil ||
+			usage.Enforcement != "unbounded" || !usage.MeasuredAt.Equal(measured) {
+			t.Fatalf("unsupported platform usage: %+v", usage)
+		}
+		return
+	}
 	if usage.Shared.LogicalBytes == nil || *usage.Shared.LogicalBytes != 5 || usage.Runtime.LogicalBytes == nil || *usage.Runtime.LogicalBytes != 7 || usage.Home.LogicalBytes == nil || *usage.Home.LogicalBytes != 11 {
 		t.Fatalf("attribution: %+v", usage)
 	}

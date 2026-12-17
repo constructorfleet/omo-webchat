@@ -1,3 +1,5 @@
+//go:build linux
+
 package api
 
 import (
@@ -6,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -26,46 +27,10 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc/omorpctest"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
+	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge/testsupport"
 )
-
-func writeAdoptableDiskSession(t *testing.T, agentDir, cwd, id, name string) string {
-	t.Helper()
-	dir := filepath.Join(agentDir, "sessions", sessionDirNameForCwd(cwd))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, id+".jsonl")
-	body := fmt.Sprintf("{\"type\":\"session\",\"id\":%q,\"version\":3,\"timestamp\":\"2026-09-02T00:00:00Z\",\"cwd\":%q}\n", id, cwd)
-	if name != "" {
-		body += fmt.Sprintf("{\"type\":\"session_info\",\"id\":\"info\",\"parentId\":null,\"name\":%q}\n", name)
-	}
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
-func appendAdoptableUserMessage(t *testing.T, path, id, text string) {
-	t.Helper()
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer file.Close()
-	message := map[string]any{
-		"type": "message", "id": id, "parentId": nil,
-		"message": map[string]any{"role": "user", "content": []map[string]string{{"type": "text", "text": text}}},
-	}
-	encoded, err := json.Marshal(message)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := file.Write(append(encoded, '\n')); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func adoptWorkspaceSession(t *testing.T, s *Server, wsID string, body any) *httptest.ResponseRecorder {
 	t.Helper()
@@ -432,28 +397,6 @@ func TestAdoptionHTTPToBridgePreservesOriginalThroughCompletedTurn(t *testing.T)
 	}
 }
 
-type adoptionSessionSubscriber struct {
-	frames chan session.Frame
-}
-
-func (s *adoptionSessionSubscriber) Deliver(frame session.Frame) { s.frames <- frame }
-func (s *adoptionSessionSubscriber) Cancel() error               { return nil }
-func (s *adoptionSessionSubscriber) await(t *testing.T, kind session.FrameKind) session.Frame {
-	t.Helper()
-	timer := time.NewTimer(5 * time.Second)
-	defer timer.Stop()
-	for {
-		select {
-		case frame := <-s.frames:
-			if frame.Kind == kind {
-				return frame
-			}
-		case <-timer.C:
-			t.Fatalf("timed out waiting for session frame %s", kind)
-		}
-	}
-}
-
 type adoptionUnsafeCursorStore struct {
 	store *cursorstore.Store
 }
@@ -487,11 +430,6 @@ func (s adoptionUnsafeCursorStore) UpdateIdentity(_ context.Context, id, path, d
 func (s adoptionUnsafeCursorStore) UpdateName(_ context.Context, id, name, source string) error {
 	return s.store.UpdateName(id, name, source)
 }
-
-type adoptionChatRef struct{ chat cursorstore.Chat }
-
-func (r adoptionChatRef) ChatID() string { return r.chat.ID }
-func (r adoptionChatRef) CWD() string    { return r.chat.CWD }
 
 func newAdoptionLifecycleHarness(t *testing.T, store *cursorstore.Store) (*session.Manager, *omorpctest.Daemon) {
 	t.Helper()
@@ -1175,6 +1113,25 @@ func TestAdoptedChatRemainsUsableWhenSourceDisappears(t *testing.T) {
 	page := listWorkspaceSessions(t, s, ws.ID, "")
 	if len(page.Items) != 1 || page.Items[0].ID != chat.ID || page.Items[0].Dangling {
 		t.Fatalf("catalog after source removal = %+v", page.Items)
+	}
+}
+
+func TestAdoptWorkspaceSessionReportsUnsupportedRuntime(t *testing.T) {
+	s, store, ws := newChatCreateTestServer(t)
+	agentDir := t.TempDir()
+	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
+	source := writeAdoptableDiskSession(t, agentDir, ws.Path, "durable-unsupported", "")
+	s.runtimes = workspaceruntime.New(filepath.Join(store.StateDir(), "workspace-runtimes"), unsupportedRuntimeBackend{})
+
+	response := adoptWorkspaceSession(t, s, ws.ID, map[string]string{"id": "durable-unsupported", "resumeIdentity": source})
+	var result struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusConflict || result.Code != "workspace_runtime_unsupported" || len(store.ListChats(ws.ID)) != 0 {
+		t.Fatalf("unsupported adoption = %d %s, chats=%+v", response.Code, response.Body.String(), store.ListChats(ws.ID))
 	}
 }
 
