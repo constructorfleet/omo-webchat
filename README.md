@@ -279,7 +279,8 @@ Running with `bunx`/`npx` above is recommended. To install the binary directly o
 ### Platforms and detailed requirements
 
 - macOS / Linux (amd64, arm64), Windows (amd64, arm64, zip release).
-- Windows RPC uses authenticated named pipes. omo-ai 5.0.0 or later is supported, and Bun 1.4 or later is recommended. CI verifies with `omo-ai@5.1.4` (senpi `2026.9.29-5`), Bun `1.4.2`, and Node `24.15.0`. Put Bun's `omo.exe` or npm's `omo.cmd` on PATH. npm installs run the actual `omo.js` through Node; `CHAT_PI_BINARY` can also name the absolute `.js` entry path. The server starts a missing daemon or reuses a compatible one, and only terminates process trees it owns. Malformed, untrusted, or reparse-backed `.secret` files are rejected rather than overwritten; valid secrets are retained across shutdown and re-read on reconnect.
+- Managed workspace runtime is currently qualified only on Linux. Other platform builds fail closed because they do not have an approved matching runtime artifact and filesystem backend yet.
+- Windows RPC uses authenticated named pipes. omo-ai 5.0.0 or later is supported, and Bun 1.4 or later is recommended. CI verifies with `omo-ai@5.1.108` (senpi `2026.12.12`), Bun `1.4.2`, and Node `24.15.0`. Put Bun's `omo.exe` or npm's `omo.cmd` on PATH. npm installs run the actual `omo.js` through Node; `CHAT_PI_BINARY` can also name the absolute `.js` entry path. The server starts a missing daemon or reuses a compatible one, and only terminates process trees it owns. Malformed, untrusted, or reparse-backed `.secret` files are rejected rather than overwritten; valid secrets are retained across shutdown and re-read on reconnect.
 - On the tested hosted Windows setup with Bun 1.4.2, `bunx --bun` was observed to exit after installation without running the wrapper; use `npx` or plain `bunx` there.
 
 ### npm packages and release tags
