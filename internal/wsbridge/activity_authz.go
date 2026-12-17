@@ -1,6 +1,8 @@
 package wsbridge
 
 import (
+	"errors"
+
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
@@ -10,12 +12,15 @@ func (c *connection) activityVisible(summary session.Summary) bool {
 	if c.bridge.cfg.Store == nil {
 		return false
 	}
-	if c.chatRole(summary.ChatID) < identity.RoleFollower {
+	chat, err := c.bridge.cfg.Store.GetChat(summary.ChatID)
+	if errors.Is(err, cursorstore.ErrNotFound) {
+		return !c.bridge.cfg.MultiUser && c.principal.Admin
+	}
+	if err != nil || c.chatRole(summary.ChatID) < identity.RoleFollower {
 		return false
 	}
-	chat, err := c.bridge.cfg.Store.GetChat(summary.ChatID)
-	if err != nil || chat.Mode != cursorstore.ChatModeShared {
-		return err == nil
+	if chat.Mode != cursorstore.ChatModeShared {
+		return true
 	}
 	if c.bridge.cfg.SharedExecution == nil || c.bridge.cfg.SharedActor == nil {
 		return false

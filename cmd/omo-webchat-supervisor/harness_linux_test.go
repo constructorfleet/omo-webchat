@@ -38,8 +38,7 @@ func TestMain(m *testing.M) {
 			self, selfErr := os.Stat("/proc/self/exe")
 			target, targetErr := os.Stat(os.Args[3])
 			if selfErr == nil && targetErr == nil && os.SameFile(self, target) {
-				os.Args[1] = roleEngineExec
-				os.Args = append(os.Args[:2], os.Args[3:]...)
+				os.Args[1] = roleOmoEngineExec
 			}
 		}
 		if handled, code := runHelperRole(os.Args); handled {

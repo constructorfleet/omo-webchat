@@ -5,9 +5,8 @@ import { useConfirm } from "../../components/ConfirmDialog";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useT } from "../../i18n";
 import type { Translate } from "../../i18n";
-import { cleanupRetainedWork, getRetainedWork } from "./retainedWork";
-import type { RetainedWorkItem } from "./retainedWork";
-import type { RetainedWorkReason } from "./retainedWork";
+import { cleanupRetainedWork, getRetainedWork } from "./retainedWorkApi";
+import type { RetainedWorkItem, RetainedWorkReason } from "./retainedWorkApi";
 import "../../styles/retained-work.css";
 
 type InventoryState =

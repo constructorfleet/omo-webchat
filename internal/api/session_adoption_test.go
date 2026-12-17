@@ -1018,7 +1018,7 @@ func TestAdoptExistingChatReturnsProvenanceDestinationAfterTurnAppend(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat := cursorstore.Chat{ID: "chat-existing-drift", WorkspaceID: ws.ID, CWD: ws.Path, SessionFile: result.Path, DurableSessionID: source.ID, SessionProvenance: cursorstore.SessionProvenanceAdopted, Name: "existing", NameSource: cursorstore.NameSourceAuto}
+	chat := cursorstore.Chat{ID: "chat-existing-drift", WorkspaceID: ws.ID, Mode: cursorstore.ChatModeIsolated, CWD: ws.Path, SessionFile: result.Path, DurableSessionID: source.ID, SessionProvenance: cursorstore.SessionProvenanceAdopted, Name: "existing", NameSource: cursorstore.NameSourceAuto}
 	if err := st.SaveChat(chat); err != nil {
 		t.Fatal(err)
 	}

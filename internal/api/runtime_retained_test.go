@@ -310,7 +310,7 @@ func TestRuntimeCompletionLifecycleEventAutomaticallyRemovesCleanRuntime(t *test
 	runtimes := workspaceruntime.New(filepath.Join(f.cursors.StateDir(), "workspace-runtimes"), workspaceruntime.LocalBackend{})
 	f.server.runtimes = runtimes
 
-	daemonDir, err := os.MkdirTemp("/projects/omo-webchat/.omo/t", "r")
+	daemonDir, err := os.MkdirTemp("", "r")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func TestRuntimeCleanup_previewInvalidatedBySessionLifecycleSequence(t *testing.
 	}
 	f.server.queue = queue
 
-	daemonDir, err := os.MkdirTemp("/projects/omo-webchat/.omo/t", "r")
+	daemonDir, err := os.MkdirTemp("", "r")
 	if err != nil {
 		t.Fatal(err)
 	}
