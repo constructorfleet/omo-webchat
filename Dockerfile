@@ -40,7 +40,7 @@ RUN mkdir -p /out/bin \
 FROM node:24-bookworm-slim AS node-runtime
 
 FROM debian:stable-slim AS runtime
-ARG OMO_VERSION=latest
+ARG OMO_VERSION=5.1.135
 ARG GH_VERSION=2.106.1
 ARG GLAB_VERSION=1.136.0
 ARG GT_VERSION=2.1.0
