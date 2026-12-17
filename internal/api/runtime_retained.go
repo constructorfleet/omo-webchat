@@ -77,6 +77,10 @@ func (s *Server) handleListRetainedRuntime(w http.ResponseWriter, r *http.Reques
 	}
 	items, err := s.runtimes.Retained(r.Context(), principal.UserID, active)
 	if err != nil {
+		if admission := unsupportedWorkspaceRuntime(err); admission != nil {
+			writeChatAdmissionError(w, admission)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "failed to inspect retained work")
 		return
 	}
@@ -147,6 +151,10 @@ func (s *Server) handleCleanupRuntime(w http.ResponseWriter, r *http.Request) {
 		return !state.Known || !state.Quiescent
 	})
 	if err != nil {
+		if admission := unsupportedWorkspaceRuntime(err); admission != nil {
+			writeChatAdmissionError(w, admission)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "failed to inspect retained work")
 		return
 	}

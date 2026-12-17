@@ -21,8 +21,12 @@ func runtimeFixture(t *testing.T) *RuntimeContract {
 	if err := os.WriteFile(filepath.Join(root, "bundle.js"), payload, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	info, err := os.Stat(filepath.Join(root, "bundle.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	digest := sha256.Sum256(payload)
-	return &RuntimeContract{root: root, identity: RuntimeIdentity{ArtifactID: "approved", ProfileVersion: 1, OmoSource: "omo", SenpiSource: "senpi"}, files: map[string]sealedRuntimeFile{"bundle.js": {SHA256: hex.EncodeToString(digest[:]), Mode: 0o600}}}
+	return &RuntimeContract{root: root, identity: RuntimeIdentity{ArtifactID: "approved", ProfileVersion: 1, OmoSource: "omo", SenpiSource: "senpi"}, files: map[string]sealedRuntimeFile{"bundle.js": {SHA256: hex.EncodeToString(digest[:]), Mode: uint32(info.Mode().Perm())}}}
 }
 
 // The wire peer speaks the real handshake; only the independently supplied

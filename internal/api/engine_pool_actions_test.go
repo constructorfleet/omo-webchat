@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"testing"
@@ -248,6 +249,10 @@ func TestMultiUserUpdateRequiresSupervisor(t *testing.T) {
 	request := systemUpdateRequest(t, fixture.server, t.Context(), "{}", false)
 	request.AddCookie(&http.Cookie{Name: "th_session", Value: fixture.tokens["admin"]})
 	fixture.server.Handler().ServeHTTP(response, request)
+	if runtime.GOOS == "windows" {
+		assertSystemUpdateUnsupported(t, response)
+		return
+	}
 	var result map[string]string
 	if response.Code != http.StatusServiceUnavailable || json.Unmarshal(response.Body.Bytes(), &result) != nil ||
 		result["error"] != "installation supervisor unavailable" {

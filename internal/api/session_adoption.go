@@ -213,6 +213,10 @@ func (s *Server) writeAdoptionTransitionError(w http.ResponseWriter, err error) 
 		s.writeAdoptionError(w, err)
 		return
 	}
+	if admission := unsupportedWorkspaceRuntime(err); admission != nil {
+		writeChatAdmissionError(w, admission)
+		return
+	}
 	s.writeStoreError(w, err)
 }
 

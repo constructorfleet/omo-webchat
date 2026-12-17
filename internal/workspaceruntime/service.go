@@ -83,6 +83,9 @@ func (s *Service) Ensure(ctx context.Context, req Request) (Record, error) {
 	if err := req.validate(); err != nil {
 		return Record{}, err
 	}
+	if !platformSupported() {
+		return Record{}, ErrUnsupported
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	registryID := registryID(req.Mode, req.OwnerKey, req.ChatID)

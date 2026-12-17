@@ -1,4 +1,5 @@
-// Command windowsprobe exercises the production daemon lifecycle with real omo.
+// Command windowsprobe exercises real omo and the server's Windows fail-closed
+// behavior when no Windows engine artifact is approved.
 package main
 
 import (
@@ -25,11 +26,9 @@ func main() {
 		os.Exit(1)
 	}
 	if *server != "" {
-		for _, runtimeName := range []string{"node", "bun"} {
-			if err := runServerProbe(*server, runtimeName); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(1)
-			}
+		if err := runServerUnsupportedProbe(*server); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
 		}
 	}
 }

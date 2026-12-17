@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -67,6 +68,18 @@ func assertSystemUpdateError(t *testing.T, w *httptest.ResponseRecorder, status 
 	return body.Error
 }
 
+func assertSystemUpdateUnsupported(t *testing.T, w *httptest.ResponseRecorder) {
+	t.Helper()
+	var body struct {
+		Code  string `json:"code"`
+		Error string `json:"error"`
+	}
+	if w.Code != http.StatusConflict || json.Unmarshal(w.Body.Bytes(), &body) != nil ||
+		body.Code != string(systemUpdateUnsupported) || body.Error == "" {
+		t.Fatalf("unsupported update = %d %s", w.Code, w.Body.String())
+	}
+}
+
 func TestSystemUpdateAuthenticationAndContract(t *testing.T) {
 	s, _, _ := newChatCreateTestServer(t)
 	calls := 0
@@ -89,6 +102,13 @@ func TestSystemUpdateAuthenticationAndContract(t *testing.T) {
 			}
 			continue
 		}
+		if runtime.GOOS == "windows" {
+			assertSystemUpdateUnsupported(t, w)
+			if calls != 0 {
+				t.Fatal("unsupported platform invoked installer")
+			}
+			continue
+		}
 		var result struct {
 			RestartRequired bool   `json:"restartRequired"`
 			Version         string `json:"version"`
@@ -97,8 +117,12 @@ func TestSystemUpdateAuthenticationAndContract(t *testing.T) {
 			t.Fatalf("success response = %d %s", w.Code, w.Body.String())
 		}
 	}
-	if calls != 1 {
-		t.Fatalf("updates = %d", calls)
+	wantCalls := 1
+	if runtime.GOOS == "windows" {
+		wantCalls = 0
+	}
+	if calls != wantCalls {
+		t.Fatalf("updates = %d, want %d", calls, wantCalls)
 	}
 }
 
@@ -154,6 +178,15 @@ func TestSystemUpdateDisconnectAndConcurrentRequests(t *testing.T) {
 		}
 	})
 	handler := s.Handler()
+	if runtime.GOOS == "windows" {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, systemUpdateRequest(t, s, t.Context(), "{}", true))
+		assertSystemUpdateUnsupported(t, response)
+		if calls.Load() != 0 {
+			t.Fatal("unsupported platform invoked installer")
+		}
+		return
+	}
 	requestCtx, disconnect := context.WithCancel(t.Context())
 	defer disconnect()
 	first := systemUpdateRequest(t, s, requestCtx, "{}", true)
@@ -207,6 +240,15 @@ func TestSystemUpdateErrorsReleaseMutex(t *testing.T) {
 				return nil
 			})
 			handler := s.Handler()
+			if runtime.GOOS == "windows" {
+				response := httptest.NewRecorder()
+				handler.ServeHTTP(response, systemUpdateRequest(t, s, t.Context(), "{}", true))
+				assertSystemUpdateUnsupported(t, response)
+				if calls != 0 {
+					t.Fatal("unsupported platform invoked installer")
+				}
+				return
+			}
 			first := httptest.NewRecorder()
 			handler.ServeHTTP(first, systemUpdateRequest(t, s, t.Context(), "{}", true))
 			message := assertSystemUpdateError(t, first, tc.status)
@@ -234,6 +276,16 @@ func TestSystemUpdateServerCancellation(t *testing.T) {
 		return ctx.Err()
 	})
 	handler := s.Handler()
+	if runtime.GOOS == "windows" {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, systemUpdateRequest(t, s, t.Context(), "{}", true))
+		assertSystemUpdateUnsupported(t, response)
+		if !s.updateMu.TryLock() {
+			t.Fatal("unsupported platform left the update mutex locked")
+		}
+		s.updateMu.Unlock()
+		return
+	}
 	request := systemUpdateRequest(t, s, t.Context(), "{}", true)
 	done := make(chan *httptest.ResponseRecorder, 1)
 	go func() { w := httptest.NewRecorder(); handler.ServeHTTP(w, request); done <- w }()

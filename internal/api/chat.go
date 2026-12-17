@@ -90,6 +90,10 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 	if s.runtimes != nil && (s.singleUser() || s.cfg.MultiUser) {
 		runtime, err := s.ensureChatRuntime(runtimeCtx, c)
 		if err != nil {
+			if admission := unsupportedWorkspaceRuntime(err); admission != nil {
+				writeChatAdmissionError(w, admission)
+				return
+			}
 			s.writeStoreError(w, err)
 			return
 		}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	goruntime "runtime"
 	"testing"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
@@ -35,6 +36,12 @@ func TestRuntimeOpen_refuses_engine_that_ignores_registered_profile(t *testing.T
 		detach()
 	}
 	// Then: an ignored profile must never publish a runnable session or cursor.
+	if goruntime.GOOS != "linux" {
+		if !errors.Is(err, runtime.ErrUnsupported) || d.RequestCount(omorpc.CmdOpenSession) != 0 {
+			t.Fatalf("unsupported platform runtime admission = %v; opens=%d", err, d.RequestCount(omorpc.CmdOpenSession))
+		}
+		return
+	}
 	if !errors.Is(err, runtime.ErrInvalid) {
 		t.Fatalf("unprofiled engine admission = %v", err)
 	}

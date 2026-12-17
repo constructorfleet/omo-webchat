@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 	"time"
@@ -77,6 +78,15 @@ func TestStorageUsageQA(t *testing.T) {
 		if err := json.Unmarshal([]byte(response.Body), &usage); err != nil {
 			t.Fatal(err)
 		}
+		if goruntime.GOOS != "linux" {
+			if usage.Shared.State != "unavailable" || usage.Shared.LogicalBytes != nil ||
+				usage.Runtime.State != "unavailable" || usage.Runtime.LogicalBytes != nil ||
+				usage.Enforcement != "unbounded" || len(usage.Filesystems) != 1 ||
+				usage.Filesystems[0].State != "unavailable" || usage.Filesystems[0].TotalBytes != nil || usage.MeasuredAt.IsZero() {
+				t.Fatalf("unsupported platform usage=%s", response.Body)
+			}
+			return
+		}
 		if usage.Shared.LogicalBytes == nil || *usage.Shared.LogicalBytes != 5 || usage.Runtime.LogicalBytes == nil || *usage.Runtime.LogicalBytes != 14 || usage.SkippedSymlinks != 1 || usage.Enforcement != "unbounded" || usage.MeasuredAt.IsZero() {
 			t.Fatalf("usage=%s", response.Body)
 		}
@@ -113,6 +123,21 @@ func TestStorageUsageQA(t *testing.T) {
 		if err := json.Unmarshal([]byte(response.Body), &usage); err != nil {
 			t.Fatal(err)
 		}
+		if response := wire.get("editor", "/api/workspaces/ws-other/storage"); response.Status != 404 {
+			t.Fatal(response)
+		}
+		if goruntime.GOOS != "linux" {
+			if usage.Home.State != "unavailable" || usage.Home.LogicalBytes != nil ||
+				usage.Runtime.State != "unavailable" || usage.Runtime.LogicalBytes != nil || usage.Enforcement != "unbounded" {
+				t.Fatalf("unsupported platform user usage=%s", response.Body)
+			}
+			for _, private := range []string{"private-name", "secret-chat", workspace, "omo-u-owner", outside} {
+				if strings.Contains(response.Body, private) {
+					t.Fatalf("private detail: %s", response.Body)
+				}
+			}
+			return
+		}
 		if usage.Home.LogicalBytes == nil || *usage.Home.LogicalBytes != 11 || usage.Runtime.LogicalBytes == nil || *usage.Runtime.LogicalBytes != 7 {
 			t.Fatal(response.Body)
 		}
@@ -120,9 +145,6 @@ func TestStorageUsageQA(t *testing.T) {
 			if strings.Contains(response.Body, private) {
 				t.Fatalf("private detail: %s", response.Body)
 			}
-		}
-		if response := wire.get("editor", "/api/workspaces/ws-other/storage"); response.Status != 404 {
-			t.Fatal(response)
 		}
 	})
 	t.Run("current-role", func(t *testing.T) {
@@ -192,6 +214,18 @@ func TestStorageUsageQA(t *testing.T) {
 		raw, err := io.ReadAll(response.Body)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if goruntime.GOOS != "linux" {
+			var result struct {
+				Code string `json:"code"`
+			}
+			if err := json.Unmarshal(raw, &result); err != nil {
+				t.Fatal(err)
+			}
+			if response.StatusCode != http.StatusConflict || result.Code != "workspace_runtime_unsupported" {
+				t.Fatalf("unsupported runtime session create=%d %s", response.StatusCode, raw)
+			}
+			return
 		}
 		if response.StatusCode != 201 {
 			t.Fatalf("create=%d %s", response.StatusCode, raw)

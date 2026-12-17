@@ -1,6 +1,4 @@
-//go:build unix
-
-package cutover_test
+package runtimefixture
 
 import (
 	"crypto/sha256"
@@ -15,7 +13,10 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
 )
 
-func buildCutoverServer(t *testing.T, repo, binary string) (string, omorpc.RuntimeIdentity) {
+// BuildServer embeds a one-file test approval and returns an inert launcher
+// path. Callers must pre-start omorpctest with the returned identity; the
+// launcher itself is never executed by these server-boundary tests.
+func BuildServer(t *testing.T, repo, binary string) (string, omorpc.RuntimeIdentity) {
 	t.Helper()
 	root := t.TempDir()
 	engineRoot := filepath.Join(root, "engine")
@@ -23,21 +24,25 @@ func buildCutoverServer(t *testing.T, repo, binary string) (string, omorpc.Runti
 	if err := os.MkdirAll(filepath.Dir(entry), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	entryBytes := []byte("#!/bin/sh\nexit 1\n")
+	entryBytes := []byte("test-only sealed engine entry\n")
 	if err := os.WriteFile(entry, entryBytes, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(entry, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	info, err := os.Stat(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
 	entryHash := sha256.Sum256(entryBytes)
 	identity := omorpc.RuntimeIdentity{
-		ArtifactID:     "cutover-test-artifact-v1",
+		ArtifactID:     "server-boundary-test-artifact-v1",
 		ProfileVersion: 1,
 		OmoVersion:     "5.1.108",
-		OmoSource:      "cutover-test-omo",
+		OmoSource:      "server-boundary-test-omo",
 		SenpiVersion:   "2026.12.12",
-		SenpiSource:    "cutover-test-senpi",
+		SenpiSource:    "server-boundary-test-senpi",
 	}
 	manifest, err := json.Marshal(struct {
 		Files map[string]struct {
@@ -47,7 +52,7 @@ func buildCutoverServer(t *testing.T, repo, binary string) (string, omorpc.Runti
 	}{Files: map[string]struct {
 		SHA256 string `json:"sha256"`
 		Mode   uint32 `json:"mode"`
-	}{"bin/omo.js": {SHA256: hex.EncodeToString(entryHash[:]), Mode: 0o755}}})
+	}{"bin/omo.js": {SHA256: hex.EncodeToString(entryHash[:]), Mode: uint32(info.Mode().Perm())}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +91,7 @@ func buildCutoverServer(t *testing.T, repo, binary string) (string, omorpc.Runti
 	build := exec.Command("go", "build", "-overlay="+overlayPath, "-o", binary, "./cmd/server")
 	build.Dir = repo
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build server with sealed cutover fixture: %v\n%s", err, output)
+		t.Fatalf("build server with sealed test fixture: %v\n%s", err, output)
 	}
 	return entry, identity
 }

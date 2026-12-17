@@ -28,6 +28,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc/omorpctest"
+	"github.com/DevNewbie1826/omo-webchat/test/runtimefixture"
 )
 
 const (
@@ -173,7 +174,7 @@ func TestServerKillPreservesDaemonSessionAndReconnectResumes(t *testing.T) {
 
 	repo := repositoryRoot(t)
 	binary := filepath.Join(t.TempDir(), "omo-webchat")
-	engineEntry, runtimeIdentity := buildCutoverServer(t, repo, binary)
+	engineEntry, runtimeIdentity := runtimefixture.BuildServer(t, repo, binary)
 
 	agentDir, err := os.MkdirTemp("", "omo-cutover-agent-")
 	if err != nil {
