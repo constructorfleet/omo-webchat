@@ -92,6 +92,7 @@ func (s *Session) respondExtensionUI(ctx context.Context, requestID string, resp
 		})
 	} else {
 		s.removeApprovalLocked(response.ID)
+		s.notifyActivityLocked()
 	}
 	s.publishLocked(Frame{Kind: FrameAck, SessionID: s.durableID, Command: omorpc.CmdExtensionUIResponse, RequestID: requestID, ApprovalID: response.ID})
 	return nil
@@ -101,6 +102,7 @@ func (s *Session) respondExtensionUI(ctx context.Context, requestID string, resp
 // Clear only this request; a late response must not retire its replacement.
 func (s *Session) resolveApprovalLocked(id, requestID, outcome, message string) {
 	s.removeApprovalLocked(id)
+	s.notifyActivityLocked()
 	payload := map[string]any{"id": id, "outcome": outcome}
 	if requestID != "" {
 		payload["requestId"] = requestID

@@ -1936,6 +1936,10 @@ func (s *Session) activeLocked() bool {
 	return s.promptInFlight || s.providerRunActive || s.compactionActive || s.localCommandActive
 }
 
+func (s *Session) waitingForInputLocked() bool {
+	return len(s.pendingApprovals) > 0
+}
+
 func (s *Session) summary() (Summary, bool) {
 	s.lifecycleMu.Lock()
 	defer s.lifecycleMu.Unlock()

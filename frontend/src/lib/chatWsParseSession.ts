@@ -132,6 +132,7 @@ export function parseSessionFrame(
       if (durableSessionId === null || replacesSessionId === null || bindingId === null || bindingId === "") return null;
       const id = optString(msg, "id");
       const title = optString(msg, "title");
+      const waitingForInput = optBoolean(msg, "waiting_for_input");
       const lastLine = optString(msg, "last_line");
       const lastActivityMs = optLeanInteger(msg, "last_activity_ms");
       const done = optLeanInteger(msg, "done");
@@ -142,6 +143,7 @@ export function parseSessionFrame(
       if (
         id === null ||
         title === null ||
+        waitingForInput === null ||
         lastLine === null ||
         lastActivityMs === null ||
         done === null ||
@@ -161,6 +163,7 @@ export function parseSessionFrame(
         ...(id === undefined ? {} : { id }),
         ...(title === undefined ? {} : { title }),
         ...(typeof msg["active"] === "boolean" ? { active: msg["active"] } : {}),
+        ...(waitingForInput === undefined ? {} : { waiting_for_input: waitingForInput }),
         overflow,
         ...(running === undefined ? {} : { running }),
         ...(truncated === undefined ? {} : { truncated }),

@@ -5,6 +5,7 @@ export interface LiveSessionOrderable {
   readonly title: string;
   /** Main-session work, independent of child counts. */
   readonly active?: boolean;
+  readonly waitingForInput?: boolean;
   readonly runningCount: number;
   readonly lean?: { readonly last_activity_ms?: number };
 }
@@ -19,7 +20,7 @@ function isWorking(session: LiveSessionOrderable): boolean {
  * boolean - true or false - means the session is attached, so idle rows the
  * server flags with `active: false` stay listed. */
 export function isLiveSessionListed(session: LiveSessionOrderable): boolean {
-  return session.active !== undefined || session.runningCount > 0;
+  return session.waitingForInput === true || session.active !== undefined || session.runningCount > 0;
 }
 
 /** Total, stable order for the live-session list: working sessions first,

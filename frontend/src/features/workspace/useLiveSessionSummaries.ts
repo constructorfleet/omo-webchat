@@ -27,6 +27,8 @@ export interface LiveSessionSummary {
   readonly lean?: LeanSessionFields;
   readonly id: string;
   readonly title: string;
+  /** Pending approval or question is waiting for the user's answer. */
+  readonly waitingForInput?: boolean;
   /** Main-session work; never included in runningCount. */
   readonly active?: boolean;
   /** Raw sides retained so WS updates can be merged independently with polls. */

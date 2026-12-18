@@ -245,6 +245,25 @@
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5h.01'/%3E%3C/svg%3E");
 }
 
+/* Actionable waiting-for-input toast: amber status tint, and unlike the
+   transient status chips it accepts pointer events so its Answer button can
+   navigate to the session. It stays until the session is viewed or resolved. */
+.th-toast--waiting {
+  color: var(--th-warning);
+  background: var(--th-warning-bg);
+  pointer-events: auto;
+}
+
+.th-toast--waiting .th-toast-message {
+  flex: 1;
+  min-width: 0;
+}
+
+.th-toast--waiting .th-toast-action,
+.th-toast--waiting .th-toast-notify-enable {
+  flex: none;
+}
+
 @keyframes th-toast-in {
   from {
     opacity: 0;

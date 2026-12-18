@@ -1,4 +1,5 @@
 import { useT } from "../../i18n";
+import { IconAlert } from "../../components/icons";
 import type { Terminal, Workspace, WorkspaceSession } from "./workspace";
 import type { LiveSessionSummary } from "./useLiveSessionSummaries";
 import { resolveLiveSummaryTarget, type LiveSummaryTarget } from "./liveSummaryTarget";
@@ -57,8 +58,9 @@ export function LiveSessionList({
           : undefined;
         const opening = attempt === "opening";
         const failed = attempt === "failed";
+        const waiting = summary.waitingForInput === true;
         return (
-          <div key={summary.id} className="th-overview-card">
+          <div key={summary.id} className={`th-overview-card${waiting ? " th-overview-card--waiting" : ""}`}>
             <button
               type="button"
               className="th-overview-card-open"
@@ -68,6 +70,16 @@ export function LiveSessionList({
             >
               <span className="th-overview-card-head">
                 <span className="th-overview-card-name">{title}</span>
+                {waiting && (
+                  <span
+                    className="th-overview-card-waiting"
+                    role="img"
+                    aria-label={t("sidebar.tm.waitingForInput")}
+                    title={t("sidebar.tm.waitingForInput")}
+                  >
+                    <IconAlert size={12} />
+                  </span>
+                )}
                 {(summary.runningCount > 0 || summary.active === true) && (
                   <span
                     className="th-overview-card-running"

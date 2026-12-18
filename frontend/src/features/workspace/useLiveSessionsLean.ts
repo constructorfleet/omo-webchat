@@ -5,6 +5,7 @@ import type { LiveSessionInfo as LegacySessionInfo } from "./workspace";
 /** Session-level scalars are independent of retained task/DAG topology. */
 export interface LeanSessionFields {
   readonly last_activity_ms?: number;
+  readonly waiting_for_input?: boolean;
   readonly running?: { readonly agents?: number; readonly tasks?: number; readonly dag?: number };
   readonly done?: number;
   readonly dag_done?: number;
@@ -44,6 +45,7 @@ export function parseLeanSessionFields(value: unknown): LeanSessionFields | unde
       ...(typeof truncated["dag"] === "boolean" ? { dag: truncated["dag"] } : {}),
     } }),
     ...(typeof value["last_line"] === "string" ? { last_line: value["last_line"] } : {}),
+    ...(typeof value["waiting_for_input"] === "boolean" ? { waiting_for_input: value["waiting_for_input"] } : {}),
   };
   return Object.keys(fields).length === 0 ? undefined : fields;
 }

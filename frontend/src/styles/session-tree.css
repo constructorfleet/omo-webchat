@@ -156,6 +156,31 @@
   animation: th-tree-running-spin var(--th-dur-run) var(--th-ease-linear) infinite;
 }
 
+/* Waiting-for-input session: the amber fill flashes between the warning
+   tint and transparent so the row reads as awaiting the user, distinct from
+   the accent running chip. Reduced motion keeps the static warning tint. */
+.th-tree-node--waiting {
+  animation: th-tree-waiting-flash calc(var(--th-dur-run) * 2) var(--th-ease-linear) infinite;
+}
+
+@keyframes th-tree-waiting-flash {
+  0%,
+  100% {
+    background-color: var(--th-warning-bg);
+  }
+
+  50% {
+    background-color: transparent;
+  }
+}
+
+.th-tree-waiting {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--th-warning);
+}
+
 @keyframes th-tree-running-spin {
   to {
     transform: rotate(1turn);
@@ -660,4 +685,11 @@
   min-width: 0;
   height: auto;
   padding: var(--th-space-0-5) var(--th-space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .th-tree-node--waiting {
+    animation: none;
+    background: var(--th-warning-bg);
+  }
 }

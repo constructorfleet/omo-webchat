@@ -86,7 +86,7 @@ func TestLiveSchemaContainsOnlyRenderedActivity(t *testing.T) {
 			t.Errorf("live schema retains %s", key)
 		}
 	}
-	for _, key := range []string{"id", "title", "active", "last_activity_ms", "running", "done", "dag_done", "dag_total", "truncated", "last_line"} {
+	for _, key := range []string{"id", "title", "active", "waiting_for_input", "last_activity_ms", "running", "done", "dag_done", "dag_total", "truncated", "last_line"} {
 		if _, exists := properties[key]; !exists {
 			t.Errorf("live schema lacks %s", key)
 		}

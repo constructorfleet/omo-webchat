@@ -150,6 +150,9 @@ func (s *Session) inheritQuestions(prior *Session, state omorpc.SessionState) {
 			"questions": q.Questions, "deadlineAtMs": q.DeadlineAtMs, "remainingMs": q.RemainingMs}
 		s.upsertApprovalLocked(Frame{Kind: FrameApproval, SessionID: s.durableID, ApprovalID: q.ID, RequestID: q.RequestID, Data: data})
 	}
+	if len(s.pendingApprovals) > 0 {
+		s.notifyActivityLocked()
+	}
 }
 
 func (s *Session) reconcilePriorQuestions(prior *Session, state omorpc.SessionState) {

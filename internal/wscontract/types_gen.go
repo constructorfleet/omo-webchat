@@ -637,6 +637,7 @@ type SessionsActivityFrame struct {
 	Title             *string                         `json:"title,omitempty"`
 	Truncated         *SessionsActivityFrameTruncated `json:"truncated,omitempty"`
 	Type              string                          `json:"type"`
+	WaitingForInput   *bool                           `json:"waiting_for_input,omitempty"`
 	// ExtraFields preserves unknown properties for forward-compatible round trips.
 	ExtraFields map[string]json.RawMessage `json:"-"`
 }
@@ -2044,7 +2045,7 @@ func (v *SessionsActivityFrame) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, (*plain)(v)); err != nil {
 		return err
 	}
-	extra, err := captureExtraFields(data, []string{"active", "dag_done", "dag_total", "done", "durableSessionId", "id", "last_activity_ms", "last_line", "overflow", "replacesSessionId", "running", "sessionId", "title", "truncated", "type"}, []string{}, []string{})
+	extra, err := captureExtraFields(data, []string{"active", "dag_done", "dag_total", "done", "durableSessionId", "id", "last_activity_ms", "last_line", "overflow", "replacesSessionId", "running", "sessionId", "title", "truncated", "type", "waiting_for_input"}, []string{}, []string{})
 	if err != nil {
 		return err
 	}
@@ -3113,7 +3114,7 @@ func ParseServerFrame(data []byte) (ServerFrame, error) {
 				return nil, err
 			}
 		case "sessions.activity":
-			if err := validateFrameJSON(data, validationSchema{Type: "object", Properties: map[string]validationSchema{"active": validationSchema{Type: "boolean"}, "dag_done": validationSchema{Type: "integer"}, "dag_total": validationSchema{Type: "integer"}, "done": validationSchema{Type: "integer"}, "durableSessionId": validationSchema{Type: "string"}, "id": validationSchema{Type: "string"}, "last_activity_ms": validationSchema{Type: "integer"}, "last_line": validationSchema{Type: "string"}, "overflow": validationSchema{Type: "boolean"}, "replacesSessionId": validationSchema{Type: "string"}, "running": validationSchema{Type: "object", Properties: map[string]validationSchema{"agents": validationSchema{Type: "integer"}, "dag": validationSchema{Type: "integer"}, "tasks": validationSchema{Type: "integer"}}}, "sessionId": validationSchema{Type: "string"}, "title": validationSchema{Type: "string"}, "truncated": validationSchema{Type: "object", Properties: map[string]validationSchema{"dag": validationSchema{Type: "boolean"}, "task": validationSchema{Type: "boolean"}}}, "type": validationSchema{Const: "sessions.activity"}}, Required: []string{"type", "sessionId", "durableSessionId", "overflow"}}); err != nil {
+			if err := validateFrameJSON(data, validationSchema{Type: "object", Properties: map[string]validationSchema{"active": validationSchema{Type: "boolean"}, "dag_done": validationSchema{Type: "integer"}, "dag_total": validationSchema{Type: "integer"}, "done": validationSchema{Type: "integer"}, "durableSessionId": validationSchema{Type: "string"}, "id": validationSchema{Type: "string"}, "last_activity_ms": validationSchema{Type: "integer"}, "last_line": validationSchema{Type: "string"}, "overflow": validationSchema{Type: "boolean"}, "replacesSessionId": validationSchema{Type: "string"}, "running": validationSchema{Type: "object", Properties: map[string]validationSchema{"agents": validationSchema{Type: "integer"}, "dag": validationSchema{Type: "integer"}, "tasks": validationSchema{Type: "integer"}}}, "sessionId": validationSchema{Type: "string"}, "title": validationSchema{Type: "string"}, "truncated": validationSchema{Type: "object", Properties: map[string]validationSchema{"dag": validationSchema{Type: "boolean"}, "task": validationSchema{Type: "boolean"}}}, "type": validationSchema{Const: "sessions.activity"}, "waiting_for_input": validationSchema{Type: "boolean"}}, Required: []string{"type", "sessionId", "durableSessionId", "overflow"}}); err != nil {
 				return nil, err
 			}
 		case "approval":

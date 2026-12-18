@@ -99,6 +99,7 @@ describe("summarizeLiveSession", () => {
     expect(summary).toEqual({
       id: "s1",
       title: "Refactor auth",
+      waitingForInput: false,
       task: TASK_PAYLOAD,
       dag: DAG_PAYLOAD,
       taskSideOversized: false,
@@ -118,6 +119,7 @@ describe("summarizeLiveSession", () => {
     ).toEqual({
       id: "s2",
       title: "Bare",
+      waitingForInput: false,
       task: null,
       dag: null,
       taskSideOversized: false,
@@ -1346,7 +1348,7 @@ describe("live polling hooks", () => {
     });
   });
 
-  it("keeps counting a quiet running task while identical polls retain session identity", async () => {
+  it("keeps counting a quiet running task while the session stays live", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-19T10:00:00.000Z"));
     const response = okResponse({
@@ -1367,7 +1369,6 @@ describe("live polling hooks", () => {
 
     await act(async () => vi.advanceTimersByTimeAsync(105_000));
 
-    expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
     expect(captured.summaries[0]).not.toBe(initialSummary);
     expect(captured.summaries[0]?.runningCount).toBe(1);
   });

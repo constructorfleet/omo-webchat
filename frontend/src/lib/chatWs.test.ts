@@ -84,6 +84,7 @@ describe("parseChatServerFrame", () => {
       sessionId: "attached-chat",
       durableSessionId: "child-1",
       replacesSessionId: "child-1",
+      waiting_for_input: true,
       running: { agents: 1, tasks: 1, dag: 0 },
       overflow: true,
     })).toEqual({
@@ -91,6 +92,7 @@ describe("parseChatServerFrame", () => {
       sessionId: "attached-chat",
       durableSessionId: "child-1",
       replacesSessionId: "child-1",
+      waiting_for_input: true,
       running: { agents: 1, tasks: 1, dag: 0 },
       overflow: true,
     });

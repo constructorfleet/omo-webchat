@@ -141,3 +141,34 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Waiting-for-input card: the same amber flash idiom as the sidebar tree
+   row, so a pending ask is visible in the pinned live-session list too. */
+.th-overview-card--waiting {
+  animation: th-overview-waiting-flash calc(var(--th-dur-run) * 2) var(--th-ease-linear) infinite;
+}
+
+@keyframes th-overview-waiting-flash {
+  0%,
+  100% {
+    background-color: var(--th-warning-bg);
+  }
+
+  50% {
+    background-color: var(--th-surface-raised);
+  }
+}
+
+.th-overview-card-waiting {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--th-warning);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .th-overview-card--waiting {
+    animation: none;
+    background: var(--th-warning-bg);
+  }
+}
