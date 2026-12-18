@@ -119,6 +119,42 @@ type ModelRef struct {
 	ExtraFields map[string]json.RawMessage `json:"-"`
 }
 
+type PermissionPreview struct {
+	Language *string `json:"language,omitempty"`
+	Text     *string `json:"text,omitempty"`
+	// ExtraFields preserves unknown properties for forward-compatible round trips.
+	ExtraFields map[string]json.RawMessage `json:"-"`
+}
+
+// PermissionRequest — Structured permission payload observed on engine select frames (permission-system prompt).
+type PermissionRequest struct {
+	Always             []string               `json:"always,omitempty"`
+	Description        *string                `json:"description,omitempty"`
+	Patterns           []string               `json:"patterns,omitempty"`
+	PendingRejectCount *int64                 `json:"pendingRejectCount,omitempty"`
+	Permission         *string                `json:"permission,omitempty"`
+	Preview            *PermissionPreview     `json:"preview,omitempty"`
+	RequestedPaths     []string               `json:"requestedPaths,omitempty"`
+	Target             *PermissionTarget      `json:"target,omitempty"`
+	WiderAlways        *PermissionWiderAlways `json:"widerAlways,omitempty"`
+	// ExtraFields preserves unknown properties for forward-compatible round trips.
+	ExtraFields map[string]json.RawMessage `json:"-"`
+}
+
+type PermissionTarget struct {
+	Kind   *string  `json:"kind,omitempty"`
+	Values []string `json:"values,omitempty"`
+	// ExtraFields preserves unknown properties for forward-compatible round trips.
+	ExtraFields map[string]json.RawMessage `json:"-"`
+}
+
+type PermissionWiderAlways struct {
+	Label    *string  `json:"label,omitempty"`
+	Patterns []string `json:"patterns,omitempty"`
+	// ExtraFields preserves unknown properties for forward-compatible round trips.
+	ExtraFields map[string]json.RawMessage `json:"-"`
+}
+
 type Question struct {
 	Header      *string          `json:"header,omitempty"`
 	ID          *string          `json:"id,omitempty"`
@@ -224,25 +260,28 @@ type ActivitySnapshot struct {
 
 type ApprovalFrame struct {
 	// True for a known method awaiting a client answer; false for a known fire-and-forget announcement. Omitted when the method is unknown or the sender provides no classification.
-	AwaitsAnswer    *bool            `json:"awaitsAnswer,omitempty"`
-	DeadlineAtMs    *int64           `json:"deadlineAtMs,omitempty"`
-	Delivery        *string          `json:"delivery,omitempty"`
-	DeliveryError   *string          `json:"deliveryError,omitempty"`
-	ID              string           `json:"id"`
-	Message         *string          `json:"message,omitempty"`
-	Method          ApprovalMethod   `json:"method"`
-	NonBlocking     *bool            `json:"nonBlocking,omitempty"`
-	Options         []string         `json:"options,omitempty"`
-	Placeholder     *string          `json:"placeholder,omitempty"`
-	Prefill         *string          `json:"prefill,omitempty"`
-	Questions       []Question       `json:"questions,omitempty"`
-	RemainingMs     *int64           `json:"remainingMs,omitempty"`
-	RequestID       *string          `json:"requestId,omitempty"`
-	SessionID       string           `json:"sessionId"`
-	SubmittedAnswer *SubmittedAnswer `json:"submittedAnswer,omitempty"`
-	Timeout         *int64           `json:"timeout,omitempty"`
-	Title           *string          `json:"title,omitempty"`
-	Type            string           `json:"type"`
+	AwaitsAnswer      *bool              `json:"awaitsAnswer,omitempty"`
+	DeadlineAtMs      *int64             `json:"deadlineAtMs,omitempty"`
+	Delivery          *string            `json:"delivery,omitempty"`
+	DeliveryError     *string            `json:"deliveryError,omitempty"`
+	ID                string             `json:"id"`
+	Message           *string            `json:"message,omitempty"`
+	Method            ApprovalMethod     `json:"method"`
+	NonBlocking       *bool              `json:"nonBlocking,omitempty"`
+	Options           []string           `json:"options,omitempty"`
+	ParentToolCallID  *string            `json:"parentToolCallId,omitempty"`
+	PermissionRequest *PermissionRequest `json:"permissionRequest,omitempty"`
+	Placeholder       *string            `json:"placeholder,omitempty"`
+	Prefill           *string            `json:"prefill,omitempty"`
+	Questions         []Question         `json:"questions,omitempty"`
+	RemainingMs       *int64             `json:"remainingMs,omitempty"`
+	RequestID         *string            `json:"requestId,omitempty"`
+	SessionID         string             `json:"sessionId"`
+	SubmittedAnswer   *SubmittedAnswer   `json:"submittedAnswer,omitempty"`
+	Timeout           *int64             `json:"timeout,omitempty"`
+	Title             *string            `json:"title,omitempty"`
+	ToolCallID        *string            `json:"toolCallId,omitempty"`
+	Type              string             `json:"type"`
 	// ExtraFields preserves unknown properties for forward-compatible round trips.
 	ExtraFields map[string]json.RawMessage `json:"-"`
 }
@@ -1118,6 +1157,78 @@ func (v ModelRef) MarshalJSON() ([]byte, error) {
 	return marshalWithExtra(plain(v), v.ExtraFields)
 }
 
+func (v *PermissionPreview) UnmarshalJSON(data []byte) error {
+	type plain PermissionPreview
+	if err := json.Unmarshal(data, (*plain)(v)); err != nil {
+		return err
+	}
+	extra, err := captureExtraFields(data, []string{"language", "text"}, []string{}, []string{})
+	if err != nil {
+		return err
+	}
+	v.ExtraFields = extra
+	return nil
+}
+
+func (v PermissionPreview) MarshalJSON() ([]byte, error) {
+	type plain PermissionPreview
+	return marshalWithExtra(plain(v), v.ExtraFields)
+}
+
+func (v *PermissionRequest) UnmarshalJSON(data []byte) error {
+	type plain PermissionRequest
+	if err := json.Unmarshal(data, (*plain)(v)); err != nil {
+		return err
+	}
+	extra, err := captureExtraFields(data, []string{"always", "description", "patterns", "pendingRejectCount", "permission", "preview", "requestedPaths", "target", "widerAlways"}, []string{}, []string{"always", "patterns", "requestedPaths"})
+	if err != nil {
+		return err
+	}
+	v.ExtraFields = extra
+	return nil
+}
+
+func (v PermissionRequest) MarshalJSON() ([]byte, error) {
+	type plain PermissionRequest
+	return marshalWithExtra(plain(v), v.ExtraFields)
+}
+
+func (v *PermissionTarget) UnmarshalJSON(data []byte) error {
+	type plain PermissionTarget
+	if err := json.Unmarshal(data, (*plain)(v)); err != nil {
+		return err
+	}
+	extra, err := captureExtraFields(data, []string{"kind", "values"}, []string{}, []string{"values"})
+	if err != nil {
+		return err
+	}
+	v.ExtraFields = extra
+	return nil
+}
+
+func (v PermissionTarget) MarshalJSON() ([]byte, error) {
+	type plain PermissionTarget
+	return marshalWithExtra(plain(v), v.ExtraFields)
+}
+
+func (v *PermissionWiderAlways) UnmarshalJSON(data []byte) error {
+	type plain PermissionWiderAlways
+	if err := json.Unmarshal(data, (*plain)(v)); err != nil {
+		return err
+	}
+	extra, err := captureExtraFields(data, []string{"label", "patterns"}, []string{}, []string{"patterns"})
+	if err != nil {
+		return err
+	}
+	v.ExtraFields = extra
+	return nil
+}
+
+func (v PermissionWiderAlways) MarshalJSON() ([]byte, error) {
+	type plain PermissionWiderAlways
+	return marshalWithExtra(plain(v), v.ExtraFields)
+}
+
 func (v *Question) UnmarshalJSON(data []byte) error {
 	type plain Question
 	if err := json.Unmarshal(data, (*plain)(v)); err != nil {
@@ -1339,7 +1450,7 @@ func (v *ApprovalFrame) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, (*plain)(v)); err != nil {
 		return err
 	}
-	extra, err := captureExtraFields(data, []string{"awaitsAnswer", "deadlineAtMs", "delivery", "deliveryError", "id", "message", "method", "nonBlocking", "options", "placeholder", "prefill", "questions", "remainingMs", "requestId", "sessionId", "submittedAnswer", "timeout", "title", "type"}, []string{}, []string{"options", "questions"})
+	extra, err := captureExtraFields(data, []string{"awaitsAnswer", "deadlineAtMs", "delivery", "deliveryError", "id", "message", "method", "nonBlocking", "options", "parentToolCallId", "permissionRequest", "placeholder", "prefill", "questions", "remainingMs", "requestId", "sessionId", "submittedAnswer", "timeout", "title", "toolCallId", "type"}, []string{}, []string{"options", "questions"})
 	if err != nil {
 		return err
 	}
@@ -3006,7 +3117,7 @@ func ParseServerFrame(data []byte) (ServerFrame, error) {
 				return nil, err
 			}
 		case "approval":
-			if err := validateFrameJSON(data, validationSchema{Type: "object", Properties: map[string]validationSchema{"awaitsAnswer": validationSchema{Type: "boolean"}, "deadlineAtMs": validationSchema{Type: "integer"}, "delivery": validationSchema{Type: "string", Enum: []string{"sending", "failed"}}, "deliveryError": validationSchema{Type: "string"}, "id": validationSchema{Type: "string"}, "message": validationSchema{Type: "string"}, "method": validationSchema{Type: "string", Enum: []string{"select", "confirm", "input", "editor", "question"}}, "nonBlocking": validationSchema{Type: "boolean"}, "options": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}, "placeholder": validationSchema{Type: "string"}, "prefill": validationSchema{Type: "string"}, "questions": validationSchema{Type: "array", Items: &validationSchema{Type: "object", Properties: map[string]validationSchema{"header": validationSchema{Type: "string"}, "id": validationSchema{Type: "string"}, "multiSelect": validationSchema{Type: "boolean"}, "options": validationSchema{Type: "array", Items: &validationSchema{Type: "object", Properties: map[string]validationSchema{"description": validationSchema{Type: "string"}, "label": validationSchema{Type: "string"}}}}, "question": validationSchema{Type: "string"}}}}, "remainingMs": validationSchema{Type: "integer"}, "requestId": validationSchema{Type: "string"}, "sessionId": validationSchema{Type: "string"}, "submittedAnswer": validationSchema{Type: "object", Properties: map[string]validationSchema{"answers": validationSchema{Type: "object", AdditionalProperties: &validationSchema{Type: "object", Properties: map[string]validationSchema{"selected": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}, "text": validationSchema{Type: "string"}}}}, "comment": validationSchema{Type: "string"}}, Required: []string{"answers"}}, "timeout": validationSchema{Type: "integer"}, "title": validationSchema{Type: "string"}, "type": validationSchema{Const: "approval"}}, Required: []string{"type", "sessionId", "id", "method"}}); err != nil {
+			if err := validateFrameJSON(data, validationSchema{Type: "object", Properties: map[string]validationSchema{"awaitsAnswer": validationSchema{Type: "boolean"}, "deadlineAtMs": validationSchema{Type: "integer"}, "delivery": validationSchema{Type: "string", Enum: []string{"sending", "failed"}}, "deliveryError": validationSchema{Type: "string"}, "id": validationSchema{Type: "string"}, "message": validationSchema{Type: "string"}, "method": validationSchema{Type: "string", Enum: []string{"select", "confirm", "input", "editor", "question"}}, "nonBlocking": validationSchema{Type: "boolean"}, "options": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}, "parentToolCallId": validationSchema{Type: "string"}, "permissionRequest": validationSchema{Type: "object", Properties: map[string]validationSchema{"always": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}, "description": validationSchema{Type: "string"}, "patterns": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}, "pendingRejectCount": validationSchema{Type: "integer"}, "permission": validationSchema{Type: "string"}, "preview": validationSchema{Type: "object", Properties: map[string]validationSchema{"language": validationSchema{Type: "string"}, "text": validationSchema{Type: "string"}}}, "requestedPaths": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}, "target": validationSchema{Type: "object", Properties: map[string]validationSchema{"kind": validationSchema{Type: "string"}, "values": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}}}, "widerAlways": validationSchema{Type: "object", Properties: map[string]validationSchema{"label": validationSchema{Type: "string"}, "patterns": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}}}}}, "placeholder": validationSchema{Type: "string"}, "prefill": validationSchema{Type: "string"}, "questions": validationSchema{Type: "array", Items: &validationSchema{Type: "object", Properties: map[string]validationSchema{"header": validationSchema{Type: "string"}, "id": validationSchema{Type: "string"}, "multiSelect": validationSchema{Type: "boolean"}, "options": validationSchema{Type: "array", Items: &validationSchema{Type: "object", Properties: map[string]validationSchema{"description": validationSchema{Type: "string"}, "label": validationSchema{Type: "string"}}}}, "question": validationSchema{Type: "string"}}}}, "remainingMs": validationSchema{Type: "integer"}, "requestId": validationSchema{Type: "string"}, "sessionId": validationSchema{Type: "string"}, "submittedAnswer": validationSchema{Type: "object", Properties: map[string]validationSchema{"answers": validationSchema{Type: "object", AdditionalProperties: &validationSchema{Type: "object", Properties: map[string]validationSchema{"selected": validationSchema{Type: "array", Items: &validationSchema{Type: "string"}}, "text": validationSchema{Type: "string"}}}}, "comment": validationSchema{Type: "string"}}, Required: []string{"answers"}}, "timeout": validationSchema{Type: "integer"}, "title": validationSchema{Type: "string"}, "toolCallId": validationSchema{Type: "string"}, "type": validationSchema{Const: "approval"}}, Required: []string{"type", "sessionId", "id", "method"}}); err != nil {
 				return nil, err
 			}
 		case "questions.snapshot":

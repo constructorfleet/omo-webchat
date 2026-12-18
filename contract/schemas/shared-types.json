@@ -191,6 +191,46 @@
       "type": "string",
       "enum": ["select", "confirm", "input", "editor", "question"]
     },
+    "PermissionTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string" },
+        "values": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "PermissionWiderAlways": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "patterns": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "PermissionPreview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "language": { "type": "string" },
+        "text": { "type": "string" }
+      }
+    },
+    "PermissionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Structured permission payload observed on engine select frames (permission-system prompt).",
+      "properties": {
+        "permission": { "type": "string" },
+        "patterns": { "type": "array", "items": { "type": "string" } },
+        "always": { "type": "array", "items": { "type": "string" } },
+        "widerAlways": { "$ref": "#/$defs/PermissionWiderAlways" },
+        "target": { "$ref": "#/$defs/PermissionTarget" },
+        "description": { "type": "string" },
+        "requestedPaths": { "type": "array", "items": { "type": "string" } },
+        "preview": { "$ref": "#/$defs/PermissionPreview" },
+        "pendingRejectCount": { "type": "integer" }
+      }
+    },
     "RunKind": {
       "type": "string",
       "enum": ["prompt", "steer", "follow_up"]

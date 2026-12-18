@@ -317,6 +317,15 @@ function ChatPaneContent({
     pane?.querySelector<HTMLElement>(".th-chat-input textarea")?.focus();
   };
   const approvalId = chat.pendingApproval?.id ?? null;
+  const approvalToolCallId = chat.pendingApproval?.toolCallId;
+  const approvalToolCallBlock = approvalToolCallId === undefined
+    ? undefined
+    : chat.messages.flatMap(message => message.blocks ?? []).find(
+      block => block.kind === "toolCall" && block.id === approvalToolCallId,
+    );
+  const approvalToolCall = approvalToolCallBlock?.kind === "toolCall" && approvalToolCallBlock.name
+    ? { toolName: approvalToolCallBlock.name, args: approvalToolCallBlock.arguments }
+    : approvalToolCallId === undefined ? undefined : chat.toolCalls[approvalToolCallId];
   const [approvalWindowOpen, setApprovalWindowForId] = useRequestWindow(
     approvalId,
     approvalId === null ? "preserve" : "open",
@@ -780,7 +789,10 @@ function ChatPaneContent({
            ordinary typing is never interrupted. */}
         {chat.pendingApproval && (
           <QuestionSurface
-            request={chat.pendingApproval}
+            request={{
+              ...chat.pendingApproval,
+              ...(approvalToolCall ? { toolCall: approvalToolCall } : {}),
+            }}
             windowOpen={approvalWindowOpen}
             onOpenWindow={() => setApprovalWindowForId(chat.pendingApproval?.id ?? null)}
             onCollapseWindow={() => setApprovalWindowForId(null)}
