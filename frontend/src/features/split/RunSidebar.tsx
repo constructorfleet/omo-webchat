@@ -12,10 +12,12 @@ import type { DagSource } from "./useCompleteDag";
 import { useTaskRoster } from "./useTaskRoster";
 import { useTaskActivity } from "./useTaskActivity";
 import { AgentSection, RunSummary, TodoSection } from "./activityShelfSections";
-import { agentTimeMs, agoText, todoCounts } from "./activityShelfModel";
+import { agentTimeMs, agoText, TERMINAL_DAG_STATUSES, todoCounts } from "./activityShelfModel";
 import { RunSidebarDag } from "./RunSidebarDag";
 import {
+  buildDagScope,
   buildRunSidebarModel,
+  matchesDagScope,
   mergeRosterTasks,
 } from "./runSidebarModel";
 import type { ActivityState, ActivityTask, TodoPhase } from "./activityTypes";
@@ -58,6 +60,9 @@ function inProgressTodos(phases: readonly TodoPhase[]): readonly string[] {
   return phases.flatMap((phase) => phase.tasks.filter((task) => task.status === "in_progress").map((task) => task.content));
 }
 
+/** Follow the scoped task's descendants by owned session: direct children are
+ *  known from the task store/process snapshot, and deeper children link via
+ *  their parent session. */
 export function RunSidebar({
   activities,
   dagSource,
@@ -137,9 +142,18 @@ export function RunSidebar({
     ? taskActivity.activity
     : null;
   // A nested subagent is not in the chat's roster; its own record names it.
-  const scopeTask: ActivityTask | undefined = activeTaskId === null || activeTaskId === undefined
+  // The roster REST rows omit child_session_id, so take it from the task's
+  // own activity record when the roster copy has no session to trace.
+  const rosterScopeTask = activeTaskId === null || activeTaskId === undefined
     ? undefined
-    : agentTasks.find((task) => task.taskId === activeTaskId) ?? scopeActivity?.task;
+    : agentTasks.find((task) => task.taskId === activeTaskId);
+  const scopeTask: ActivityTask | undefined = rosterScopeTask === undefined
+    ? scopeActivity?.task
+    : rosterScopeTask.childSessionId === undefined
+      && scopeActivity?.task.taskId === rosterScopeTask.taskId
+      && scopeActivity.task.childSessionId !== undefined
+      ? { ...rosterScopeTask, childSessionId: scopeActivity.task.childSessionId }
+      : rosterScopeTask;
   const scopeName = scopeTask === undefined ? null : scopeTask.agentType ?? scopeTask.category ?? scopeTask.name;
   // The engine's live snapshot can peek and terminate, so it wins when it
   // lists the scoped agent; the task store's view covers an agent it does
@@ -166,6 +180,18 @@ export function RunSidebar({
     ...(scopeActivity?.children ?? []).filter((child) => !liveChildAgents.some((task) => task.taskId === child.taskId)),
   ];
   const scopeTodoCounts = scopeActivity?.todo == null ? null : todoCounts(scopeActivity.todo);
+  const dagScope = scopeTask === undefined
+    ? undefined
+    : buildDagScope(scopeTask, childAgents, [
+        ...agentTasks,
+        ...(scopeActivity === null ? [] : [scopeActivity.task]),
+      ]);
+  const scopedDags = dagScope === undefined ? dags : dags.filter(run => matchesDagScope(run, dagScope));
+  const scopedDagChip = dagScope === undefined
+    ? dagChip
+    : dagChip === null || scopedDags.length === 0
+      ? null
+      : `${scopedDags.filter(run => !TERMINAL_DAG_STATUSES.has(run.status)).length}/${scopedDags.length}`;
   const parentTodos = activities.todo === null ? [] : inProgressTodos(activities.todo);
   const freshnessCtx = {
     runInFlight: activities.runInFlight === true,
@@ -372,18 +398,18 @@ export function RunSidebar({
           )}
         </div>
         <span className="th-run-head-grow" />
-        {(dagSource !== undefined || dags.length > 0) && (
+        {(dagSource !== undefined || scopedDags.length > 0) && (
           <button
             type="button"
             className="th-btn th-btn--ghost th-run-dag-btn"
             data-run-expand
-            {...(dagChip === null ? {} : { "data-run-chip": "dag" })}
+            {...(scopedDagChip === null ? {} : { "data-run-chip": "dag" })}
             aria-label={t("run.expand")}
             onClick={() => setDagExpandSignal((signal) => signal + 1)}
           >
             <IconExternal size={14} />
             <span className="th-run-chip-label">{t("run.chipDag")}</span>
-            {dagChip !== null && <span className="th-run-chip-count">{dagChip}</span>}
+            {scopedDagChip !== null && <span className="th-run-chip-count">{scopedDagChip}</span>}
           </button>
         )}
         <button type="button" className="th-btn-icon th-run-close" title={t("run.close")} aria-label={t("run.close")} data-run-close onClick={onClose}>
@@ -444,9 +470,10 @@ export function RunSidebar({
       <RunSidebarDag
         activities={activities}
         {...(dagSource === undefined ? {} : { dagSource })}
-        dags={dags}
-        dagChip={dagChip}
-        previewGraph={previewGraph}
+        dags={scopedDags}
+        dagChip={scopedDagChip}
+        previewGraph={previewGraph && scopedDags.length > 0}
+        {...(dagScope === undefined ? {} : { scope: dagScope })}
         expandSignal={dagExpandSignal}
         t={t}
       />

@@ -521,9 +521,36 @@ button.th-activity-bar:hover {
 }
 
 .th-activity-dag-state-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: var(--th-space-1);
+  margin: var(--th-space-2) 0;
+}
+
+.th-activity-dag-state-counts > div {
   display: flex;
-  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
   gap: var(--th-space-2);
+  padding: var(--th-space-1) var(--th-space-2);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface-raised);
+}
+
+.th-activity-dag-state-counts dt {
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  letter-spacing: var(--th-type-micro-tracking);
+}
+
+.th-activity-dag-state-counts dd {
+  margin: 0;
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  font-weight: var(--th-weight-emphasize);
+  font-variant-numeric: tabular-nums;
 }
 
 .th-activity-dag-node-detail {
@@ -1316,4 +1343,127 @@ button.th-activity-bar:hover {
 @keyframes th-agent-progress-slide {
   from { transform: translateX(0); }
   to { transform: translateX(122%); }
+}
+
+/* Issue 208: one DAG at a time in the expanded dialog, with step-through
+   controls, a hover/focus node inspector and state-summary tiles. */
+.th-activity-dag-run[hidden] {
+  display: none;
+}
+
+.th-activity-dag-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-1);
+  margin-right: auto;
+}
+
+.th-activity-dag-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--th-space-8);
+  padding-inline: var(--th-space-2);
+  font-size: var(--th-type-title-size);
+}
+
+.th-activity-dag-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.th-activity-dag-step:disabled:hover {
+  background: var(--th-hover);
+  color: var(--th-text-dim);
+}
+
+.th-activity-dag-position {
+  min-width: var(--th-space-8);
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-micro-line);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.th-activity-dag-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-2);
+  margin-top: var(--th-space-2);
+  padding: var(--th-space-3);
+  border: 1px solid var(--th-border-raised);
+  border-radius: var(--th-radius);
+  background: var(--th-surface-raised);
+  box-shadow: var(--th-shadow-surface);
+  min-width: 0;
+}
+
+.th-activity-dag-inspector-head {
+  display: flex;
+  align-items: center;
+  gap: var(--th-space-2);
+  min-width: 0;
+}
+
+.th-activity-dag-inspector-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--th-text);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-activity-dag-inspector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--th-space-2);
+  margin: 0;
+}
+
+.th-activity-dag-inspector-grid > div {
+  min-width: 0;
+}
+
+.th-activity-dag-inspector-grid dt {
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  letter-spacing: var(--th-type-micro-tracking);
+}
+
+.th-activity-dag-inspector-grid dd {
+  margin: 0;
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  overflow-wrap: anywhere;
+}
+
+.th-activity-dag-inspector-live {
+  margin: 0;
+  padding: var(--th-space-1) var(--th-space-2);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-accent-bg);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  overflow-wrap: anywhere;
+}
+
+.th-activity-dag-inspector-prompt {
+  max-height: 140px;
+  margin: 0;
+  overflow: auto;
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

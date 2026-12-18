@@ -2,8 +2,9 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ModalDialog } from "../../components/ModalDialog";
 import type { Translate } from "../../i18n";
 import { CompleteDagSection } from "./activityCompleteDag";
-import { DagSection, type DagNodeMotion } from "./activityShelfDag";
+import { DagPager, DagSection, type DagNodeMotion } from "./activityShelfDag";
 import type { DagView } from "./activityShelfModel";
+import type { DagScope } from "./runSidebarModel";
 import type { ActivityDagRun, ActivityState } from "./activityTypes";
 import { useCompleteDag, type DagSource } from "./useCompleteDag";
 
@@ -13,6 +14,7 @@ interface RunSidebarDagProps {
   readonly dags: readonly ActivityDagRun[];
   readonly dagChip: string | null;
   readonly previewGraph: boolean;
+  readonly scope?: DagScope;
   readonly expandSignal?: number;
   readonly t: Translate;
 }
@@ -23,11 +25,13 @@ export function RunSidebarDag({
   dags,
   dagChip,
   previewGraph,
+  scope,
   expandSignal = 0,
   t,
 }: RunSidebarDagProps) {
   const [view, setView] = useState<DagView>("graph");
   const [expanded, setExpanded] = useState(false);
+  const [selectedLiveRunId, setSelectedLiveRunId] = useState<string | null>(null);
   const [motionEpoch, setMotionEpoch] = useState(0);
   const nodeHistory = useRef<Map<string, DagNodeMotion>>(new Map<string, DagNodeMotion>());
   const panelId = useId();
@@ -82,6 +86,10 @@ export function RunSidebarDag({
     ? dags.map((run) => run.name).join(", ")
     : t("run.dag");
   const useLiveGraph = previewGraph && completeDag.rows.length === 0;
+  const liveIndex = selectedLiveRunId === null
+    ? 0
+    : Math.max(0, dags.findIndex(run => run.runId === selectedLiveRunId));
+  const activeLiveRun = dags[liveIndex];
   const sectionProps = {
     t,
     active: true,
@@ -135,20 +143,28 @@ export function RunSidebarDag({
             </div>
           </header>
           <div className="th-run-dag-dialog-body" data-run-dag-dialog>
-            {useLiveGraph && dagSource !== undefined && (
+            {useLiveGraph && (dagSource !== undefined || dags.length > 1) && (
               <div className="th-activity-dag-toolbar">
-                <button type="button" className="th-activity-view-btn" data-run-dag-refresh onClick={completeDag.retry}>
-                  {t("activity.dagRefresh")}
-                </button>
+                <DagPager index={liveIndex} total={dags.length}
+                  onPrev={() => setSelectedLiveRunId(dags[liveIndex - 1]?.runId ?? null)}
+                  onNext={() => setSelectedLiveRunId(dags[liveIndex + 1]?.runId ?? null)} t={t} />
+                {dagSource !== undefined && (
+                  <button type="button" className="th-activity-view-btn" data-run-dag-refresh onClick={completeDag.retry}>
+                    {t("activity.dagRefresh")}
+                  </button>
+                )}
               </div>
             )}
             {useLiveGraph
-              ? <DagSection
-                  {...sectionProps}
-                  dags={dags}
-                  view={view}
-                  onViewChange={changeView}
-                />
+              ? activeLiveRun === undefined
+                ? <p className="th-activity-empty">{t("activity.emptyDag")}</p>
+                : <DagSection
+                    {...sectionProps}
+                    dags={[activeLiveRun]}
+                    view={view}
+                    onViewChange={changeView}
+                    fillWidth
+                  />
               : dagSource !== undefined
               ? <CompleteDagSection
                   data={completeDag}
@@ -160,6 +176,7 @@ export function RunSidebarDag({
                   clipIdPrefix={clipIdPrefix}
                   nodeHistory={nodeHistory}
                   onMotionEnd={onNodeMotionEnd}
+                  {...(scope === undefined ? {} : { scope })}
                 />
               : previewGraph
                 ? <DagSection
@@ -167,6 +184,7 @@ export function RunSidebarDag({
                     dags={dags}
                     view={view}
                     onViewChange={changeView}
+                    fillWidth
                   />
                 : <p className="th-activity-dag-name">{title}</p>}
           </div>

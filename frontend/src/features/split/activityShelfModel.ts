@@ -55,6 +55,11 @@ export function statusKind(status: string): StatusKind {
   return "muted";
 }
 
+export function nodeStatusKind(state: string): StatusKind {
+  return state === "cancelled" || state === "canceled" || state === "blocked"
+    ? "error" : statusKind(state);
+}
+
 export function statusLabel(t: Translate, status: string): string {
   return KNOWN_STATUSES.has(status) ? t(`activity.status.${status}`) : status;
 }
