@@ -633,6 +633,25 @@ func (s *Store) SetProjectHook(projectID, id string, enabled bool) error {
 	return s.flushLocked(candidate)
 }
 
+// ReplaceProjectHooks atomically installs an enabled registry selection.
+func (s *Store) ReplaceProjectHooks(projectID string, hooks []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.hasWorkspaceLocked(projectID) {
+		return ErrNotFound
+	}
+	candidate := cloneState(s.data)
+	if len(hooks) == 0 {
+		delete(candidate.ProjectHooks, projectID)
+	} else {
+		if candidate.ProjectHooks == nil {
+			candidate.ProjectHooks = make(map[string][]string)
+		}
+		candidate.ProjectHooks[projectID] = slices.Clone(hooks)
+	}
+	return s.flushLocked(candidate)
+}
+
 // cloneState deep-copies the state so a failed flush can be discarded
 // without corrupting live data through shared slices or maps.
 func cloneState(src State) State {

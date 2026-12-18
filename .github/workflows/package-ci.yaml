@@ -93,7 +93,7 @@ jobs:
           cp -R frontend/dist release-artifacts/frontend-dist
       - name: Check the multi-platform image builds
         env:
-          OMO_VERSION: 'latest'
+          OMO_VERSION: '5.1.135'
           EXTRA_TOOLS: ''
         run: |
           docker buildx build \

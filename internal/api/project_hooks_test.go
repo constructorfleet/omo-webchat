@@ -16,6 +16,72 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/projecthooks"
 )
 
+func TestPutProjectHooksReplacesSelectionInRegistryOrderAndAllowsEmpty(t *testing.T) {
+	f := newAuthzFixture(t)
+	handler := f.server.Handler()
+	const path = "/api/workspaces/ws-matrix/hooks"
+	ids := projecthooks.IDs()
+	selected := []string{ids[len(ids)-1], ids[0]}
+	payload, err := json.Marshal(struct {
+		IDs []string `json:"ids"`
+	}{selected})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := serveAs(handler, f.tokens["owner"], httptest.NewRequest(
+		http.MethodPut, path, strings.NewReader(string(payload))))
+	var settings []projectHookSetting
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &settings) != nil {
+		t.Fatalf("replace: %d %s", response.Code, response.Body)
+	}
+	if len(settings) != len(ids) {
+		t.Fatalf("settings count: %d, want %d", len(settings), len(ids))
+	}
+	var enabled []string
+	for i, setting := range settings {
+		if setting.ID != ids[i] {
+			t.Fatalf("settings order: %v, want registry order %v", settings, ids)
+		}
+		if setting.Enabled {
+			enabled = append(enabled, setting.ID)
+		}
+	}
+	wantEnabled := []string{ids[0], ids[len(ids)-1]}
+	if !slices.Equal(enabled, wantEnabled) {
+		t.Fatalf("enabled ids: %v, want %v", enabled, wantEnabled)
+	}
+	if got := f.cursors.ProjectHooks("ws-matrix"); !slices.Equal(got, wantEnabled) {
+		t.Fatalf("persisted selection: %v, want registry order %v", got, wantEnabled)
+	}
+
+	response = serveAs(handler, f.tokens["owner"], httptest.NewRequest(
+		http.MethodPut, path, strings.NewReader(`{"ids":[]}`)))
+	if response.Code != http.StatusOK || !slices.Equal(f.cursors.ProjectHooks("ws-matrix"), []string{}) {
+		t.Fatalf("empty replacement: status %d, hooks %v, body %s", response.Code, f.cursors.ProjectHooks("ws-matrix"), response.Body)
+	}
+}
+
+func TestPutProjectHooksRejectsDuplicateAndUnknownIDsWithoutChangingSelection(t *testing.T) {
+	f := newAuthzFixture(t)
+	if err := f.cursors.SetProjectHook("ws-matrix", "recentCommits", true); err != nil {
+		t.Fatal(err)
+	}
+	handler := f.server.Handler()
+	for _, body := range []string{
+		`{"ids":["recentCommits","recentCommits"]}`,
+		`{"ids":["runCommand"]}`,
+	} {
+		response := serveAs(handler, f.tokens["owner"], httptest.NewRequest(
+			http.MethodPut, "/api/workspaces/ws-matrix/hooks", strings.NewReader(body)))
+		if response.Code != http.StatusBadRequest {
+			t.Errorf("%s: status %d, want %d: %s", body, response.Code, http.StatusBadRequest, response.Body)
+		}
+		if got := f.cursors.ProjectHooks("ws-matrix"); !slices.Equal(got, []string{"recentCommits"}) {
+			t.Fatalf("selection after rejected input: %v", got)
+		}
+	}
+}
+
 func TestProjectHookRoutes(t *testing.T) {
 	f := newAuthzFixture(t)
 	handler := f.server.Handler()

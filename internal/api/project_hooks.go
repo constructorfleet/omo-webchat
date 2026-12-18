@@ -92,3 +92,33 @@ func (s *Server) handlePatchProjectHooks(w http.ResponseWriter, r *http.Request)
 	}
 	s.handleGetProjectHooks(w, r)
 }
+
+func (s *Server) handlePutProjectHooks(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		IDs []string `json:"ids"`
+	}
+	if decodeJSON(r, &body) != nil || body.IDs == nil {
+		writeError(w, http.StatusBadRequest, "invalid project hook selection")
+		return
+	}
+	known := projecthooks.IDs()
+	selected := make(map[string]bool, len(body.IDs))
+	for _, id := range body.IDs {
+		if !slices.Contains(known, id) || selected[id] {
+			writeError(w, http.StatusBadRequest, "invalid project hook selection")
+			return
+		}
+		selected[id] = true
+	}
+	normalized := make([]string, 0, len(selected))
+	for _, id := range known {
+		if selected[id] {
+			normalized = append(normalized, id)
+		}
+	}
+	if err := s.cursors.ReplaceProjectHooks(projectFrom(r.Context()).workspace.ID, normalized); err != nil {
+		s.writeStoreError(w, err)
+		return
+	}
+	s.handleGetProjectHooks(w, r)
+}
