@@ -666,6 +666,15 @@
         "method": {
           "$ref": "shared-types.json#/$defs/ApprovalMethod"
         },
+        "toolCallId": {
+          "type": "string"
+        },
+        "parentToolCallId": {
+          "type": "string"
+        },
+        "permissionRequest": {
+          "$ref": "shared-types.json#/$defs/PermissionRequest"
+        },
         "awaitsAnswer": {
           "type": "boolean",
           "description": "True for a known method awaiting a client answer; false for a known fire-and-forget announcement. Omitted when the method is unknown or the sender provides no classification."

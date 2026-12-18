@@ -1,4 +1,4 @@
-import type { ApprovalFrame, Question, QuestionAnswer, QuestionOption, SubmittedAnswer } from "./contract/types_gen";
+import type { ApprovalFrame, PermissionRequest, Question, QuestionAnswer, QuestionOption, SubmittedAnswer } from "./contract/types_gen";
 import { isRecord, mapRecords, optBoolean, optNumber, optString, optStringArray, reqString } from "./chatWsParseFields";
 
 /** Both question surfaces use one-based positional keys for omitted ids. */
@@ -32,6 +32,67 @@ function parseQuestion(record: Record<string, unknown>): Question | null {
     ...(question === undefined ? {} : { question }),
     ...(multiSelect === undefined ? {} : { multiSelect }),
     ...(options === undefined ? {} : { options }),
+  };
+}
+
+function parsePermissionRequest(value: unknown): PermissionRequest | null | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return null;
+  const permission = optString(value, "permission");
+  const patterns = optStringArray(value, "patterns");
+  const always = optStringArray(value, "always");
+  const description = optString(value, "description");
+  const requestedPaths = optStringArray(value, "requestedPaths");
+  const pendingRejectCount = optNumber(value, "pendingRejectCount");
+  const targetValue = value["target"];
+  let target: PermissionRequest["target"] | null | undefined;
+  if (targetValue === undefined) target = undefined;
+  else if (!isRecord(targetValue)) target = null;
+  else {
+    const kind = optString(targetValue, "kind");
+    const values = optStringArray(targetValue, "values");
+    target = kind === null || values === null ? null : {
+      ...(kind !== undefined ? { kind } : {}),
+      ...(values !== undefined ? { values } : {}),
+    };
+  }
+  const previewValue = value["preview"];
+  let preview: PermissionRequest["preview"] | null | undefined;
+  if (previewValue === undefined) preview = undefined;
+  else if (!isRecord(previewValue)) preview = null;
+  else {
+    const language = optString(previewValue, "language");
+    const text = optString(previewValue, "text");
+    preview = language === null || text === null ? null : {
+      ...(language !== undefined ? { language } : {}),
+      ...(text !== undefined ? { text } : {}),
+    };
+  }
+  const widerValue = value["widerAlways"];
+  let widerAlways: PermissionRequest["widerAlways"] | null | undefined;
+  if (widerValue === undefined) widerAlways = undefined;
+  else if (!isRecord(widerValue)) widerAlways = null;
+  else {
+    const label = optString(widerValue, "label");
+    const widerPatterns = optStringArray(widerValue, "patterns");
+    widerAlways = label === null || widerPatterns === null ? null : {
+      ...(label !== undefined ? { label } : {}),
+      ...(widerPatterns !== undefined ? { patterns: widerPatterns } : {}),
+    };
+  }
+  if (permission === null || patterns === null || always === null || description === null
+    || requestedPaths === null || pendingRejectCount === null || target === null
+    || preview === null || widerAlways === null) return null;
+  return {
+    ...(permission !== undefined ? { permission } : {}),
+    ...(patterns !== undefined ? { patterns } : {}),
+    ...(always !== undefined ? { always } : {}),
+    ...(widerAlways !== undefined ? { widerAlways } : {}),
+    ...(target !== undefined ? { target } : {}),
+    ...(description !== undefined ? { description } : {}),
+    ...(requestedPaths !== undefined ? { requestedPaths } : {}),
+    ...(preview !== undefined ? { preview } : {}),
+    ...(pendingRejectCount !== undefined ? { pendingRejectCount } : {}),
   };
 }
 
@@ -75,10 +136,17 @@ export function parseApprovalFrame(msg: Record<string, unknown>, sessionId: stri
   const deliveryError = optString(msg, "deliveryError");
   const delivery = msg["delivery"];
   const submittedAnswer = parseSubmittedAnswer(msg["submittedAnswer"]);
+  const toolCallId = optString(msg, "toolCallId");
+  const parentToolCallId = optString(msg, "parentToolCallId");
+  const permissionRequest = parsePermissionRequest(msg["permissionRequest"]);
   if (title === null || message === null || options === null || prefill === null || placeholder === null || deadlineAtMs === null || remainingMs === null || questions === null || nonBlocking === null || requestId === null || deliveryError === null || submittedAnswer === null
+    || toolCallId === null || parentToolCallId === null || permissionRequest === null
     || (delivery !== undefined && delivery !== "sending" && delivery !== "failed")) return null;
   return {
     type: "approval", sessionId, id, method,
+    ...(toolCallId !== undefined ? { toolCallId } : {}),
+    ...(parentToolCallId !== undefined ? { parentToolCallId } : {}),
+    ...(permissionRequest !== undefined ? { permissionRequest } : {}),
     ...(title !== undefined ? { title } : {}),
     ...(message !== undefined ? { message } : {}),
     ...(options !== undefined ? { options } : {}),

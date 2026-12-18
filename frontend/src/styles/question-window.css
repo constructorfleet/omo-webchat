@@ -52,6 +52,87 @@
   letter-spacing: var(--th-type-label-tracking);
 }
 
+/* Structured external-directory permission details: the exact paths and
+   access kind live in the window body, never in the ellipsized title. */
+.th-permission-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-3);
+  margin-bottom: var(--th-space-3);
+  padding: var(--th-space-3);
+  border: 1px solid var(--th-border-overlay);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface-raised);
+}
+
+.th-permission-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  min-width: 0;
+}
+
+.th-permission-access {
+  align-self: flex-start;
+  padding: var(--th-space-1) var(--th-space-2);
+  border-radius: var(--th-radius-pill);
+  background: var(--th-warning-bg);
+  color: var(--th-warning);
+  font-size: var(--th-type-micro-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-micro-line);
+}
+
+.th-permission-why {
+  margin: 0;
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  overflow-wrap: anywhere;
+}
+
+.th-permission-command {
+  display: block;
+  max-height: 8rem;
+  overflow: auto;
+  padding: var(--th-space-2);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-surface);
+  color: var(--th-text);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.th-permission-label {
+  color: var(--th-muted);
+  font-size: var(--th-type-micro-size);
+  line-height: var(--th-type-micro-line);
+  letter-spacing: var(--th-type-micro-tracking);
+}
+
+.th-permission-paths {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.th-permission-path {
+  min-width: 0;
+  color: var(--th-text);
+  font-family: var(--th-font-mono);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 /* Bounded scrollport: a long message, many options, or several questions
    scroll inside the window instead of growing it past the viewport. The
    option buttons' touch-contract drag scroll targets this body. The tab

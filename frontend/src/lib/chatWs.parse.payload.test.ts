@@ -320,4 +320,30 @@ describe("parseChatServerFrame", () => {
     expect(frame).not.toHaveProperty("deadlineAtMs");
     expect(frame).not.toHaveProperty("remainingMs");
   });
+
+  it("preserves external-directory permission details on approval frames", () => {
+    const permissionRequest = {
+      permission: "external_directory",
+      patterns: ["/srv/secrets/notes.md"],
+      always: ["/srv/secrets/*"],
+      target: { kind: "directory", values: ["/srv/secrets/notes.md"] },
+      description: "Read the requested notes file.",
+      requestedPaths: ["../secrets/notes.md"],
+      pendingRejectCount: 0,
+    };
+    expect(parseChatServerFrame({
+      type: "approval",
+      sessionId: "c1",
+      id: "a1",
+      method: "select",
+      title: "Permission required: external_directory",
+      options: ["Allow once", "Deny"],
+      toolCallId: "call-read-1",
+      permissionRequest,
+    })).toMatchObject({
+      type: "approval",
+      toolCallId: "call-read-1",
+      permissionRequest,
+    });
+  });
 });

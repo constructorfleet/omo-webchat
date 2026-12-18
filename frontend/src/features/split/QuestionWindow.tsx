@@ -2,9 +2,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ModalDialog } from "../../components/ModalDialog";
 import { modalStack } from "../../components/modalStack";
 import { useT } from "../../i18n";
-import type { Question, QuestionAnswer } from "../../lib/contract/types_gen";
+import type { PermissionRequest, Question, QuestionAnswer } from "../../lib/contract/types_gen";
 import { ApprovalFallbackForm, ApprovalFallbackNote } from "./ApprovalFallback";
 import { ApprovalQuestionPanel, useApprovalQuestionDraft } from "./ApprovalDockQuestions";
+import { ExternalDirectoryPermissionPrompt } from "./ExternalDirectoryPrompt";
+import { externalDirectoryPermissionDetails } from "./permissionPrompt";
 
 /** A pending approval/question request, mapped from the server frame
  *  (chatSessionState.approvalRequestOf keeps defined fields only). */
@@ -14,6 +16,10 @@ export interface ApprovalRequest {
 	readonly method: "select" | "confirm" | "input" | "editor" | "question" | "fallback";
 	readonly title?: string;
 	readonly message?: string;
+	readonly toolCallId?: string;
+	readonly parentToolCallId?: string;
+	readonly toolCall?: { readonly toolName: string; readonly args?: unknown };
+	readonly permissionRequest?: PermissionRequest;
 	readonly options?: readonly string[];
 	readonly prefill?: string;
 	readonly placeholder?: string;
@@ -143,6 +149,7 @@ export function QuestionWindow({
 	const draftKey = request.draftKey ?? request.id;
 	const questionDraft = useApprovalQuestionDraft(draftKey);
 	const countdownSeconds = useApprovalDeadlineCountdown(request);
+	const permissionDetails = externalDirectoryPermissionDetails(request);
 	// True from the moment a respond callback fires until the unmount cleanup
 	// consumes it: an exit the WINDOW initiated hands focus to the composer
 	// synchronously (no task-queue hop that drops focus to <body> for a tick,
@@ -279,7 +286,7 @@ export function QuestionWindow({
 			<div ref={contentRef} className="th-question-window">
 				<div className="th-question-window-head">
 					<h3 id={titleId} className="th-question-window-title">
-						{request.title ?? t("approval.title")}
+						{permissionDetails ? t("approval.permission.title") : request.title ?? t("approval.title")}
 					</h3>
 					{pendingCount !== undefined && pendingCount > 1 && (
 						<span className="th-question-pending">
@@ -305,6 +312,7 @@ export function QuestionWindow({
 				</div>
 				<div className="th-question-window-body">
 					{request.method === "fallback" && <ApprovalFallbackNote />}
+					{permissionDetails && <ExternalDirectoryPermissionPrompt details={permissionDetails} />}
 					{request.message && (
 						<p className="th-approval-message">{request.message}</p>
 					)}
