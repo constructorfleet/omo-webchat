@@ -2,7 +2,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiJson } from "../../lib/api";
 import {
-  activityState, makeTask, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness,
+  activityState, makeDag, makeTask, mountRunSidebar, renderSidebar, unmountRunSidebar, type RunSidebarHarness,
 } from "./RunSidebar.support";
 
 vi.mock("../../lib/api", async (importOriginal) => ({
@@ -15,7 +15,7 @@ const source = { wsId: "ws", chatId: "chat", connected: true };
 
 function activityBody(taskId: string, name: string) {
   return {
-    task: { task_id: taskId, name, status: "completed", category: name },
+    task: { task_id: taskId, name, status: "completed", category: name, child_session_id: `${taskId}-session` },
     todo: [{ name: "Work", tasks: [{ content: "Trace the panel", status: "completed" }, { content: "Fix the scope", status: "in_progress" }] }],
     children: {
       parent_session_id: `${taskId}-session`, truncated_tasks: false,
@@ -65,6 +65,21 @@ describe("RunSidebar subagent scope reads the task store", () => {
     expect(panel.querySelector('[data-run-section="processes"] [data-process="bash_2"] .th-process-command')?.textContent).toBe("npx vitest run");
     // The engine does not own these rows, so it could not terminate them.
     expect(panel.querySelector("[data-process-terminate], [data-process-terminate-all]")).toBeNull();
+  });
+
+  it("links a scoped task's DAG runs through the task activity session", async () => {
+    responses.set(`${BASE}/agent/activity`, async () => activityBody("agent", "quick"));
+    await act(async () => {
+      renderSidebar(harness, activityState({
+        tasks: [makeTask({ taskId: "agent", name: "Agent", category: "quick", status: "completed" })],
+        dags: [makeDag({
+          runId: "owned", name: "Owned", parentSessionId: "agent-session",
+          nodes: [{ id: "owned-node", prompt: "p", dependsOn: [], state: "running" }], edges: [], waves: [],
+        })],
+      }), { dagSource: source, activeTaskId: "agent", onOpenTask: () => undefined });
+    });
+    await act(async () => { await Promise.resolve(); });
+    expect(harness.container.querySelector('[data-node="owned-node"]')).not.toBeNull();
   });
 
   it("scopes a nested subagent that the chat's roster does not list", async () => {

@@ -19,6 +19,19 @@ type ActivityCountState = ActivityState & {
   readonly dagRunCountsUnavailable?: boolean;
 };
 
+/** The selected subagent/task tree: exact task identities and the OS/engine
+ *  sessions those tasks own. A run belongs to the tree when it names a tree
+ *  session as its parent or contains a node for a tree task. */
+export interface DagScope {
+  readonly taskIds: ReadonlySet<string>;
+  readonly sessionIds: ReadonlySet<string>;
+}
+
+export function matchesDagScope(run: ActivityDagRun, scope: DagScope): boolean {
+  if (run.parentSessionId !== undefined && scope.sessionIds.has(run.parentSessionId)) return true;
+  return run.nodes.some(node => node.taskId !== undefined && scope.taskIds.has(node.taskId));
+}
+
 export interface RunSidebarModel {
   readonly tasks: readonly ActivityTask[];
   readonly dagRows: readonly ActivityDagRun[];

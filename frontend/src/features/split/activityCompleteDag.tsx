@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { LoadingStatus } from "../../components/LoadingStatus";
 import { DAG_STATES } from "./activityCompleteParse";
-import { DagSection } from "./activityShelfDag";
+import { DagPager, DagSection } from "./activityShelfDag";
 import { dagNodeTitle } from "./dagNodeTitle";
 import { statusLabel, type DagView } from "./activityShelfModel";
+import { matchesDagScope, type DagScope } from "./runSidebarModel";
 import type { ActivityState } from "./activityTypes";
 import { useCompleteDagRun, type CompleteDagRow, type useCompleteDag } from "./useCompleteDag";
 
 type CompleteDagSectionProps = Omit<ComponentProps<typeof DagSection>, "dags"> & {
   readonly data: ReturnType<typeof useCompleteDag>;
   readonly activities: ActivityState;
+  readonly scope?: DagScope;
 };
 
 /** One newest-first list row: header (name, status chip, done/total), its own
@@ -17,7 +19,9 @@ type CompleteDagSectionProps = Omit<ComponentProps<typeof DagSection>, "dags"> &
  *  its run; graphs paint only from an accepted full original document, never
  *  from a truncated live summary. */
 function CompleteDagRunRow({ row, index, base, active, connected, activities, facts, retryEpoch,
-  panelActive, view, onViewChange, clipIdPrefix, nodeHistory, onMotionEnd, t }: {
+  panelActive, view, onViewChange, clipIdPrefix, nodeHistory, onMotionEnd, hiddenProbe, hidden, t }: {
+  readonly hiddenProbe: boolean;
+  readonly hidden: boolean;
   readonly row: CompleteDagRow;
   readonly index: number;
   readonly base: string;
@@ -36,8 +40,9 @@ function CompleteDagRunRow({ row, index, base, active, connected, activities, fa
 }) {
   useCompleteDagRun(base, active, row.entry.runId, connected, activities, facts, retryEpoch);
   const run = row.run;
+  if (hiddenProbe) return <span hidden data-activity-dag-probe={row.entry.runId} />;
   return (
-    <article className="th-activity-dag-run" data-activity-dag-run={row.entry.runId}
+    <article hidden={hidden} className="th-activity-dag-run" data-activity-dag-run={row.entry.runId}
       data-activity-dag-status={row.status} data-content-token={run === null ? undefined : row.contentToken}>
       {run === null
         ? <p className="th-activity-dag-freshness" role={row.error ? "alert" : "status"}>
@@ -55,6 +60,7 @@ function CompleteDagRunRow({ row, index, base, active, connected, activities, fa
             clipIdPrefix={`${clipIdPrefix}-${index}`}
             nodeHistory={nodeHistory}
             onMotionEnd={onMotionEnd}
+            fillWidth
           />
           {row.status !== "complete" && <p className="th-activity-dag-freshness" role={row.error ? "alert" : "status"}>{t(`activity.dagFull.${row.status}`)}</p>}
           <details className="th-activity-dag-details" data-activity-dag-total={run.counts.total}>
@@ -100,11 +106,12 @@ function scrollportOf(target: Element): Element | null {
   return null;
 }
 
-export function CompleteDagSection({ data, activities, ...props }: CompleteDagSectionProps) {
+export function CompleteDagSection({ data, activities, scope, ...props }: CompleteDagSectionProps) {
   const { t } = props;
   // The graph/list choice is per run and starts from the shelf's view; once a
   // run is toggled it keeps its own choice for the rest of the session.
   const [runViews, setRunViews] = useState<Readonly<Record<string, DagView>>>({});
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const hasMore = data.hasMore;
   const rowCount = data.rows.length;
@@ -133,16 +140,33 @@ export function CompleteDagSection({ data, activities, ...props }: CompleteDagSe
     // fresh initial entry, continuing the scroll without a pointer gesture —
     // but only once the appended rows have settled into their real layout.
   }, [hasMore, settled, rowCount, data.loadMore]);
+  const scopedRows = scope === undefined
+    ? data.rows
+    : data.rows.filter(row => row.run !== null && matchesDagScope(row.run, scope));
+  const activeIndex = selectedRunId === null
+    ? 0
+    : Math.max(0, scopedRows.findIndex(row => row.entry.runId === selectedRunId));
+  const activeRunId = scopedRows[activeIndex]?.entry.runId ?? null;
+  const settledRows = data.rows.length > 0 && data.rows.every(row => row.authorized && (row.run !== null || row.error));
   return (
     <section className="th-activity-dag-complete" data-activity-dag-catalog={data.catalogStatus}>
       <div className="th-activity-dag-toolbar">
+        <DagPager index={activeIndex} total={scopedRows.length}
+          onPrev={() => setSelectedRunId(scopedRows[activeIndex - 1]?.entry.runId ?? null)}
+          onNext={() => setSelectedRunId(scopedRows[activeIndex + 1]?.entry.runId ?? null)} t={t} />
         <button type="button" className="th-activity-view-btn" data-activity-dag-retry onClick={data.retry}>{t("activity.dagRefresh")}</button>
       </div>
       {data.catalogStatus === "loading" && <LoadingStatus className="th-activity-dag-freshness">{t("activity.dagCatalogLoading")}</LoadingStatus>}
       {data.catalogStatus === "error" && <p className="th-activity-dag-freshness" role="alert">{t("activity.dagCatalogError")}</p>}
       {data.catalogStatus === "empty" && <p className="th-activity-empty">{t("activity.emptyDag")}</p>}
-      {data.rows.map((row, index) => (
+      {scope !== undefined && data.catalogStatus === "ready" && settledRows && scopedRows.length === 0
+        && <p className="th-activity-empty">{t("activity.emptyDag")}</p>}
+      {data.rows.map((row, index) => {
+        const matches = scope === undefined || (row.run !== null && matchesDagScope(row.run, scope));
+        return (
         <CompleteDagRunRow key={row.entry.runId} row={row} index={index}
+          hiddenProbe={scope !== undefined && !matches}
+          hidden={matches && row.entry.runId !== activeRunId}
           base={data.runScope.base} active={data.runScope.active && row.authorized} connected={data.runScope.connected}
           facts={data.runScope.facts} retryEpoch={data.runScope.retryEpoch}
           activities={activities} panelActive={props.active}
@@ -152,7 +176,8 @@ export function CompleteDagSection({ data, activities, ...props }: CompleteDagSe
           clipIdPrefix={props.clipIdPrefix} nodeHistory={props.nodeHistory} onMotionEnd={props.onMotionEnd}
           t={t}
         />
-      ))}
+        );
+      })}
       {data.loadingMore && <LoadingStatus className="th-activity-dag-freshness">{t("activity.dagCatalogLoading")}</LoadingStatus>}
       {hasMore && <div ref={sentinelRef} className="th-activity-dag-freshness th-activity-dag-sentinel" data-activity-dag-sentinel />}
     </section>

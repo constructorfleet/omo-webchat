@@ -409,13 +409,14 @@ interface EdgeGeometry {
   readonly cometDash: number;
 }
 
-function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, active, t }: {
+function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, active, fillWidth, t }: {
   readonly active: boolean;
   readonly run: ActivityDagRun;
   readonly runIndex: number;
   readonly clipIdPrefix: string;
   readonly nodeHistory: { readonly current: Map<string, DagNodeMotion> };
   readonly onMotionEnd: (key: string) => void;
+  readonly fillWidth: boolean;
   readonly t: Translate;
 }) {
   const { font, fontSize, lang } = useT();
@@ -428,6 +429,7 @@ function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, activ
     fontPx: DEFAULT_TYPE_PX, stateFontPx: MIN_GRAPH_TYPE_PX, width: 0, labels: new Map(),
   });
   const [viewWidth, setViewWidth] = useState(0);
+  const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
   const labelKey = JSON.stringify(run.nodes.map(node => [node.id, dagNodeTitle(node)]));
   // The card metrics resolve once per render, so a token change lands on the
   // next paint together with the re-measured labels.
@@ -615,18 +617,22 @@ function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, activ
   const gapX = compact ? COMPACT_GAP_X : Math.round(GAP_X * typeScale);
   const gapY = compact ? COMPACT_GAP_Y : Math.round(GAP_Y * typeScale);
   const pad = compact ? COMPACT_PADDING : PADDING;
+  const columns = Math.max(1, layers.length);
+  const rows = Math.max(1, ...layers.map((layer) => layer.length));
+  const contentWidth = pad * 2 + columns * nodeWidth + (columns - 1) * gapX;
+  const svgWidth = fillWidth && viewWidth > contentWidth ? viewWidth : contentWidth;
+  const stretches = svgWidth > contentWidth;
+  const layerGap = stretches && columns > 1 ? gapX + (svgWidth - contentWidth) / (columns - 1) : gapX;
+  const layerStart = stretches && columns === 1 ? (svgWidth - nodeWidth) / 2 : pad;
   layers.forEach((layer, layerIndex) =>
     layer.forEach((node, nodeIndex) =>
       positions.set(node.id, {
-        x: pad + layerIndex * (nodeWidth + gapX),
+        x: layerStart + layerIndex * (nodeWidth + layerGap),
         y: pad + nodeIndex * (nodeHeight + gapY),
         layer: layerIndex,
       }),
     ),
   );
-  const columns = Math.max(1, layers.length);
-  const rows = Math.max(1, ...layers.map((layer) => layer.length));
-  const svgWidth = pad * 2 + columns * nodeWidth + (columns - 1) * gapX;
   const svgHeight = pad * 2 + rows * nodeHeight + (rows - 1) * gapY;
   const nodesById = new Map(run.nodes.map(node => [node.id, node]));
   // Agent-alive motion (halo, comet, spinner) follows real observable work:
@@ -672,7 +678,28 @@ function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, activ
     // nonexistent animationend. A hidden node has not had its first paint.
     if (active) history.set(key, motion);
   }
-  const edges = run.edges.flatMap((edge, edgeIndex): readonly EdgeGeometry[] => {
+  // A bounded live projection may omit (or partially retain) run.edges while
+  // still retaining each node's depends_on list. Merge both sources so
+  // dependencies never render as disconnected standalone cards.
+  const edgeCounts = new Map<string, number>();
+  const edgeList: { readonly from: string; readonly to: string }[] = [];
+  const edgeKey = (from: string, to: string): string => `${from}\u0000${to}`;
+  const addEdge = (from: string, to: string): void => {
+    const key = edgeKey(from, to);
+    edgeCounts.set(key, (edgeCounts.get(key) ?? 0) + 1);
+    edgeList.push({ from, to });
+  };
+  for (const edge of run.edges) addEdge(edge.from, edge.to);
+  const dependencyCounts = new Map<string, number>();
+  for (const node of run.nodes) for (const from of node.dependsOn) {
+    const key = edgeKey(from, node.id);
+    const count = (dependencyCounts.get(key) ?? 0) + 1;
+    dependencyCounts.set(key, count);
+    if (count <= (edgeCounts.get(key) ?? 0)) continue;
+    edgeCounts.set(key, count);
+    edgeList.push({ from, to: node.id });
+  }
+  const edges = edgeList.flatMap((edge, edgeIndex): readonly EdgeGeometry[] => {
     const from = positions.get(edge.from);
     const to = positions.get(edge.to);
     if (from === undefined || to === undefined) return [];
@@ -687,14 +714,18 @@ function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, activ
     const y1 = from.y + nodeHeight / 2;
     const x2 = to.x;
     const y2 = to.y + nodeHeight / 2;
-    const dx = Math.max(gapX / 2, Math.abs(x2 - x1) / 2);
+    const dx = Math.max(layerGap / 2, Math.abs(x2 - x1) / 2);
     const d = `M${round(x1)} ${round(y1)}C${round(x1 + dx)} ${round(y1)} ${round(x2 - dx)} ${round(y2)} ${round(x2)} ${round(y2)}`;
     // pathLength=100 normalizes the dash to a fraction of this edge. Keep a
     // short edge's comet at half its length, but cap longer trails near 6px.
     const cometDash = round(Math.min(50, 600 / Math.hypot(x2 - x1, y2 - y1)));
     return [{ edgeIndex, d, fulfilled, flowing, cometDash }];
   });
+  const inspectedNode = inspectedNodeId === null
+    ? undefined
+    : run.nodes.find(node => node.id === inspectedNodeId);
   return (
+    <>
     <div ref={graphRef} className="th-activity-graph" data-live={live ? "true" : undefined}>
       <svg role="img" aria-label={run.name} width={svgWidth} height={svgHeight}>
         <text ref={measureRef} className="th-activity-glabel" visibility="hidden" aria-hidden="true" />
@@ -790,6 +821,11 @@ function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, activ
               data-node={node.id}
               data-layer={position.layer}
               transform={`translate(${position.x}, ${position.y})`}
+              tabIndex={0}
+              onMouseEnter={() => setInspectedNodeId(node.id)}
+              onMouseLeave={() => setInspectedNodeId(current => current === node.id ? null : current)}
+              onFocus={() => setInspectedNodeId(node.id)}
+              onBlur={() => setInspectedNodeId(current => current === node.id ? null : current)}
             >
               <title>{`${node.prompt} (${statusLabel(t, node.state)})`}</title>
               <g className="th-activity-gbody">
@@ -833,6 +869,35 @@ function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, activ
         })}
       </svg>
     </div>
+    {inspectedNode !== undefined && (
+      <div className="th-activity-dag-inspector" data-activity-dag-inspector data-activity-dag-inspector-node={inspectedNode.id} role="status">
+        <div className="th-activity-dag-inspector-head">
+          <span className="th-activity-dag-inspector-title">{dagNodeTitle(inspectedNode)}</span>
+          <ActivityChip kind={nodeStatusKind(inspectedNode.state)} label={statusLabel(t, inspectedNode.state)} />
+        </div>
+        <dl className="th-activity-dag-inspector-grid">
+          <div>
+            <dt>{t("activity.dagDependencies")}</dt>
+            <dd>{inspectedNode.dependsOn.length === 0
+              ? t("activity.dagNoDependencies")
+              : inspectedNode.dependsOn.map(id => dagNodeTitle(nodesById.get(id) ?? { id })).join(", ")}</dd>
+          </div>
+          {inspectedNode.taskId !== undefined && <div><dt>{t("activity.dagTaskId")}</dt><dd>{inspectedNode.taskId}</dd></div>}
+          {inspectedNode.attempt !== undefined && <div><dt>{t("activity.dagAttempt")}</dt><dd>{inspectedNode.attempt}</dd></div>}
+          {inspectedNode.turns !== undefined && <div><dt>{t("activity.dagTurns")}</dt><dd>{inspectedNode.turns}</dd></div>}
+          {inspectedNode.toolCalls !== undefined && <div><dt>{t("activity.dagToolCalls")}</dt><dd>{inspectedNode.toolCalls}</dd></div>}
+          {inspectedNode.startedAt !== undefined && <div><dt>{t("activity.dagStarted")}</dt><dd>{inspectedNode.startedAt}</dd></div>}
+          {inspectedNode.completedAt !== undefined && <div><dt>{t("activity.dagCompleted")}</dt><dd>{inspectedNode.completedAt}</dd></div>}
+        </dl>
+        {(inspectedNode.currentTool !== undefined || inspectedNode.activity !== undefined || inspectedNode.lastAssistantLine !== undefined) && (
+          <p className="th-activity-dag-inspector-live">
+            {[inspectedNode.activity, inspectedNode.currentTool, inspectedNode.lastAssistantLine].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        <p className="th-activity-dag-inspector-prompt" data-activity-dag-inspector-prompt>{inspectedNode.prompt}</p>
+      </div>
+    )}
+    </>
   );
 }
 
@@ -858,7 +923,33 @@ function DagList({ run, live, t }: {
   );
 }
 
-export function DagSection({ dags, t, view, onViewChange, clipIdPrefix, nodeHistory, onMotionEnd, active }: {
+/** Shared one-run-at-a-time navigation for the expanded DAG dialog. */
+export function DagPager({ index, total, onPrev, onNext, t }: {
+  readonly index: number;
+  readonly total: number;
+  readonly onPrev: () => void;
+  readonly onNext: () => void;
+  readonly t: Translate;
+}) {
+  if (total <= 1) return null;
+  return (
+    <div className="th-activity-dag-pager" data-activity-dag-pager>
+      <button type="button" className="th-activity-view-btn th-activity-dag-step" data-activity-dag-prev
+        aria-label={t("activity.dagPrev")} title={t("activity.dagPrev")}
+        disabled={index <= 0} onClick={onPrev}>
+        ‹
+      </button>
+      <span className="th-activity-dag-position" data-activity-dag-position>{`${index + 1} / ${total}`}</span>
+      <button type="button" className="th-activity-view-btn th-activity-dag-step" data-activity-dag-next
+        aria-label={t("activity.dagNext")} title={t("activity.dagNext")}
+        disabled={index >= total - 1} onClick={onNext}>
+        ›
+      </button>
+    </div>
+  );
+}
+
+export function DagSection({ dags, t, view, onViewChange, clipIdPrefix, nodeHistory, onMotionEnd, active, fillWidth = false }: {
   readonly active: boolean;
   readonly dags: readonly ActivityDagRun[];
   readonly t: Translate;
@@ -867,6 +958,7 @@ export function DagSection({ dags, t, view, onViewChange, clipIdPrefix, nodeHist
   readonly clipIdPrefix: string;
   readonly nodeHistory: { readonly current: Map<string, DagNodeMotion> };
   readonly onMotionEnd: (key: string) => void;
+  readonly fillWidth?: boolean;
 }) {
   // One toggle drives every run: it rides in a lone run's header row and
   // sits above the runs when there are several.
@@ -916,7 +1008,7 @@ export function DagSection({ dags, t, view, onViewChange, clipIdPrefix, nodeHist
               </div>
             </div>
             {view === "graph" ? (
-              <DagGraph run={run} runIndex={runIndex} clipIdPrefix={clipIdPrefix} nodeHistory={nodeHistory} onMotionEnd={onMotionEnd} active={active} t={t} />
+              <DagGraph run={run} runIndex={runIndex} clipIdPrefix={clipIdPrefix} nodeHistory={nodeHistory} onMotionEnd={onMotionEnd} active={active} fillWidth={fillWidth} t={t} />
             ) : (
               <DagList run={run} live={run.status === "running" && active} t={t} />
             )}
