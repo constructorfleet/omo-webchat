@@ -1,7 +1,10 @@
+// allow: SIZE_OK — DAG graph geometry, node interaction and list mode form one cohesive activity view.
 import { useLayoutEffect, useRef, useState } from "react";
 import { useT, type Translate } from "../../i18n";
 import { useMediaQuery } from "../../lib/useMediaQuery";
-import { statusKind, statusLabel, type DagView } from "./activityShelfModel";
+import { ActivityDagNodeInspector } from "./ActivityDagNodeInspector";
+import { mergeDagEdges } from "./activityDagEdges";
+import { nodeStatusKind, statusKind, statusLabel, type DagView } from "./activityShelfModel";
 import { ActivityChip } from "./activityShelfSections";
 import { dagNodeTitle } from "./dagNodeTitle";
 import type { ActivityDagNode, ActivityDagRun } from "./activityTypes";
@@ -287,11 +290,6 @@ function dagLayers(run: ActivityDagRun): readonly (readonly ActivityDagNode[])[]
 }
 
 type GlyphShape = "pending" | "scheduled" | "blocked" | "running" | "check" | "error" | "stopped";
-
-function nodeStatusKind(state: string): ReturnType<typeof statusKind> {
-  return state === "cancelled" || state === "canceled" || state === "blocked"
-    ? "error" : statusKind(state);
-}
 
 function glyphShape(state: string): GlyphShape {
   switch (state) {
@@ -678,28 +676,7 @@ function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, activ
     // nonexistent animationend. A hidden node has not had its first paint.
     if (active) history.set(key, motion);
   }
-  // A bounded live projection may omit (or partially retain) run.edges while
-  // still retaining each node's depends_on list. Merge both sources so
-  // dependencies never render as disconnected standalone cards.
-  const edgeCounts = new Map<string, number>();
-  const edgeList: { readonly from: string; readonly to: string }[] = [];
-  const edgeKey = (from: string, to: string): string => `${from}\u0000${to}`;
-  const addEdge = (from: string, to: string): void => {
-    const key = edgeKey(from, to);
-    edgeCounts.set(key, (edgeCounts.get(key) ?? 0) + 1);
-    edgeList.push({ from, to });
-  };
-  for (const edge of run.edges) addEdge(edge.from, edge.to);
-  const dependencyCounts = new Map<string, number>();
-  for (const node of run.nodes) for (const from of node.dependsOn) {
-    const key = edgeKey(from, node.id);
-    const count = (dependencyCounts.get(key) ?? 0) + 1;
-    dependencyCounts.set(key, count);
-    if (count <= (edgeCounts.get(key) ?? 0)) continue;
-    edgeCounts.set(key, count);
-    edgeList.push({ from, to: node.id });
-  }
-  const edges = edgeList.flatMap((edge, edgeIndex): readonly EdgeGeometry[] => {
+  const edges = mergeDagEdges(run).flatMap((edge, edgeIndex): readonly EdgeGeometry[] => {
     const from = positions.get(edge.from);
     const to = positions.get(edge.to);
     if (from === undefined || to === undefined) return [];
@@ -870,32 +847,7 @@ function DagGraph({ run, runIndex, clipIdPrefix, nodeHistory, onMotionEnd, activ
       </svg>
     </div>
     {inspectedNode !== undefined && (
-      <div className="th-activity-dag-inspector" data-activity-dag-inspector data-activity-dag-inspector-node={inspectedNode.id} role="status">
-        <div className="th-activity-dag-inspector-head">
-          <span className="th-activity-dag-inspector-title">{dagNodeTitle(inspectedNode)}</span>
-          <ActivityChip kind={nodeStatusKind(inspectedNode.state)} label={statusLabel(t, inspectedNode.state)} />
-        </div>
-        <dl className="th-activity-dag-inspector-grid">
-          <div>
-            <dt>{t("activity.dagDependencies")}</dt>
-            <dd>{inspectedNode.dependsOn.length === 0
-              ? t("activity.dagNoDependencies")
-              : inspectedNode.dependsOn.map(id => dagNodeTitle(nodesById.get(id) ?? { id })).join(", ")}</dd>
-          </div>
-          {inspectedNode.taskId !== undefined && <div><dt>{t("activity.dagTaskId")}</dt><dd>{inspectedNode.taskId}</dd></div>}
-          {inspectedNode.attempt !== undefined && <div><dt>{t("activity.dagAttempt")}</dt><dd>{inspectedNode.attempt}</dd></div>}
-          {inspectedNode.turns !== undefined && <div><dt>{t("activity.dagTurns")}</dt><dd>{inspectedNode.turns}</dd></div>}
-          {inspectedNode.toolCalls !== undefined && <div><dt>{t("activity.dagToolCalls")}</dt><dd>{inspectedNode.toolCalls}</dd></div>}
-          {inspectedNode.startedAt !== undefined && <div><dt>{t("activity.dagStarted")}</dt><dd>{inspectedNode.startedAt}</dd></div>}
-          {inspectedNode.completedAt !== undefined && <div><dt>{t("activity.dagCompleted")}</dt><dd>{inspectedNode.completedAt}</dd></div>}
-        </dl>
-        {(inspectedNode.currentTool !== undefined || inspectedNode.activity !== undefined || inspectedNode.lastAssistantLine !== undefined) && (
-          <p className="th-activity-dag-inspector-live">
-            {[inspectedNode.activity, inspectedNode.currentTool, inspectedNode.lastAssistantLine].filter(Boolean).join(" · ")}
-          </p>
-        )}
-        <p className="th-activity-dag-inspector-prompt" data-activity-dag-inspector-prompt>{inspectedNode.prompt}</p>
-      </div>
+      <ActivityDagNodeInspector node={inspectedNode} nodesById={nodesById} t={t} />
     )}
     </>
   );

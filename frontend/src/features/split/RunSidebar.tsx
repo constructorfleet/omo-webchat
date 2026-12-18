@@ -15,10 +15,10 @@ import { AgentSection, RunSummary, TodoSection } from "./activityShelfSections";
 import { agentTimeMs, agoText, TERMINAL_DAG_STATUSES, todoCounts } from "./activityShelfModel";
 import { RunSidebarDag } from "./RunSidebarDag";
 import {
+  buildDagScope,
   buildRunSidebarModel,
   matchesDagScope,
   mergeRosterTasks,
-  type DagScope,
 } from "./runSidebarModel";
 import type { ActivityState, ActivityTask, TodoPhase } from "./activityTypes";
 import { ProcessSection } from "./ProcessSection";
@@ -63,35 +63,6 @@ function inProgressTodos(phases: readonly TodoPhase[]): readonly string[] {
 /** Follow the scoped task's descendants by owned session: direct children are
  *  known from the task store/process snapshot, and deeper children link via
  *  their parent session. */
-function buildDagScope(
-  root: ActivityTask,
-  children: readonly ActivityTask[],
-  knownTasks: readonly ActivityTask[],
-): DagScope {
-  const taskIds = new Set<string>();
-  const sessionIds = new Set<string>();
-  const add = (task: ActivityTask): boolean => {
-    if (taskIds.has(task.taskId)) return false;
-    taskIds.add(task.taskId);
-    if (task.childSessionId !== undefined) sessionIds.add(task.childSessionId);
-    return true;
-  };
-  add(root);
-  for (const child of children) add(child);
-  const byId = new Map<string, ActivityTask>([[root.taskId, root]]);
-  for (const child of children) byId.set(child.taskId, child);
-  for (const task of knownTasks) if (!byId.has(task.taskId)) byId.set(task.taskId, task);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const task of byId.values()) {
-      if (taskIds.has(task.taskId)) continue;
-      if (task.parentSessionId !== undefined && sessionIds.has(task.parentSessionId) && add(task)) changed = true;
-    }
-  }
-  return { taskIds, sessionIds };
-}
-
 export function RunSidebar({
   activities,
   dagSource,

@@ -32,6 +32,35 @@ export function matchesDagScope(run: ActivityDagRun, scope: DagScope): boolean {
   return run.nodes.some(node => node.taskId !== undefined && scope.taskIds.has(node.taskId));
 }
 
+export function buildDagScope(
+  root: ActivityTask,
+  children: readonly ActivityTask[],
+  knownTasks: readonly ActivityTask[],
+): DagScope {
+  const taskIds = new Set<string>();
+  const sessionIds = new Set<string>();
+  const add = (task: ActivityTask): boolean => {
+    if (taskIds.has(task.taskId)) return false;
+    taskIds.add(task.taskId);
+    if (task.childSessionId !== undefined) sessionIds.add(task.childSessionId);
+    return true;
+  };
+  add(root);
+  for (const child of children) add(child);
+  const byId = new Map<string, ActivityTask>([[root.taskId, root]]);
+  for (const child of children) byId.set(child.taskId, child);
+  for (const task of knownTasks) if (!byId.has(task.taskId)) byId.set(task.taskId, task);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const task of byId.values()) {
+      if (taskIds.has(task.taskId)) continue;
+      if (task.parentSessionId !== undefined && sessionIds.has(task.parentSessionId) && add(task)) changed = true;
+    }
+  }
+  return { taskIds, sessionIds };
+}
+
 export interface RunSidebarModel {
   readonly tasks: readonly ActivityTask[];
   readonly dagRows: readonly ActivityDagRun[];
