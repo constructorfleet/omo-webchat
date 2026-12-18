@@ -19,6 +19,8 @@ export interface ActivityTask {
   readonly name: string;
   readonly status: string;
   readonly parentSessionId?: string;
+  /** Session owned by this task, linking its DAG runs back to the task tree. */
+  readonly childSessionId?: string;
   readonly taskSummary?: string;
   readonly agentType?: string;
   readonly category?: string;

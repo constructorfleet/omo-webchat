@@ -74,6 +74,7 @@ function parseTask(record: Record<string, unknown>, parentSessionId: string | un
     && optString(record, "updated_at") !== null
     && Object.keys(record).every(key => ["task_id", "status", "raw_status", "updated_at"].includes(key));
   if (name === null && !compact) return null;
+  const childSessionId = optString(record, "child_session_id");
   const taskSummary = optString(record, "task_summary");
   const agentType = optString(record, "agent_type");
   const category = optString(record, "category");
@@ -84,6 +85,7 @@ function parseTask(record: Record<string, unknown>, parentSessionId: string | un
   const errorMessage = optString(record, "error_message");
   const liveProgress = parseLiveProgress(record["live_progress"]);
   if (
+    childSessionId === null ||
     taskSummary === null ||
     agentType === null ||
     category === null ||
@@ -101,6 +103,7 @@ function parseTask(record: Record<string, unknown>, parentSessionId: string | un
     ...(compact ? { compact: true } : {}),
     ...(rawStatus === undefined ? {} : { rawStatus }),
     ...(parentSessionId !== undefined ? { parentSessionId } : {}),
+    ...(childSessionId !== undefined ? { childSessionId } : {}),
     ...(taskSummary !== undefined ? { taskSummary } : {}),
     ...(agentType !== undefined ? { agentType } : {}),
     ...(category !== undefined ? { category } : {}),
