@@ -249,4 +249,3 @@ describe("Issue 208 DAG dialog design", () => {
     expect(dialog.querySelector("[data-activity-dag-inspector]")?.textContent).toContain("vitest");
   });
 });
-
