@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translate, type I18nValue } from "../../i18n";
+import type { ChatServerFrame } from "../../lib/chatWs";
 import { i18n as identityI18n, renderChatPane } from "./chatPaneTestHarness";
 
 const enI18n: I18nValue = {
@@ -13,7 +14,7 @@ const enI18n: I18nValue = {
 const EXACT_PATH = "/srv/secrets/notes.md";
 const REQUESTED_PATH = "../secrets/notes.md";
 
-function externalDirectoryFrame(toolCallId = "call-read-1") {
+function externalDirectoryFrame(toolCallId = "call-read-1"): Extract<ChatServerFrame, { readonly type: "approval" }> {
 	return {
 		type: "approval" as const,
 		sessionId: "chat-1",
@@ -34,10 +35,10 @@ function externalDirectoryFrame(toolCallId = "call-read-1") {
 }
 
 function deliverToolCall(
-	deliver: (frame: never) => void,
+	deliver: (frame: ChatServerFrame) => void,
 	toolCallId = "call-read-1",
 	toolName = "read",
-	args: Record<string, unknown> = { path: REQUESTED_PATH },
+	args: Readonly<Record<string, string>> = { path: REQUESTED_PATH },
 ): void {
 	deliver({
 		type: "message",
@@ -53,7 +54,7 @@ function deliverToolCall(
 				},
 			],
 		},
-	} as never);
+	});
 }
 
 describe("ChatPane external-directory permission prompt", () => {
@@ -79,7 +80,7 @@ describe("ChatPane external-directory permission prompt", () => {
 		const { deliver } = renderChatPane(root);
 		act(() => {
 			deliverToolCall(deliver);
-			deliver(externalDirectoryFrame() as never);
+			deliver(externalDirectoryFrame());
 		});
 
 		const paths = Array.from(document.querySelectorAll<HTMLElement>(".th-permission-path"));
@@ -94,7 +95,7 @@ describe("ChatPane external-directory permission prompt", () => {
 		const { deliver } = renderChatPane(root, undefined, enI18n);
 		act(() => {
 			deliverToolCall(deliver);
-			deliver(externalDirectoryFrame() as never);
+			deliver(externalDirectoryFrame());
 		});
 
 		expect(document.querySelector(".th-permission-access")?.textContent).toBe("Read access");
@@ -107,7 +108,7 @@ describe("ChatPane external-directory permission prompt", () => {
 		const { deliver } = renderChatPane(root, undefined, enI18n);
 		act(() => {
 			deliverToolCall(deliver, "call-edit-1", "edit", { path: REQUESTED_PATH });
-			deliver(externalDirectoryFrame("call-edit-1") as never);
+			deliver(externalDirectoryFrame("call-edit-1"));
 		});
 
 		expect(document.querySelector(".th-permission-access")?.textContent).toBe("Write access");
@@ -122,7 +123,7 @@ describe("ChatPane external-directory permission prompt", () => {
 		const command = "cat /etc/hosts > /tmp/out";
 		act(() => {
 			deliverToolCall(deliver, "call-bash-1", "bash", { command });
-			deliver(externalDirectoryFrame("call-bash-1") as never);
+			deliver(externalDirectoryFrame("call-bash-1"));
 		});
 
 		expect(document.querySelector(".th-permission-access")?.textContent).toBe("Command access");
