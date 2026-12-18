@@ -36,6 +36,8 @@ import { useConfirm } from "./components/ConfirmDialog";
 import { NewChatDialog } from "./components/NewChatDialog";
 import { SessionPicker } from "./features/split/SessionPicker";
 import { ChatEmptyState } from "./components/ChatEmptyState";
+import { WaitingInputToast } from "./components/WaitingInputToast";
+import { usePageHidden } from "./lib/browserNotifications";
 import { SessionDraftProvider } from "./features/split/sessionDraft";
 import { CopyIncludeProvider } from "./features/split/TranscriptCopyMenu";
 import { useTranscriptLinkTarget, type TranscriptLinkTarget } from "./features/split/transcriptLink";
@@ -49,6 +51,7 @@ import "./styles/home-live.css";
 const SPLIT_QUERY = "(min-width: 1024px)";
 
 const TOAST_DISMISS_MS = 2600;
+const EMPTY_SESSION_IDS: ReadonlySet<string> = new Set();
 
 function sameRecencyMap(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
   if (a.size !== b.size) return false;
@@ -96,6 +99,7 @@ export function App() {
   const { discovery: providerDiscovery, retry: retryProviders } = useProviderDiscovery(authed === true);
 
   const layout = useLayout(authed === true);
+  const pageHidden = usePageHidden();
 
   const intentGeneration = useRef(0);
   const paneIntents = useRef(new Map<string, number>());
@@ -308,6 +312,26 @@ export function App() {
     [homeOrderedSummaries],
   );
   const homeSessionOpen = useSessionOpenAttempts(openSession);
+  const waitingSummaries = useMemo(
+    () => homeOrderedSummaries.filter((summary) => summary.waitingForInput === true),
+    [homeOrderedSummaries],
+  );
+  // A session counts as being looked at when a visible pane shows it. A
+  // hidden tab looks at nothing, so the background notification can fire.
+  const viewedSessions = useMemo(() => {
+    if (pageHidden) return EMPTY_SESSION_IDS;
+    const ids = new Set(layout.placed);
+    if (focusedSessionId !== null) ids.add(focusedSessionId);
+    return ids;
+  }, [focusedSessionId, layout.placed, pageHidden]);
+  const answerWaitingSession = (sessionId: string): void => {
+    const summary = homeOrderedSummaries.find((candidate) => candidate.id === sessionId);
+    if (summary === undefined) return;
+    const target = resolveLiveSummaryTarget(summary, workspaces, sessionLists);
+    if (target === null) return;
+    if (target.kind === "chat") selectTerminal(target.workspace, target.terminal);
+    else void openSession(target.workspace, target.session);
+  };
 
   // A transcript link names its chat: once the persisted layout is back and
   // the chat's project is known, focus the pane showing it or open it.
@@ -515,6 +539,11 @@ export function App() {
             onLiveRecencyChange={handleLiveRecencyChange}
           />
           <main className="th-main">
+            <WaitingInputToast
+              waiting={waitingSummaries}
+              viewing={viewedSessions}
+              onAnswer={answerWaitingSession}
+            />
             {!toast && hookNotice && (
               <div className="th-toast th-hook-notice">
                 <div role="status" tabIndex={0}>{hookNotice}</div>

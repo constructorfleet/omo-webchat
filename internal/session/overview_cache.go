@@ -245,7 +245,7 @@ func (m *Manager) notifySessionOverviewUpdateLocked(s *Session, activityOnly boo
 	if !registered {
 		return
 	}
-	if previous := m.overviewCurrent[s.chatID]; activityOnly && previous.Active == s.activeLocked() {
+	if previous, ok := m.overviewCurrent[s.chatID]; activityOnly && ok && previous.Active == s.activeLocked() && previous.LiveValues().WaitingForInput == s.waitingForInputLocked() {
 		return
 	}
 	snapshot := cloneSummary(s.summaryLocked())

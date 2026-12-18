@@ -32,7 +32,8 @@ func activityFrame(summary session.Summary, overflow bool) wscontract.SessionsAc
 	frame := wscontract.SessionsActivityFrame{
 		Type: "sessions.activity", SessionID: summary.ChatID, DurableSessionID: summary.DurableSessionID,
 		ID: &summary.ChatID, Title: &summary.Title, Overflow: overflow, Active: &summary.Active,
-		LastActivityMs: lean.LastActivityMS, LastLine: lean.LastLine,
+		WaitingForInput: &lean.WaitingForInput,
+		LastActivityMs:  lean.LastActivityMS, LastLine: lean.LastLine,
 		Running: &wscontract.SessionsActivityFrameRunning{Agents: &lean.Running.Agents, Tasks: &lean.Running.Tasks, Dag: &lean.Running.Dag},
 		Done:    &lean.Done, DagDone: &lean.DagDone, DagTotal: &lean.DagTotal,
 		Truncated: &wscontract.SessionsActivityFrameTruncated{Task: &lean.Truncated.Task, Dag: &lean.Truncated.Dag},

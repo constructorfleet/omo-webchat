@@ -629,11 +629,13 @@ export function SessionTree({
                   ? t("sidebar.tm.missingOriginalHint", { name: displayName })
                   : undefined;
                 const title = danglingHint ?? (live ? t("sidebar.tm.liveProcess") : undefined);
-                const agentRows = parseTaskUpdated(liveSummaries.find((summary) => summary.id === item.id)?.task)?.tasks.filter((task) => task.status === "running") ?? [];
+                const summary = liveSummaries.find((candidate) => candidate.id === item.id);
+                const waiting = summary?.waitingForInput === true;
+                const agentRows = parseTaskUpdated(summary?.task)?.tasks.filter((task) => task.status === "running") ?? [];
                 return (
                   <Fragment key={`${item.source}:${item.id}`}>
                   <div
-                    className={`th-tree-node th-tree-session${active ? " th-tree-node--active" : ""}${rowDisabled ? " th-tree-node--disabled" : ""}`}
+                    className={`th-tree-node th-tree-session${active ? " th-tree-node--active" : ""}${waiting ? " th-tree-node--waiting" : ""}${rowDisabled ? " th-tree-node--disabled" : ""}`}
                   >
                     <span className="th-tree-icon">
                       <IconTerminal size={13} />
@@ -701,6 +703,16 @@ export function SessionTree({
                         ) : null}
                       </details>
                     ) : null}
+                    {waiting && (
+                      <span
+                        className="th-tree-waiting"
+                        role="img"
+                        aria-label={t("sidebar.tm.waitingForInput")}
+                        title={t("sidebar.tm.waitingForInput")}
+                      >
+                        <IconAlert size={12} />
+                      </span>
+                    )}
                     {/* Same trailing-edge rule as the workspace row: actions
                         left of the running chip. */}
                     {(running > 0 || mainRunning) && (

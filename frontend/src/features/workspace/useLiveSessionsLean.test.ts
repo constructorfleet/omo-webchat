@@ -62,4 +62,19 @@ describe("lean scalar boundary and revision authority", () => {
     // Then zero is not treated as missing and the line is cleared.
     expect(summary).toMatchObject({ runningCount: 0, lastLine: "", active: false });
   });
+  it("surfaces waiting_for_input and clears it when a newer revision resolves the ask", () => {
+    // Given an accepted lean revision waiting for the user's answer.
+    const waitingLean = parseLeanSessionFields({ last_activity_ms: 201, waiting_for_input: true });
+    const waiting = summarizeLiveSession({ id: "s", title: "", task: null, dag: null,
+      ...(waitingLean === undefined ? {} : { lean: waitingLean }) });
+    expect(waiting.waitingForInput).toBe(true);
+    // When a newer revision reports the ask resolved.
+    const accepted = acceptLeanSession(
+      { id: "s", title: "", task: null, dag: null, lean: waitingLean ?? {} },
+      { id: "s", title: "", task: null, dag: null,
+        lean: parseLeanSessionFields({ last_activity_ms: 202, waiting_for_input: false }) ?? {} },
+    );
+    // Then the summary carries the resolved state.
+    expect(summarizeLiveSession(accepted).waitingForInput).toBe(false);
+  });
 });

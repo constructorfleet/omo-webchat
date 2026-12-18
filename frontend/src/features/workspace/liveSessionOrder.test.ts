@@ -77,4 +77,8 @@ describe("isLiveSessionListed", () => {
   it("lists sessions with running agents even without an active flag", () => {
     expect(isLiveSessionListed(session({ id: "agents", runningCount: 2 }))).toBe(true);
   });
+
+  it("keeps a session waiting for input listed even when idle", () => {
+    expect(isLiveSessionListed(session({ id: "waiting", waitingForInput: true }))).toBe(true);
+  });
 });

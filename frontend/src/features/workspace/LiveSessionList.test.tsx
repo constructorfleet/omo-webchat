@@ -273,4 +273,15 @@ describe("LiveSessionList", () => {
     const list = container.querySelector(".th-overview-list");
     expect(list?.className).toBe("th-overview-list th-sidebar-live");
   });
+
+  it("marks a waiting session card with an amber alert and accessible label", () => {
+    renderList({ summaries: [{ ...summaries[0]!, waitingForInput: true }, summaries[1]!] });
+
+    const waiting = card(0);
+    expect(waiting.classList.contains("th-overview-card--waiting")).toBe(true);
+    expect(waiting.querySelector(".th-overview-card-waiting")?.getAttribute("aria-label"))
+      .toBe("sidebar.tm.waitingForInput");
+    expect(card(1).classList.contains("th-overview-card--waiting")).toBe(false);
+    expect(card(1).querySelector(".th-overview-card-waiting")).toBeNull();
+  });
 });

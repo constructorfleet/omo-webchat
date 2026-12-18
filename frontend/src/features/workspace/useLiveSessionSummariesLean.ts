@@ -10,6 +10,7 @@ export function applyLeanSummary(info: LiveSessionInfo, fallback?: LiveSessionSu
     id: info.id, title: info.title,
     ...(info.active === undefined ? {} : { active: info.active }),
     ...(lean === undefined ? {} : { lean }),
+    waitingForInput: lean?.waiting_for_input ?? fallback?.waitingForInput ?? false,
     runningCount: lean?.running?.agents ?? fallback?.runningCount ?? 0,
     doneCount: lean?.done ?? fallback?.doneCount ?? 0,
     dagDone: lean?.dag_done ?? fallback?.dagDone ?? 0,

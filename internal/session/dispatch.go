@@ -238,6 +238,7 @@ func (s *Session) dispatch(ev *omorpc.Event) {
 		// Retain each ask in arrival order until the provider resolves it.
 		if awaitsAnswer || !known {
 			s.upsertApprovalLocked(frame)
+			s.notifyActivityLocked()
 			frame = s.pendingByID(frame.ApprovalID).frame
 		}
 		s.publishLocked(frame)

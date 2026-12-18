@@ -7,13 +7,14 @@ const maxLiveInteger = 1<<53 - 1
 // LiveValues is the rendered projection shared by REST and sessions.activity.
 // Rich activity and provenance remain on the attached chat activity surface.
 type LiveValues struct {
-	LastActivityMS *int64        `json:"last_activity_ms,omitempty"`
-	Running        LiveRunning   `json:"running"`
-	Done           int64         `json:"done"`
-	DagDone        int64         `json:"dag_done"`
-	DagTotal       int64         `json:"dag_total"`
-	Truncated      LiveTruncated `json:"truncated"`
-	LastLine       *string       `json:"last_line,omitempty"`
+	LastActivityMS   *int64        `json:"last_activity_ms,omitempty"`
+	WaitingForInput bool          `json:"waiting_for_input"`
+	Running          LiveRunning   `json:"running"`
+	Done             int64         `json:"done"`
+	DagDone          int64         `json:"dag_done"`
+	DagTotal         int64         `json:"dag_total"`
+	Truncated        LiveTruncated `json:"truncated"`
+	LastLine         *string       `json:"last_line,omitempty"`
 }
 
 type LiveRunning struct {
@@ -32,7 +33,7 @@ func (s Summary) LiveValues() LiveValues {
 	if s.live != nil {
 		return *s.live
 	}
-	out := LiveValues{Truncated: LiveTruncated{
+	out := LiveValues{WaitingForInput: s.WaitingForInput, Truncated: LiveTruncated{
 		Task: s.TaskOversized || (s.TaskDigest == nil && len(s.ActivityPair.Task) > 0),
 		Dag:  s.DagOversized || (s.DagDigest == nil && len(s.ActivityPair.Dag) > 0),
 	}}

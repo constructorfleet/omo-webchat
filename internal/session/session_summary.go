@@ -13,6 +13,7 @@ type Summary struct {
 	SessionFile       string
 	CWD               string
 	Active            bool
+	WaitingForInput   bool
 	Attachments       int
 	Title             string
 	ActivityPair      ActivityPair
@@ -28,6 +29,7 @@ func (s *Session) summaryLocked() Summary {
 	snapshot := Summary{
 		ChatID: s.chatID, DurableSessionID: s.durableID, BindingID: s.bindingID, SessionFile: s.sessionFile,
 		CWD: s.cwd, Active: s.activeLocked(), Attachments: s.broadcast.count(), Title: s.title,
+		WaitingForInput: s.waitingForInputLocked(),
 		ActivityPair: ActivityPair{
 			Task: append(json.RawMessage(nil), s.activitySnapshots[activitySnapshotOrder[0]]...),
 			Dag:  append(json.RawMessage(nil), s.activitySnapshots[activitySnapshotOrder[1]]...),

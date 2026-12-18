@@ -594,6 +594,9 @@
         "active": {
           "type": "boolean"
         },
+        "waiting_for_input": {
+          "type": "boolean"
+        },
         "last_activity_ms": {
           "type": "integer"
         },
