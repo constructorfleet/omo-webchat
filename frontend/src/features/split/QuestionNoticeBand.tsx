@@ -2,6 +2,7 @@ import { useT } from "../../i18n";
 import { useApprovalDeadlineCountdown } from "./QuestionWindow";
 import type { ApprovalRequest } from "./QuestionWindow";
 import { questionDeliveryErrorText } from "./ApprovalDockQuestions";
+import { externalDirectoryPermissionDetails } from "./permissionPrompt";
 
 export interface QuestionNoticeBandProps {
 	/** The pending request this band stands in for while the window is
@@ -27,10 +28,11 @@ export function QuestionNoticeBand({ request, onOpen, pendingCount, onNextQuesti
 	const { t } = useT();
 	const countdownSeconds = useApprovalDeadlineCountdown(request);
 	const questionCount = request.method === "question" ? (request.questions?.length ?? 0) : 0;
+	const permissionDetails = externalDirectoryPermissionDetails(request);
 	return (
 		<div className="th-question-band">
 			<span className="th-question-band-title">
-				{request.title ?? t("approval.title")}
+				{permissionDetails ? t("approval.permission.title") : request.title ?? t("approval.title")}
 			</span>
 			{questionCount > 0 && (
 				<span className="th-question-band-count">

@@ -154,6 +154,9 @@ export function approvalRequestOf(frame: ApprovalFrame & { readonly method: Appr
   return {
     id: frame.id,
     method: frame.method,
+    ...(frame.toolCallId ? { toolCallId: frame.toolCallId } : {}),
+    ...(frame.parentToolCallId ? { parentToolCallId: frame.parentToolCallId } : {}),
+    ...(frame.permissionRequest ? { permissionRequest: frame.permissionRequest } : {}),
     ...(frame.title ? { title: frame.title } : {}),
     ...(frame.message ? { message: frame.message } : {}),
     ...(frame.options ? { options: frame.options } : {}),
