@@ -8,19 +8,21 @@ import (
 )
 
 type chatResponse struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	NameSource      string `json:"nameSource,omitempty"`
-	WsID            string `json:"wsId"`
-	CWD             string `json:"cwd"`
-	PiSessionID     string `json:"piSessionId,omitempty"`
-	Provider        string `json:"provider"`
-	EngineOwner     string `json:"engineOwner,omitempty"`
-	EngineOwnerName string `json:"engineOwnerName,omitempty"`
-	CreatedAt       int64  `json:"createdAt"`
-	LastUsedAt      int64  `json:"lastUsedAt,omitempty"`
-	CanDelete       bool   `json:"canDelete,omitempty"`
-	createdBy       string `json:"-"`
+	ID              string               `json:"id"`
+	Name            string               `json:"name"`
+	NameSource      string               `json:"nameSource,omitempty"`
+	WsID            string               `json:"wsId"`
+	CWD             string               `json:"cwd"`
+	PiSessionID     string               `json:"piSessionId,omitempty"`
+	Provider        string               `json:"provider"`
+	Mode            cursorstore.ChatMode `json:"mode,omitempty"`
+	CreatedBy       string               `json:"createdBy,omitempty"`
+	EngineOwner     string               `json:"engineOwner,omitempty"`
+	EngineOwnerName string               `json:"engineOwnerName,omitempty"`
+	CreatedAt       int64                `json:"createdAt"`
+	LastUsedAt      int64                `json:"lastUsedAt,omitempty"`
+	CanDelete       bool                 `json:"canDelete,omitempty"`
+	createdBy       string               `json:"-"`
 }
 
 type workspaceParticipant struct {
@@ -53,7 +55,7 @@ func projectChat(c cursorstore.Chat) chatResponse {
 	lastUsedAt := cursorstore.RecencyMillis(cursorstore.Chat{LastUsedAt: c.LastUsedAt})
 	return chatResponse{
 		ID: c.ID, Name: c.Name, NameSource: c.NameSource, WsID: c.WorkspaceID, CWD: c.CWD,
-		PiSessionID: sessionIdentity, Provider: "omo", EngineOwner: engineOwner,
+		PiSessionID: sessionIdentity, Provider: "omo", EngineOwner: engineOwner, Mode: c.Mode, CreatedBy: c.CreatedBy,
 		CreatedAt: createdAt, LastUsedAt: lastUsedAt, createdBy: c.CreatedBy,
 	}
 }
@@ -76,6 +78,14 @@ func (s *Server) projectWorkspace(ws cursorstore.Workspace) workspaceResponse {
 
 func (s *Server) projectWorkspaceFor(ws cursorstore.Workspace, userID string, role identity.Role) workspaceResponse {
 	response := s.projectWorkspace(ws)
+	visible := make([]chatResponse, 0, len(response.Chats))
+	for _, projected := range response.Chats {
+		chat, err := s.cursors.GetChat(projected.ID)
+		if err == nil && s.chatRole(userID, chat) != identity.RoleNone {
+			visible = append(visible, projected)
+		}
+	}
+	response.Chats = visible
 	response.Role = role.String()
 	if s.identities != nil {
 		if settings, ok := s.identities.ProjectSettings(ws.ID); ok {

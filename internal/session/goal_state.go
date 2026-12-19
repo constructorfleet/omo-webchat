@@ -13,6 +13,7 @@ import (
 
 	"github.com/DevNewbie1826/omo-webchat/internal/fileid"
 	"github.com/DevNewbie1826/omo-webchat/internal/fileio"
+	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 )
 
 const (
@@ -113,6 +114,9 @@ func ReadGoalStateSnapshot(ctx context.Context, scope AgentDirScope) (*GoalState
 	path, ok := GoalStatePath(scope.AgentDir, scope.CWD, scope.DurableSessionID)
 	if !ok {
 		return nil, nil, nil
+	}
+	if state, managed := workspaceruntime.StateRootForCWD(scope.CWD); managed {
+		path = filepath.Join(state, "goal", scope.DurableSessionID+".json")
 	}
 	info, err := fileid.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {

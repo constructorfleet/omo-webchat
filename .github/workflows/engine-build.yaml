@@ -1,0 +1,169 @@
+name: engine-build
+
+on:
+  workflow_call:
+    inputs:
+      source-commit:
+        description: Exact source commit to build, defaults to the caller ref
+        required: false
+        type: string
+    outputs:
+      artifact-id:
+        description: Immutable artifact ID containing all six native engines
+        value: ${{ jobs.assemble.outputs.artifact-id }}
+      source-commit:
+        description: Exact checked-out source commit
+        value: ${{ jobs.assemble.outputs.source-commit }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build engine (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: darwin-x64
+            arch: x64
+          - runner: macos-15
+            target: darwin-arm64
+            arch: arm64
+          - runner: ubuntu-24.04
+            target: linux-x64
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+            arch: arm64
+          - runner: windows-2025
+            target: win32-x64
+            arch: x64
+          - runner: windows-11-arm
+            target: win32-arm64
+            arch: arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source-commit || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm the selected source commit
+        shell: bash
+        env:
+          SOURCE_COMMIT: ${{ inputs.source-commit || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          architecture: ${{ matrix.arch }}
+      - run: npm install --global npm@11.12.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.4'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: code-yeongyu/oh-my-openagent
+          ref: 269b764f4593cf79c4646cf505d8a166215bebf3
+          path: .omo/engine-inputs/checkouts/omo
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: code-yeongyu/senpi
+          ref: 35b3e1ac995a3fefc8b46a828a6b9739630c16a7
+          path: .omo/engine-inputs/checkouts/senpi
+          submodules: recursive
+          persist-credentials: false
+      - name: Stage source paths before dependency lifecycle scripts
+        run: node scripts/prepare-engine-inputs.mjs --inputs .omo/engine-inputs
+      - name: Install pinned OMO source dependencies
+        working-directory: .omo/engine-inputs/checkouts/omo
+        run: bun install --frozen-lockfile
+      - name: Install pinned Senpi source dependencies
+        working-directory: .omo/engine-inputs/checkouts/senpi
+        run: bun install --frozen-lockfile
+      - name: Refresh staged trees with installed dependencies
+        run: node scripts/prepare-engine-inputs.mjs --inputs .omo/engine-inputs
+      - name: Record the native target lock profile
+        shell: bash
+        env:
+          ENGINE_TARGET: ${{ matrix.target }}
+        run: node scripts/capture-engine-profile.mjs --target "$ENGINE_TARGET" --inputs .omo/engine-inputs --output .omo/engine-inputs/target-profile.json
+      - name: Build the sealed engine on its native runner
+        shell: bash
+        env:
+          ENGINE_TARGET: ${{ matrix.target }}
+          ENGINE_OUTPUT: ${{ github.workspace }}/.omo/build/engine-${{ matrix.target }}
+        run: node scripts/build-engine.mjs --target "$ENGINE_TARGET" --target-profile .omo/engine-inputs/target-profile.json --output "$ENGINE_OUTPUT"
+      - name: Exercise the native target lock and sealed payload
+        env:
+          OMO_ENGINE_INPUTS: .omo/engine-inputs
+          OMO_ENGINE_ARTIFACT: ${{ github.workspace }}/.omo/build/engine-${{ matrix.target }}
+          OMO_ENGINE_TARGET: ${{ matrix.target }}
+          OMO_ENGINE_TARGET_PROFILE: .omo/engine-inputs/target-profile.json
+        run: node --test test/engine_build_test.mjs
+      - name: Build the native package and approval profile
+        shell: bash
+        env:
+          ENGINE_TARGET: ${{ matrix.target }}
+          ENGINE_OUTPUT: ${{ github.workspace }}/.omo/build/engine-${{ matrix.target }}
+          RELEASE_OUTPUT: ${{ github.workspace }}/engine-target-${{ matrix.target }}
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+          node scripts/build-release.mjs \
+            --target "$ENGINE_TARGET" \
+            --target-profile .omo/engine-inputs/target-profile.json \
+            --engine-dir "$ENGINE_OUTPUT" \
+            --output "$RELEASE_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-target-${{ matrix.target }}
+          path: engine-target-${{ matrix.target }}/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  assemble:
+    name: Assemble six native target outputs
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      artifact-id: ${{ steps.artifacts.outputs.artifact-id }}
+      source-commit: ${{ steps.source.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source-commit || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: source
+        shell: bash
+        env:
+          SOURCE_COMMIT: ${{ inputs.source-commit || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: engine-target-*
+          path: engine-targets
+          merge-multiple: false
+      - name: Validate and assemble every native engine and approval profile
+        run: node scripts/assemble-engine-release.mjs --inputs engine-targets --output sealed-engine-inputs
+      - id: artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sealed-engine-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: sealed-engine-inputs/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

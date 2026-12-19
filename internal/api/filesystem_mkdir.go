@@ -36,6 +36,10 @@ func (s *Server) handleMakeDir(w http.ResponseWriter, r *http.Request) {
 	}
 	relative := filepath.Join(parent.relative, leaf)
 	created := filepath.Join(parent.base, relative)
+	if privateFilesystemPath(created) {
+		s.writeFsError(w, fs.ErrPermission)
+		return
+	}
 	mode := s.newDirectoryMode()
 	if err := parent.root.Mkdir(relative, mode); err != nil {
 		switch {

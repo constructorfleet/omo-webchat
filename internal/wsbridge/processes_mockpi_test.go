@@ -90,6 +90,7 @@ func TestChatProcessesReportEngineWithoutExtension(t *testing.T) {
 	conn, frames := h.connect(t)
 	writeClient(t, conn, map[string]any{"type": "chat.create", "wsId": "ws-1", "chatId": "processes"})
 	frames.next(t, "ready")
+	fence(t, conn, frames, "processes-ready")
 	live, ok := h.manager.Get("processes")
 	if !ok {
 		t.Fatal("chat has no live session")

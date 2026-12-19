@@ -52,7 +52,17 @@ jobs:
           node-version: "24.15.0"
 
       - name: Install omo CLI
-        run: bun install -g omo-ai@5.1.4
+        run: bun install -g omo-ai@5.1.108
+
+      - name: Install pinned npm entry for the server target-refusal probe
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:GITHUB_WORKSPACE '.omo\qa\windows\npm prefix & spaces'
+          npm install --global --prefix "$prefix" omo-ai@5.1.108
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $entry = Join-Path $prefix 'node_modules\omo-ai\bin\omo.js'
+          if (-not (Test-Path -LiteralPath $entry -PathType Leaf)) { throw "Pinned omo.js entry is missing: $entry" }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "WINDOWSPROBE_CHAT_PI_BINARY=$entry"
 
       - name: Record omo command form
         shell: pwsh
@@ -114,7 +124,7 @@ jobs:
           bun --version
           exit $LASTEXITCODE
 
-      - name: Real production daemon lifecycle and server HTTP
+      - name: Real omo lifecycle and unsupported Windows target refusal
         shell: pwsh
         run: |
           & go run ./test/windowsprobe -server .\omo-webchat.exe 2>&1 | Tee-Object -FilePath probe-production.txt
@@ -215,7 +225,7 @@ jobs:
         shell: pwsh
         run: |
           $prefix = Join-Path $env:RUNNER_TEMP 'npm prefix & spaces'
-          npm install --global --prefix "$prefix" omo-ai@5.1.4
+          npm install --global --prefix "$prefix" omo-ai@5.1.108
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $prefix | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: npm launcher resolution, argv and native executable contracts

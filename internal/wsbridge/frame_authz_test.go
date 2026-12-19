@@ -173,6 +173,7 @@ func (h *authzHarness) attach(userID, wsID, chatID string) (*gws.Conn, *collecto
 	conn, frames := h.connect(userID)
 	writeClient(h.t, conn, map[string]any{"type": "chat.create", "wsId": wsID, "chatId": chatID})
 	frames.next(h.t, "ready")
+	fence(h.t, conn, frames, "attached-"+chatID)
 	return conn, frames
 }
 
@@ -293,9 +294,9 @@ func TestWSRoleRecheck(t *testing.T) {
 	frames.next(t, "ready")
 }
 
-// TestWSFrameAuthorizationCoversEveryClientFrame fails when a contract frame
+// TestFrameAuthorizationCoversEveryClientFrame fails when a contract frame
 // type is added without a decision in the frame permission table.
-func TestWSFrameAuthorizationCoversEveryClientFrame(t *testing.T) {
+func TestFrameAuthorizationCoversEveryClientFrame(t *testing.T) {
 	unbound := map[string]bool{"hello": true, "ping": true, "chat.create": true, "sessions.subscribe": true, "provider.answer": true}
 	editor := map[string]bool{
 		"chat.send": true, "chat.abort": true, "chat.set": true, "chat.compact": true,

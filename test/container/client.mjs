@@ -51,11 +51,11 @@ export async function putSharedCredential(client, key) {
   }
 }
 
-export async function createChat(client, projectId, name) {
+export async function createChat(client, projectId, name, mode) {
   const { response, payload } = await client.json(`/api/workspaces/${projectId}/chats`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name, provider: "omo" }),
+    body: JSON.stringify({ name, provider: "omo", ...(mode ? { mode } : {}) }),
   });
   if (response.status !== 201) throw new Error(`Chat creation returned ${response.status}`);
   return payload;

@@ -1,0 +1,13 @@
+{
+  "manifestSha256": "f3e2bd4bdac6e6a93dbda4815ccfebdbee3bf2c54c8888014939296c0009fb2e",
+  "lockSha256": "e7ca3001cb9e594b8c92ac627563067a1c655f337bfa2fed3d24ccc2aabd2a98",
+  "target": "linux-x64",
+  "identity": {
+    "artifactId": "c4248aab9999974acfb0b065a1d571fa9cb1eca049ba82d044f456be2c8f13e7",
+    "profileVersion": 1,
+    "omoVersion": "5.1.108",
+    "omoSource": "269b764f4593cf79c4646cf505d8a166215bebf3",
+    "senpiVersion": "2026.12.12",
+    "senpiSource": "35b3e1ac995a3fefc8b46a828a6b9739630c16a7"
+  }
+}

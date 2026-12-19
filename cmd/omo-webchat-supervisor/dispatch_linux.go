@@ -43,6 +43,8 @@ var handlers = map[privproto.Op]handler{
 	privproto.OpSetGroupMembers:     op((*Server).setGroupMembers),
 	privproto.OpApplyACL:            op((*Server).applyACL),
 	privproto.OpProbeACL:            op((*Server).probeACL),
+	privproto.OpProvisionRuntime:    op((*Server).provisionRuntime),
+	privproto.OpRuntimeGit:          op((*Server).runtimeGit),
 	privproto.OpSpawnEngine:         op((*Server).spawnEngine),
 	privproto.OpStopEngine:          op((*Server).stopEngine),
 	privproto.OpRestartEngine:       op((*Server).restartEngine),
@@ -103,8 +105,10 @@ func (s *Server) handle(ctx context.Context, writer *frameWriter, req privproto.
 		attach.Close()
 	}
 	subject := requestSubject(req.Args)
-	attrs := []any{"op", req.Op, "id", req.ID, "ok", resp.OK, "durationMs", time.Since(started).Milliseconds(),
-		"username", subject.Username, "engineId", subject.EngineID, "path", subject.Path}
+	attrs := []any{
+		"op", req.Op, "id", req.ID, "ok", resp.OK, "durationMs", time.Since(started).Milliseconds(),
+		"username", subject.Username, "engineId", subject.EngineID, "path", subject.Path,
+	}
 	if resp.Error != nil {
 		attrs = append(attrs, "code", resp.Error.Code, "err", resp.Error.Message)
 	}

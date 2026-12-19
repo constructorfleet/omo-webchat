@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "profile": "workspaceRuntime/v1",
+  "target": "linux-x64",
+  "tools": {
+    "node": {
+      "version": "v24.24.0",
+      "sha256": "33a44002e9325102d5c6b62ded489d780fa5de598991538bc3c83187718ce48f"
+    },
+    "bun": {
+      "version": "1.4.4",
+      "sha256": "10702245766b225e70bbf6235fd6b47214fd94b4760d00ffaed8ab0df57ac235"
+    }
+  },
+  "omo": {
+    "key": "omo",
+    "version": "5.1.108",
+    "commit": "269b764f4593cf79c4646cf505d8a166215bebf3",
+    "repository": "code-yeongyu/oh-my-openagent",
+    "sourceArchive": {
+      "file": "omo-source-269b764.tar.gz",
+      "url": "https://api.github.com/repos/code-yeongyu/oh-my-openagent/tarball/269b764f4593cf79c4646cf505d8a166215bebf3",
+      "sha256": "9522b31577b89a4d0cb74955aec382cd656633699a22a4f13f2066461a296568"
+    },
+    "releaseArchive": {
+      "file": "omo-ai-5.1.108.tgz",
+      "url": "https://registry.npmjs.org/omo-ai/-/omo-ai-5.1.108.tgz",
+      "sha256": "9eaca4507ba2dbaed1fe5254b3a533e079e79dbe87eccaf8ad28a09aac602b5e",
+      "integrity": "sha512-u5Pf9J9+if2hdC2uX6nvvxw0D+C0ZMNEKZrCPvRCk2ULJUZVRMyRm2esu1/O1eLoWZboVp8q9+xe7a++TuQYZQ=="
+    },
+    "dependencyLock": "2191bee70aae4d88977b9cdea9e690c16dd28c49aa2893b056b7c685ad20158e",
+    "stagingSnapshot": "d19af7caff8b40fd17f791dcb34e4c6ee04bd9ef49cc679bed242aea1a8cc923",
+    "patches": [
+      {
+        "file": "patches/omo/0001-workspace-runtime.patch",
+        "sha256": "949004edf851a9b3cd539773a0bd1ef9d44429b008c1b690c4e4773edab92d68"
+      },
+      {
+        "file": "patches/omo/0007-registered-worktrees.patch",
+        "sha256": "659a5ce806a1aebf9c02661331257f46c10b06caeb4c0e27690f230a8107d052"
+      },
+      {
+        "file": "patches/omo/0008-webchat-managed-update.patch",
+        "sha256": "a41d6e35d4e4205475eed7a08b146b84316af4ad4be841bb2638b1f4e6043729"
+      }
+    ]
+  },
+  "senpi": {
+    "key": "senpi",
+    "version": "2026.12.12",
+    "commit": "35b3e1ac995a3fefc8b46a828a6b9739630c16a7",
+    "repository": "code-yeongyu/senpi",
+    "sourceArchive": {
+      "file": "senpi-source-35b3e1a.tar.gz",
+      "url": "https://api.github.com/repos/code-yeongyu/senpi/tarball/35b3e1ac995a3fefc8b46a828a6b9739630c16a7",
+      "sha256": "958e0a8058bb4764e0355ad86459646739fc4edd672612195aa894c74479e315"
+    },
+    "releaseArchive": {
+      "file": "code-yeongyu-senpi-2026.12.12.tgz",
+      "url": "https://registry.npmjs.org/@code-yeongyu/senpi/-/senpi-2026.12.12.tgz",
+      "sha256": "baf8a14446500dc3ea31043cec7e59b131b605a3ea6dbb7f48ba23ebc9653e22",
+      "integrity": "sha512-1AATiaJMsUxFKbO/CBNeY5RHYxQ+bpaFOfz+Ik/tb+mnOwTdU0hmvUjmU/xfn5wxsLTsfwJR6RDtnkLPwHHOGQ=="
+    },
+    "dependencyLock": "aed7085b8044b15316348dd1284c05e488f65bd6713a3f193687c545c1535d4a",
+    "stagingSnapshot": "492ca055fe9b3423c832f433afafa027969ee7181158eaed3166002701f469a3",
+    "patches": [
+      {
+        "file": "patches/senpi/0001-workspace-runtime.patch",
+        "sha256": "7a955edec67a9cf9c2903ffd79ebcccd4c9295ac61e1f9981d28c2dc16d8dece"
+      },
+      {
+        "file": "patches/senpi/0002-private-transcript-mode.patch",
+        "sha256": "6b77e2c0dbdee60a45f0f8639b3be90a7c1a729e0effc056ab624425cb80bb28"
+      },
+      {
+        "file": "patches/senpi/0007-registered-worktrees.patch",
+        "sha256": "a99627cced81aab8312020b92a56f043efdff7198be71cdacf1a5b4f711b0868"
+      },
+      {
+        "file": "patches/senpi/0003-shared-checkpoint.patch",
+        "sha256": "02b6452ed4848e6ea32e05f1b9e062f6f265b50fd72027d0f1b7b1dfe6a38302"
+      }
+    ]
+  },
+  "webchat": {
+    "version": "0.18.1",
+    "commit": "66a80528af3d1fe775b5c9785e6b057ee4eb7e05",
+    "integrationBase": "6b581ecfa64ea9a72bc211185f492b01c29d1ffb",
+    "carriedFiles": [
+      ".release-please-manifest.json",
+      "CHANGELOG.md",
+      "npm/cli/package.json",
+      "internal/omorpc/ensure_native_host_layout_test.go",
+      ".github/workflows/container-e2e.yaml",
+      "test/container/engine-auth.test.mjs"
+    ],
+    "carriedOverrides": {
+      ".github/workflows/container-e2e.yaml": "0fc466b4555f7c87b16bb25fbd95363e39e3bb9b2d2befb4f84b42910239bc55",
+      "test/container/engine-auth.test.mjs": "f86a380cf2363ffa5488053e306bfaceb89b61b3ecefa06a41a43e9b3004f63a"
+    }
+  },
+  "sourceDateEpoch": 1797687896,
+  "recipe": {
+    "scripts/build-engine.mjs": "a9d6d2edaab37df98edfae40899d8a7887472e80ab4ec21b09495062430056d5",
+    "scripts/engine-inputs.mjs": "313b408d02ffe7ac584f3233d677b9d3657405ee441226294623b9c2657daec6",
+    "scripts/engine-dependencies.mjs": "cde851a6722c421360443568285d6070bcda3d1ede5623e15252683f8d94dbc4",
+    "scripts/engine-seal.mjs": "dd58ce0db47ca85216f3cc5f7ac245124fa5ba24b7f1c3beb7fc6897e895142b",
+    "scripts/prepare-engine-inputs.mjs": "a041a75dc6a59bd53560e8347b9c612e2d0af0f2bed896c6cd643ee860c825f4",
+    "scripts/capture-engine-profile.mjs": "5ac079db5dfcd00617829939f51e09f84394f69c075707ae8328a14bdee4c7e7"
+  }
+}

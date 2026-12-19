@@ -25,18 +25,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.15.0'
       - run: npm install --global npm@11.12.1
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.2'
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26'
       - name: Package and local publication contracts
@@ -44,10 +45,10 @@ jobs:
         run: |
           set -o pipefail
           node --test npm/cli/cli.test.js test/npm_release_test.js test/npm_windows_package_test.js test/npm_pack_test.js test/npm_publish_test.js test/npm_github_release_test.mjs test/npm_registry_fixture.test.mjs 2>&1 | tee package-contracts.log
-          bun test test/release_workflow.test.mjs 2>&1 | tee workflow-contracts.log
+          bun test test/release_workflow.test.mjs test/engine_workflow.test.mjs 2>&1 | tee workflow-contracts.log
       - name: Preserve contract results including failures and cleanup receipts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-contract-failure-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -56,44 +57,59 @@ jobs:
           retention-days: 14
 
   build:
-    needs: [contracts]
+    needs: [contracts, engine]
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
       artifact-id: ${{ steps.artifacts.outputs.artifact-id }}
       source-commit: ${{ steps.source.outputs.commit }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.15.0'
       - run: npm install --global npm@11.12.1
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.26'
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - id: source
         shell: bash
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Confirm the native engine producer used this source commit
+        env:
+          SOURCE_COMMIT: ${{ needs.engine.outputs.source-commit }}
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: test "$SOURCE_COMMIT" = "$EXPECTED_COMMIT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.engine.outputs.artifact-id }}
+          path: sealed-engine-inputs
+          merge-multiple: true
       - name: Build archives without publication
-        uses: goreleaser/goreleaser-action@v6
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
           version: '~> v2'
           args: ${{ startsWith(github.ref, 'refs/tags/v') && 'release --clean --skip=publish' || 'release --clean --skip=publish --snapshot' }}
       - name: Pack once and bind exact source, version and archive bytes
         run: |
+          cp sealed-engine-inputs/engine-release.json sealed-engine-inputs/*.engine-manifest.json sealed-engine-inputs/*.engine-parent.json sealed-engine-inputs/omo-webchat_engine_*.tar.gz dist/
           node npm/release.mjs pack --out release-artifacts
           cp -R frontend/dist release-artifacts/frontend-dist
       - name: Check the multi-platform image builds
         env:
-          OMO_VERSION: 'latest'
+          OMO_VERSION: '5.1.108'
           EXTRA_TOOLS: ''
         run: |
           docker buildx build \
@@ -103,13 +119,19 @@ jobs:
             --output type=cacheonly \
             .
       - id: artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-packages-${{ github.run_id }}-${{ github.run_attempt }}
           path: release-artifacts/
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
+
+  engine:
+    needs: [contracts]
+    uses: ./.github/workflows/engine-build.yaml
+    permissions:
+      contents: read
 
   native:
     needs: [build]
@@ -140,7 +162,7 @@ jobs:
           SOURCE_COMMIT: ${{ needs.build.outputs.source-commit }}
         run: |
           printf 'source-commit=%s\nartifact-id=%s\n' "$SOURCE_COMMIT" "$ARTIFACT_ID" > validation-receipt.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-validation-${{ github.run_id }}-${{ needs.build.outputs.artifact-id }}-${{ github.run_attempt }}
           path: validation-receipt.txt

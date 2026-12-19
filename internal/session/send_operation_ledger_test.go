@@ -56,6 +56,82 @@ func TestAttachReplaysFullSendOperationLedger(t *testing.T) {
 	}
 }
 
+func TestSharedSendOperationReplayIsActorAndGenerationScoped(t *testing.T) {
+	alice := &Session{
+		durableID: "shared-chat", sharedActor: SharedActor{ID: "alice", Generation: "g1"},
+		queueSize: 3, readyPublished: true, idleAfter: time.Hour,
+	}
+	bob := &Session{
+		durableID: "shared-chat", sharedActor: SharedActor{ID: "bob", Generation: "g1"},
+		queueSize: 3, readyPublished: true, idleAfter: time.Hour,
+	}
+	owner := &sendOperationOwner{
+		operations: make(map[sendOperationKey]sendOperation),
+		sessions:   map[*Session]struct{}{alice: {}, bob: {}},
+	}
+	alice.sendOwner, bob.sendOwner = owner, owner
+	aliceKey := alice.operationKey("shared-request")
+	owner.operations[aliceKey] = sendOperation{
+		phase: sendOperationTerminal,
+		outcome: Frame{
+			Kind: FrameAck, SessionID: "shared-chat", Command: "chat.send",
+			RequestID: "shared-request", Phase: "completed",
+		},
+	}
+	owner.fifo = append(owner.fifo, aliceKey)
+
+	bobSub := &synchronousLedgerRecorder{recorder: newRecorder(3)}
+	detachBob, err := bob.attachChecked(bobSub)
+	if err != nil {
+		t.Fatalf("attach Bob: %v", err)
+	}
+	defer detachBob()
+	if ready := bobSub.next(t); ready.Kind != FrameReady {
+		t.Fatalf("Bob first frame = %+v, want ready", ready)
+	}
+	if len(bobSub.ch) != 0 {
+		t.Fatalf("Bob received another actor's retained send outcome: %d queued frames", len(bobSub.ch))
+	}
+
+	aliceSub := &synchronousLedgerRecorder{recorder: newRecorder(3)}
+	detachAlice, err := alice.attachChecked(aliceSub)
+	if err != nil {
+		t.Fatalf("attach Alice: %v", err)
+	}
+	defer detachAlice()
+	if ready := aliceSub.next(t); ready.Kind != FrameReady {
+		t.Fatalf("Alice first frame = %+v, want ready", ready)
+	}
+	if outcome := aliceSub.next(t); outcome.Kind != FrameAck || outcome.RequestID != "shared-request" {
+		t.Fatalf("Alice retained outcome = %+v", outcome)
+	}
+
+	replacement := &Session{
+		durableID: "shared-chat", sharedActor: SharedActor{ID: "alice", Generation: "g2"},
+		queueSize: 3, readyPublished: true, idleAfter: time.Hour, sendOwner: owner,
+	}
+	owner.mu.Lock()
+	owner.sessions[replacement] = struct{}{}
+	owner.mu.Unlock()
+	if err, duplicate := replacement.beginSendOperation("shared-request"); err != nil || duplicate {
+		t.Fatalf("replacement account generation reused Alice's operation: (%v, %v)", err, duplicate)
+	}
+	replacement.recordSendOperation("shared-request", nil)
+	replacement.completeSendOperation("shared-request", nil)
+	replacementSub := &synchronousLedgerRecorder{recorder: newRecorder(3)}
+	detachReplacement, err := replacement.attachChecked(replacementSub)
+	if err != nil {
+		t.Fatalf("attach replacement generation: %v", err)
+	}
+	defer detachReplacement()
+	if ready := replacementSub.next(t); ready.Kind != FrameReady {
+		t.Fatalf("replacement first frame = %+v, want ready", ready)
+	}
+	if outcome := replacementSub.next(t); outcome.Kind != FrameAck || outcome.RequestID != "shared-request" {
+		t.Fatalf("replacement retained outcome = %+v", outcome)
+	}
+}
+
 func TestFullSendOperationLedgerRejectsWhenEveryEntryIsInFlight(t *testing.T) {
 	s := &Session{durableID: "durable-in-flight"}
 	for i := 0; i < SendOperationLedgerCapacity; i++ {
@@ -73,10 +149,10 @@ func TestFullSendOperationLedgerRejectsWhenEveryEntryIsInFlight(t *testing.T) {
 	if len(s.sendOwner.fifo) != SendOperationLedgerCapacity || len(s.sendOwner.operations) != SendOperationLedgerCapacity {
 		t.Fatalf("ledger changed after rejection: fifo=%d map=%d", len(s.sendOwner.fifo), len(s.sendOwner.operations))
 	}
-	if _, exists := s.sendOwner.operations["request-00"]; !exists {
+	if _, exists := s.sendOwner.operations[s.operationKey("request-00")]; !exists {
 		t.Fatal("oldest in-flight operation was evicted")
 	}
-	if _, exists := s.sendOwner.operations["overflow"]; exists {
+	if _, exists := s.sendOwner.operations[s.operationKey("overflow")]; exists {
 		t.Fatal("rejected operation was inserted")
 	}
 }
@@ -95,18 +171,18 @@ func TestFullSendOperationLedgerEvictsOldestTerminalEntry(t *testing.T) {
 	if err, stop := s.beginSendOperation("replacement"); err != nil || stop {
 		t.Fatalf("replacement admission = (%v, %v)", err, stop)
 	}
-	if _, exists := s.sendOwner.operations["request-00"]; exists {
+	if _, exists := s.sendOwner.operations[s.operationKey("request-00")]; exists {
 		t.Fatal("oldest terminal operation was not evicted")
 	}
 	for i := 1; i < SendOperationLedgerCapacity; i++ {
 		requestID := fmt.Sprintf("request-%02d", i)
-		operation, exists := s.sendOwner.operations[requestID]
+		operation, exists := s.sendOwner.operations[s.operationKey(requestID)]
 		if !exists || operation.phase != sendOperationAdmitted {
 			t.Fatalf("in-flight operation %q was not preserved: %+v, exists=%v", requestID, operation, exists)
 		}
 	}
-	if got := s.sendOwner.fifo[len(s.sendOwner.fifo)-1]; got != "replacement" {
-		t.Fatalf("newest ledger entry = %q, want replacement", got)
+	if got := s.sendOwner.fifo[len(s.sendOwner.fifo)-1]; got != s.operationKey("replacement") {
+		t.Fatalf("newest ledger entry = %+v, want replacement", got)
 	}
 }
 
@@ -170,18 +246,18 @@ func TestConcurrentCompletionAndAdmissionPublishAndRetainTerminalSnapshots(t *te
 		t.Fatalf("concurrent ledger size = fifo %d/map %d, want %d", len(s.sendOwner.fifo), len(s.sendOwner.operations), SendOperationLedgerCapacity)
 	}
 	var replayWant []Frame
-	for _, requestID := range s.sendOwner.fifo {
-		operation := s.sendOwner.operations[requestID]
+	for _, key := range s.sendOwner.fifo {
+		operation := s.sendOwner.operations[key]
 		if operation.phase == sendOperationTerminal {
 			if operation.outcome.Kind != FrameAck || operation.outcome.Phase != "completed" {
 				s.sendOwner.mu.Unlock()
-				t.Fatalf("retained terminal %q = %+v", requestID, operation)
+				t.Fatalf("retained terminal %q = %+v", key.requestID, operation)
 			}
 			replayWant = append(replayWant, operation.outcome)
 		}
 	}
 	for replacementID := range admitted {
-		if _, ok := s.sendOwner.operations[replacementID]; !ok {
+		if _, ok := s.sendOwner.operations[s.operationKey(replacementID)]; !ok {
 			s.sendOwner.mu.Unlock()
 			t.Fatalf("successful concurrent admission %q was lost", replacementID)
 		}
@@ -429,7 +505,7 @@ func TestRetryAdmissionFailurePublishesStoredTerminalOutcome(t *testing.T) {
 
 	forced := errors.New("forced retry admission failure")
 	s.recordSendOperation("retry-failure", forced)
-	operation := s.sendOwner.operations["retry-failure"]
+	operation := s.sendOwner.operations[s.operationKey("retry-failure")]
 	if operation.phase != sendOperationTerminal || operation.published {
 		t.Fatalf("stored retry failure = %+v", operation)
 	}
@@ -437,7 +513,7 @@ func TestRetryAdmissionFailurePublishesStoredTerminalOutcome(t *testing.T) {
 	if outcome := live.next(t); outcome.Kind != FrameError || outcome.RequestID != "retry-failure" || outcome.Command != "chat.send" {
 		t.Fatalf("published retry failure = %+v", outcome)
 	}
-	if operation = s.sendOwner.operations["retry-failure"]; !operation.published {
+	if operation = s.sendOwner.operations[s.operationKey("retry-failure")]; !operation.published {
 		t.Fatalf("terminal publication was not recorded: %+v", operation)
 	}
 }
@@ -478,7 +554,7 @@ func TestAmbiguousTransportLossIsPreservedNotRetried(t *testing.T) {
 	if prior, duplicate := s.beginSendOperation(requestID); !duplicate || prior != nil {
 		t.Fatalf("replay of withheld operation = (%v, %v), want deduplicated admission", prior, duplicate)
 	}
-	operation := s.sendOwner.operations[requestID]
+	operation := s.sendOwner.operations[s.operationKey(requestID)]
 	if operation.phase != sendOperationAdmitted || operation.published {
 		t.Fatalf("withheld operation = %+v, want unpublished admission", operation)
 	}
@@ -521,14 +597,14 @@ func TestSuccessfulProviderCompletionMarksSendOperationTerminalForReplay(t *test
 		t.Fatalf("begin operation = (%v, %v)", err, stop)
 	}
 	s.recordSendOperation("successful-send", nil)
-	if operation := s.sendOwner.operations["successful-send"]; operation.phase != sendOperationAdmitted {
+	if operation := s.sendOwner.operations[s.operationKey("successful-send")]; operation.phase != sendOperationAdmitted {
 		t.Fatalf("admission phase = %v, want admitted", operation.phase)
 	}
 
 	// Detached completion callbacks publish the request-keyed terminal outcome
 	// and retain it for reconnect replay.
 	s.publishDetachedOutcome(nil, "chat.send", "successful-send")
-	operation := s.sendOwner.operations["successful-send"]
+	operation := s.sendOwner.operations[s.operationKey("successful-send")]
 	if operation.phase != sendOperationTerminal || operation.outcome.Kind != FrameAck || operation.outcome.Phase != "completed" {
 		t.Fatalf("successful completion = %+v, want completed terminal ack", operation)
 	}

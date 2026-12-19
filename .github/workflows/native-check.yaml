@@ -175,11 +175,36 @@ jobs:
             registry_args=(--registry https://registry.npmjs.org)
           fi
           bun test/npm_native_smoke.mjs --manifest release-artifacts/manifest.json --fixture "$PWD/native-fixture${{ matrix.os == 'win32' && '.exe' || '' }}" "${registry_args[@]}" 2>&1 | tee native-receipt.log
+      - name: Exercise the exact sealed companion through the packaged server
+        shell: bash
+        env:
+          OMO_QA_ROOT: ${{ github.workspace }}/.omo
+          HOME: ${{ github.workspace }}/.omo/qa/engine-release-consumer/home
+          TMPDIR: ${{ github.workspace }}/.omo/t
+          TMP: ${{ github.workspace }}/.omo/t
+          TEMP: ${{ github.workspace }}/.omo/t
+          XDG_CACHE_HOME: ${{ github.workspace }}/.omo/cache/engine-release-consumer
+          GOMAXPROCS: '4'
+          NODE_DISABLE_COMPILE_CACHE: '1'
+          NODE_COMPILE_CACHE: ${{ github.workspace }}/.omo/cache/engine-release-consumer/node
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$HOME" "$TMPDIR" "$XDG_CACHE_HOME" "$(dirname "$NODE_COMPILE_CACHE")"
+          mkdir -p "$OMO_QA_ROOT/qa/engine-release-consumer/artifacts" "$OMO_QA_ROOT/qa/engine-release-consumer/evidence"
+          cp -R release-artifacts/archives/. "$OMO_QA_ROOT/qa/engine-release-consumer/artifacts/"
+          unset NODE_OPTIONS
+          node test/qa/engine-release-consumer.mjs \
+            --target ${{ matrix.os }}-${{ matrix.arch }} \
+            --artifacts "$OMO_QA_ROOT/qa/engine-release-consumer/artifacts" \
+            --evidence-dir "$OMO_QA_ROOT/qa/engine-release-consumer/evidence"
       - name: Preserve native receipts including failures and cleanup
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: native-${{ (github.event_name == 'workflow_dispatch' || inputs.public-registry) && 'public' || 'local' }}-${{ matrix.os }}-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: native-receipt.log
+          path: |
+            native-receipt.log
+            .omo/qa/engine-release-consumer/evidence/
           if-no-files-found: warn
           retention-days: 30

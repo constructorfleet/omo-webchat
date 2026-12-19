@@ -67,7 +67,7 @@ func (c *connection) recheckAccess() {
 	if chatID == "" {
 		return
 	}
-	role := c.role(wsID)
+	role := c.chatRole(chatID)
 	switch {
 	case role == identity.RoleNone:
 		c.revokeBinding(generation, "", "")

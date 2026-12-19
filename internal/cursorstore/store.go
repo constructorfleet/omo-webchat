@@ -69,13 +69,14 @@ type Workspace struct {
 // Chat is the resume pointer for one chat. It never carries transcript or
 // replay-seed state — only where the durable session lives.
 type Chat struct {
-	ID               string `json:"id"`
-	WorkspaceID      string `json:"workspaceId"`
-	CreatedBy        string `json:"createdBy,omitempty"`
-	EngineOwner      string `json:"engineOwner,omitempty"` // multi-user takeover owner; empty means CreatedBy
-	CWD              string `json:"cwd"`
-	SessionFile      string `json:"sessionFile,omitempty"`
-	DurableSessionID string `json:"durableSessionId,omitempty"`
+	ID               string   `json:"id"`
+	WorkspaceID      string   `json:"workspaceId"`
+	CreatedBy        string   `json:"createdBy,omitempty"`
+	Mode             ChatMode `json:"mode,omitempty"`
+	EngineOwner      string   `json:"engineOwner,omitempty"` // multi-user takeover owner; empty means CreatedBy
+	CWD              string   `json:"cwd"`
+	SessionFile      string   `json:"sessionFile,omitempty"`
+	DurableSessionID string   `json:"durableSessionId,omitempty"`
 	// SessionProvenance is empty for pre-provenance rows. Such rows may point
 	// at externally owned files and must be adopted before they are opened.
 	SessionProvenance string `json:"sessionProvenance,omitempty"`
@@ -300,8 +301,11 @@ func (s *Store) SaveChat(c Chat) error {
 	if candidate.Chats == nil {
 		candidate.Chats = map[string]Chat{}
 	}
-	if _, exists := candidate.Chats[c.ID]; !exists && c.SessionProvenance == "" && c.SessionFile == "" && c.DurableSessionID == "" {
+	if _, exists := candidate.Chats[c.ID]; !exists && (c.SessionProvenance == "" || c.SessionProvenance == SessionProvenanceNative) && c.SessionFile == "" && c.DurableSessionID == "" {
 		c.SessionProvenance = SessionProvenanceNative
+		if c.Mode == ChatModeUnclassified {
+			c.Mode = ChatModeIsolated
+		}
 	}
 	candidate.Chats[c.ID] = c
 	return s.flushLocked(candidate)
@@ -337,18 +341,28 @@ func (s *Store) UpdateIdentity(id, sessionFile, durableID string) error {
 	})
 }
 
+func (s *Store) UpdateMode(id string, mode ChatMode) error {
+	if mode != ChatModeIsolated && mode != ChatModeShared {
+		return errors.New("cursor store: unsupported chat mode")
+	}
+	return s.updateChatFields(id, func(c *Chat) error {
+		c.Mode = mode
+		return nil
+	})
+}
+
 // UpdateOwnedIdentity persists a verified adopted copy. The destination must
-// be a direct child of this store's owned directory; callers cannot label an
-// external path as owned.
-func (s *Store) UpdateOwnedIdentity(id, sessionFile, durableID string) error {
+// be a direct child of an explicitly owned session directory.
+func (s *Store) UpdateOwnedIdentity(id, sessionFile, durableID string, ownedDirs ...string) error {
 	candidate := Chat{SessionFile: sessionFile, SessionProvenance: SessionProvenanceAdopted}
-	if !IsOwnedSession(candidate, s.OwnedSessionDir()) {
+	if !IsOwnedSession(candidate, append([]string{s.OwnedSessionDir()}, ownedDirs...)...) {
 		return fmt.Errorf("%w: invalid owned session destination", ErrAdoptionRequired)
 	}
 	return s.updateChatFields(id, func(c *Chat) error {
 		c.SessionFile = sessionFile
 		c.DurableSessionID = durableID
 		c.SessionProvenance = SessionProvenanceAdopted
+		c.Mode = ChatModeIsolated
 		return nil
 	})
 }

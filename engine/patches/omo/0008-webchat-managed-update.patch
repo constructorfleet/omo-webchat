@@ -1,0 +1,64 @@
+--- a/packages/omo-native/bin/lib/self-update.js
++++ b/packages/omo-native/bin/lib/self-update.js
+@@ -1,7 +1,10 @@
++import { existsSync } from "node:fs"
++import { join } from "node:path"
+ import { exitOf, INSTALL_UPDATE_EXITS, readInstalledVersion, update } from "./install-calls.js"
+ import { classifyAllowScriptsNotice, parseAllowScriptsNotice } from "./npm-install-scripts.js"
+ import { isPrintOnlyUpdate, updateUsageAnswer } from "./update-args.js"
+ import { versionedUpdateLines } from "./versioned-install.js"
++import { packageRoot } from "./package-paths.js"
+ 
+ export { classifyAllowScriptsNotice, isPrintOnlyUpdate, parseAllowScriptsNotice, readInstalledVersion }
+ 
+@@ -85,6 +88,10 @@
+     ;(usage.stream === "stderr" ? error : log)(usage.text)
+     return usage.exitCode
+   }
++  if (existsSync(join(options.root ?? packageRoot, "engine-manifest.json"))) {
++    error("update_via_webchat_release: install and select the matching webchat release and approved engine, then restart webchat.")
++    return INSTALL_UPDATE_EXITS.refused
++  }
+   const { log: _log, error: _error, ...ports } = options
+   const answer = await update(
+     { dry_run: isPrintOnlyUpdate(args) },
+--- a/packages/omo-native/test/self-update.test.ts
++++ b/packages/omo-native/test/self-update.test.ts
+@@ -1,4 +1,5 @@
+ import { describe, expect, test } from "bun:test"
++import { mkdtemp, rm, writeFile } from "node:fs/promises"
+ import { tmpdir } from "node:os"
+ import { join } from "node:path"
+ import { channelPackageSpec, releaseChannel, updateTarget } from "../bin/lib/package-paths.js"
+@@ -206,3 +207,31 @@
+     })
+   })
+ })
++
++describe("webchat-managed engine self-update", () => {
++  test("refuses a sealed engine without invoking a package manager", async () => {
++    const root = await mkdtemp(join(tmpdir(), "omo-webchat-engine-"))
++    let packageManagerCalls = 0
++    const errors: string[] = []
++    try {
++      await writeFile(join(root, "engine-manifest.json"), "{}\n")
++      const code = await runSelfUpdate(["update"], {
++        root,
++        fetchDistTags: () => null,
++        resolveUpdate: () => ({ manager: "npm", command: "npm i -g omo-ai", argv: ["i", "-g", "omo-ai"] }),
++        readInstalled: () => ({ omo: "5.1.108", engine: "2026.12.12" }),
++        run: async () => {
++          packageManagerCalls += 1
++          return { status: 0, signal: null }
++        },
++        log: () => {},
++        error: line => errors.push(line),
++      })
++      expect(code).toBe(1)
++      expect(packageManagerCalls).toBe(0)
++      expect(errors[0]).toContain("update_via_webchat_release")
++    } finally {
++      await rm(root, { recursive: true, force: true })
++    }
++  })
++})

@@ -1,0 +1,1150 @@
+--- a/packages/isolation-core/src/ensure.ts
++++ b/packages/isolation-core/src/ensure.ts
+@@ -12,7 +12,7 @@
+ export interface IsolationHandle {
+   readonly mergedDir: string
+   readonly baseDir: string
+-  readonly backend: BackendKind
++  readonly backend: BackendKind | "git-worktree-v1"
+   readonly fellBack: boolean
+   readonly fallbackReason: string | null
+   readonly strategy_detail?: string
+--- a/packages/isolation-core/src/index.ts
++++ b/packages/isolation-core/src/index.ts
+@@ -1,6 +1,7 @@
+ export * from "./backend"
+ export * from "./base-dir"
+ export * from "./ensure"
++export * from "./managed-worktree"
+ export * from "./owner"
+ export * from "./process-identity"
+ export * from "./sweep"
+--- a/packages/isolation-core/src/managed-worktree.test.ts
++++ b/packages/isolation-core/src/managed-worktree.test.ts
+@@ -0,0 +1,88 @@
++import { expect, test } from "bun:test"
++import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises"
++import { join } from "node:path"
++import { fixture } from "./test-fixture"
++import { createManagedWorktree, inspectManagedWorktree, withManagedGitLock } from "./managed-worktree"
++import { runGit } from "./git/command"
++
++async function managedFixture() {
++  const { repoRoot } = await fixture()
++  const artifactRoot = join(repoRoot, "generation")
++  const taskStateRoot = join(repoRoot, "state")
++  const repository = join(artifactRoot, "repo.git")
++  const source = join(artifactRoot, "worktrees/primary")
++  for (const path of [taskStateRoot, repository, join(artifactRoot, "worktrees")]) await mkdir(path, { recursive: true, mode: 0o700 })
++  const git = async (cwd: string, args: string[]) => (await runGit(args, { cwd })).stdout.toString().trim()
++  await git(repository, ["init", "--bare"])
++  await chmod(repository, 0o700)
++  const tree = (await runGit(["hash-object", "-w", "-t", "tree", "--stdin"], { cwd: repository, input: "" })).stdout.toString().trim()
++  const head = await git(repository, ["-c", "user.name=Fixture", "-c", "user.email=fixture@localhost", "commit-tree", tree, "-m", "seed"])
++  await git(repository, ["worktree", "add", "--detach", source, head])
++  await writeFile(join(source, "work.txt"), "parent WIP")
++  return { git, repository, source, artifactRoot, taskStateRoot, owner: "owner", chatId: "chat", generation: "one", parentSessionId: "session" }
++}
++
++test("#given a worktree publication held at a barrier #when prune is requested #then it runs only after publication", async () => {
++  const input = await managedFixture()
++  const entered = Promise.withResolvers<void>()
++  const publish = Promise.withResolvers<void>()
++  const events: string[] = []
++  const child = join(input.artifactRoot, "worktrees/race")
++  const creation = withManagedGitLock(input.repository, async () => {
++    const head = await input.git(input.source, ["rev-parse", "HEAD"])
++    await input.git(input.repository, ["worktree", "add", "--detach", child, head])
++    events.push("created")
++    entered.resolve()
++    await publish.promise
++    events.push("published")
++  })
++  await entered.promise
++  const pruning = withManagedGitLock(input.repository, async () => {
++    events.push("pruning")
++    await input.git(input.repository, ["worktree", "prune"])
++  })
++  publish.resolve()
++  await Promise.all([creation, pruning])
++  expect(events).toEqual(["created", "published", "pruning"])
++  expect(await input.git(input.repository, ["worktree", "list", "--porcelain"])).toContain(`worktree ${child}\n`)
++}, 10_000)
++
++test("#given a registered child replaced at the same path #when it is admitted again #then inode drift refuses resume without deleting either tree", async () => {
++  const input = await managedFixture()
++  const identity = { ...input, taskId: "child" }
++  const handle = await createManagedWorktree(identity)
++  await inspectManagedWorktree(identity)
++  await rename(handle.mergedDir, `${handle.mergedDir}-saved`)
++  await mkdir(handle.mergedDir, { mode: 0o700 })
++  await expect(inspectManagedWorktree(identity)).rejects.toMatchObject({ reason: "inode_identity_changed" })
++  expect(await readFile(join(`${handle.mergedDir}-saved`, "work.txt"), "utf8")).toBe("parent WIP")
++})
++
++test("#given concurrent registered children #when Git mutation is held #then both wait and remain independently registered", async () => {
++  const input = await managedFixture()
++  const entered = Promise.withResolvers<void>()
++  const release = Promise.withResolvers<void>()
++  const holding = withManagedGitLock(input.repository, async () => { entered.resolve(); await release.promise })
++  await entered.promise
++  const first = createManagedWorktree({ ...input, taskId: "child_a" })
++  const second = createManagedWorktree({ ...input, taskId: "child_b" })
++  release.resolve()
++  await holding
++  const handles = await Promise.all([first, second])
++  const registered = await input.git(input.repository, ["worktree", "list", "--porcelain"])
++  for (const handle of handles) {
++    expect(registered).toContain(`worktree ${handle.mergedDir}\n`)
++    expect(await readFile(join(handle.mergedDir, "work.txt"), "utf8")).toBe("parent WIP")
++    expect(await input.git(handle.mergedDir, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("HEAD")
++  }
++  expect(handles[0]?.mergedDir).not.toBe(handles[1]?.mergedDir)
++}, 10_000)
++
++test("#given an unresolved common-dir mutation #when another owner creates a child #then it refuses without deleting the lock or touching source", async () => {
++  const input = await managedFixture()
++  const path = join(input.repository, "webchat-worktrees.lock")
++  await writeFile(path, "unknown owner", { flag: "wx" })
++  await expect(createManagedWorktree({ ...input, taskId: "child" })).rejects.toMatchObject({ code: "EEXIST" })
++  expect(await readFile(path, "utf8")).toBe("unknown owner")
++  expect(await readFile(join(input.source, "work.txt"), "utf8")).toBe("parent WIP")
++})
+--- a/packages/isolation-core/src/managed-worktree.ts
++++ b/packages/isolation-core/src/managed-worktree.ts
+@@ -0,0 +1,196 @@
++import { lstat, mkdir, open, readFile, readdir, realpath, rename, rm, writeFile, cp } from "node:fs/promises"
++import { dirname, join, relative, resolve, sep } from "node:path"
++import { homedir } from "node:os"
++import type { IsolationHandle } from "./ensure"
++import { runGit } from "./git/command"
++
++export type ManagedWorktree = {
++  readonly taskId: string
++  readonly parentSessionId: string
++  readonly owner: string
++  readonly chatId: string
++  readonly generation: string
++  readonly artifactRoot: string
++  readonly taskStateRoot: string
++  readonly source: string
++}
++
++export class ManagedWorktreeError extends Error {
++  readonly name = "ManagedWorktreeError"
++  constructor(readonly reason: string, readonly path: string) {
++    super(`${reason}: ${path}`)
++  }
++}
++
++async function privateDirectory(path: string): Promise<void> {
++  const info = await lstat(path)
++  if (!info.isDirectory() || info.isSymbolicLink() || await realpath(path) !== resolve(path) ||
++      info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0) {
++    throw new ManagedWorktreeError("private_directory_required", path)
++  }
++}
++
++async function git(cwd: string, args: string[]): Promise<string> {
++  const env: Record<string, string | undefined> = {}
++  for (const key of Object.keys(process.env)) if (key.startsWith("GIT_")) env[key] = undefined
++  Object.assign(env, { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0",
++    GIT_AUTHOR_NAME: "Webchat snapshot", GIT_AUTHOR_EMAIL: "webchat@localhost",
++    GIT_COMMITTER_NAME: "Webchat snapshot", GIT_COMMITTER_EMAIL: "webchat@localhost" })
++  return (await runGit(["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "gc.auto=0",
++    "-c", "maintenance.auto=false", ...args], { cwd, env })).stdout.toString().trim()
++}
++
++const queues = new Map<string, Promise<void>>()
++/** Exclusive lock; a crashed owner's lock is retained for review, never stolen by PID or age. */
++export async function withManagedGitLock<T>(repository: string, action: () => Promise<T>): Promise<T> {
++  const previous = queues.get(repository) ?? Promise.resolve()
++  const release = Promise.withResolvers<void>()
++  const tail = previous.then(() => release.promise)
++  queues.set(repository, tail)
++  await previous
++  const path = join(repository, "webchat-worktrees.lock")
++  try {
++    const file = await open(path, "wx", 0o600)
++    try {
++      await file.writeFile(JSON.stringify({ version: 1, operation: "managed-worktree" }))
++      await file.sync()
++      return await action()
++    } finally {
++      await file.close()
++      await rm(path)
++    }
++  } finally {
++    release.resolve()
++    if (queues.get(repository) === tail) queues.delete(repository)
++  }
++}
++
++/** Copy working bytes, not Git administration or the reserved runtime. HOME is never a source. */
++async function snapshot(source: string, destination: string): Promise<void> {
++  if (await realpath(source) === await realpath(homedir())) throw new ManagedWorktreeError("home_snapshot_refused", source)
++  const walk = async (from: string, to: string): Promise<void> => {
++    for (const entry of await readdir(from, { withFileTypes: true })) {
++      const path = join(from, entry.name)
++      const local = relative(source, path).split(sep).join("/")
++      if (entry.name === ".git" || local === ".omo/webchat-runtime") continue
++      const target = join(to, entry.name)
++      if (entry.isDirectory()) {
++        await mkdir(target, { mode: 0o700 })
++        await walk(path, target)
++      } else if (entry.isFile()) {
++        await cp(path, target, { force: false, errorOnExist: true })
++      } else {
++        throw new ManagedWorktreeError("unsupported_snapshot_entry", path)
++      }
++    }
++  }
++  await walk(source, destination)
++}
++
++/** Registration is durable before Git creates anything. Every failure remains inspectable. */
++export async function createManagedWorktree(input: ManagedWorktree): Promise<IsolationHandle> {
++  for (const id of [input.taskId, input.owner, input.chatId, input.generation]) {
++    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(id)) throw new ManagedWorktreeError("invalid_identity", id)
++  }
++  const repository = join(input.artifactRoot, "repo.git")
++  const cwd = join(input.artifactRoot, "worktrees", input.taskId)
++  const baseDir = join(input.artifactRoot, "tasks", input.taskId)
++  for (const path of [input.artifactRoot, input.taskStateRoot, repository, dirname(cwd)]) await privateDirectory(path)
++  if (await git(input.source, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) !== repository) {
++    throw new ManagedWorktreeError("private_repository_required", input.source)
++  }
++  for (const name of ["alternates", "http-alternates"]) {
++    try {
++      await lstat(join(repository, "objects/info", name))
++      throw new ManagedWorktreeError("shared_objects_refused", repository)
++    } catch (error) {
++      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
++    }
++  }
++  const registrations = join(input.taskStateRoot, "worktrees")
++  await mkdir(registrations, { recursive: true, mode: 0o700 })
++  await privateDirectory(registrations)
++  const recordPath = join(registrations, `${input.taskId}.json`)
++  return withManagedGitLock(repository, async () => {
++    const identity = await lstat(repository)
++    const record = { version: 1, ...input, repository, repositoryIdentity: { device: identity.dev, inode: identity.ino },
++      cwd, runtimeRoot: baseDir, backend: "git-worktree-v1", status: "preparing", unfinishedDescendants: [] }
++    const registration = await open(recordPath, "wx", 0o600)
++    try {
++      await registration.writeFile(JSON.stringify(record))
++      await registration.sync()
++    } finally { await registration.close() }
++    await mkdir(baseDir, { recursive: true, mode: 0o700 })
++    for (const name of ["tmp", "evidence", "scripts"]) await mkdir(join(baseDir, name), { mode: 0o700 })
++    await mkdir(cwd, { mode: 0o700 })
++    const head = await git(input.source, ["rev-parse", "HEAD"])
++    await git(repository, ["worktree", "add", "--no-checkout", "--detach", cwd, head])
++    await snapshot(input.source, cwd)
++    await git(cwd, ["add", "-A", "-f", "--", ".", ":(exclude).omo"])
++    const tree = await git(cwd, ["write-tree"])
++    const baseline = await git(repository, ["commit-tree", tree, "-p", head, "-m", "Private task working snapshot"])
++    await git(cwd, ["update-ref", "HEAD", baseline])
++    const worktree = await lstat(cwd)
++    await writeFile(`${recordPath}.ready`, JSON.stringify({ ...record, status: "ready", baseline,
++      worktreeIdentity: { device: worktree.dev, inode: worktree.ino } }), { flag: "wx", mode: 0o600 })
++    await rename(`${recordPath}.ready`, recordPath)
++    return { baseDir, mergedDir: cwd, backend: "git-worktree-v1", fellBack: false, fallbackReason: null,
++      nested_git_rewritten: [], nested_git_skipped: [],
++      stop: async () => { throw new ManagedWorktreeError("registered_work_requires_lifecycle_review", recordPath) } }
++  })
++}
++
++export async function inspectManagedWorktree(input: Omit<ManagedWorktree, "source" | "parentSessionId">): Promise<void> {
++  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(input.taskId)) throw new ManagedWorktreeError("invalid_task", input.taskId)
++  const repository = join(input.artifactRoot, "repo.git")
++  const cwd = join(input.artifactRoot, "worktrees", input.taskId)
++  const path = join(input.taskStateRoot, "worktrees", `${input.taskId}.json`)
++  for (const directory of [input.taskStateRoot, input.artifactRoot, repository, cwd, dirname(path)]) await privateDirectory(directory)
++  const info = await lstat(path)
++  if (!info.isFile() || info.isSymbolicLink() || info.uid !== process.getuid?.() || (info.mode & 0o077) !== 0) {
++    throw new ManagedWorktreeError("private_registration_required", path)
++  }
++  const record: unknown = JSON.parse(await readFile(path, "utf8"))
++  if (typeof record !== "object" || record === null || !("status" in record) || !["ready", "retained"].includes(String(record.status)) ||
++      !("taskId" in record) || record.taskId !== input.taskId || !("cwd" in record) || record.cwd !== cwd ||
++      !("repository" in record) || record.repository !== repository || !("owner" in record) || record.owner !== input.owner ||
++      !("chatId" in record) || record.chatId !== input.chatId || !("generation" in record) || record.generation !== input.generation ||
++      !("repositoryIdentity" in record) || !("worktreeIdentity" in record)) {
++    throw new ManagedWorktreeError("registration_identity_changed", path)
++  }
++  for (const [directory, expected] of [[repository, record.repositoryIdentity], [cwd, record.worktreeIdentity]] as const) {
++    const actual = await lstat(directory)
++    if (typeof expected !== "object" || expected === null || !("device" in expected) || !("inode" in expected) ||
++        expected.device !== actual.dev || expected.inode !== actual.ino) throw new ManagedWorktreeError("inode_identity_changed", directory)
++  }
++  if (await git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) !== repository) {
++    throw new ManagedWorktreeError("private_repository_required", cwd)
++  }
++  const entries = (await git(repository, ["worktree", "list", "--porcelain"])).split("\n\n")
++  if (!entries.some(entry => entry.startsWith(`worktree ${cwd}\n`) && entry.split("\n").includes("detached"))) {
++    throw new ManagedWorktreeError("registered_detached_worktree_required", cwd)
++  }
++}
++
++export async function retainManagedWorktree(input: {
++  readonly baseDir: string
++  readonly taskId: string
++  readonly reason: string
++  readonly unfinishedDescendants: readonly string[]
++}): Promise<void> {
++  const artifacts = dirname(dirname(input.baseDir))
++  const repository = join(artifacts, "repo.git")
++  const recordPath = join(dirname(dirname(artifacts)), "state/worktrees", `${input.taskId}.json`)
++  await privateDirectory(repository)
++  await withManagedGitLock(repository, async () => {
++    const record: unknown = JSON.parse(await readFile(recordPath, "utf8"))
++    if (typeof record !== "object" || record === null || !("runtimeRoot" in record) || record.runtimeRoot !== input.baseDir ||
++        !("taskId" in record) || record.taskId !== input.taskId || !("repository" in record) || record.repository !== repository) {
++      throw new ManagedWorktreeError("registration_identity_changed", recordPath)
++    }
++    const temporary = `${recordPath}.retained`
++    await writeFile(temporary, JSON.stringify({ ...record, status: "retained", reason: input.reason,
++      unfinishedDescendants: input.unfinishedDescendants }), { flag: "wx", mode: 0o600 })
++    await rename(temporary, recordPath)
++  })
++}
+--- a/packages/senpi-task/src/isolation/details.ts
++++ b/packages/senpi-task/src/isolation/details.ts
+@@ -1,9 +1,7 @@
+-import type { IsolationBackendKind } from "@oh-my-opencode/omo-config-core"
+-
+-import type { TaskRecord } from "../state"
++import type { TaskIsolationSpec, TaskRecord } from "../state"
+ 
+ export type IsolationDetails = {
+-  readonly backend: IsolationBackendKind
++  readonly backend: TaskIsolationSpec["backend"]
+   readonly fell_back?: boolean
+   readonly changes_applied: boolean
+   readonly kind: string
+@@ -19,7 +17,7 @@
+ }
+ 
+ export type IsolationStartedDetails = {
+-  readonly backend: IsolationBackendKind
++  readonly backend: TaskIsolationSpec["backend"]
+   readonly merged_dir: string
+ }
+ 
+--- a/packages/senpi-task/src/isolation/prepare.ts
++++ b/packages/senpi-task/src/isolation/prepare.ts
+@@ -22,6 +22,7 @@
+   readonly mode: "patch" | "branch"
+   readonly apply: boolean
+   readonly hostPid: number
++  readonly parentSessionId: string
+ }
+ 
+ /**
+@@ -45,6 +46,7 @@
+     handle = await input.runtime.ensure({
+       repoRoot,
+       id: input.taskId,
++      parentSessionId: input.parentSessionId,
+       preferred: input.backend,
+       owner: { host: { pid: input.hostPid } },
+     })
+--- a/packages/senpi-task/src/isolation/runtime.ts
++++ b/packages/senpi-task/src/isolation/runtime.ts
+@@ -1,6 +1,7 @@
+ import { userHomeDir } from "@oh-my-opencode/utils/home-directory"
+-import { currentWorkspaceRuntime, WorkspaceRuntimeError } from "@code-yeongyu/senpi/workspace-runtime"
+-import { join } from "node:path"
++import { currentWorkspaceRuntime, WorkspaceRuntimeError, type WorkspaceRuntime } from "@code-yeongyu/senpi/workspace-runtime"
++import { basename, dirname, join } from "node:path"
++import { mkdir } from "node:fs/promises"
+ 
+ import {
+   ApfsBackend,
+@@ -11,11 +12,13 @@
+   ReflinkBackend,
+   ZfsBackend,
+   captureBaseline,
++  createManagedWorktree,
+   captureDeltaPatch,
+   cleanupIsolation,
+   ensureIsolation,
+   mergeIsolatedChanges,
+   retainIsolation,
++  retainManagedWorktree,
+   runGit,
+   sweepStaleIsolations,
+   writeOwnerMarker,
+@@ -38,6 +41,7 @@
+   readonly id: string
+   readonly preferred: IsolationBackendKind
+   readonly owner?: IsolationOwner
++  readonly parentSessionId?: string
+ }
+ 
+ /**
+@@ -46,6 +50,7 @@
+  * the developer's `~/.omo/wt`, and fake `probe`s so a sweep decision is deterministic.
+  */
+ export type IsolationRuntime = {
++  readonly workspaceRuntime?: WorkspaceRuntime
+   /** The git checkout that owns `cwd`, or null when `cwd` is not inside a git repository. */
+   resolveRepoRoot(cwd: string): Promise<string | null>
+   captureBaseline(repoRoot: string): Promise<WorktreeBaseline>
+@@ -79,6 +84,7 @@
+   const homeDir = options.homeDir ?? userHomeDir()
+   const backends = isolationBackends()
+   return {
++    ...(managed === undefined ? {} : { workspaceRuntime: managed }),
+     async resolveRepoRoot(cwd) {
+       try {
+         const { stdout } = await runGit(["rev-parse", "--show-toplevel"], { cwd })
+@@ -89,8 +95,16 @@
+       }
+     },
+     captureBaseline: (repoRoot) => captureBaseline(repoRoot),
+-    ensure: (input) => {
+-      if (managed !== undefined) throw new WorkspaceRuntimeError("managed_child_profile_required")
++    ensure: async (input) => {
++      if (managed !== undefined) {
++        if (input.parentSessionId === undefined) throw new WorkspaceRuntimeError("managed_parent_identity_required")
++        const handle = await createManagedWorktree({ taskId: input.id, parentSessionId: input.parentSessionId,
++          owner: basename(dirname(dirname(managed.taskStateRoot))), chatId: managed.chatId,
++          generation: managed.generation, artifactRoot: managed.artifactRoot, taskStateRoot: managed.taskStateRoot,
++          source: input.repoRoot })
++        await mkdir(join(managed.durableSessionDir, "tasks", input.id), { recursive: true, mode: 0o700 })
++        return handle
++      }
+       return ensureIsolation({
+         repoRoot: input.repoRoot,
+         id: input.id,
+@@ -102,8 +116,21 @@
+     },
+     captureDelta: (mergedDir, baseline) => captureDeltaPatch(mergedDir, baseline),
+     merge: (mergeOptions) => mergeIsolatedChanges(mergeOptions),
+-    cleanup: (handle) => cleanupIsolation(handle),
+-    retain: (handle, reason) => retainIsolation(handle, reason),
++    cleanup: async (handle) => {
++      if (handle.backend === "git-worktree-v1") {
++        await retainManagedWorktree({ baseDir: handle.baseDir, taskId: basename(handle.mergedDir),
++          reason: "launch_or_cleanup_incomplete", unfinishedDescendants: [] })
++        return
++      }
++      await cleanupIsolation(handle)
++    },
++    retain: async (handle, reason) => {
++      if (handle.backend === "git-worktree-v1") {
++        await retainManagedWorktree({ baseDir: handle.baseDir, taskId: basename(handle.mergedDir), reason, unfinishedDescendants: [] })
++        return handle.baseDir
++      }
++      return retainIsolation(handle, reason)
++    },
+     writeOwner: (baseDir, id, owner) => writeOwnerMarker(baseDir, id, owner),
+     sweep: (roots, probe) => sweepStaleIsolations(roots, { backends, probe }),
+     sweepRoots: managed === undefined ? [join(homeDir, ".omo", "wt")] : [],
+--- a/packages/senpi-task/src/isolation/salvage.ts
++++ b/packages/senpi-task/src/isolation/salvage.ts
+@@ -38,7 +38,7 @@
+ export function sweepRootsFor(runtime: IsolationRuntime, records: readonly TaskRecord[]): readonly string[] {
+   const roots = new Set<string>(runtime.sweepRoots)
+   for (const record of records) {
+-    if (record.isolation !== undefined) roots.add(dirname(record.isolation.base_dir))
++    if (record.isolation !== undefined && record.isolation.backend !== "git-worktree-v1") roots.add(dirname(record.isolation.base_dir))
+   }
+   return [...roots]
+ }
+--- a/packages/senpi-task/src/isolation/settle.ts
++++ b/packages/senpi-task/src/isolation/settle.ts
+@@ -1,3 +1,4 @@
++import { retainManagedWorktree } from "@oh-my-opencode/isolation-core"
+ import type { IsolationMergeResult, TaskIsolationSpec } from "../state"
+ import { readBaseline } from "./baseline-store"
+ import type { CoreMergeResult, IsolationHandle, IsolationRuntime, WorktreeBaseline } from "./runtime"
+@@ -14,10 +15,17 @@
+   readonly reason?: string
+   readonly baseline?: WorktreeBaseline
+   readonly handle?: IsolationHandle
++  readonly unfinishedDescendants?: readonly string[]
+ }
+ 
+ export async function settleIsolation(input: SettleIsolationInput): Promise<IsolationMergeResult> {
+   const started = Date.now()
++  if (input.isolation.backend === "git-worktree-v1") {
++    const reason = input.reason ?? "unmerged_work"
++    await retainManagedWorktree({ baseDir: input.isolation.base_dir, taskId: input.taskId, reason,
++      unfinishedDescendants: input.unfinishedDescendants ?? [] })
++    return { kind: "retained", changesApplied: false, duration_ms: Date.now() - started, reason }
++  }
+   const baseline = input.baseline ?? readBaseline(input.stateDir, input.taskId)
+   if (baseline === null) {
+     return {
+--- a/packages/senpi-task/src/lifecycle/isolation-reconcile.test.ts
++++ b/packages/senpi-task/src/lifecycle/isolation-reconcile.test.ts
+@@ -9,10 +9,13 @@
+ import type { TaskRecord } from "../state"
+ import type { TaskRecordStore } from "../store"
+ import { createTaskLifecycle } from "./create"
+-import type { ProcessSignaller } from "./port"
++import type { ProcessSignaller, RespawnResult } from "./port"
+ import { FakeRegistry, cleanupProjects, seedRecord, settings, tempStore } from "./__fixtures__/lifecycle-fakes"
+ import { cleanupIsolationProjects, tempGitRepo } from "../manager/__fixtures__/isolation-fakes"
+ import { NO_HOST_ENDPOINT } from "./host-session"
++import { runWithWorkspaceRuntime } from "@code-yeongyu/senpi/workspace-runtime"
++import { managedIsolationFixture } from "../manager/__fixtures__/managed-isolation"
++import { WritingRunner, makeIsolationManager, isolatedSpec } from "../manager/__fixtures__/isolation-fakes"
+ 
+ afterEach(() => {
+   cleanupProjects()
+@@ -40,6 +43,7 @@
+     readonly homeDir: string
+     readonly probe: OwnerProbe
+     readonly alive?: Set<number>
++    readonly respawn?: (record: TaskRecord, sessionPath: string | undefined) => Promise<RespawnResult>
+   },
+ ) {
+   const alive = options.alive ?? new Set<number>()
+@@ -60,7 +64,7 @@
+     orphanKillDelayMs: 0,
+     isolation: createIsolationRuntime({ homeDir: options.homeDir }),
+     isolationProbe: options.probe,
+-    respawn: async () => ({ ok: false, disposition: "unrecoverable", code: "spawn_spec_unavailable", reason: "never" }),
++    respawn: options.respawn ?? (async () => ({ ok: false, disposition: "unrecoverable", code: "spawn_spec_unavailable", reason: "never" })),
+     reattach: async () => ({ ok: true }),
+   })
+ }
+@@ -84,6 +88,73 @@
+ }
+ 
+ describe("startup isolation reclamation", () => {
++  test("#given a registered managed child whose owner died #when reconciliation reaches a missing provider #then it stays suspended in the original worktree", async () => {
++    const { fixture, profile, primary } = managedIsolationFixture()
++    const store = tempStore()
++    const runtime = runWithWorkspaceRuntime(profile, () => createIsolationRuntime({ homeDir: fixture.homeDir }))
++    const taskId = "st_30000003"
++    const handle = await runtime.ensure({ repoRoot: primary, id: taskId, preferred: "auto", parentSessionId: "parent-1" })
++    writeFileSync(join(handle.mergedDir, "unfinished.txt"), "resume me")
++    const record = seedRecord(store, { task_id: taskId, status: "running", residency_state: "resident", host_pid: 9999,
++      spawn_spec: { version: 1, cwd: handle.mergedDir, prompt: "continue work" } })
++    store.replace({ ...record, isolation: { backend: "git-worktree-v1", base_dir: handle.baseDir,
++      merged_dir: handle.mergedDir, mode: "patch", apply: false } })
++    const transcript = join(profile.durableSessionDir, "tasks", taskId, "resume.jsonl")
++    writeFileSync(transcript, "{}\n")
++    let observedPath: string | undefined
++    const lifecycle = runWithWorkspaceRuntime(profile, () => makeLifecycle(store, { homeDir: fixture.homeDir, probe: fakeProbe({}),
++      respawn: async (_record, path) => {
++        observedPath = path
++        return { ok: false, disposition: "retryable", code: "model_unavailable", reason: "fixture provider unavailable" }
++      } }))
++
++    // Session-start callbacks may run outside the initiating RPC's async scope.
++    const result = await lifecycle.reconcileOnSessionStart("parent-1")
++
++    expect(observedPath).toBe(transcript)
++    expect(result.outcomes).toContainEqual({ task_id: taskId, kind: "deferred", reason: "model_unavailable" })
++    expect(store.load(taskId)?.status).toBe("running")
++    expect(store.load(taskId)?.residency_state).toBe("persisted_only")
++    expect(readFileSync(join(handle.mergedDir, "unfinished.txt"), "utf8")).toBe("resume me")
++  })
++  test("#given an old managed unmerged task #when TTL runs after owner death #then both its record and worktree remain recoverable", async () => {
++    const { fixture, profile, primary, common, git } = managedIsolationFixture()
++    const store = tempStore()
++    const runtime = runWithWorkspaceRuntime(profile, () => createIsolationRuntime({ homeDir: fixture.homeDir }))
++    const taskId = "st_30000002"
++    const handle = await runtime.ensure({ repoRoot: primary, id: taskId, preferred: "auto", parentSessionId: "parent-1" })
++    writeFileSync(join(handle.mergedDir, "unmerged.txt"), "keep after owner death\n")
++    const record = seedRecord(store, { task_id: taskId, status: "completed", residency_state: "persisted_only",
++      updated_at: "1960-01-01T00:00:00.000Z", notified_epoch: 0 })
++    store.replace({ ...record, isolation: { backend: "git-worktree-v1", base_dir: handle.baseDir,
++      merged_dir: handle.mergedDir, mode: "patch", apply: false } })
++    const lifecycle = makeLifecycle(store, { homeDir: fixture.homeDir, probe: fakeProbe({}) })
++
++    const result = await lifecycle.cleanupExpiredRecords()
++
++    expect(result.deleted).not.toContain(taskId)
++    expect(store.load(taskId)?.isolation?.merged_dir).toBe(handle.mergedDir)
++    expect(readFileSync(join(handle.mergedDir, "unmerged.txt"), "utf8")).toBe("keep after owner death\n")
++    expect(git(common, ["worktree", "list", "--porcelain"])).toContain(`worktree ${handle.mergedDir}\n`)
++  })
++  test("#given a completed managed child with unmerged work #when its turn settles #then its registered worktree is retained without automatic parent edits", async () => {
++    const { fixture, profile, primary, common, git } = managedIsolationFixture()
++    const runner = new WritingRunner([{ path: "unmerged.txt", content: "keep this work\n" }])
++    const { manager } = runWithWorkspaceRuntime(profile, () => makeIsolationManager({ fixture, runner, cwd: primary }))
++    const started = await runWithWorkspaceRuntime(profile, () => manager.start(isolatedSpec()))
++    if (started.kind !== "started") throw new Error(JSON.stringify(started))
++    const terminal = manager.waitFor(started.task_id)
++
++    runner.settle(started.task_id, { status: "completed", finalResponse: "done" })
++    const record = await terminal
++
++    expect(existsSync(join(primary, "unmerged.txt"))).toBe(false)
++    expect(record.isolation?.merge_result?.kind).toBe("retained")
++    const cwd = record.isolation?.merged_dir
++    if (cwd === undefined) throw new Error("missing registered child")
++    expect(readFileSync(join(cwd, "unmerged.txt"), "utf8")).toBe("keep this work\n")
++    expect(git(common, ["worktree", "list", "--porcelain"])).toContain(`worktree ${cwd}\n`)
++  })
+   test("#given stale clones of many owner kinds #when a session starts #then only the provably dead ones are reclaimed", async () => {
+     const fixture = tempGitRepo()
+     const store = tempStore()
+--- a/packages/senpi-task/src/lifecycle/reconcile-reclamation.ts
++++ b/packages/senpi-task/src/lifecycle/reconcile-reclamation.ts
+@@ -143,7 +143,7 @@
+   if (claimed.provisional_exit !== undefined && !TERMINAL_STATUSES.has(claimed.status)) {
+     return settleProvisionalExitLoss(context, claimed)
+   }
+-  if (claimed.isolation !== undefined) {
++  if (claimed.isolation !== undefined && claimed.isolation.backend !== "git-worktree-v1") {
+     if (context.deferUnresumable)
+       return rollbackOrDeferred(context, claimed.task_id, rollbackResidency, "isolated_not_revivable", claimed)
+     // Never respawned - but deferring left the record non-terminal, and crash salvage only visits
+--- a/packages/senpi-task/src/lifecycle/revive-detached.ts
++++ b/packages/senpi-task/src/lifecycle/revive-detached.ts
+@@ -69,7 +69,7 @@
+   const observed = context.store.load(taskId)
+   if (observed === null || !isColdRevivalCandidate(observed))
+     return { ok: false, reason: "task is not a continuable parked child" }
+-  if (observed.isolation !== undefined) return refused("isolated_not_revivable")
++  if (observed.isolation !== undefined && observed.isolation.backend !== "git-worktree-v1") return refused("isolated_not_revivable")
+   if (observed.host_pid !== undefined && observed.host_pid !== context.hostPid) return refused("foreign_owner")
+   const sessionPath = newestSessionPath(context, taskId)
+   if (sessionPath === undefined) return { ok: false, reason: "task transcript is unavailable" }
+--- a/packages/senpi-task/src/lifecycle/session-path.ts
++++ b/packages/senpi-task/src/lifecycle/session-path.ts
+@@ -4,8 +4,8 @@
+ import { resolveChildSessionDir } from "../runners/rpc/spawn"
+ import type { LifecycleContext } from "./context"
+ 
+-export function newestSessionPath(context: Pick<LifecycleContext, "store">, taskId: string): string | undefined {
+-  const sessionDir = resolveChildSessionDir(join(context.store.stateDir, "children", taskId), taskId)
++export function newestSessionPath(context: Pick<LifecycleContext, "store"> & Partial<Pick<LifecycleContext, "isolation">>, taskId: string): string | undefined {
++  const sessionDir = resolveChildSessionDir(join(context.store.stateDir, "children", taskId), taskId, context.isolation?.workspaceRuntime)
+   try {
+     let newest: { readonly path: string; readonly mtimeMs: number } | undefined
+     for (const entry of readdirSync(sessionDir, { withFileTypes: true })) {
+--- a/packages/senpi-task/src/lifecycle/ttl.ts
++++ b/packages/senpi-task/src/lifecycle/ttl.ts
+@@ -241,6 +241,8 @@
+ }
+ 
+ function shouldRetain(context: LifecycleContext, record: TaskRecord, cutoff: number, expiringQueue = false): boolean {
++  // Registered work has a separate review/disposal authority; task age cannot erase its recovery identity.
++  if (record.isolation?.backend === "git-worktree-v1") return true
+   if (!expiringQueue && (record.pending_steering?.length ?? 0) > 0) return true
+   // The session-scoped background closer owns these obligations. TTL must neither wait on their
+   // sockets again nor remove their durable pointer before a confirmed close clears it.
+--- a/packages/senpi-task/src/manager/__fixtures__/managed-isolation.ts
++++ b/packages/senpi-task/src/manager/__fixtures__/managed-isolation.ts
+@@ -0,0 +1,32 @@
++import { chmodSync, mkdirSync, writeFileSync } from "node:fs"
++import { join } from "node:path"
++import { WorkspaceRuntimeSchema } from "@code-yeongyu/senpi/workspace-runtime"
++import { tempGitRepo } from "./isolation-fakes"
++
++export function managedIsolationFixture() {
++  const fixture = tempGitRepo()
++  const chatRoot = join(fixture.repoRoot, ".omo/webchat-runtime/v1/owner/chat")
++  const artifactRoot = join(chatRoot, "generations/one")
++  const stateRoot = join(chatRoot, "state")
++  const common = join(artifactRoot, "repo.git")
++  const primary = join(artifactRoot, "worktrees/primary")
++  const durable = join(fixture.homeDir, ".omo/agent/sessions/webchat-private/owner/chat")
++  for (const path of [stateRoot, durable, ...["tmp", "evidence", "scripts", "worktrees"].map(name => join(artifactRoot, name))]) {
++    mkdirSync(path, { recursive: true, mode: 0o700 })
++  }
++  const git = (cwd: string, args: string[]) => {
++    const result = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" })
++    if (result.exitCode !== 0) throw new Error(result.stderr.toString())
++    return result.stdout.toString().trim()
++  }
++  git(fixture.repoRoot, ["clone", "--bare", "--no-hardlinks", fixture.repoRoot, common])
++  chmodSync(common, 0o700)
++  git(common, ["worktree", "add", "--detach", primary, "HEAD"])
++  mkdirSync(join(primary, ".omo/webchat-runtime"), { recursive: true })
++  writeFileSync(join(primary, ".omo/omo.jsonc"), '{"task":{"max_depth":4}}')
++  writeFileSync(join(primary, ".omo/webchat-runtime/never-copy"), "runtime")
++  writeFileSync(join(primary, "seed.txt"), "parent working edit\n")
++  const profile = WorkspaceRuntimeSchema.parse({ version: 1, workspaceId: "workspace", workspaceRoot: fixture.repoRoot,
++    chatId: "chat", generation: "one", artifactRoot, taskStateRoot: stateRoot, durableSessionDir: durable, mode: "isolated" })
++  return { fixture, profile, artifactRoot, stateRoot, common, primary, git }
++}
+--- a/packages/senpi-task/src/manager/interrupted-turn-blocker.test.ts
++++ b/packages/senpi-task/src/manager/interrupted-turn-blocker.test.ts
+@@ -24,6 +24,16 @@
+ // #11856: a graceful quit appends the engine's lifecycle ledger rows after the aborted turn. They are
+ // bookkeeping, so a reopened child must still be continued instead of settling with no output.
+ describe("engine lifecycle rows after an interrupted turn (#11856)", () => {
++  test.each([
++    { key: "interrupted-run", continues: true },
++    { key: "user-stop", continues: false },
++  ])("#given a durable $key hold after owner death #then continuation respects its cause", async ({ key, continues }) => {
++    const path = transcript(tempProject(), [
++      ...ABORTED_TURN,
++      { type: "custom", customType: "session-hold", data: { op: "add", kind: "session_hold", key, pauseSeq: 1 } },
++    ])
++    await expect(sessionTailNeedsContinuation(path)).resolves.toBe(continues)
++  })
+   test.each(["session-lifecycle", "work-custody", "child-lifecycle"])(
+     "#given an aborted turn followed by %s rows #then the turn still needs continuation",
+     async (customType) => {
+--- a/packages/senpi-task/src/manager/interrupted-turn.ts
++++ b/packages/senpi-task/src/manager/interrupted-turn.ts
+@@ -200,6 +200,10 @@
+   // The engine's own lifecycle record (senpi's LifecycleLedger) rides the session file after a turn ends.
+   if (isRecord(parsed) && parsed.type === "custom" && parsed.customType === "session-lifecycle")
+     return { kind: "lifecycle", work: readLifecyclePendingWork(parsed.data) ?? undefined }
++  // Senpi permits automatic input through this crash hold, but not through a user's Stop.
++  if (isRecord(parsed) && parsed.type === "custom" && parsed.customType === "session-hold" &&
++      isRecord(parsed.data) && parsed.data.op === "add" && parsed.data.kind === "session_hold" &&
++      parsed.data.key === "interrupted-run") return { kind: "skip" }
+   if (isNamedBookkeepingEntry(parsed)) return { kind: "skip" }
+   return { kind: "stop" }
+ }
+--- a/packages/senpi-task/src/manager/isolation-descendants.test.ts
++++ b/packages/senpi-task/src/manager/isolation-descendants.test.ts
+@@ -0,0 +1,36 @@
++import { afterEach, expect, test } from "bun:test"
++import { readFileSync } from "node:fs"
++import { join } from "node:path"
++import { runWithWorkspaceRuntime, WorkspaceRuntimeSchema } from "@code-yeongyu/senpi/workspace-runtime"
++import { managedIsolationFixture } from "./__fixtures__/managed-isolation"
++import { cleanupIsolationProjects, isolatedSpec, isolationSettings, makeIsolationManager, WritingRunner } from "./__fixtures__/isolation-fakes"
++
++afterEach(cleanupIsolationProjects)
++
++test("#given an unfinished nested child #when its parent finishes #then the retained registration records the descendant obligation", async () => {
++  const { fixture, profile, primary, stateRoot } = managedIsolationFixture()
++  const runner = new WritingRunner()
++  const { manager } = runWithWorkspaceRuntime(profile, () => makeIsolationManager({ fixture, runner, cwd: primary,
++    config: isolationSettings({ max_depth: 4 }) }))
++  const parent = await manager.start(isolatedSpec())
++  if (parent.kind !== "started") throw new Error(JSON.stringify(parent))
++  const parentSession = manager.get(parent.task_id)?.child_session_id
++  if (parentSession === undefined) throw new Error("child session identity not recorded")
++  const childProfile = WorkspaceRuntimeSchema.parse({ ...profile, taskId: parent.task_id })
++  const child = await runWithWorkspaceRuntime(childProfile, () => manager.start(isolatedSpec({
++    parent_session_id: parentSession, root_session_id: "parent-1", depth: 2,
++  })))
++  if (child.kind !== "started") throw new Error(JSON.stringify(child))
++  const terminal = manager.waitFor(parent.task_id)
++
++  runner.settle(parent.task_id, { status: "completed", finalResponse: "parent turn ended" })
++  await terminal
++
++  const registration = JSON.parse(readFileSync(join(stateRoot, "worktrees", `${parent.task_id}.json`), "utf8"))
++  expect(registration.status).toBe("retained")
++  expect(registration.unfinishedDescendants).toEqual([child.task_id])
++  expect(manager.get(child.task_id)?.status).toBe("running")
++  const stopped = manager.waitFor(child.task_id)
++  runner.settle(child.task_id, { status: "cancelled" })
++  await stopped
++}, 10_000)
+--- a/packages/senpi-task/src/manager/isolation-spawn.test.ts
++++ b/packages/senpi-task/src/manager/isolation-spawn.test.ts
+@@ -1,5 +1,7 @@
+ import { afterEach, describe, expect, test } from "bun:test"
+ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
++import { currentWorkspaceRuntime, runWithWorkspaceRuntime, workspaceRuntimeEnvironment } from "@code-yeongyu/senpi/workspace-runtime"
++import { managedIsolationFixture } from "./__fixtures__/managed-isolation"
+ import { basename, dirname, join } from "node:path"
+ 
+ import { buildCompletionDetails, completionMessageLines } from "../completion"
+@@ -25,6 +27,43 @@
+ }
+ 
+ describe("isolated child spawn", () => {
++  test("#given a managed private parent #when a task starts #then its registered detached worktree preserves working files without copying runtime or HOME", async () => {
++    // given: private common storage already provisioned for this chat generation
++    const { fixture, profile, artifactRoot, stateRoot, common, primary, git } = managedIsolationFixture()
++    const writer = new WritingRunner([{ path: "child.txt", content: "private child\n" }])
++    let childRoots: Readonly<Record<string, string>> | undefined
++    const runner = { start: (spec: Parameters<WritingRunner["start"]>[0]) => {
++      const active = currentWorkspaceRuntime()
++      if (active !== undefined) childRoots = workspaceRuntimeEnvironment(active)
++      return writer.start(spec)
++    } }
++
++    const { manager } = runWithWorkspaceRuntime(profile, () => makeIsolationManager({ fixture, runner, cwd: primary }))
++    // when: a scheduled callback outside the RPC scope cannot opt out of the captured private runtime
++    const started = await manager.start(isolatedSpec({ isolated: false }))
++
++    // then: registration and Git administration remain intact after child launch
++    expect(started.kind, JSON.stringify(started)).toBe("started")
++    if (started.kind !== "started") throw new Error(JSON.stringify(started))
++    const cwd = writer.startedSpecs[0]?.cwd
++    if (cwd === undefined) throw new Error("child not created")
++    expect(cwd).toBe(join(artifactRoot, "worktrees", started.task_id))
++    expect(childRoots?.TMPDIR).toBe(join(artifactRoot, "tasks", started.task_id, "tmp"))
++    expect(childRoots?.OMO_EVIDENCE_ROOT).toBe(join(artifactRoot, "tasks", started.task_id, "evidence"))
++    expect(childRoots?.OMO_SCRIPT_ROOT).toBe(join(artifactRoot, "tasks", started.task_id, "scripts"))
++    expect(git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"])).toBe(common)
++    expect(git(common, ["worktree", "list", "--porcelain"])).toContain(`worktree ${cwd}\n`)
++    expect(git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("HEAD")
++    expect(readFileSync(join(cwd, "seed.txt"), "utf8")).toBe("parent working edit\n")
++    expect(readFileSync(join(cwd, ".omo/omo.jsonc"), "utf8")).toBe('{"task":{"max_depth":4}}')
++    expect(existsSync(join(cwd, ".omo/webchat-runtime"))).toBe(false)
++    expect(existsSync(join(primary, "child.txt"))).toBe(false)
++    expect(existsSync(join(fixture.homeDir, ".omo/wt"))).toBe(false)
++    expect(existsSync(join(common, "objects/info/alternates"))).toBe(false)
++    const registered = JSON.parse(readFileSync(join(stateRoot, "worktrees", `${started.task_id}.json`), "utf8"))
++    expect(registered).toMatchObject({ taskId: started.task_id, owner: "owner", chatId: "chat", generation: "one",
++      backend: "git-worktree-v1", repository: common, cwd, status: "ready" })
++  })
+   test("#given an isolated child that writes a file #when it completes #then the write lands in the parent checkout and the clone is gone", async () => {
+     const fixture = tempGitRepo()
+     const runner = new WritingRunner([{ path: "a.txt", content: "from the child\n" }])
+--- a/packages/senpi-task/src/manager/isolation-wiring.ts
++++ b/packages/senpi-task/src/manager/isolation-wiring.ts
+@@ -1,3 +1,5 @@
++import { currentWorkspaceRuntime } from "@code-yeongyu/senpi/workspace-runtime"
++import { join } from "node:path"
+ import type { OmoTaskSettings } from "@oh-my-opencode/omo-config-core"
+ import { log } from "@oh-my-opencode/utils"
+ 
+@@ -35,6 +37,22 @@
+ 
+ type Binding = { readonly handle: IsolationHandle; readonly baseline: WorktreeBaseline }
+ 
++function unfinishedDescendants(parent: TaskRecord, records: readonly TaskRecord[]): string[] {
++  const found = new Set<string>()
++  const visit = (record: TaskRecord) => {
++    if (record.child_session_id === undefined) return
++    for (const child of records) {
++      if (child.parent_session_id !== record.child_session_id || found.has(child.task_id)) continue
++      found.add(child.task_id)
++      visit(child)
++    }
++  }
++  visit(parent)
++  return records.filter(record => found.has(record.task_id) &&
++    (!['completed', 'error', 'cancelled', 'interrupted', 'lost'].includes(record.status) ||
++      record.residency_state === 'persisted_only' || record.residency_state === 'rpc_detached')).map(record => record.task_id)
++}
++
+ export function createIsolationWiring(ports: IsolationWiringPorts): IsolationWiring {
+   const bindings = new Map<string, Binding>()
+ 
+@@ -47,19 +65,21 @@
+   }
+ 
+   return {
+-    isolates: (spec) => spec.isolated ?? ports.config.isolation.enabled,
++    isolates: (spec) => ports.runtime?.workspaceRuntime !== undefined || currentWorkspaceRuntime() !== undefined || (spec.isolated ?? ports.config.isolation.enabled),
+ 
+     async prepare(spec, taskId) {
+       if (ports.runtime === undefined) return { ok: false, reason: "no isolation runtime is wired into this session" }
++      const active = currentWorkspaceRuntime() ?? ports.runtime.workspaceRuntime
+       return prepareIsolation({
+         runtime: ports.runtime,
+-        cwd: ports.cwd,
++        cwd: active?.taskId === undefined ? ports.cwd : join(active.artifactRoot, "worktrees", active.taskId),
+         taskId,
+         stateDir: ports.store.stateDir,
+         backend: ports.config.isolation.backend,
+         mode: spec.merge ?? ports.config.isolation.merge,
+         apply: spec.apply ?? ports.config.isolation.apply,
+         hostPid: ports.hostPid,
++        parentSessionId: spec.parent_session_id,
+       })
+     },
+ 
+@@ -99,6 +119,7 @@
+         taskId,
+         isolation,
+         merge,
++        unfinishedDescendants: unfinishedDescendants(record, ports.store.list().records),
+         ...(merge ? {} : { reason: "child did not complete" }),
+         ...(binding === undefined ? {} : { baseline: binding.baseline, handle: binding.handle }),
+       })
+--- a/packages/senpi-task/src/manager/launch-task.ts
++++ b/packages/senpi-task/src/manager/launch-task.ts
+@@ -1,4 +1,4 @@
+-import { currentWorkspaceRuntime, WorkspaceRuntimeError } from "@code-yeongyu/senpi/workspace-runtime"
++import { currentWorkspaceRuntime, runWithWorkspaceRuntime, WorkspaceRuntimeError } from "@code-yeongyu/senpi/workspace-runtime"
+ import type { ChildCreationPort, GuardedChild, ResumedChildTurn, RunPauseOwner } from "../pause/ports"
+ import type { EffectiveModelRecord, ResolvedModelRecord, TaskRecord } from "../state"
+ import type { TaskRecordStore } from "../store"
+@@ -110,14 +110,22 @@
+     const { record, managedSpec, runner } = context
+     try {
+       managedSpec.admission?.assertOpen()
+-      // Delegation needs a registered child profile; reusing the parent's roots would share private artifacts.
+-      if (currentWorkspaceRuntime() !== undefined) throw new WorkspaceRuntimeError("managed_child_profile_required")
++      // Managed child creation is admitted only after its registered private worktree is ready.
++      if (currentWorkspaceRuntime() !== undefined && record.isolation?.backend !== "git-worktree-v1") {
++        throw new WorkspaceRuntimeError("managed_child_profile_required")
++      }
++      if (managedSpec.workspaceRuntime !== undefined && record.execution_mode !== "in-process") {
++        throw new WorkspaceRuntimeError("managed_process_child_unsupported")
++      }
+       managedSpec.admission?.creating()
++      const creation = ports.creation
++      const admission = managedSpec.admission
+       guarded =
+-        ports.creation === undefined || managedSpec.admission === undefined
++        creation === undefined || admission === undefined
+           ? undefined
+-          : await ports.creation.startPaused(managedSpec, runner, managedSpec.admission)
+-      handle = guarded?.child ?? (await runner.start(managedSpec))
++          : await runWithWorkspaceRuntime(managedSpec.workspaceRuntime, () =>
++              creation.startPaused(managedSpec, runner, admission))
++      handle = guarded?.child ?? (await runWithWorkspaceRuntime(managedSpec.workspaceRuntime, () => runner.start(managedSpec)))
+       break
+     } catch (error) {
+       if (isAdmissionHeld(error)) throw error
+@@ -154,7 +162,7 @@
+   let turn: ResumedChildTurn | undefined
+   if (guarded !== undefined) {
+     try {
+-      const activation = await guarded.activate()
++      const activation = await runWithWorkspaceRuntime(managedSpec.workspaceRuntime, () => guarded.activate())
+       if ("kind" in activation) {
+         ports.store.transition(record.task_id, { type: "pause", timestamp: new Date(ports.now()).toISOString() })
+         ports.park(context)
+--- a/packages/senpi-task/src/manager/manager-helpers.ts
++++ b/packages/senpi-task/src/manager/manager-helpers.ts
+@@ -1,4 +1,5 @@
+ import { join } from "node:path"
++import { currentWorkspaceRuntime, WorkspaceRuntimeSchema } from "@code-yeongyu/senpi/workspace-runtime"
+ 
+ import { isSpawnSpecV1, type BackgroundMode, type SpawnSpecV1, type TaskRecord, type TaskRecordInput } from "../state"
+ import type { ResolvedModelRecord } from "../state"
+@@ -122,15 +123,18 @@
+   readonly cwd: string
+   readonly stateDir: string
+   readonly traceparent?: string
++  readonly workspaceRuntime?: ManagedStartSpec["workspaceRuntime"]
+ }): ManagedStartSpec {
+   const { record, spec, plan, cwd, stateDir } = input
++  const managed = currentWorkspaceRuntime() ?? input.workspaceRuntime
+   const prompt = plan.promptAppend ? `${spec.prompt}\n\n${plan.promptAppend}` : spec.prompt
+   const instructions = spec.instructions ?? plan.instructions
+   const memberEnv =
+     spec.memberEnv === undefined ? undefined : { ...spec.memberEnv, SENPI_TASK_MEMBER_TASK_ID: record.task_id }
+   return {
+     taskId: record.task_id,
+-    cwd: spec.cwd ?? cwd,
++    ...(managed === undefined ? {} : { workspaceRuntime: WorkspaceRuntimeSchema.parse({ ...managed, taskId: record.task_id }) }),
++    cwd: managed === undefined ? spec.cwd ?? cwd : cwd,
+     stateDir: join(stateDir, "children", record.task_id),
+     prompt,
+     depth: spec.depth,
+@@ -187,10 +191,15 @@
+       reason: "record has no persisted v1 spawn_spec to rebuild from",
+     }
+   }
++  const managed = currentWorkspaceRuntime()
++  if (record.isolation?.backend === "git-worktree-v1" && (managed === undefined || record.execution_mode !== "in-process")) {
++    return { ok: false, code: "spawn_spec_unavailable", reason: "managed child requires its original supported runtime" }
++  }
+   return {
+     ok: true,
+     spec: {
+       taskId: record.task_id,
++      ...(managed === undefined ? {} : { workspaceRuntime: WorkspaceRuntimeSchema.parse({ ...managed, taskId: record.task_id }) }),
+       cwd: spawnSpec.cwd,
+       stateDir: join(stateDir, "children", record.task_id),
+       prompt: spawnSpec.prompt,
+--- a/packages/senpi-task/src/manager/manager.ts
++++ b/packages/senpi-task/src/manager/manager.ts
+@@ -1,4 +1,5 @@
+ import { createHash } from "node:crypto"
++import { runWithWorkspaceRuntime } from "@code-yeongyu/senpi/workspace-runtime"
+ import { mkdirSync } from "node:fs"
+ import { join } from "node:path"
+ 
+@@ -705,6 +706,7 @@
+         cwd: isolation === undefined ? this.#options.cwd : isolation.handle.mergedDir,
+         stateDir: this.#options.store.stateDir,
+         traceparent: this.#options.traceparentFor?.(spec.parent_session_id),
++        workspaceRuntime: this.#options.isolation?.workspaceRuntime,
+       })
+       managedSpec = { ...managedSpec, ...(spec.admission === undefined ? {} : { admission: spec.admission }) }
+       // Persist the mode-neutral rebuild spec for BOTH execution modes: v1 carries only safe
+@@ -1194,7 +1196,7 @@
+       this.#barrier,
+       record,
+       credential,
+-      (checkLaunch) =>
++      (checkLaunch) => runWithWorkspaceRuntime(this.#options.isolation?.workspaceRuntime, () =>
+         respawnWithWorkpool(
+           {
+             record,
+@@ -1230,7 +1232,7 @@
+           },
+           this.workpools,
+           () => this.get(record.task_id)?.notification.run_epoch ?? -1,
+-        ),
++        )),
+       options?.paused === true,
+     )
+   }
+--- a/packages/senpi-task/src/manager/runner.ts
++++ b/packages/senpi-task/src/manager/runner.ts
+@@ -1,11 +1,13 @@
+ import type { CreateAgentSessionOptions } from "@code-yeongyu/senpi"
++import { runWithWorkspaceRuntime, type WorkspaceRuntime } from "@code-yeongyu/senpi/workspace-runtime"
+ 
+ import type { ChildHandle as InProcessChildHandle } from "../runners/in-process/child-handle"
+ import { RunnerError, type ChildSpec } from "../runners/in-process"
+ import { resolveChildSessionDir } from "../runners/rpc/spawn"
+ import { modelSelector } from "../runners/in-process/runtime-fallback-settings"
+ import { personaPolicy } from "../runners/rpc/persona-args"
+-import { dirname } from "node:path"
++import { basename, dirname, join } from "node:path"
++import { inspectManagedWorktree } from "@oh-my-opencode/isolation-core"
+ import type { RpcChildHandle, RpcPersona, RpcRunnerSpec } from "../runners/types"
+ import { adaptInProcessHandle, adaptRpcHandle, type ManagedChildHandle } from "./child-handle"
+ import type { ManagedRunner, ManagedStartSpec } from "./types"
+@@ -50,26 +52,29 @@
+   const startStaged = runner.startStaged?.bind(runner)
+   return {
+     async start(spec: ManagedStartSpec): Promise<ManagedChildHandle> {
++      await validateManagedStart(spec)
+       const childSpec = toChildSpec(spec, context(spec))
+-      return adaptInProcessHandle(await runner.start(childSpec))
++      return scopedChild(await runWithWorkspaceRuntime(spec.workspaceRuntime, () => runner.start(childSpec)), spec.workspaceRuntime)
+     },
+     ...(startStaged === undefined
+       ? {}
+       : {
+           async startStaged(spec: ManagedStartSpec) {
+-            const staged = await startStaged(toChildSpec(spec, context(spec)))
+-            const child = adaptInProcessHandle(staged.handle)
++            await validateManagedStart(spec)
++            const staged = await runWithWorkspaceRuntime(spec.workspaceRuntime, () => startStaged(toChildSpec(spec, context(spec))))
++            const child = scopedChild(staged.handle, spec.workspaceRuntime)
+             return {
+               child,
+               firstPrompt: staged.promptText,
+               begin: () => {
+-                staged.begin()
++                runWithWorkspaceRuntime(spec.workspaceRuntime, () => staged.begin())
+                 return { turnId: "initial", outcome: child.waitForOutcome() }
+               },
+             }
+           },
+         }),
+     async resume(spec: ManagedStartSpec, sessionPath: string): Promise<ManagedChildHandle> {
++      await validateManagedStart(spec)
+       const resolved = context.resolveResumeContext?.(spec)
+       if (resolved !== undefined && !resolved.ok) {
+         throw new RunnerError({ kind: resolved.code, message: resolved.reason })
+@@ -78,11 +83,37 @@
+         throw new RunnerError({ kind: "session_unavailable", message: "in-process runner cannot resume sessions" })
+       }
+       const childSpec = toChildSpec(spec, resolved?.context ?? context(spec))
+-      return adaptInProcessHandle(await runner.resume(childSpec, sessionPath))
++      const resume = runner.resume.bind(runner)
++      return scopedChild(await runWithWorkspaceRuntime(spec.workspaceRuntime, () => resume(childSpec, sessionPath)), spec.workspaceRuntime)
+     },
+   }
+ }
+ 
++async function validateManagedStart(spec: ManagedStartSpec): Promise<void> {
++  const profile = spec.workspaceRuntime
++  if (profile === undefined) return
++  if (profile.taskId !== spec.taskId || spec.cwd !== join(profile.artifactRoot, "worktrees", spec.taskId)) {
++    throw new RunnerError({ kind: "session_unavailable", message: "managed child CWD does not match its runtime identity" })
++  }
++  try {
++    await inspectManagedWorktree({ taskId: spec.taskId, owner: basename(dirname(dirname(profile.taskStateRoot))),
++      chatId: profile.chatId, generation: profile.generation, artifactRoot: profile.artifactRoot, taskStateRoot: profile.taskStateRoot })
++  } catch (error) {
++    if (!(error instanceof Error)) throw error
++    throw new RunnerError({ kind: "session_unavailable", message: error.message, cause: error })
++  }
++}
++
++function scopedChild(handle: InProcessChildHandle, profile: WorkspaceRuntime | undefined): ManagedChildHandle {
++  const adapted = adaptInProcessHandle(handle)
++  return { ...adapted,
++    steer: (text, identity) => runWithWorkspaceRuntime(profile, () => adapted.steer(text, identity)),
++    followUp: (text, identity) => runWithWorkspaceRuntime(profile, () => adapted.followUp(text, identity)),
++    abort: () => runWithWorkspaceRuntime(profile, () => adapted.abort()),
++    dispose: () => runWithWorkspaceRuntime(profile, () => adapted.dispose()),
++  }
++}
++
+ export function createRpcManagedRunner(runner: RpcRunnerLike): ManagedRunner {
+   return {
+     settleTeardowns: () => runner.settleTeardowns?.() ?? Promise.resolve(),
+--- a/packages/senpi-task/src/manager/types.ts
++++ b/packages/senpi-task/src/manager/types.ts
+@@ -1,3 +1,4 @@
++import type { WorkspaceRuntime } from "@code-yeongyu/senpi/workspace-runtime"
+ import type { ToolDefinition } from "@code-yeongyu/senpi"
+ import type { DelegateFallbackEntry } from "@oh-my-opencode/delegate-core"
+ import type { OmoTaskSettings } from "@oh-my-opencode/omo-config-core"
+@@ -34,6 +35,7 @@
+ // The unified spec both runner adapters accept. A superset: the rpc adapter uses the subset it
+ // needs (task_id, cwd, state_dir, prompt); the in-process adapter also consumes model/tools/agent.
+ export type ManagedStartSpec = {
++  readonly workspaceRuntime?: WorkspaceRuntime
+   readonly onProviderRequest?: () => void
+   readonly probeProviderRequest?: boolean
+   readonly admission?: StartAdmission
+--- a/packages/senpi-task/src/runners/in-process/child-options.ts
++++ b/packages/senpi-task/src/runners/in-process/child-options.ts
+@@ -1,4 +1,5 @@
+ import type { CreateAgentSessionOptions, SessionManager, ToolDefinition } from "@code-yeongyu/senpi"
++import { currentWorkspaceRuntime, workspaceRuntimeEnvironment } from "@code-yeongyu/senpi/workspace-runtime"
+ 
+ import { BUILTIN_AGENTS, CURATED_READONLY_AGENT_NAMES } from "../../agents/builtin"
+ import type { KernelToolBindingRegistry } from "../../kernel-tools/bindings"
+@@ -101,6 +102,7 @@
+  */
+ export function buildChildSessionOptions(input: BuildChildSessionOptionsInput): CreateAgentSessionOptions {
+   const { spec, sessionManager, uiOnlyToolNames } = input
++  const managed = currentWorkspaceRuntime()
+   const mergedCustomTools = mergeChildCustomTools(input.sharedParentTools, spec.memberScopedTools, {
+     uiOnlyToolNames,
+     includeTaskTools: spec.includeTaskTools === true,
+@@ -139,6 +141,7 @@
+   const settingsManager = createRuntimeFallbackSettings(caller, spec.selectedModel, spec.fallbackModels, spec.retry)
+   return {
+     cwd: spec.cwd,
++    ...(managed === undefined ? {} : { sessionEnv: workspaceRuntimeEnvironment(managed) }),
+     sessionManager,
+     resourceLoader: createChildResourceLoader({
+       ...(spec.onProviderRequest === undefined ? {} : { onProviderRequest: spec.onProviderRequest }),
+--- a/packages/senpi-task/src/runners/rpc/spawn.ts
++++ b/packages/senpi-task/src/runners/rpc/spawn.ts
+@@ -1,3 +1,4 @@
++import { currentWorkspaceRuntime, type WorkspaceRuntime } from "@code-yeongyu/senpi/workspace-runtime"
+ import { existsSync, readFileSync } from "node:fs"
+ import { createRequire } from "node:module"
+ import { basename, dirname, join, sep } from "node:path"
+@@ -76,8 +77,8 @@
+  * dir so the child's JSONL transcript lives in the senpi-task namespace and
+  * never in the user's real ~/.senpi sessions.
+  */
+-export function resolveChildSessionDir(stateDir: string, taskId: string): string {
+-  return `${join(stateDir, "sessions", taskId)}${sep}`
++export function resolveChildSessionDir(stateDir: string, taskId: string, managed: WorkspaceRuntime | undefined = currentWorkspaceRuntime()): string {
++  return `${managed === undefined ? join(stateDir, "sessions", taskId) : join(managed.durableSessionDir, "tasks", taskId)}${sep}`
+ }
+ 
+ /**
+--- a/packages/senpi-task/src/state/types.ts
++++ b/packages/senpi-task/src/state/types.ts
+@@ -3,7 +3,7 @@
+ export type { IsolationBackendKind } from "@oh-my-opencode/omo-config-core"
+ 
+ export type TaskIsolationSpec = {
+-  readonly backend: IsolationBackendKind
++  readonly backend: IsolationBackendKind | "git-worktree-v1"
+   readonly fell_back?: boolean
+   readonly merged_dir: string
+   readonly base_dir: string
+--- a/packages/senpi-task/src/store/record-blocks-parse.ts
++++ b/packages/senpi-task/src/store/record-blocks-parse.ts
+@@ -37,7 +37,7 @@
+   if (apply === undefined) throw new Error("isolation.apply is required")
+   const fellBack = readOptionalBoolean(value, "fell_back")
+   return {
+-    backend: IsolationBackendKindSchema.parse(value["backend"]),
++    backend: value["backend"] === "git-worktree-v1" ? "git-worktree-v1" : IsolationBackendKindSchema.parse(value["backend"]),
+     ...(fellBack === undefined ? {} : { fell_back: fellBack }),
+     merged_dir: readString(value, "merged_dir"),
+     base_dir: readString(value, "base_dir"),

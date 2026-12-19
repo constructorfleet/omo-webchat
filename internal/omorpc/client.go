@@ -255,6 +255,14 @@ func (c *Client) SetEpochChangeObserver(fn func(prev, next EpochToken)) {
 }
 
 func (c *Client) notifyEpochChange(prev, next EpochToken) {
+	if c.cfg.RuntimeContract != nil {
+		c.mu.Lock()
+		unvalidated := (next.epoch != nil && !next.epoch.negotiated) || (next.epoch == nil && prev.epoch != nil && !prev.epoch.negotiated)
+		c.mu.Unlock()
+		if unvalidated {
+			return
+		}
+	}
 	c.epochChangeMu.Lock()
 	fn := c.epochChange
 	c.epochChangeMu.Unlock()
@@ -440,12 +448,17 @@ func (c *Client) reconnect(ctx context.Context, flight *connectFlight) (*connect
 		if ep != nil {
 			c.invalidate(ep, err)
 		}
+		var contractErr *ErrRuntimeContract
+		var incompatible *ErrIncompatibleDaemon
+		if errors.As(err, &contractErr) || errors.As(err, &incompatible) {
+			return nil, err
+		}
 		if !hookRan && c.cfg.OnDialNotExist != nil && isDialAbsentError(err) {
 			hookRan = true
 			c.runDialNotExistHook(ctx)
 		}
 	}
-	return nil, fmt.Errorf("%w: reconnect exhausted after %d attempts: %v", ErrDisconnected, c.cfg.ReconnectMaxAttempts, lastErr)
+	return nil, fmt.Errorf("%w: reconnect exhausted after %d attempts: %w", ErrDisconnected, c.cfg.ReconnectMaxAttempts, lastErr)
 }
 
 // runDialNotExistHook invokes the embedder's endpoint-restore hook. A hook
@@ -735,7 +748,7 @@ func (c *Client) Events() <-chan *Event {
 func (c *Client) CurrentEpoch() (EpochToken, <-chan *Event) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.current != nil {
+	if c.current != nil && (c.cfg.RuntimeContract == nil || c.current.negotiated) {
 		return EpochToken{epoch: c.current}, c.current.events.out
 	}
 	closed := make(chan *Event)
@@ -758,7 +771,7 @@ func (c *Client) EventsInEpoch(token EpochToken) <-chan *Event {
 func (c *Client) EpochCurrent(token EpochToken) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return token.epoch != nil && c.current == token.epoch
+	return token.epoch != nil && c.current == token.epoch && (c.cfg.RuntimeContract == nil || token.epoch.negotiated)
 }
 
 // ProtocolInfo returns a copy of the negotiated handshake payload.
@@ -770,6 +783,10 @@ func (c *Client) ProtocolInfo() *ProtocolInfo {
 	}
 	info := *c.info
 	info.Capabilities = append([]string(nil), c.info.Capabilities...)
+	if c.info.RuntimeIdentity != nil {
+		identity := *c.info.RuntimeIdentity
+		info.RuntimeIdentity = &identity
+	}
 	return &info
 }
 

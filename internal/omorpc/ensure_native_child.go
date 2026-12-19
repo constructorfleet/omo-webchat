@@ -78,8 +78,8 @@ if (/\/(?:senpi|runtime\/[A-Za-z0-9._-]+)\/dist\/(?:bundle\/)?cli(?:-main)?\.js$
         process.argv.push("--extension", context.extension);
       }
     }
-  } else if (process.env[key] && process.env.SENPI_RPC_HOST_WATCH_PPID &&
-      process.argv.includes("--multi-session") && process.argv.includes("--listen")) {
+  } else if (process.env[key] && process.argv.includes("--multi-session") &&
+      process.argv.includes("--listen")) {
     process.env.SENPI_BRAND = JSON.parse(process.env[key]).brand;
     delete process.env[key];
     const original = %s;

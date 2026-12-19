@@ -7,12 +7,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
+	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
 
 type scopedFS struct {
 	root     *os.Root
 	base     string
 	relative string
+	private  bool
 }
 
 // fileSurface binds the shared scoped file handlers to one surface's opener.
@@ -39,11 +43,15 @@ func (s *Server) systemFiles() fileSurface {
 }
 
 func openScopedFS(base, path string) (scopedFS, error) {
+	return openScopedFSFor(base, path, false)
+}
+
+func openScopedFSFor(base, path string, private bool) (scopedFS, error) {
 	base, err := filepath.EvalSymlinks(base)
 	if err != nil {
 		return scopedFS{}, err
 	}
-	relative, err := resolvePathWithin(base, path)
+	relative, err := resolveScopedPath(base, path, private)
 	if err != nil {
 		return scopedFS{}, err
 	}
@@ -51,7 +59,7 @@ func openScopedFS(base, path string) (scopedFS, error) {
 	if err != nil {
 		return scopedFS{}, err
 	}
-	return scopedFS{root: root, base: base, relative: relative}, nil
+	return scopedFS{root: root, base: base, relative: relative, private: private}, nil
 }
 
 func (s *Server) projectFSRoot(r *http.Request) (string, error) {
@@ -75,7 +83,9 @@ func (s *Server) openProjectFS(r *http.Request, path string) (scopedFS, error) {
 	if chatFrom(r.Context()).ID != "" && filepath.IsAbs(path) {
 		return scopedFS{}, errOutsideRoot
 	}
-	return openScopedFS(base, path)
+	chat := chatFrom(r.Context())
+	private := chat.ID != "" && chat.Mode == cursorstore.ChatModeIsolated && privproto.PrivatePath(base)
+	return openScopedFSFor(base, path, private)
 }
 
 func scopedDisplayPath(r *http.Request, target scopedFS) string {
@@ -89,6 +99,10 @@ func scopedDisplayPath(r *http.Request, target scopedFS) string {
 // symlink-resolved ancestor. Operations must still use the returned path
 // through the corresponding os.Root so a later symlink change cannot escape.
 func resolvePathWithin(base, path string) (string, error) {
+	return resolveScopedPath(base, path, false)
+}
+
+func resolveScopedPath(base, path string, private bool) (string, error) {
 	base, err := filepath.EvalSymlinks(base)
 	if err != nil {
 		return "", err
@@ -98,6 +112,9 @@ func resolvePathWithin(base, path string) (string, error) {
 		candidate = filepath.Join(base, candidate)
 	}
 	candidate = filepath.Clean(candidate)
+	if !private && privproto.PrivatePath(candidate) {
+		return "", fs.ErrPermission
+	}
 	var missing []string
 	for current := candidate; ; current = filepath.Dir(current) {
 		resolved, evalErr := filepath.EvalSymlinks(current)
@@ -118,6 +135,9 @@ func resolvePathWithin(base, path string) (string, error) {
 		missing = append(missing, filepath.Base(current))
 	}
 
+	if !private && privproto.PrivatePath(candidate) {
+		return "", fs.ErrPermission
+	}
 	relative, err := filepath.Rel(base, candidate)
 	if err != nil {
 		return "", errOutsideRoot

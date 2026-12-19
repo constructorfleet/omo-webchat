@@ -192,6 +192,7 @@ type Daemon struct {
 	serverVersion        string
 	protocolVersion      int
 	capabilities         []string
+	runtimeIdentity      *omorpc.RuntimeIdentity
 	mode                 string
 	handlerGate          map[string]<-chan struct{}
 	handlerGateByPath    map[string]map[string]<-chan struct{}
@@ -219,6 +220,7 @@ type Daemon struct {
 
 	legacyEmptyUnknownHistory bool
 	omitActivityFields        bool
+	ignoreWorkspaceRuntime    bool
 
 	// Daemon-side client capability view: per-connection sets start empty
 	// and are populated only by the session-less set_client_info record.
@@ -476,14 +478,18 @@ func (d *Daemon) handle(conn net.Conn, req map[string]any) {
 		d.mu.Lock()
 		d.handshakes++
 		d.notify(d.handshakeFeed)
-		ver, pv, caps, mode := d.serverVersion, d.protocolVersion, d.capabilities, d.mode
+		ver, pv, caps, mode, runtimeIdentity := d.serverVersion, d.protocolVersion, d.capabilities, d.mode, d.runtimeIdentity
 		d.mu.Unlock()
-		d.write(conn, d.resp(id, cmd, sid, map[string]any{
+		info := map[string]any{
 			"protocolVersion": pv,
 			"serverVersion":   ver,
 			"capabilities":    caps,
 			"mode":            mode,
-		}))
+		}
+		if runtimeIdentity != nil {
+			info["runtimeIdentity"] = runtimeIdentity
+		}
+		d.write(conn, d.resp(id, cmd, sid, info))
 		return
 
 	case omorpc.CmdOpenSession:
@@ -508,6 +514,35 @@ func (d *Daemon) handle(conn net.Conn, req map[string]any) {
 			"id": id, "type": "response", "command": cmd,
 			"success": true,
 		})
+		return
+
+	case omorpc.CmdImportSharedCheckpoint:
+		sessionPath, _ := req["sessionPath"].(string)
+		sessionID, _ := req["durableSessionId"].(string)
+		create, _ := req["createIfMissing"].(bool)
+		d.mu.Lock()
+		rec := d.registry[sessionPath]
+		if create && rec == nil {
+			rec = &daemonSession{path: sessionPath, durableID: sessionID}
+			d.registry[sessionPath] = rec
+		}
+		valid := rec != nil && rec.durableID == sessionID
+		d.mu.Unlock()
+		if !valid {
+			d.write(conn, map[string]any{
+				"id": id, "type": "response", "command": cmd,
+				"success": false, "error": omorpc.ErrCodeUnknownSession,
+			})
+			return
+		}
+		checkpoint, _ := req["checkpoint"].(map[string]any)
+		revision, _ := checkpoint["revision"].(float64)
+		d.write(conn, d.resp(id, cmd, "", map[string]any{
+			"durableSessionId": sessionID, "sessionFile": sessionPath,
+			"entryId":  fmt.Sprintf("shared-revision-%d", int(revision)),
+			"hash":     fmt.Sprintf("%064x", int(revision)),
+			"revision": int(revision),
+		}))
 		return
 	}
 
@@ -806,8 +841,12 @@ func takeScript(m map[string][]map[string]any, key string) []map[string]any {
 func (d *Daemon) handleOpenSession(conn net.Conn, id string, req map[string]any) {
 	path, _ := req["sessionPath"].(string)
 	cwd, _ := req["cwd"].(string)
+	profile, hasProfile := req["workspaceRuntime"]
 
 	d.mu.Lock()
+	if d.ignoreWorkspaceRuntime {
+		profile, hasProfile = nil, false
+	}
 	d.opens++
 	if code, ok := d.failNext[omorpc.CmdOpenSession]; ok {
 		delete(d.failNext, omorpc.CmdOpenSession)
@@ -851,7 +890,13 @@ func (d *Daemon) handleOpenSession(conn net.Conn, id string, req map[string]any)
 		}
 	} else {
 		durable := fmt.Sprintf("durable-%08d-4f2a-9c31", d.opens)
-		path = filepath.Join(d.sessionsDn, durable+".jsonl")
+		sessionDir := d.sessionsDn
+		if profileMap, ok := profile.(map[string]any); hasProfile && ok {
+			if runtimeDir, ok := profileMap["durableSessionDir"].(string); ok && filepath.IsAbs(runtimeDir) && filepath.Clean(runtimeDir) == runtimeDir {
+				sessionDir = runtimeDir
+			}
+		}
+		path = filepath.Join(sessionDir, durable+".jsonl")
 		rec = &daemonSession{path: path, durableID: durable}
 		d.registry[path] = rec
 		_ = writeSessionHeader(rec)
@@ -868,6 +913,9 @@ func (d *Daemon) handleOpenSession(conn net.Conn, id string, req map[string]any)
 			"attached":  true,
 			"state":     d.openSessionStateLocked(rec, rec.durableID),
 		})
+		if hasProfile {
+			response["data"].(map[string]any)["workspaceRuntime"] = profile
+		}
 		if d.omitActivityFields {
 			state := response["data"].(map[string]any)["state"].(map[string]any)
 			delete(state, "isStreaming")
@@ -902,6 +950,9 @@ func (d *Daemon) handleOpenSession(conn net.Conn, id string, req map[string]any)
 		"sessionId": rec.rpcID,
 		"state":     d.openSessionStateLocked(rec, durableID),
 	})
+	if hasProfile {
+		response["data"].(map[string]any)["workspaceRuntime"] = profile
+	}
 	if d.omitActivityFields {
 		state := response["data"].(map[string]any)["state"].(map[string]any)
 		delete(state, "isStreaming")
@@ -1501,6 +1552,19 @@ func (d *Daemon) SetServerVersion(v string)  { d.mu.Lock(); d.serverVersion = v;
 func (d *Daemon) SetProtocolVersion(v int)   { d.mu.Lock(); d.protocolVersion = v; d.mu.Unlock() }
 func (d *Daemon) SetCapabilities(c []string) { d.mu.Lock(); d.capabilities = c; d.mu.Unlock() }
 func (d *Daemon) SetMode(m string)           { d.mu.Lock(); d.mode = m; d.mu.Unlock() }
+func (d *Daemon) SetRuntimeIdentity(identity omorpc.RuntimeIdentity) {
+	d.mu.Lock()
+	d.runtimeIdentity = &identity
+	d.mu.Unlock()
+}
+
+// SetIgnoreWorkspaceRuntime models a server that advertises the profile
+// capability but drops the supplied runtime profile.
+func (d *Daemon) SetIgnoreWorkspaceRuntime(ignore bool) {
+	d.mu.Lock()
+	d.ignoreWorkspaceRuntime = ignore
+	d.mu.Unlock()
+}
 
 // LoadSessionFile registers the durable identity and transcript from a real
 // session file so a later open_session request resumes it as the provider

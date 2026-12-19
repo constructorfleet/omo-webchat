@@ -16,6 +16,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/coldhistory"
 	"github.com/DevNewbie1826/omo-webchat/internal/fileid"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
+	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 )
 
 const (
@@ -75,16 +76,23 @@ type sendOperation struct {
 	published bool
 }
 
+// Shared operation IDs belong to their actor and account generation. A zero
+// actor keeps the existing chat-wide request identity for private sessions.
+type sendOperationKey struct {
+	actor     SharedActor
+	requestID string
+}
+
 // A written send can outlive its RPC completion and every activity snapshot.
 // Pointer identity also keeps independent sends without request IDs distinct.
 type sendWrite struct {
-	requestID string
+	operationKey sendOperationKey
 }
 
 type sendOperationOwner struct {
 	mu                     sync.Mutex
-	operations             map[string]sendOperation
-	fifo                   []string
+	operations             map[sendOperationKey]sendOperation
+	fifo                   []sendOperationKey
 	detachedMutations      int
 	retryRunAdmissionToken DetachedSendRetryToken
 	nextRetryToken         uint64
@@ -115,11 +123,16 @@ type Session struct {
 	chatID, cwd                       string
 	durableID, routingID, sessionFile string
 	// Immutable provider-binding incarnation, assigned before any replay queues.
-	bindingID string
-	resumed   bool
-	queueSize int
-	idleAfter time.Duration
-	epoch     omorpc.EpochToken
+	bindingID        string
+	resumed          bool
+	queueSize        int
+	idleAfter        time.Duration
+	epoch            omorpc.EpochToken
+	sharedActor      SharedActor
+	sharedEpoch      uint64
+	workspaceRuntime *workspaceruntime.Profile
+	sharedMu         sync.Mutex
+	sharedDraft      []SharedMessage
 
 	lifecycleMu                                                             sync.Mutex
 	nameMu                                                                  sync.Mutex
@@ -130,6 +143,8 @@ type Session struct {
 	runAtLoss, compactionAtLoss                                             bool
 	activityHydrationPending                                                bool
 	activityRevision                                                        uint64
+	runtimeLifecycleSeq, runtimeLifecycleEpoch                              uint64
+	runtimeCompletionID                                                     string
 	quarantineErr                                                           *ExternalWriteError
 	readyPublished                                                          bool
 	promptInFlight, providerRunActive, compactionActive, localCommandActive bool
@@ -201,12 +216,16 @@ func newSession(m *Manager, chatID, cwd string, data omorpc.OpenSessionData, res
 		engineQueue:          engineQueueFromState(data.State),
 		completedCompactions: make(map[string]struct{}), activitySnapshots: make(map[string]json.RawMessage), activityOversized: make(map[string]bool),
 	}
+	if data.WorkspaceRuntime != nil {
+		profile := *data.WorkspaceRuntime
+		s.workspaceRuntime = &profile
+	}
 	// An open that adopts a name has already changed its title: a snapshot
 	// observed before this instant is older than the name it carries.
 	if s.title != "" {
 		s.titleChangedAt = time.Now()
 	}
-	s.sendOwner = &sendOperationOwner{operations: make(map[string]sendOperation), sessions: map[*Session]struct{}{s: {}}}
+	s.sendOwner = &sendOperationOwner{operations: make(map[sendOperationKey]sendOperation), sessions: map[*Session]struct{}{s: {}}}
 	// Remember even native file identity before the first queue inspection.
 	// An initially absent native path is different from later disappearance.
 	s.queueFileIdentity, s.queueFileErr = fileid.Lstat(s.sessionFile)
@@ -216,6 +235,48 @@ func newSession(m *Manager, chatID, cwd string, data omorpc.OpenSessionData, res
 	// publication. Subsequent live lifecycle activity supersedes hydration.
 	s.activityHydrationPending = resumed
 	return s
+}
+
+// SharedActor returns the immutable actor binding supplied for this shared route.
+func (s *Session) SharedActor() SharedActor { return s.sharedActor }
+
+// SharedControllerEpoch returns the epoch under which this native route opened.
+func (s *Session) SharedControllerEpoch() uint64 { return s.sharedEpoch }
+
+// QueueSharedMessage records an actor-attributed message for publication only
+// after the native run settles.
+func (s *Session) QueueSharedMessage(message SharedMessage) error {
+	if s.sharedActor.quarantined() || message.Actor != s.sharedActor.ID {
+		return ErrSharedQuarantined
+	}
+	message.Text = s.SanitizeSharedText(message.Text)
+	s.sharedMu.Lock()
+	s.sharedDraft = append(s.sharedDraft, message)
+	s.sharedMu.Unlock()
+	return nil
+}
+
+// SanitizeSharedText removes private runtime roots before a shared prompt or
+// transcript message crosses into another actor's native context.
+func (s *Session) SanitizeSharedText(value string) string {
+	return s.redactSharedPrivatePaths(value)
+}
+
+// TakeSharedMessages drains the settled-turn projection buffer.
+func (s *Session) TakeSharedMessages() []SharedMessage {
+	s.sharedMu.Lock()
+	defer s.sharedMu.Unlock()
+	messages := cloneSharedMessages(s.sharedDraft)
+	s.sharedDraft = nil
+	return messages
+}
+
+// RestoreSharedMessages keeps an unpublished turn available after a durable
+// projection write fails.
+func (s *Session) RestoreSharedMessages(messages []SharedMessage) {
+	s.sharedMu.Lock()
+	s.sharedDraft = append(cloneSharedMessages(messages), s.sharedDraft...)
+	s.sharedMu.Unlock()
 }
 
 // inheritWork preserves unconfirmed ownership, not stale client run latches.
@@ -322,9 +383,13 @@ func (s *Session) HistoryQuarantined() bool {
 
 func (s *Session) operationOwner() *sendOperationOwner {
 	if s.sendOwner == nil {
-		s.sendOwner = &sendOperationOwner{operations: make(map[string]sendOperation), sessions: map[*Session]struct{}{s: {}}}
+		s.sendOwner = &sendOperationOwner{operations: make(map[sendOperationKey]sendOperation), sessions: map[*Session]struct{}{s: {}}}
 	}
 	return s.sendOwner
+}
+
+func (s *Session) operationKey(requestID string) sendOperationKey {
+	return sendOperationKey{actor: s.sharedActor, requestID: requestID}
 }
 
 func (s *Session) inheritSendOperations(prior *Session) {
@@ -747,7 +812,7 @@ func (s *Session) sendDuringRun(ctx context.Context, detached bool, requestID st
 
 func (s *Session) callDetachedSend(ctx context.Context, command omorpc.Command, requestID string, complete func(*omorpc.Response, omorpc.EpochToken, error)) error {
 	owner := s.operationOwner()
-	write := &sendWrite{requestID: requestID}
+	write := &sendWrite{operationKey: s.operationKey(requestID)}
 	owner.mu.Lock()
 	if owner.unresolvedWrites == nil {
 		owner.unresolvedWrites = make(map[*sendWrite]struct{})
@@ -872,15 +937,16 @@ func (s *Session) finishDetachedSend(err error, command, requestID string, compl
 // wins first leaves a terminal outcome and prevents the mutation from repeating.
 func (s *Session) PrepareDetachedSendRetry(requestID string, preserveRunAdmission bool) (DetachedSendRetryToken, bool) {
 	owner := s.operationOwner()
+	key := s.operationKey(requestID)
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
 	if requestID != "" {
-		operation, ok := owner.operations[requestID]
+		operation, ok := owner.operations[key]
 		if !ok || operation.phase != sendOperationAdmitted {
 			return DetachedSendRetryToken{}, false
 		}
 		operation.phase = sendOperationRetrying
-		owner.operations[requestID] = operation
+		owner.operations[key] = operation
 	}
 	owner.nextRetryToken++
 	if owner.nextRetryToken == 0 {
@@ -916,9 +982,10 @@ func (s *Session) CompleteDetachedSend(requestID string, err error) {
 func (s *Session) PublishSendOperationError(requestID string, info ErrorInfo) {
 	frame := Frame{Kind: FrameError, SessionID: s.durableID, Command: "chat.send", RequestID: requestID, Data: info}
 	owner := s.operationOwner()
+	key := s.operationKey(requestID)
 	owner.mu.Lock()
 	if requestID != "" {
-		operation, ok := owner.operations[requestID]
+		operation, ok := owner.operations[key]
 		if !ok || operation.published {
 			owner.mu.Unlock()
 			return
@@ -927,9 +994,13 @@ func (s *Session) PublishSendOperationError(requestID string, info ErrorInfo) {
 		operation.outcome = frame
 		operation.err = errors.New(info.Message)
 		operation.published = true
-		owner.operations[requestID] = operation
+		owner.operations[key] = operation
 	}
-	owner.publishLocked(frame)
+	if requestID == "" {
+		owner.publishLocked(frame)
+	} else {
+		owner.publishOperationLocked(key, frame)
+	}
 	owner.mu.Unlock()
 }
 
@@ -952,20 +1023,21 @@ func (s *Session) publishDetachedOutcomeWithPolicy(err error, command, requestID
 		owner.mu.Unlock()
 		return
 	}
+	key := s.operationKey(requestID)
 	// Only this operation's authoritative outcome can retire its written
 	// ownership. Idle snapshots and unrelated lifecycle terminals cannot.
 	for write := range owner.unresolvedWrites {
-		if write.requestID == requestID {
+		if write.operationKey == key {
 			owner.settleSendWriteLocked(write)
 		}
 	}
 	_, _ = s.completeSendOperationLocked(requestID, err)
-	operation, ok := owner.operations[requestID]
+	operation, ok := owner.operations[key]
 	if ok && operation.phase == sendOperationTerminal && !operation.published {
 		operation.outcome.Command = command
 		operation.published = true
-		owner.operations[requestID] = operation
-		owner.publishLocked(operation.outcome)
+		owner.operations[key] = operation
+		owner.publishOperationLocked(key, operation.outcome)
 	}
 	owner.mu.Unlock()
 	owner.rearmIdle()
@@ -973,6 +1045,19 @@ func (s *Session) publishDetachedOutcomeWithPolicy(err error, command, requestID
 
 func (o *sendOperationOwner) publishLocked(frame Frame) {
 	for target := range o.sessions {
+		target.lifecycleMu.Lock()
+		if !target.closed {
+			target.publishLocked(frame)
+		}
+		target.lifecycleMu.Unlock()
+	}
+}
+
+func (o *sendOperationOwner) publishOperationLocked(key sendOperationKey, frame Frame) {
+	for target := range o.sessions {
+		if target.sharedActor != key.actor {
+			continue
+		}
 		target.lifecycleMu.Lock()
 		if !target.closed {
 			target.publishLocked(frame)
@@ -990,7 +1075,7 @@ func (s *Session) SendOperationResult(requestID string) (error, bool) {
 	owner := s.operationOwner()
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
-	operation, ok := owner.operations[requestID]
+	operation, ok := owner.operations[s.operationKey(requestID)]
 	return operation.err, ok
 }
 
@@ -999,12 +1084,13 @@ func (s *Session) beginSendOperation(requestID string) (error, bool) {
 		return nil, false
 	}
 	owner := s.operationOwner()
+	key := s.operationKey(requestID)
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
-	if operation, ok := owner.operations[requestID]; ok {
+	if operation, ok := owner.operations[key]; ok {
 		if operation.phase == sendOperationRetrying {
 			operation.phase = sendOperationAdmitted
-			owner.operations[requestID] = operation
+			owner.operations[key] = operation
 			return nil, false
 		}
 		return operation.err, true
@@ -1024,8 +1110,8 @@ func (s *Session) beginSendOperation(requestID string) (error, bool) {
 		copy(owner.fifo[terminal:], owner.fifo[terminal+1:])
 		owner.fifo = owner.fifo[:len(owner.fifo)-1]
 	}
-	owner.operations[requestID] = sendOperation{phase: sendOperationAdmitted}
-	owner.fifo = append(owner.fifo, requestID)
+	owner.operations[key] = sendOperation{phase: sendOperationAdmitted}
+	owner.fifo = append(owner.fifo, key)
 	return nil, false
 }
 
@@ -1037,14 +1123,15 @@ func (s *Session) recordSendOperation(requestID string, err error) {
 		return
 	}
 	owner := s.operationOwner()
+	key := s.operationKey(requestID)
 	owner.mu.Lock()
-	if operation, ok := owner.operations[requestID]; ok && operation.phase != sendOperationTerminal {
+	if operation, ok := owner.operations[key]; ok && operation.phase != sendOperationTerminal {
 		operation.outcome = s.sendOperationFrameLocked(requestID, err)
 		operation.err = err
 		if err != nil && !errors.Is(err, ErrSessionResumable) && !errors.Is(err, ErrSessionClosed) {
 			operation.phase = sendOperationTerminal
 		}
-		owner.operations[requestID] = operation
+		owner.operations[key] = operation
 	}
 	owner.mu.Unlock()
 }
@@ -1064,7 +1151,8 @@ func (s *Session) completeSendOperation(requestID string, err error) {
 // whether this caller won completion. sendOwner.mu is held.
 func (s *Session) completeSendOperationLocked(requestID string, err error) (Frame, bool) {
 	frame := s.sendOperationFrameLocked(requestID, err)
-	operation, ok := s.sendOwner.operations[requestID]
+	key := s.operationKey(requestID)
+	operation, ok := s.sendOwner.operations[key]
 	if !ok || operation.phase == sendOperationTerminal {
 		return frame, false
 	}
@@ -1074,7 +1162,7 @@ func (s *Session) completeSendOperationLocked(requestID string, err error) (Fram
 		operation.outcome.Phase = "completed"
 	}
 	operation.err = err
-	s.sendOwner.operations[requestID] = operation
+	s.sendOwner.operations[key] = operation
 	return operation.outcome, true
 }
 
@@ -1677,8 +1765,11 @@ func (s *Session) attachCheckedTargetWithReplay(sub Subscriber, replay bool, rep
 			initial = append(initial, s.replayActivityFrameLocked(name, data))
 		}
 	}
-	for _, requestID := range owner.fifo {
-		if outcome := owner.operations[requestID].outcome; outcome.Kind != "" {
+	for _, key := range owner.fifo {
+		if key.actor != s.sharedActor {
+			continue
+		}
+		if outcome := owner.operations[key].outcome; outcome.Kind != "" {
 			initial = append(initial, outcome)
 		}
 	}
@@ -2078,7 +2169,7 @@ func chunkEntries(arr []json.RawMessage) [][]json.RawMessage {
 	if len(arr) == 0 {
 		return nil
 	}
-	pages := make([][]json.RawMessage, 0, len(arr)/entriesPageMaxCount+1)
+	var pages [][]json.RawMessage
 	var current []json.RawMessage
 	size := 0
 	flush := func() {
@@ -2089,7 +2180,7 @@ func chunkEntries(arr []json.RawMessage) [][]json.RawMessage {
 		}
 	}
 	for _, entry := range arr {
-		if len(current) >= entriesPageMaxCount || (len(current) > 0 && size+len(entry) > entriesPageMaxBytes) {
+		if len(current) >= entriesPageMaxCount || (len(current) > 0 && (size >= entriesPageMaxBytes || len(entry) > entriesPageMaxBytes-size)) {
 			flush()
 		}
 		current = append(current, entry)

@@ -20,7 +20,7 @@ import (
 
 func shortSocketPath(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "retire-")
+	dir, err := os.MkdirTemp("", "retire-")
 	if err != nil {
 		t.Fatal(err)
 	}

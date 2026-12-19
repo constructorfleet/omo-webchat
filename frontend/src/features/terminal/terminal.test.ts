@@ -20,9 +20,22 @@ describe("createTerminal", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [path, init] = fetchMock.mock.calls[0]!;
     expect(path).toBe("/api/workspaces/ws-1/chats");
-    expect(JSON.parse(String(init?.body))).toEqual({ name: "", provider: "omo" });
+    expect(JSON.parse(String(init?.body))).toEqual({ name: "", provider: "omo", mode: "isolated" });
     expect(String(init?.body)).not.toContain("model");
     expect(String(init?.body)).not.toContain("resumeIdentity");
+  });
+
+  it("sends the user's explicit shared mode selection", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(
+      JSON.stringify({ id: "chat-shared", name: "Shared chat", provider: "omo", mode: "shared" }),
+      { status: 201 },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createTerminal("ws-1", "", "omo", "shared");
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(String(init?.body))).toEqual({ name: "", provider: "omo", mode: "shared" });
   });
 });
 

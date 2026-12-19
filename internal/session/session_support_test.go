@@ -212,15 +212,16 @@ func newDaemon(t *testing.T) *omorpctest.Daemon {
 	return d
 }
 
-// dial connects a client with fast reconnect so epoch-death tests resolve
-// in milliseconds, not the production backoff schedule.
+// dial connects a client with a fast schedule and the production attempt
+// budget so epoch-death tests resolve in milliseconds without changing retry
+// coverage.
 func dial(t *testing.T, d *omorpctest.Daemon) *omorpc.Client {
 	t.Helper()
 	c, err := omorpc.DialWithConfig(context.Background(), d.SocketPath(), omorpc.Config{
 		EventBuffer:          256,
 		ReconnectInitial:     time.Millisecond,
 		ReconnectMax:         2 * time.Millisecond,
-		ReconnectMaxAttempts: 2,
+		ReconnectMaxAttempts: 8,
 	})
 	if err != nil {
 		t.Fatalf("dial: %v", err)

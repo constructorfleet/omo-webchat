@@ -10,12 +10,13 @@ import { IconX } from "../../components/icons";
 import type { AuthUser } from "../auth/auth";
 import type { PaneNode, SplitDir } from "./paneTree";
 import type { ToastKind } from "../../components/SessionTree";
-import type { ChatSessionRef, Workspace, WorkspaceSession } from "../workspace/workspace";
+import type { ChatMode, ChatSessionRef, Workspace, WorkspaceSession } from "../workspace/workspace";
 import type { WorkspaceSessionPaging } from "../workspace/useWorkspaces";
 
 export interface SplitActions {
   readonly onFocusPane: (paneId: string) => void;
   readonly onOpenSession: (paneId: string, ws: Workspace, session: WorkspaceSession) => Promise<"opened" | "session-active">;
+  readonly onContinueLegacy: (paneId: string, ws: Workspace, sessionId: string, name: string, mode: ChatMode) => Promise<void>;
   readonly onLoadMoreSessions: (wsId: string) => Promise<void>;
   readonly onCreateTerminal: (paneId: string, wsId: string) => void;
   readonly onSplit: (paneId: string, dir: SplitDir) => void;
@@ -94,6 +95,7 @@ function LeafView({ node, authUser, workspaces, sessions, sessionLists, sessionP
           <SessionPicker workspaces={workspaces} sessionLists={sessionLists} sessionPages={sessionPages}
             onEnsureSessions={onEnsureSessions} onLoadMoreSessions={actions.onLoadMoreSessions}
             onOpenSession={(ws, entry) => actions.onOpenSession(node.id, ws, entry)}
+            onContinueLegacy={(ws, sessionId, name, mode) => actions.onContinueLegacy(node.id, ws, sessionId, name, mode)}
             onNewChat={wsId => actions.onCreateTerminal(node.id, wsId)} />
         </Fragment>
       </div>

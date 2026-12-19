@@ -20,7 +20,8 @@ func (s *Store) MigrateLegacySession(ctx context.Context, id string) (Chat, erro
 	if err != nil {
 		return Chat{}, err
 	}
-	if chat.SessionFile == "" || IsOwnedSession(chat, s.OwnedSessionDir()) || IsInPlaceSession(chat) || IsNativeSession(chat) {
+	if chat.SessionFile == "" || IsOwnedSession(chat, s.OwnedSessionDir()) || IsRuntimePrivateSession(chat) ||
+		IsInPlaceSession(chat) || IsNativeSession(chat) {
 		return chat, nil
 	}
 
@@ -47,7 +48,7 @@ func (s *Store) MigrateLegacySession(ctx context.Context, id string) (Chat, erro
 	if !ok {
 		return Chat{}, ErrNotFound
 	}
-	if IsOwnedSession(current, s.OwnedSessionDir()) {
+	if IsOwnedSession(current, s.OwnedSessionDir()) || IsRuntimePrivateSession(current) {
 		return current, nil
 	}
 	if current.SessionFile != chat.SessionFile || current.DurableSessionID != chat.DurableSessionID {

@@ -5,6 +5,7 @@ import { App } from "./App";
 import type { ProviderStatus, Terminal } from "./features/workspace/workspace";
 import {
   deferred,
+  createNewChat,
   emptyState,
   prepareAppEmptyState,
   renderApp as renderIntoRoot,
@@ -41,7 +42,7 @@ describe("App empty-state provider retry", () => {
     await renderIntoRoot(root, <App />);
   }
 
-  it("retries unavailable Omo and creates once for the retained workspace", async () => {
+  it("retries unavailable Omo and keeps the workspace target for private creation", async () => {
     emptyState.workspaces = [
       { id: "ws-1", name: "one", path: "/one", chats: [] },
       { id: "ws-2", name: "two", path: "/two", chats: [] },
@@ -79,8 +80,9 @@ describe("App empty-state provider retry", () => {
     });
 
     expect(providerRequests).toBe(2);
+    await createNewChat(container);
     expect(emptyState.createTerminal).toHaveBeenCalledTimes(1);
-    expect(emptyState.createTerminal).toHaveBeenCalledWith("ws-1", "", "omo");
+    expect(emptyState.createTerminal).toHaveBeenCalledWith("ws-1", "", "omo", "isolated");
     await act(async () => {
       request.resolve({ id: "tm-ws-1", name: "chat-ws-1", provider: "omo" });
     });

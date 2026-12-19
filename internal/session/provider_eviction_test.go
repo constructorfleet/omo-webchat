@@ -155,7 +155,7 @@ func TestSecondProviderEvictionAfterRecoveryPublishesTerminalSendOutcome(t *test
 
 	owner := resumed.operationOwner()
 	owner.mu.Lock()
-	operation := owner.operations[requestID]
+	operation := owner.operations[resumed.operationKey(requestID)]
 	owner.mu.Unlock()
 	if operation.phase != sendOperationTerminal || !operation.published {
 		t.Fatalf("second eviction outcome = %+v, want published terminal", operation)

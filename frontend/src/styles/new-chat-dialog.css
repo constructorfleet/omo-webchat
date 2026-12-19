@@ -1,3 +1,98 @@
+.th-new-chat {
+  width: 100%;
+  padding: var(--th-space-12) var(--th-space-6) var(--th-space-6);
+}
+
+.th-new-chat-title {
+  font-size: var(--th-type-title-size);
+  font-weight: var(--th-weight-announce);
+  line-height: var(--th-type-title-line);
+  letter-spacing: var(--th-type-title-tracking);
+  margin-bottom: var(--th-space-1);
+}
+
+.th-new-chat-description {
+  color: var(--th-muted);
+  font-size: var(--th-type-body-size);
+  line-height: var(--th-type-body-line);
+  letter-spacing: var(--th-type-body-tracking);
+  margin-bottom: var(--th-space-4);
+}
+
+.th-new-chat-modes {
+  display: grid;
+  gap: var(--th-space-2);
+  min-width: 0;
+  margin: var(--th-space-4) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.th-new-chat-modes legend {
+  margin-bottom: var(--th-space-2);
+  color: var(--th-text-dim);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-new-chat-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--th-space-3);
+  min-width: 0;
+  padding: var(--th-space-3);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius);
+  background: var(--th-surface-raised);
+  cursor: pointer;
+}
+
+.th-new-chat-mode:has(input:checked) {
+  background: var(--th-accent-soft);
+  border-color: var(--th-border-strong);
+}
+
+.th-new-chat-mode:has(input:focus-visible) {
+  outline: 2px solid var(--th-ring);
+  outline-offset: 2px;
+}
+
+.th-new-chat-mode input {
+  flex: 0 0 auto;
+  margin: var(--th-space-1) 0 0;
+  accent-color: var(--th-accent);
+}
+
+.th-new-chat-mode > span {
+  display: grid;
+  gap: var(--th-space-1);
+  min-width: 0;
+}
+
+.th-new-chat-mode-title {
+  color: var(--th-text);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+}
+
+.th-new-chat-mode-description,
+.th-new-chat-mode-note {
+  color: var(--th-text-dim);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  letter-spacing: var(--th-type-secondary-tracking);
+}
+
+.th-new-chat-mode-note {
+  margin: 0;
+  padding-inline-start: var(--th-space-3);
+}
+
+.th-new-chat-modes:disabled .th-new-chat-mode {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
 .th-provider-cards {
   display: grid;
   min-width: 0;

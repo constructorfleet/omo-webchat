@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/DevNewbie1826/omo-webchat/internal/privproto"
 )
 
 const (
@@ -48,23 +50,49 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 }
 
 func searchFilesIn(root, query string) []fileSearchResult {
-	fsRoot, start := searchRootFS(root)
-	return searchFilesInFS(fsRoot, start, query)
-}
-
-func searchRootFS(root string) (fs.FS, string) {
-	info, err := os.Lstat(root)
-	if err != nil || info.IsDir() {
-		return os.DirFS(root), "."
+	rootFS, start, base, err := searchRootFS(root)
+	if err != nil {
+		return []fileSearchResult{}
 	}
-	return os.DirFS(filepath.Dir(root)), filepath.Base(root)
+	defer rootFS.Close()
+	return searchFilesInFS(searchFilesystem{fs: rootFS.FS(), base: base}, start, query)
 }
 
-func searchFilesInFS(root fs.FS, start, query string) []fileSearchResult {
+// searchFilesystem keeps namespace identity alongside the existing filesystem
+// boundary: walker names alone lose .omo when the search starts inside it.
+type searchFilesystem struct {
+	fs      fs.FS
+	base    string
+	private bool
+}
+
+func searchRootFS(root string) (*os.Root, string, string, error) {
+	info, err := os.Lstat(root)
+	if err != nil {
+		return nil, "", "", err
+	}
+	base, start := root, "."
+	if !info.IsDir() {
+		base, start = filepath.Dir(root), filepath.Base(root)
+	}
+	rootFS, err := os.OpenRoot(base)
+	if err != nil {
+		return nil, "", "", err
+	}
+	return rootFS, start, base, nil
+}
+
+func searchFilesInFS(root searchFilesystem, start, query string) []fileSearchResult {
 	results := make([]fileSearchResult, 0, searchMaxResults)
 	walked := 0
-	_ = fs.WalkDir(root, start, func(name string, d fs.DirEntry, err error) error {
+	_ = fs.WalkDir(root.fs, start, func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
+			return nil
+		}
+		if !root.private && privproto.PrivatePath(filepath.Join(root.base, name)) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
 			return nil
 		}
 		if d.IsDir() {
@@ -108,11 +136,15 @@ func searchFilesInFS(root fs.FS, start, query string) []fileSearchResult {
 // @-mention palette before the user has typed a filter, so a bare "@" is never
 // an empty dead-end.
 func recentFiles(root string) []fileSearchResult {
-	fsRoot, start := searchRootFS(root)
-	return recentFilesFS(fsRoot, start)
+	rootFS, start, base, err := searchRootFS(root)
+	if err != nil {
+		return []fileSearchResult{}
+	}
+	defer rootFS.Close()
+	return recentFilesFS(searchFilesystem{fs: rootFS.FS(), base: base}, start)
 }
 
-func recentFilesFS(root fs.FS, start string) []fileSearchResult {
+func recentFilesFS(root searchFilesystem, start string) []fileSearchResult {
 	type recentEntry struct {
 		path  string
 		name  string
@@ -120,8 +152,14 @@ func recentFilesFS(root fs.FS, start string) []fileSearchResult {
 	}
 	found := make([]recentEntry, 0, searchMaxResults*2)
 	walked := 0
-	_ = fs.WalkDir(root, start, func(name string, d fs.DirEntry, err error) error {
+	_ = fs.WalkDir(root.fs, start, func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
+			return nil
+		}
+		if !root.private && privproto.PrivatePath(filepath.Join(root.base, name)) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
 			return nil
 		}
 		if d.IsDir() {

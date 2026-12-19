@@ -40,6 +40,25 @@
   transition: background var(--th-dur-fast) var(--th-ease);
 }
 
+.th-stats-row--responsive {
+  flex-wrap: wrap;
+}
+
+.th-stats-row--responsive > .th-stats-label {
+  flex: 1 1 8rem;
+  min-inline-size: min(100%, 8rem);
+}
+
+.th-stats-row--responsive > .th-stats-value {
+  flex: 999 1 12rem;
+  min-inline-size: min(100%, 12rem);
+}
+
+.th-stats-row--warning > .th-stats-value {
+  flex-basis: 16rem;
+  min-inline-size: min(100%, 16rem);
+}
+
 .th-stats-row:first-child {
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
@@ -99,4 +118,66 @@
 .th-restart-job-error {
   grid-column: 1 / -1;
   color: var(--th-error);
+}
+
+.th-storage-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-2);
+  padding-block-start: var(--th-space-3);
+  border-top: 1px solid var(--th-border-visible);
+}
+
+.th-storage-title {
+  margin: 0;
+  color: var(--th-text);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+}
+
+.th-storage-subtitle {
+  margin: 0;
+  color: var(--th-text-dim);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+}
+
+.th-storage-empty {
+  margin: 0;
+  color: var(--th-muted);
+  font-size: var(--th-type-secondary-size);
+  line-height: var(--th-type-secondary-line);
+  letter-spacing: var(--th-type-secondary-tracking);
+}
+
+.th-storage-warning {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--th-space-1);
+  max-width: 100%;
+  margin-block-start: var(--th-space-1);
+  padding: var(--th-space-1) var(--th-space-2);
+  border-radius: var(--th-radius-sm);
+  background: var(--th-warning-bg);
+  color: var(--th-warning);
+  font-family: var(--th-font-sans);
+  font-size: var(--th-type-label-size);
+  font-weight: var(--th-weight-emphasize);
+  line-height: var(--th-type-label-line);
+  letter-spacing: var(--th-type-label-tracking);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.th-stats-row--warning .th-storage-warning {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.th-storage-warning svg {
+  flex: none;
 }

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,12 +66,14 @@ func (e *ErrIncompatibleDaemon) Error() string {
 // {child-command}, and {child-args}; nil selects the native omo supervisor
 // invocation documented on EnsureDaemon.
 type EnsureConfig struct {
-	AgentDir     string
-	SocketPath   string
-	BinaryPath   string
-	ArgsTemplate []string
-	ChildCommand string
-	ChildArgs    []string
+	RequireApprovedRuntime bool
+	RuntimeContract        *RuntimeContract
+	AgentDir               string
+	SocketPath             string
+	BinaryPath             string
+	ArgsTemplate           []string
+	ChildCommand           string
+	ChildArgs              []string
 	// Extensions are extension paths every engine host this config starts
 	// loads with --extension, on top of the launcher's own.
 	Extensions      []string
@@ -214,6 +217,16 @@ func EnsureDaemon(ctx context.Context, cfg EnsureConfig) (*EnsuredDaemon, error)
 		return nil, err
 	}
 
+	if cfg.RequireApprovedRuntime && cfg.RuntimeContract == nil {
+		cfg.RuntimeContract, err = LoadApprovedRuntime(cfg.BinaryPath)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	if cfg.RuntimeContract != nil && (cfg.ChildCommand != "" || cfg.ArgsTemplate != nil) {
+		return nil, &ErrRuntimeContract{Reason: "custom_launch_not_approved", Path: cfg.BinaryPath}
+	}
 	if client, dialErr := probeDaemon(ctx, cfg); dialErr == nil {
 		return checkedDaemon(client, cfg, false, nil, nil)
 	} else if !isSpawnableProbeError(dialErr) {
@@ -235,6 +248,9 @@ func EnsureDaemon(ctx context.Context, cfg EnsureConfig) (*EnsuredDaemon, error)
 
 	if err := prepareEndpoint(ctx, cfg); err != nil {
 		return nil, fmt.Errorf("omorpc: prepare endpoint: %w", err)
+	}
+	if cfg.RuntimeContract != nil {
+		return spawnApprovedDaemon(ctx, cfg)
 	}
 	command, nativeArgs, err := supervisorCommand(cfg)
 	if err != nil {
@@ -398,6 +414,11 @@ func spawnDaemonAttempt(ctx context.Context, cfg EnsureConfig, command string, a
 			}
 		} else if client != nil {
 			_ = client.Close()
+		}
+		var contractErr *ErrRuntimeContract
+		var incompatible *ErrIncompatibleDaemon
+		if errors.As(dialErr, &contractErr) || errors.As(dialErr, &incompatible) {
+			return nil, errors.Join(dialErr, cleanup()), false
 		}
 
 		select {
@@ -633,6 +654,9 @@ func normalizeEnsureConfig(cfg EnsureConfig) (EnsureConfig, error) {
 	}
 	if cfg.LockTimeout == 0 {
 		cfg.LockTimeout = 2 * (cfg.ReadyTimeout + daemonStopGrace + daemonKillWait)
+		if cfg.RequireApprovedRuntime || cfg.RuntimeContract != nil {
+			cfg.LockTimeout = runtimeSealBudget + cfg.ReadyTimeout + daemonStopGrace + daemonKillWait
+		}
 	}
 	if cfg.LockRetry == 0 {
 		cfg.LockRetry = 20 * time.Millisecond
@@ -669,14 +693,30 @@ func RestartBudget(cfg EnsureConfig) (time.Duration, error) {
 			backoff = reconnect.ReconnectMax
 		}
 	}
+	if cfg.RequireApprovedRuntime || cfg.RuntimeContract != nil {
+		// Approved launches have one runtime attempt, never the automatic/node
+		// fallback. Account for two wire phases and three complete seal budgets
+		// (reuse, pre-spawn, successor reconnect); readiness includes its own seal.
+		return 2*cfg.ProbeTimeout + daemonStopGrace + daemonKillWait + retirementUnlinkWait +
+			cfg.LockTimeout + cfg.ReadyTimeout + daemonStopGrace + daemonKillWait + delays + 3*runtimeSealBudget, nil
+	}
 	return cfg.ProbeTimeout + daemonStopGrace + daemonKillWait + retirementUnlinkWait +
 		cfg.LockTimeout + 2*cfg.ReadyTimeout + 4*time.Second + delays, nil
 }
 
 func probeDaemon(ctx context.Context, cfg EnsureConfig) (*Client, error) {
+	if cfg.RuntimeContract != nil {
+		// Seal work is bounded separately, inside the caller's readiness deadline;
+		// the one-second socket/protocol probe must not cancel a complete inventory.
+		return DialWithConfig(ctx, cfg.SocketPath, Config{OnDialNotExist: cfg.OnDialNotExist, RuntimeContract: cfg.RuntimeContract, ProtocolTimeout: cfg.ProbeTimeout, Dial: func(ctx context.Context) (net.Conn, error) {
+			dialCtx, cancel := context.WithTimeout(ctx, cfg.ProbeTimeout)
+			defer cancel()
+			return dialEndpoint(dialCtx, cfg.SocketPath)
+		}})
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, cfg.ProbeTimeout)
 	defer cancel()
-	return DialWithConfig(probeCtx, cfg.SocketPath, Config{OnDialNotExist: cfg.OnDialNotExist})
+	return DialWithConfig(probeCtx, cfg.SocketPath, Config{OnDialNotExist: cfg.OnDialNotExist, RuntimeContract: cfg.RuntimeContract})
 }
 
 func checkedDaemon(client *Client, cfg EnsureConfig, owned bool, supervisor *supervisorHandle, waitCh <-chan error) (*EnsuredDaemon, error) {

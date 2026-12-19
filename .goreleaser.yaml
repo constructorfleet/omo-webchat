@@ -4,6 +4,7 @@ project_name: omo-webchat
 
 before:
   hooks:
+    - node scripts/select-release-engine.mjs --artifacts sealed-engine-inputs --target all --output dist/engine-policies
     - sh -c "cd frontend && npm ci && npm run build"
 
 builds:
@@ -21,6 +22,7 @@ builds:
       - arm64
     flags:
       - -trimpath
+      - "-overlay=dist/engine-policies/{{ .Os }}_{{ .Arch }}/overlay.json"
     ldflags:
       - -s -w
   - id: omo-webchat-supervisor
@@ -35,6 +37,7 @@ builds:
       - arm64
     flags:
       - -trimpath
+      - "-overlay=dist/engine-policies/{{ .Os }}_{{ .Arch }}/overlay.json"
     ldflags:
       - -s -w
 

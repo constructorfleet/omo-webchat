@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 
+	"github.com/DevNewbie1826/omo-webchat/internal/identity"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
 )
 
@@ -25,17 +26,16 @@ func (s *Server) handleListLiveSessions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	summaries := s.manager.LiveSummaries()
-	visible := s.visibleProjects(r)
+	principal := principalFromRequest(r)
 	rows := make([]liveSessionResponse, 0, len(summaries))
 	for _, x := range summaries {
 		chat, err := s.cursors.GetChat(x.ChatID)
-		if err != nil && !s.canSeeUnassignedLiveSessions(r) {
-			continue
-		}
-		if err == nil {
-			if _, ok := visible[chat.WorkspaceID]; !ok {
+		if err != nil {
+			if !s.singleUser() || principal.UserID != "local" || !principal.Admin {
 				continue
 			}
+		} else if s.chatRole(principal.UserID, chat) == identity.RoleNone {
+			continue
 		}
 		rows = append(rows, liveSessionResponse{
 			ID: x.ChatID, DurableSessionID: x.DurableSessionID, BindingID: x.BindingID,
