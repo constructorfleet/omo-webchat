@@ -59,6 +59,9 @@ if (/\/(?:senpi|runtime\/[A-Za-z0-9._-]+)\/dist\/(?:bundle\/)?cli(?:-main)?\.js$
   const key = "OMO_WEBCHAT_RPC_LAUNCH_CONTEXT";
   const supervisor = process.argv.indexOf("--internal-rpc-host-supervisor");
   if (supervisor >= 0) {
+    // Every host launched by this supervisor must watch its direct parent,
+    // even when the brand profile is absent or belongs to another launcher.
+    process.env.SENPI_RPC_HOST_WATCH_PPID = String(process.pid);
     // Only the actual product launcher supplies these authoritative values.
     // omo-ai 5.1+ exports OMO_BIN (<package>/bin/omo.js) instead of OMO_AGENT_TOOLKIT_BIN.
     // OMO_BIN is a generic name, so trust it only for the OmO brand and omo-ai's own entry.
@@ -68,7 +71,6 @@ if (/\/(?:senpi|runtime\/[A-Za-z0-9._-]+)\/dist\/(?:bundle\/)?cli(?:-main)?\.js$
       ? process.env.OMO_BIN : undefined;
     const launcher = process.env.OMO_AGENT_TOOLKIT_BIN || omoBin;
     if (process.env.SENPI_BRAND && launcher) {
-      process.env.SENPI_RPC_HOST_WATCH_PPID = String(process.pid);
       process.env[key] = JSON.stringify({brand: process.env.SENPI_BRAND,
         extension: path.join(path.dirname(path.dirname(launcher)), "plugin")});
     }
