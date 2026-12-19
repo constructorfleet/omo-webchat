@@ -999,6 +999,8 @@ func (op *chatSendOperation) send(ctx context.Context, sess *session.Session, co
 		return sess.SendPromptDetachedWithRequestIDAndCompletion(ctx, op.message, op.images, op.requestID, complete)
 	case "steer":
 		return sess.SendSteerDetachedWithRequestIDAndCompletion(ctx, op.message, op.requestID, complete)
+	case "command":
+		return sess.SendCommandDetachedWithRequestIDAndCompletion(ctx, op.message, op.images, op.requestID, complete)
 	default:
 		return sess.SendFollowUpDetachedWithRequestIDAndCompletion(ctx, op.message, op.images, op.requestID, complete)
 	}
@@ -1010,6 +1012,8 @@ func (op *chatSendOperation) sendRetry(ctx context.Context, sess *session.Sessio
 		return sess.SendPromptDetachedWithRequestIDAndCompletion(ctx, op.message, op.images, op.requestID, complete)
 	case "steer":
 		return sess.SendSteerDetachedWithRetryToken(ctx, op.message, op.requestID, token, complete)
+	case "command":
+		return sess.SendCommandDetachedWithRequestIDAndCompletion(ctx, op.message, op.images, op.requestID, complete)
 	default:
 		return sess.SendFollowUpDetachedWithRetryToken(ctx, op.message, op.images, op.requestID, token, complete)
 	}
@@ -1105,7 +1109,7 @@ func (op *chatSendOperation) enqueueRecovery(stale *session.Session, admitted bo
 func (op *chatSendOperation) resumeAndRetry(stale *session.Session, admitted bool, originalErr error) {
 	ctx, cancel := context.WithTimeout(op.bridge.cfg.Context, op.bridge.cfg.HistoryTimeout)
 	defer cancel()
-	retryToken, prepared := stale.PrepareDetachedSendRetry(op.requestID, admitted && op.kind != "prompt")
+	retryToken, prepared := stale.PrepareDetachedSendRetry(op.requestID, admitted && op.kind != "prompt" && op.kind != "command")
 	if !prepared {
 		return
 	}

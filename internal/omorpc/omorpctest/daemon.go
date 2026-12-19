@@ -227,6 +227,7 @@ type Daemon struct {
 	clientInfoFeed chan struct{}
 
 	defaultPromptScript []map[string]any
+	commands            []map[string]any
 	writeMu             sync.Mutex
 
 	// Attachment-scoped mode (opt-in; see EnableAttachmentScope). Every field
@@ -754,7 +755,10 @@ func (d *Daemon) handle(conn net.Conn, req map[string]any) {
 		return
 
 	case omorpc.CmdGetCommands:
-		d.write(conn, d.resp(id, cmd, sid, map[string]any{"commands": []any{}}))
+		d.mu.Lock()
+		commands := append([]map[string]any{}, d.commands...)
+		d.mu.Unlock()
+		d.write(conn, d.resp(id, cmd, sid, map[string]any{"commands": commands}))
 
 	case omorpc.CmdGetMessages:
 		d.write(conn, d.resp(id, cmd, sid, map[string]any{"messages": []any{}}))
@@ -1635,6 +1639,13 @@ func (d *Daemon) FailOpenPath(path, code string, times int) {
 func (d *Daemon) SetDefaultPromptScript(events ...map[string]any) {
 	d.mu.Lock()
 	d.defaultPromptScript = append([]map[string]any(nil), events...)
+	d.mu.Unlock()
+}
+
+// SetCommands sets the get_commands catalog every session advertises.
+func (d *Daemon) SetCommands(commands ...map[string]any) {
+	d.mu.Lock()
+	d.commands = append([]map[string]any(nil), commands...)
 	d.mu.Unlock()
 }
 

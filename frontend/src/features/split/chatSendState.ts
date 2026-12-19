@@ -2,7 +2,7 @@ import type { ChatDraft } from "./chatSessionTypes";
 
 export interface ChatSendRequest {
   readonly requestId: string;
-  readonly kind: "prompt" | "queued" | "steer";
+  readonly kind: "prompt" | "queued" | "steer" | "command";
   readonly draft: ChatDraft;
   readonly text: string;
   readonly sequence: number;
@@ -97,7 +97,7 @@ export class ChatSendStore {
   }
   endRun(): void {
     this.publish(this.requests.map(request => request.phase === "failed" ? request
-      : { ...request, hold: false, phase: request.queueOwned || request.kind === "queued" ? request.phase : "unknown" }));
+      : { ...request, hold: false, phase: request.queueOwned || request.kind === "queued" || request.kind === "command" ? request.phase : "unknown" }));
     this.boundRecovery();
   }
   retire(id: string): ChatDraft | undefined {

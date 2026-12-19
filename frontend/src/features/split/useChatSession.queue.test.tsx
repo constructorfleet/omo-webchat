@@ -77,6 +77,39 @@ describe("useChatSession server-owned send queue", () => {
     expect(current?.queuePlaceholders[0]).toMatchObject({ text: "queued work" });
   });
 
+  it("runs a mid-run extension command at once and still queues a skill invocation", () => {
+    act(() => deliver({ type: "commands", sessionId: session.id, commands: [
+      { name: "claude-account", source: "extension", syntax: "slash" },
+      { name: "skill:ulw-plan", source: "skill", syntax: "slash" },
+    ] }));
+    beginRun();
+
+    act(() => current?.submit({ text: "/claude-account switch", image: null }));
+    const command = lastSend();
+    expect(command.run).toEqual({ kind: "prompt", message: "/claude-account switch" });
+    expect(current?.queuePlaceholders).toEqual([]);
+    const requestId = command.requestId;
+    if (!requestId) throw new Error("missing requestId");
+    act(() => deliver({ type: "ack", sessionId: session.id, command: "chat.send", requestId, phase: "completed" }));
+    expect(current?.failedDrafts).toEqual([]);
+
+    act(() => current?.submit({ text: "/skill:ulw-plan go", image: null }));
+    expect(current?.queuePlaceholders).toEqual([
+      expect.objectContaining({ text: "/skill:ulw-plan go" }),
+    ]);
+  });
+
+  it("routes a steered extension command to immediate execution", () => {
+    act(() => deliver({ type: "commands", sessionId: session.id, commands: [
+      { name: "claude-account", source: "extension", syntax: "slash" },
+    ] }));
+    beginRun();
+
+    act(() => current?.steer("/claude-account"));
+    expect(lastSend().run).toEqual({ kind: "prompt", message: "/claude-account" });
+    expect(current?.steerPending).toEqual([]);
+  });
+
   it("carries the image payload on a queued submission", () => {
     beginRun();
     const image = { name: "context.png", mimeType: "image/png", data: "YWJj" };

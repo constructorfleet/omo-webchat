@@ -10,6 +10,33 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/wscontract"
 )
 
+// invokesExtensionCommand reports whether text names a provider extension
+// command. omo runs those on prompt immediately, even mid-run, so they skip
+// the send queue; skills (/skill:name), prompt templates, and plain text
+// become model input and still wait for the run. The name ends at the first
+// space, as omo parses it.
+func invokesExtensionCommand(ctx context.Context, sess *session.Session, text string) bool {
+	if !strings.HasPrefix(text, "/") {
+		return false
+	}
+	name, _, _ := strings.Cut(text[1:], " ")
+	if name == "" {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, controlFrameTimeout)
+	defer cancel()
+	commands, err := sess.Commands(ctx)
+	if err != nil {
+		return false
+	}
+	for _, command := range commands {
+		if command.Name == name && command.Source == "extension" {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *connection) handleChatSend(ctx context.Context, workspaceID, chatID string, generation uint64, f *wscontract.ChatSendFrame) {
 	op := &chatSendOperation{
 		bridge: c.bridge, conn: c, workspaceID: workspaceID, chatID: chatID,
@@ -43,7 +70,10 @@ func (c *connection) handleChatSend(ctx context.Context, workspaceID, chatID str
 	}
 	run := sess.RunSnapshot()
 	backlog := c.bridge.cfg.SendQueue != nil && c.bridge.cfg.SendQueue.HasBacklog(op.chatID)
-	if op.kind != "steer" && (run.Streaming || run.Compacting || backlog) && c.bridge.cfg.SendQueue != nil {
+	if op.kind == "prompt" && (run.Streaming || run.Compacting || backlog) && invokesExtensionCommand(ctx, sess, op.message) {
+		op.kind = "command"
+	}
+	if op.kind != "steer" && op.kind != "command" && (run.Streaming || run.Compacting || backlog) && c.bridge.cfg.SendQueue != nil {
 		if prior, duplicate := sess.SendOperationResult(op.requestID); duplicate {
 			release()
 			if prior != nil {
@@ -69,7 +99,7 @@ func (c *connection) handleChatSend(ctx context.Context, workspaceID, chatID str
 		}
 		return
 	}
-	if promptAuthor := c.bridge.cfg.PromptAuthor; promptAuthor != nil {
+	if promptAuthor := c.bridge.cfg.PromptAuthor; promptAuthor != nil && op.kind != "command" {
 		if user, memberCount, ok := promptAuthor(authorID, workspaceID); ok {
 			op.message = promptEnvelope(op.message, user, memberCount)
 		}

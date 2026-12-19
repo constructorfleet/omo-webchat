@@ -133,6 +133,59 @@ func TestSendDuringRunQueuesAndSettleFlushesOneHead(t *testing.T) {
 	}
 }
 
+func TestSendDuringRunRunsExtensionCommandAndQueuesSkill(t *testing.T) {
+	h := newInPlaceBridgeHarness(t, "webchat-command")
+	queue := configureSendQueue(t, h)
+	h.daemon.SetCommands(
+		map[string]any{"name": "claude-account", "source": "extension", "syntax": "slash"},
+		map[string]any{"name": "skill:ulw-plan", "source": "skill", "syntax": "slash"},
+	)
+	conn, frames := h.connect(t)
+	writeClient(t, conn, map[string]any{"type": "chat.create", "wsId": "ws-1", "chatId": "webchat-command"})
+	frames.next(t, "ready")
+	frames.next(t, "queue")
+	frames.next(t, "queue") // refreshed from get_state
+
+	// The run starts and never settles, so every later send arrives mid-run.
+	h.daemon.SetPromptScript(h.path, map[string]any{"type": omorpctest.EventAgentStart})
+	writeClient(t, conn, map[string]any{
+		"type": "chat.send", "sessionId": "webchat-command", "requestId": "running",
+		"run": map[string]any{"kind": "prompt", "message": "running"},
+	})
+	nextSuccessfulSendAcks(t, frames, "running")
+	frames.next(t, "run.started")
+
+	writeClient(t, conn, map[string]any{
+		"type": "chat.send", "sessionId": "webchat-command", "requestId": "command",
+		"run": map[string]any{"kind": "prompt", "message": "/claude-account switch"},
+	})
+	frames.nextMatching(t, "ack", 5*time.Second, func(frame map[string]any) bool {
+		return frame["requestId"] == "command" && frame["phase"] == "completed"
+	})
+	if got := h.daemon.RequestCount(omorpc.CmdPrompt); got != 2 {
+		t.Fatalf("prompt requests = %d, want the run and the command", got)
+	}
+	if request := h.daemon.LastRequest(omorpc.CmdPrompt); request["message"] != "/claude-account switch" || request["streamingBehavior"] != omorpc.StreamingFollowUp {
+		t.Fatalf("command prompt = %v, want the bare command with follow-up streaming behavior", request)
+	}
+	if got := queue.Snapshot("webchat-command"); len(got.Items) != 0 {
+		t.Fatalf("extension command was queued: %+v", got)
+	}
+
+	writeClient(t, conn, map[string]any{
+		"type": "chat.send", "sessionId": "webchat-command", "requestId": "skill",
+		"run": map[string]any{"kind": "prompt", "message": "/skill:ulw-plan go"},
+	})
+	nextSuccessfulSendAcks(t, frames, "skill")
+	frame := frames.next(t, "queue")
+	if items := frame["items"].([]any); len(items) != 1 || items[0].(map[string]any)["text"] != "/skill:ulw-plan go" {
+		t.Fatalf("queue frame = %v, want the skill invocation queued", frame)
+	}
+	if got := h.daemon.RequestCount(omorpc.CmdPrompt); got != 2 {
+		t.Fatalf("prompt requests after skill = %d, want the skill held in the queue", got)
+	}
+}
+
 func TestQueueCommandsAndEngineMirror(t *testing.T) {
 	h := newInPlaceBridgeHarness(t, "queue-commands")
 	queue := configureSendQueue(t, h)

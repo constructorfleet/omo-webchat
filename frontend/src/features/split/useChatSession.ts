@@ -11,6 +11,7 @@ import { removeChatModelCatalog } from "../../lib/chatModelCatalog";
 import { getChatActivity } from "./activityHistory";
 import { getChatGoal, type ChatGoal } from "./goalState";
 import { COMPACT_COMMAND, isCuratedCompact, isCuratedReload, RELOAD_COMMAND } from "./curatedCommands";
+import { invokesExtensionCommand } from "./commandMatch";
 import { useChatFrameState } from "./useChatFrameState";
 import { useOlderHistory } from "./useOlderHistory";
 import { bindAttachedBadgeSource, ingestExtensionEvent, releaseAttachedBadgeSource } from "../workspace/liveBadgeStore";
@@ -284,6 +285,11 @@ export function useChatSession(
     // draft in the composer instead of queuing "/reload" for the model.
     if (isLocalReload(text, draft)) return resync();
     if (frameState.running || frameState.isCompacting) {
+      // Extension commands run in the engine at once, so they skip the queue;
+      // the bridge makes the same call from the advertised catalog.
+      if (invokesExtensionCommand(text, frameState.commands)) {
+        return frameState.sendCommand(draft, nextSendRequestId(), session.id, clientRef.current);
+      }
       // The server owns the run-time queue: send a plain prompt for the bridge
       // to enqueue; the queue frame publishes the item to the panel.
       return frameState.queueSend(draft, nextSendRequestId(), session.id, clientRef.current);
@@ -328,6 +334,10 @@ export function useChatSession(
     // advertisement is dropped. Manually typed /reload keeps the
     // provider-ownership rule. Images never ride the steer path.
     if (isLocalReload(text.trim(), { text, image: null, ...(command ? { command } : {}) })) return resync();
+    // The engine refuses to steer an extension command; it runs at once instead.
+    if (invokesExtensionCommand(text.trim(), frameState.commands)) {
+      return frameState.sendCommand({ text, image: null }, nextSendRequestId(), session.id, clientRef.current);
+    }
     return frameState.steer(text, nextSendRequestId(), session.id, clientRef.current);
   };
 

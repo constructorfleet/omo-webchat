@@ -7,6 +7,17 @@ export function commandPrefix(command: CommandEntry): CommandPrefix {
   return command.syntax === "dollar" ? "$" : "/";
 }
 
+/** Whether text names a provider extension command. omo runs those
+ *  immediately, even mid-run, so they skip the send queue; skills
+ *  (/skill:name), prompt templates, and plain text become model input and
+ *  wait. The name ends at the first space, as omo parses it. */
+export function invokesExtensionCommand(text: string, commands: readonly CommandEntry[]): boolean {
+  if (!text.startsWith("/")) return false;
+  const space = text.indexOf(" ");
+  const name = text.slice(1, space === -1 ? undefined : space);
+  return name !== "" && commands.some((command) => command.name === name && command.source === "extension");
+}
+
 export function matchCommands(
   commands: readonly CommandEntry[],
   query: string,
