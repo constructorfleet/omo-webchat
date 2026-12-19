@@ -51,7 +51,7 @@ const engineDir = primaryRoots
   ? join(boundary, "build/issue-140/engine/24a83cca/node21/linux-x64")
   : undefined;
 writeFileSync(`${prefix}.command`, JSON.stringify({ cwd, command: "go", args, runRoot }) + "\n");
-let status = 1;
+let status;
 try {
   const result = spawnSync("go", args, { cwd, env: {
     ...process.env,

@@ -15,7 +15,7 @@ func (s *Session) captureSharedAssistant(raw map[string]any) {
 	if !ok {
 		return
 	}
-	role, ok := message["role"].(string)
+	role, _ := message["role"].(string)
 	switch role {
 	case "assistant":
 	case "toolResult":
