@@ -94,6 +94,10 @@ func (m *Manager) currentOverviewOwnerLocked(durable, title string) (string, str
 // It never retires an identity or changes the durable-keyed activity cache.
 // Lock order is Manager.mu -> Store.mu; the resolver must remain a leaf.
 func (m *Manager) projectOverviewLocked(snapshot Summary) Summary {
+	return m.projectOverviewLockedWithResidency(snapshot, m.overviewResidentRowsLocked(), true)
+}
+
+func (m *Manager) projectOverviewLockedWithResidency(snapshot Summary, residentRows map[string]bool, syncResidency bool) Summary {
 	durable := snapshot.DurableSessionID
 	snapshot.ReplacesSessionID = ""
 	if durable == "" {
@@ -120,7 +124,9 @@ func (m *Manager) projectOverviewLocked(snapshot Summary) Summary {
 		retired := m.durableRetiredLocked(durable)
 		_, known := m.overviewOwners.Get(durable)
 		if retired || known || m.durableToChat[durable] != "" {
-			m.syncOverviewExposedLocked()
+			if syncResidency {
+				m.syncOverviewExposedLocked(residentRows)
+			}
 			return Summary{}
 		}
 		chatID, title = durable, ""
@@ -149,12 +155,12 @@ func (m *Manager) projectOverviewLocked(snapshot Summary) Summary {
 			snapshot.live = daemon.snapshot.live
 		}
 	}
-	return m.exposeOverviewRevisionLocked(snapshot)
+	return m.exposeOverviewRevisionLocked(snapshot, residentRows, syncResidency)
 }
 
 // exposeOverviewRevisionLocked is the common revision policy for REST reads,
 // initial subscriptions, and publications, including reconstructed cache rows.
-func (m *Manager) exposeOverviewRevisionLocked(snapshot Summary) Summary {
+func (m *Manager) exposeOverviewRevisionLocked(snapshot Summary, residentRows map[string]bool, syncResidency bool) Summary {
 	durable := snapshot.DurableSessionID
 	previous, known := m.overviewExposed.Get(snapshot.ChatID)
 	values := snapshot.LiveValues()
@@ -180,7 +186,7 @@ func (m *Manager) exposeOverviewRevisionLocked(snapshot Summary) Summary {
 	}
 	values.LastActivityMS = &revision
 	snapshot.live = &values
-	if m.overviewRowLiveLocked(snapshot.ChatID) {
+	if residentRows[snapshot.ChatID] {
 		m.overviewExposed.Pin(snapshot.ChatID)
 	}
 	m.overviewExposed.Put(snapshot.ChatID, overviewExposure{
@@ -188,7 +194,9 @@ func (m *Manager) exposeOverviewRevisionLocked(snapshot Summary) Summary {
 		values:   visible,
 		revision: revision,
 	})
-	m.syncOverviewExposedLocked()
+	if syncResidency {
+		m.syncOverviewExposedLocked(residentRows)
+	}
 	return snapshot
 }
 
@@ -238,8 +246,10 @@ func (m *Manager) overviewRowLiveLocked(chat string) bool {
 	return m.overviewResidentRowsLocked()[chat]
 }
 
-func (m *Manager) syncOverviewExposedLocked() {
-	rows := m.overviewResidentRowsLocked()
+func (m *Manager) syncOverviewExposedLocked(rows map[string]bool) {
+	if rows == nil {
+		rows = m.overviewResidentRowsLocked()
+	}
 	// Unpin can evict history immediately. Promote every newly resident row
 	// before releasing former owners so a retained watermark cannot be lost.
 	m.overviewExposed.Range(func(chat string, _ overviewExposure) {
@@ -282,7 +292,7 @@ func (m *Manager) syncOverviewEvidenceLocked(durable string) {
 		m.overviewOwners.Unpin(durable)
 		m.overviewPrevious.unpin(durable)
 	}
-	m.syncOverviewExposedLocked()
+	m.syncOverviewExposedLocked(nil)
 	for _, sub := range m.overviewSubscribers {
 		sub.mu.Lock()
 		if m.overviewDurableLiveLocked(durable) {
@@ -297,17 +307,18 @@ func (m *Manager) syncOverviewEvidenceLocked(durable string) {
 // projectedOverviewLocked is the common initial-WS/REST cache projection.
 // overviewCurrent holds publication history, never authoritative identity.
 func (m *Manager) projectedOverviewLocked() []Summary {
+	residentRows := m.overviewResidentRowsLocked()
 	rows := make(map[string]Summary, len(m.overviewCurrent))
 	for _, snapshot := range m.overviewCurrent {
 		if m.overviewCache[snapshot.DurableSessionID] != nil {
 			continue
 		}
-		if snapshot = m.projectOverviewLocked(snapshot); snapshot.ChatID != "" {
+		if snapshot = m.projectOverviewLockedWithResidency(snapshot, residentRows, false); snapshot.ChatID != "" {
 			rows[snapshot.ChatID] = snapshot
 		}
 	}
 	for durable := range m.overviewCache {
-		snapshot := m.projectOverviewLocked(Summary{ChatID: durable, DurableSessionID: durable})
+		snapshot := m.projectOverviewLockedWithResidency(Summary{ChatID: durable, DurableSessionID: durable}, residentRows, false)
 		if snapshot.ChatID != "" {
 			rows[snapshot.ChatID] = snapshot
 		}
@@ -319,11 +330,12 @@ func (m *Manager) projectedOverviewLocked() []Summary {
 		if _, eligible := m.daemonOverviewOwnerLocked(durable); !eligible {
 			continue
 		}
-		snapshot := m.projectOverviewLocked(daemon.snapshot)
+		snapshot := m.projectOverviewLockedWithResidency(daemon.snapshot, residentRows, false)
 		if snapshot.ChatID != "" {
 			rows[snapshot.ChatID] = snapshot
 		}
 	}
+	m.syncOverviewExposedLocked(residentRows)
 	out := make([]Summary, 0, len(rows))
 	for _, snapshot := range rows {
 		out = append(out, snapshot)
