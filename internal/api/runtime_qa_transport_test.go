@@ -30,6 +30,7 @@ type primaryQA struct {
 	done                        chan error
 	wire                        []any
 	prestarted                  *omorpc.EnsuredDaemon
+	startupTimeout              time.Duration
 }
 
 func (q *primaryQA) start() {
@@ -50,6 +51,10 @@ func (q *primaryQA) start() {
 		q.done <- err
 		log.Close()
 	}()
+	startupTimeout := q.startupTimeout
+	if startupTimeout <= 0 {
+		startupTimeout = 120 * time.Second
+	}
 	select {
 	case <-ready:
 	case err := <-q.done:
@@ -60,8 +65,8 @@ func (q *primaryQA) start() {
 			qaPut(q.t, filepath.Join(q.evidence, "daemon-spawn.log"), string(raw))
 		}
 		q.t.Fatalf("server startup: %v; spawn log read: %v; %s", err, logErr, raw)
-	case <-time.After(120 * time.Second):
-		q.t.Fatal("server readiness deadline")
+	case <-time.After(startupTimeout):
+		q.t.Fatalf("server readiness deadline after %s", startupTimeout)
 	}
 	jar, err := cookiejar.New(nil)
 	if err != nil {
