@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { dependencyLockDigest } from '../scripts/engine-inputs.mjs';
 import { prepareEngineInputs } from '../scripts/prepare-engine-inputs.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -98,6 +99,12 @@ test('stages hash-checked archives and materialized source trees', async t => {
     assert.equal(await readFile(join(inputs, 'patched', key, 'node_modules', 'locked.js'), 'utf8'), `${key} dependency`);
     await assert.rejects(readFile(join(inputs, 'patched', key, '.git')), { code: 'ENOENT' });
   }
+});
+
+test('canonicalizes Windows line endings before hashing dependency lock text', () => {
+  const lock = 'lockfileVersion = 1\n\nworkspace:\n  name: senpi\n';
+  const windowsLock = lock.replace(/\n/g, '\r\n');
+  assert.equal(dependencyLockDigest(windowsLock), digest(Buffer.from(lock)));
 });
 
 test('the CLI stages pinned inputs from explicit root and input paths', async t => {

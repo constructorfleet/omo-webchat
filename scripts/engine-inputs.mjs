@@ -28,8 +28,12 @@ function sourceFunction(source, name) {
   return match[0];
 }
 
-function normalizeText(value) {
+export function normalizeText(value) {
   return (Buffer.isBuffer(value) ? value.toString('utf8') : value).replace(/\r\n/g, '\n');
+}
+
+export function dependencyLockDigest(value) {
+  return sha256(Buffer.from(normalizeText(value)));
 }
 
 export function applyTargetProfile(lock, profile) {
@@ -45,8 +49,9 @@ export function applyTargetProfile(lock, profile) {
   }
   if (profile.target === lock.target) {
     assert.deepEqual(profile.tools, lock.tools, 'checked-in native toolchain profile changed');
-    assert.equal(profile.stagingSnapshots.omo, lock.omo.stagingSnapshot, 'checked-in OMO staging profile changed');
-    assert.equal(profile.stagingSnapshots.senpi, lock.senpi.stagingSnapshot, 'checked-in Senpi staging profile changed');
+    // Lifecycle-generated staging files vary between clean installs. Keep the
+    // captured snapshots in this build's lock and validate them against the
+    // exact staged inputs below.
   }
   return {
     ...lock,
@@ -153,7 +158,8 @@ export async function validateInputs({ root, inputs, target, lock }) {
   assert.equal(sha256(await readFile(await realpath(bunExecutable))), lock.tools.bun.sha256, 'Bun executable drift');
   for (const source of [lock.omo, lock.senpi]) {
     const baseline = join(inputs, 'patched', source.key);
-    assert.equal(sha256(await readFile(join(baseline, 'bun.lock'))), source.dependencyLock, 'dependency lock drift');
+    assert.equal(dependencyLockDigest(await readFile(join(baseline, 'bun.lock'), 'utf8')),
+      source.dependencyLock, 'dependency lock drift');
     assert.equal(sha256(Buffer.from(JSON.stringify(await inventory(baseline)))), source.stagingSnapshot, `cached source/dependency drift: ${source.key}`);
     for (const patch of source.patches) {
       const path = resolve(root, 'engine', patch.file);

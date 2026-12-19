@@ -87,8 +87,11 @@ jobs:
         working-directory: .omo/engine-inputs/checkouts/omo
         run: bun install --frozen-lockfile
       - name: Install pinned Senpi source dependencies
-        working-directory: .omo/engine-inputs/checkouts/senpi
-        run: bun install --frozen-lockfile
+        shell: bash
+        env:
+          ENGINE_TARGET: ${{ matrix.target }}
+          SENPI_CHECKOUT: .omo/engine-inputs/checkouts/senpi
+        run: node scripts/install-engine-dependencies.mjs --target "$ENGINE_TARGET" --project "$SENPI_CHECKOUT"
       - name: Refresh staged trees with installed dependencies
         run: node scripts/prepare-engine-inputs.mjs --inputs .omo/engine-inputs
       - name: Record the native target lock profile

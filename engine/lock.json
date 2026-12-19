@@ -29,7 +29,7 @@
       "integrity": "sha512-u5Pf9J9+if2hdC2uX6nvvxw0D+C0ZMNEKZrCPvRCk2ULJUZVRMyRm2esu1/O1eLoWZboVp8q9+xe7a++TuQYZQ=="
     },
     "dependencyLock": "2191bee70aae4d88977b9cdea9e690c16dd28c49aa2893b056b7c685ad20158e",
-    "stagingSnapshot": "d19af7caff8b40fd17f791dcb34e4c6ee04bd9ef49cc679bed242aea1a8cc923",
+    "stagingSnapshot": "0532606c2f25a96a00b7891f91ba2a260233f767680fbb473630da3c05cc30ae",
     "patches": [
       {
         "file": "patches/omo/0001-workspace-runtime.patch",
@@ -101,10 +101,11 @@
   },
   "sourceDateEpoch": 1797687896,
   "recipe": {
-    "scripts/build-engine.mjs": "a9d6d2edaab37df98edfae40899d8a7887472e80ab4ec21b09495062430056d5",
-    "scripts/engine-inputs.mjs": "313b408d02ffe7ac584f3233d677b9d3657405ee441226294623b9c2657daec6",
+    "scripts/build-engine.mjs": "aabd3a9764f884a6abc494a242e8f94d93a884e14a2754691a9b611c29a050a5",
+    "scripts/engine-inputs.mjs": "09b4c073dd8afb5ec4d1c7ba52d991e2c8a283296e236ccc330e46a48feedb37",
     "scripts/engine-dependencies.mjs": "cde851a6722c421360443568285d6070bcda3d1ede5623e15252683f8d94dbc4",
     "scripts/engine-seal.mjs": "dd58ce0db47ca85216f3cc5f7ac245124fa5ba24b7f1c3beb7fc6897e895142b",
+    "scripts/install-engine-dependencies.mjs": "b0fdeac34668c1c9cabea893c006ee3326e5d83f36798cc4ff20fa9a3be9cf44",
     "scripts/prepare-engine-inputs.mjs": "a041a75dc6a59bd53560e8347b9c612e2d0af0f2bed896c6cd643ee860c825f4",
     "scripts/capture-engine-profile.mjs": "5ac079db5dfcd00617829939f51e09f84394f69c075707ae8328a14bdee4c7e7"
   }
