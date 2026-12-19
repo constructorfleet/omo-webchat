@@ -106,7 +106,16 @@ func (s *Session) dispatch(ev *omorpc.Event) {
 		reason, _ := raw["reason"].(string)
 		s.completeProviderRunLocked(reason)
 	case "command_invocation":
-		if commandSource(raw) == "extension" && s.promptInFlight {
+		if commandSource(raw) != "extension" {
+			break
+		}
+		if len(s.inRunCommands) != 0 {
+			// An in-run command's invocation precedes its response and never
+			// owns the active prompt, which would otherwise end as local_command.
+			s.inRunCommands = s.inRunCommands[1:]
+			break
+		}
+		if s.promptInFlight {
 			s.localCommandActive = true
 			s.localCommandSeq = s.promptSeq
 			if s.promptResponse {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -133,6 +134,8 @@ type Session struct {
 	readyPublished                                                          bool
 	promptInFlight, providerRunActive, compactionActive, localCommandActive bool
 	promptResponse                                                          bool
+	inRunCommands                                                           []uint64 // in-run commands awaiting command_invocation; never the active prompt's local command
+	inRunCommandSeq                                                         uint64
 	closeRunSettled                                                         bool
 	closeRunReason                                                          string
 	promptSeq, localCommandSeq, compactSeq                                  uint64
@@ -646,6 +649,57 @@ func (s *Session) sendFollowUpDetached(ctx context.Context, msg string, images [
 	}, complete)
 	s.recordSendOperation(requestID, err)
 	return err
+}
+
+// SendCommandDetachedWithRequestIDAndCompletion runs a provider extension
+// command without joining the run lifecycle. omo executes an extension command
+// named by a prompt immediately, even while a run streams; the follow-up
+// streaming behavior only applies if the text is no longer such a command, so
+// it joins the engine queue instead of failing as a busy prompt.
+func (s *Session) SendCommandDetachedWithRequestIDAndCompletion(ctx context.Context, msg string, images []map[string]string, requestID string, complete func(error)) error {
+	if prior, duplicate := s.beginSendOperation(requestID); duplicate {
+		return prior
+	}
+	err := s.sendCommand(ctx, msg, images, requestID, complete)
+	s.recordSendOperation(requestID, err)
+	return err
+}
+
+func (s *Session) sendCommand(ctx context.Context, msg string, images []map[string]string, requestID string, sendComplete func(error)) error {
+	if err := s.prepareWrite(ctx); err != nil {
+		return err
+	}
+	s.lifecycleMu.Lock()
+	route, err := s.routeLocked()
+	if err != nil {
+		s.lifecycleMu.Unlock()
+		return err
+	}
+	s.inRunCommandSeq++
+	token := s.inRunCommandSeq
+	s.inRunCommands = append(s.inRunCommands, token)
+	s.lifecycleMu.Unlock()
+	complete := func(_ *omorpc.Response, _ omorpc.EpochToken, callErr error) {
+		callErr = s.classifySendError(callErr)
+		s.noteTransportError(callErr)
+		s.retireInRunCommand(token)
+		s.finishDetachedSend(callErr, "chat.send", requestID, sendComplete)
+	}
+	command := omorpc.Prompt{SessionID: route, Message: msg, Images: images, StreamingBehavior: omorpc.StreamingFollowUp}
+	if err = s.callDetachedSend(ctx, command, requestID, complete); err != nil {
+		s.retireInRunCommand(token)
+		err = s.classifySendError(err)
+		s.noteTransportError(err)
+	}
+	return err
+}
+
+// retireInRunCommand drops a command's pending invocation once its response
+// settles; an invocation that already consumed it leaves nothing to drop.
+func (s *Session) retireInRunCommand(token uint64) {
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	s.inRunCommands = slices.DeleteFunc(s.inRunCommands, func(pending uint64) bool { return pending == token })
 }
 
 func (s *Session) sendDuringRun(ctx context.Context, detached bool, requestID string, retryToken DetachedSendRetryToken, command func(string) omorpc.Command, detachedComplete ...func(error)) error {

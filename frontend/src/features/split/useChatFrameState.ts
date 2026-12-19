@@ -1019,6 +1019,10 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
     sendDraft(draft, requestId, sessionId, client, "queued");
   const steer = (text: string, requestId: string, sessionId: string, client: ChatClient | null): boolean =>
     sendDraft({ text, image: null }, requestId, sessionId, client, "steer");
+  // An extension command sent mid-run runs in the engine immediately: it
+  // neither queues nor owns the run, so it shows no placeholder.
+  const sendCommand = (draft: ChatDraft, requestId: string, sessionId: string, client: ChatClient | null): boolean =>
+    sendDraft(draft, requestId, sessionId, client, "command");
 
   const markOpen = (): number => {
     olderHistoryInvalidationRef.current?.(true);
@@ -1193,6 +1197,7 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
     submit,
     queueSend,
     steer,
+    sendCommand,
     markOpen,
     markClose,
     setThinkingLevel: controls.setThinkingLevel,
