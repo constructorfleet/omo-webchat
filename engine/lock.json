@@ -83,8 +83,8 @@
     ]
   },
   "webchat": {
-    "version": "0.18.0",
-    "commit": "c0eadbda5697a6b3d55c75eec49a8711b81524a2",
+    "version": "0.18.1",
+    "commit": "66a80528af3d1fe775b5c9785e6b057ee4eb7e05",
     "integrationBase": "6b581ecfa64ea9a72bc211185f492b01c29d1ffb",
     "carriedFiles": [
       ".release-please-manifest.json",
@@ -99,7 +99,7 @@
       "test/container/engine-auth.test.mjs": "f86a380cf2363ffa5488053e306bfaceb89b61b3ecefa06a41a43e9b3004f63a"
     }
   },
-  "sourceDateEpoch": 1797683004,
+  "sourceDateEpoch": 1797687896,
   "recipe": {
     "scripts/build-engine.mjs": "a9d6d2edaab37df98edfae40899d8a7887472e80ab4ec21b09495062430056d5",
     "scripts/engine-inputs.mjs": "313b408d02ffe7ac584f3233d677b9d3657405ee441226294623b9c2657daec6",
