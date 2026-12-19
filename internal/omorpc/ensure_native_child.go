@@ -81,14 +81,18 @@ if (/\/(?:senpi|runtime\/[A-Za-z0-9._-]+)\/dist\/(?:bundle\/)?cli(?:-main)?\.js$
         process.argv.push("--extension", context.extension);
       }
     }
-  } else if (process.env[key] && process.env.SENPI_RPC_HOST_WATCH_PPID &&
-      process.argv.includes("--multi-session") && process.argv.includes("--listen")) {
-    process.env.SENPI_BRAND = JSON.parse(process.env[key]).brand;
-    delete process.env[key];
-    const original = %s;
-    for (const [key, value] of Object.entries(original)) {
-      if (value === null) delete process.env[key];
-      else process.env[key] = value;
+  } else if (process.argv.includes("--multi-session") && process.argv.includes("--listen")) {
+    // The native supervisor may scrub inherited host-control variables. Derive
+    // the watch target from this host's actual direct parent before startup.
+    process.env.SENPI_RPC_HOST_WATCH_PPID = String(process.ppid);
+    if (process.env[key]) {
+      process.env.SENPI_BRAND = JSON.parse(process.env[key]).brand;
+      delete process.env[key];
+      const original = %s;
+      for (const [key, value] of Object.entries(original)) {
+        if (value === null) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   }
 }

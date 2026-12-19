@@ -78,6 +78,7 @@ const host = ` + string(hostPath) + `;
 const args = process.argv.slice(process.argv.indexOf("--internal-rpc-host-supervisor") + 1);
 delete process.env.SENPI_BRAND; // The real cli-main scrubs before supervisor dispatch.
 const childEnv = {...process.env, SENPI_RPC_HOST_WATCH_FD:"3"};
+delete childEnv.SENPI_RPC_HOST_WATCH_PPID; // The native supervisor scrubs inherited host-control variables.
 const child = spawn(process.execPath, [host, "--mode", "rpc", "--multi-session", "--listen", "unix://fixture", ...args], {
  env:childEnv,
  stdio:["ignore","pipe","inherit","pipe"]
