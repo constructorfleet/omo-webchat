@@ -13,18 +13,15 @@ const { values } = parseArgs({ options: {
 } });
 assert.ok(values.artifacts && values.target, '--artifacts and --target required');
 const lock = JSON.parse(await readFile(join(root, 'engine/lock.json'), 'utf8'));
-const policy = JSON.parse(await readFile(join(root, 'internal/omorpc/approved_runtime.json'), 'utf8'));
 assert.ok(process.env.OMO_VERSION === undefined || process.env.OMO_VERSION === lock.omo.version, 'OMO_VERSION override differs from sealed release');
 const version = JSON.parse(await readFile(join(root, '.release-please-manifest.json'), 'utf8'))['.'];
 const artifacts = resolve(values.artifacts);
 const catalog = JSON.parse(await readFile(join(artifacts, 'engine-release.json'), 'utf8'));
-const release = await readEngineRelease(artifacts, { root, lock, policy, version,
+const release = await readEngineRelease(artifacts, { root, lock, version,
   targets: values.target === 'all' ? engineTargets : catalog.targets.map(row => row.target) });
 async function writePolicy(output, row) {
-  const approved = row.target === policy.target ? policy
-    : JSON.parse(await readFile(join(root, 'engine/approved-runtime', `${row.target}.json`), 'utf8'));
   const policyFile = join(output, 'approved-runtime.json');
-  await writeFile(policyFile, JSON.stringify({ ...approved, manifestSha256: row.manifestSha256 }));
+  await writeFile(policyFile, JSON.stringify({ ...row.approval, manifestSha256: row.manifestSha256 }));
   await writeFile(join(output, 'overlay.json'), JSON.stringify({ Replace: {
     [join(root, 'internal/omorpc/approved_runtime.json')]: policyFile,
   } }));

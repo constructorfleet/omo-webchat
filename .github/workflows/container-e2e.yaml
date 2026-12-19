@@ -40,29 +40,32 @@ permissions:
 concurrency:
   group: container-e2e-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
-  actions: read
 
 jobs:
+  engine:
+    uses: ./.github/workflows/engine-build.yaml
+    permissions:
+      contents: read
+
   row37:
+    needs: [engine]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version: "1.4.2"
-      - name: Require immutable companion input identity
-        env:
-          ENGINE_ARTIFACT_ID: ${{ vars.SEALED_ENGINE_ARTIFACT_ID }}
-          ENGINE_RUN_ID: ${{ vars.SEALED_ENGINE_RUN_ID }}
-        run: test -n "$ENGINE_ARTIFACT_ID" && test -n "$ENGINE_RUN_ID"
-      - uses: actions/download-artifact@v4
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          artifact-ids: ${{ vars.SEALED_ENGINE_ARTIFACT_ID }}
-          run-id: ${{ vars.SEALED_ENGINE_RUN_ID }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          bun-version: '1.4.4'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.engine.outputs.artifact-id }}
           path: release-artifacts/archives
           merge-multiple: true
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Run multi-user image engine-auth chat end-to-end test
         run: bun test --isolate test/container/engine-auth.test.mjs

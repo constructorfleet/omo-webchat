@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { inventory, sha256 } from './engine-seal.mjs';
 
 const verifiedCarriedOverrides = {
-  '.github/workflows/container-e2e.yaml': '9aa73f2089e313924d3cd35bf3cc9f99b061b65373086027542167dbd0ecca3f',
-  'test/container/engine-auth.test.mjs': '82f08ef30bc20d49ebf6c5846cb435f8ff5bda725e81b8b42dbe95dd299f9a88',
+  '.github/workflows/container-e2e.yaml': '0fc466b4555f7c87b16bb25fbd95363e39e3bb9b2d2befb4f84b42910239bc55',
+  'test/container/engine-auth.test.mjs': 'f86a380cf2363ffa5488053e306bfaceb89b61b3ecefa06a41a43e9b3004f63a',
 };
 
 export function run(command, args, options) {
@@ -16,10 +16,45 @@ export function run(command, args, options) {
   assert.equal(result.status, 0, `${command} failed (${result.status}/${result.signal})`);
 }
 
+function assertWithin(base, path, message) {
+  const relativePath = relative(base, path);
+  assert.ok(relativePath !== '' && relativePath !== '..' && !relativePath.startsWith(`..${sep}`) &&
+    !isAbsolute(relativePath), message);
+}
+
 function sourceFunction(source, name) {
   const match = source.match(new RegExp(`^func ${name}\\([^\\n]*\\)[^\\n]*\\n[\\s\\S]*?^}`, 'm'));
   assert.ok(match, `source function unavailable: ${name}`);
   return match[0];
+}
+
+function normalizeText(value) {
+  return (Buffer.isBuffer(value) ? value.toString('utf8') : value).replace(/\r\n/g, '\n');
+}
+
+export function applyTargetProfile(lock, profile) {
+  assert.equal(profile.schemaVersion, 1, 'unsupported native target profile');
+  assert.match(profile.target, /^(darwin|linux|win32)-(x64|arm64)$/, 'unsupported native target profile');
+  assert.deepEqual(Object.keys(profile.tools).sort(), ['bun', 'node']);
+  assert.deepEqual(Object.keys(profile.stagingSnapshots).sort(), ['omo', 'senpi']);
+  assert.equal(profile.tools.node.version, lock.tools.node.version, 'Node toolchain version drift');
+  assert.equal(profile.tools.bun.version, lock.tools.bun.version, 'Bun toolchain version drift');
+  for (const digest of [profile.tools.node.sha256, profile.tools.bun.sha256,
+    profile.stagingSnapshots.omo, profile.stagingSnapshots.senpi]) {
+    assert.match(digest, /^[a-f0-9]{64}$/, 'invalid native target profile digest');
+  }
+  if (profile.target === lock.target) {
+    assert.deepEqual(profile.tools, lock.tools, 'checked-in native toolchain profile changed');
+    assert.equal(profile.stagingSnapshots.omo, lock.omo.stagingSnapshot, 'checked-in OMO staging profile changed');
+    assert.equal(profile.stagingSnapshots.senpi, lock.senpi.stagingSnapshot, 'checked-in Senpi staging profile changed');
+  }
+  return {
+    ...lock,
+    target: profile.target,
+    tools: profile.tools,
+    omo: { ...lock.omo, stagingSnapshot: profile.stagingSnapshots.omo },
+    senpi: { ...lock.senpi, stagingSnapshot: profile.stagingSnapshots.senpi },
+  };
 }
 
 async function verifyIntegratedMain(root, lock, head) {
@@ -42,9 +77,10 @@ async function verifyIntegratedMain(root, lock, head) {
     const local = await readFile(join(root, file));
     const override = verifiedCarriedOverrides[file];
     if (override !== undefined) {
-      assert.equal(sha256(local), override, `carried release override hash changed: ${file}`);
+      assert.equal(sha256(Buffer.from(normalizeText(local))), override, `carried release override hash changed: ${file}`);
     } else {
-      assert.deepEqual(local, committed.stdout, `latest-main delta not carried: ${file}`);
+      assert.deepEqual(Buffer.from(normalizeText(local)), Buffer.from(normalizeText(committed.stdout)),
+        `latest-main delta not carried: ${file}`);
     }
   }
   const requiredSnippets = [
@@ -58,20 +94,21 @@ async function verifyIntegratedMain(root, lock, head) {
   for (const [file, snippet, absent = false] of requiredSnippets) {
     const committed = spawnSync('git', ['show', `${lock.webchat.commit}:${file}`], { cwd: root, encoding: 'utf8' });
     assert.equal(committed.status, 0, `latest-main reference missing: ${file}`);
-    assert.equal(committed.stdout.includes(snippet), !absent, `latest-main authentication delta changed: ${file}`);
-    const local = await readFile(join(root, file), 'utf8');
+    assert.equal(normalizeText(committed.stdout).includes(snippet), !absent, `latest-main authentication delta changed: ${file}`);
+    const local = normalizeText(await readFile(join(root, file), 'utf8'));
     assert.equal(local.includes(snippet), !absent, `latest-main authentication delta not carried: ${file}`);
   }
   const committedResolver = spawnSync('git', ['show', `${lock.webchat.commit}:internal/omorpc/ensure.go`], { cwd: root, encoding: 'utf8' });
   assert.equal(committedResolver.status, 0, 'latest-main native resolver reference missing');
-  const localResolver = await readFile(join(root, 'internal/omorpc/ensure.go'), 'utf8');
-  assert.equal(sourceFunction(localResolver, 'launcherNativeCommandFromRoot'), sourceFunction(committedResolver.stdout, 'launcherNativeCommandFromRoot'),
+  const localResolver = normalizeText(await readFile(join(root, 'internal/omorpc/ensure.go'), 'utf8'));
+  assert.equal(sourceFunction(localResolver, 'launcherNativeCommandFromRoot'),
+    sourceFunction(normalizeText(committedResolver.stdout), 'launcherNativeCommandFromRoot'),
     'latest-main native resolver delta not carried');
 }
 
 export async function validateInputs({ root, inputs, target, lock }) {
   assert.equal(lock.schemaVersion, 1);
-  assert.equal(target, 'linux-x64', 'target has no verified build recipe');
+  assert.equal(target, lock.target, 'target has no verified build recipe');
   assert.equal(`${process.platform}-${process.arch}`, target, 'native target required');
   const release = JSON.parse(await readFile(join(root, '.release-please-manifest.json'), 'utf8'))['.'];
   const wrapper = JSON.parse(await readFile(join(root, 'npm/cli/package.json'), 'utf8'));
@@ -85,8 +122,10 @@ export async function validateInputs({ root, inputs, target, lock }) {
   assert.equal(lock.sourceDateEpoch, Number(epoch.stdout.trim()), 'source timestamp mismatch');
   for (const [file, digest] of Object.entries(lock.recipe)) {
     const path = resolve(root, file);
-    assert.ok(path.startsWith(`${resolve(root, 'scripts')}/`), 'recipe path escape');
-    assert.equal(sha256(await readFile(path)), digest, `recipe drift: ${file}`);
+    const namespace = file.split('/')[0];
+    assert.equal(namespace, 'scripts', 'unsupported recipe path');
+    assertWithin(resolve(root, 'scripts'), path, 'recipe path escape');
+    assert.equal(sha256(Buffer.from(normalizeText(await readFile(path, 'utf8')))), digest, `recipe drift: ${file}`);
   }
   assert.equal(lock.omo.version, '5.1.108');
   assert.equal(lock.omo.commit, '269b764f4593cf79c4646cf505d8a166215bebf3');
@@ -107,16 +146,18 @@ export async function validateInputs({ root, inputs, target, lock }) {
   const bun = spawnSync('bun', ['--version'], { cwd: inputs, encoding: 'utf8' });
   assert.equal(bun.status, 0, 'contained Bun is required');
   assert.equal(bun.stdout.trim(), lock.tools.bun.version, 'Bun toolchain drift');
-  const lookup = spawnSync('sh', ['-c', 'command -v bun'], { cwd: inputs, encoding: 'utf8' });
+  const lookupCommand = process.platform === 'win32' ? 'where.exe' : 'which';
+  const lookup = spawnSync(lookupCommand, ['bun'], { cwd: inputs, encoding: 'utf8' });
   assert.equal(lookup.status, 0);
-  assert.equal(sha256(await readFile(await realpath(lookup.stdout.trim()))), lock.tools.bun.sha256, 'Bun executable drift');
+  const bunExecutable = lookup.stdout.split(/\r?\n/, 1)[0].trim();
+  assert.equal(sha256(await readFile(await realpath(bunExecutable))), lock.tools.bun.sha256, 'Bun executable drift');
   for (const source of [lock.omo, lock.senpi]) {
     const baseline = join(inputs, 'patched', source.key);
     assert.equal(sha256(await readFile(join(baseline, 'bun.lock'))), source.dependencyLock, 'dependency lock drift');
     assert.equal(sha256(Buffer.from(JSON.stringify(await inventory(baseline)))), source.stagingSnapshot, `cached source/dependency drift: ${source.key}`);
     for (const patch of source.patches) {
       const path = resolve(root, 'engine', patch.file);
-      assert.ok(path.startsWith(`${resolve(root, 'engine/patches')}/`), 'patch path escape');
+      assertWithin(resolve(root, 'engine/patches'), path, 'patch path escape');
       assert.equal(sha256(await readFile(path)), patch.sha256, `patch drift: ${patch.file}`);
     }
   }

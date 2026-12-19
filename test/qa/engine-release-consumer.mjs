@@ -15,6 +15,8 @@ const { values } = parseArgs({ options: {
   target: { type: 'string' }, artifacts: { type: 'string' }, 'evidence-dir': { type: 'string' },
   scenario: { type: 'string' }, 'next-artifacts': { type: 'string' },
 } });
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const releaseVersion = JSON.parse(await readFile(join(root, '.release-please-manifest.json'), 'utf8'))['.'];
 assert.equal(values.target, `${process.platform}-${process.arch}`, 'native consumer required');
 assert.ok(values.artifacts && values['evidence-dir']);
 const artifacts = resolve(values.artifacts);
@@ -57,7 +59,7 @@ try {
     if (error.code !== 'ENOENT') throw error;
     assert.fail('release has no manifest-bound companion engine');
   });
-  assert.equal(manifest.version, '0.11.2');
+  assert.equal(manifest.version, releaseVersion);
   const target = manifest.targets.find(entry => entry.target === values.target);
   assert.ok(target, 'release has no matching native engine');
   if (previousTarget) {

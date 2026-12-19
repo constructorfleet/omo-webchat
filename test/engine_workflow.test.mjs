@@ -1,0 +1,73 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { engineTargets } from '../npm/engine-release.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const workflow = name => {
+  const parsed = Bun.YAML.parse(readFileSync(path.join(root, '.github/workflows', name), 'utf8'));
+  if (parsed.on === undefined && parsed.true !== undefined) {
+    parsed.on = parsed.true;
+    delete parsed.true;
+  }
+  return parsed;
+};
+const stepsWith = (job, action) => (job.steps ?? []).filter(step => step.uses?.startsWith(`${action}@`));
+
+test('native engine workflow locks, builds and assembles every release target', () => {
+  const engine = workflow('engine-build.yaml');
+  const target = engine.jobs.build;
+  const assembled = engine.jobs.assemble;
+  const matrixTargets = target.strategy.matrix.include.map(entry => entry.target).sort();
+
+  expect(target['runs-on']).toBe('${{ matrix.runner }}');
+  expect(target.strategy['fail-fast']).toBe(false);
+  expect(matrixTargets).toEqual([...engineTargets].sort());
+  expect(target.steps.some(step => step.run?.includes('capture-engine-profile.mjs'))).toBe(true);
+  expect(target.steps.some(step => step.run?.includes('scripts/build-engine.mjs'))).toBe(true);
+  expect(target.steps.some(step => step.run?.includes('scripts/build-release.mjs'))).toBe(true);
+  expect(assembled.needs).toEqual(['build']);
+  expect(stepsWith(assembled, 'actions/download-artifact')[0].with.pattern).toBe('engine-target-*');
+  expect(assembled.steps.some(step => step.run?.includes('scripts/assemble-engine-release.mjs'))).toBe(true);
+  expect(assembled.outputs['artifact-id']).toBe('${{ steps.artifacts.outputs.artifact-id }}');
+  expect(engine.on.workflow_call.outputs['artifact-id'].value).toBe('${{ jobs.assemble.outputs.artifact-id }}');
+});
+
+test('package, container and image consumers use the producer output for their source', () => {
+  const packages = workflow('package-ci.yaml');
+  const container = workflow('container-e2e.yaml');
+  const releasePlease = workflow('release-please.yaml');
+  const consumers = [
+    [packages.jobs.build, packages.jobs.engine],
+    [container.jobs.row37, container.jobs.engine],
+    [releasePlease.jobs.image, releasePlease.jobs.engine],
+  ];
+
+  expect(packages.jobs.engine.uses).toBe('./.github/workflows/engine-build.yaml');
+  expect(packages.jobs.build.needs).toEqual(['contracts', 'engine']);
+  expect(releasePlease.jobs.engine.with['source-commit']).toBe('${{ needs.release-please.outputs.sha }}');
+  expect(container.jobs.row37.needs).toEqual(['engine']);
+  for (const [consumer, producer] of consumers) {
+    const download = stepsWith(consumer, 'actions/download-artifact')[0];
+    expect(download.with['artifact-ids']).toBe('${{ needs.engine.outputs.artifact-id }}');
+    expect(download.with['run-id']).toBeUndefined();
+    expect(producer.uses).toBe('./.github/workflows/engine-build.yaml');
+  }
+  expect(JSON.stringify([packages, container, releasePlease])).not.toContain('SEALED_ENGINE_ARTIFACT_ID');
+  expect(JSON.stringify([packages, container, releasePlease])).not.toContain('SEALED_ENGINE_RUN_ID');
+});
+
+test('only the final release package step creates package artifacts', () => {
+  const packages = workflow('package-ci.yaml');
+  const releasePlease = workflow('release-please.yaml');
+  const release = workflow('release.yaml');
+  const build = packages.jobs.build;
+
+  expect(stepsWith(build, 'goreleaser/goreleaser-action')).toHaveLength(1);
+  expect(build.steps.filter(step => step.run?.includes('npm/release.mjs pack --out'))).toHaveLength(1);
+  expect(stepsWith(build, 'actions/upload-artifact')[0].with.name).toBe('release-packages-${{ github.run_id }}-${{ github.run_attempt }}');
+  expect(release.jobs.validate.uses).toBe('./.github/workflows/package-ci.yaml');
+  expect(release.jobs.publish.needs).toEqual(['validate']);
+  expect(releasePlease.jobs.image.needs).toEqual(['release-please', 'engine']);
+});

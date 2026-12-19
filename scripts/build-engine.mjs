@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { stageDependencies } from './engine-dependencies.mjs';
-import { run, validateInputs } from './engine-inputs.mjs';
+import { applyTargetProfile, run, validateInputs } from './engine-inputs.mjs';
 import { inventory, sha256, verifyEngine } from './engine-seal.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -15,7 +15,10 @@ export function applyEnginePatch(patchPath, cwd) {
 }
 
 export async function buildEngine(options) {
-  const lock = JSON.parse(await readFile(join(root, 'engine/lock.json'), 'utf8'));
+  const baseLock = JSON.parse(await readFile(join(root, 'engine/lock.json'), 'utf8'));
+  const lock = options.targetProfile
+    ? applyTargetProfile(baseLock, JSON.parse(await readFile(options.targetProfile, 'utf8')))
+    : baseLock;
   const artifactId = await validateInputs({ ...options, root, lock });
   const staging = await mkdtemp(join(options.inputs, `build-${options.target}-`));
   try {
@@ -29,7 +32,7 @@ export async function buildEngine(options) {
     const senpi = join(staging, 'senpi');
     const omo = join(staging, 'omo');
     const env = { ...process.env, WEBCHAT_ENGINE_BUILD_ID: artifactId, OMO_SENPI_BUILD_CONCURRENCY: '4',
-      SOURCE_DATE_EPOCH: String(lock.sourceDateEpoch) };
+      RAYON_NUM_THREADS: '2', SOURCE_DATE_EPOCH: String(lock.sourceDateEpoch) };
     run(process.execPath, ['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'packages/coding-agent/tsconfig.build.json'], { cwd: senpi, env });
     run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'packages/coding-agent/tsconfig.build.json'], { cwd: senpi, env });
     run(process.execPath, ['scripts/build-coding-agent-bundle.mjs'], { cwd: senpi, env });
@@ -77,8 +80,8 @@ export async function buildEngine(options) {
       'Use a matching webchat release to update this distribution. Image-managed shipping remains unchanged.\n' +
       'Upstream licenses and third-party notices remain in plugin/ and dependency packages.\n');
     const loadedRuntime = JSON.parse(await readFile(join(installed, 'dist/bundle/runtime-manifest.json'), 'utf8'));
-    const manifest = { schemaVersion: 1, target: options.target, artifactId, webchat: lock.webchat,
-      omo: lock.omo, senpi: lock.senpi, tools: lock.tools, recipe: lock.recipe,
+    const manifest = { schemaVersion: 1, profile: lock.profile, target: options.target, artifactId, webchat: lock.webchat,
+      omo: lock.omo, senpi: lock.senpi, tools: lock.tools, sourceDateEpoch: lock.sourceDateEpoch, recipe: lock.recipe,
       capabilities: ['workspace_runtime_v1', 'shared_checkpoint_v1'], loadedRuntime, files: await inventory(payload, { contained: true }) };
     await writeFile(join(payload, 'engine-manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
     await verifyEngine(payload, artifactId);
@@ -94,8 +97,10 @@ export async function buildEngine(options) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { values } = parseArgs({ options: {
     target: { type: 'string' }, output: { type: 'string' }, inputs: { type: 'string' },
+    'target-profile': { type: 'string' },
   } });
   assert.ok(values.target && values.output, '--target and --output are required');
   const inputs = resolve(values.inputs ?? process.env.OMO_ENGINE_INPUTS ?? join(root, '.omo/engine-inputs'));
-  console.log(JSON.stringify(await buildEngine({ target: values.target, output: resolve(values.output), inputs })));
+  const targetProfile = values['target-profile'] ? resolve(values['target-profile']) : undefined;
+  console.log(JSON.stringify(await buildEngine({ target: values.target, targetProfile, output: resolve(values.output), inputs })));
 }
