@@ -61,7 +61,10 @@ type launchedEngine struct {
 // NewEngineLauncher starts observing supervisor engine-exit events until ctx ends.
 func NewEngineLauncher(ctx context.Context, cfg EngineLauncherConfig) *EngineLauncher {
 	if cfg.ReadyTimeout <= 0 {
-		cfg.ReadyTimeout = 10 * time.Second
+		// An engine's first start after an omo upgrade unpacks its runtime
+		// before it listens; ten seconds killed that start and paid for a
+		// second one.
+		cfg.ReadyTimeout = time.Minute
 	}
 	if cfg.PeerUID == nil {
 		cfg.PeerUID = connectionPeerUID
