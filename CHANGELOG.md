@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.18.1](https://github.com/constructorfleet/omo-webchat/compare/v0.18.0...v0.18.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **chat:** run extension slash commands mid-run instead of queueing them ([#223](https://github.com/constructorfleet/omo-webchat/issues/223)) ([3633500](https://github.com/constructorfleet/omo-webchat/commit/36335005fe8cb5d811ba67112b245f9f664c530e))
+* **dag:** Scope and inspect DAG runs ([#218](https://github.com/constructorfleet/omo-webchat/issues/218)) ([b66be16](https://github.com/constructorfleet/omo-webchat/commit/b66be166ed0c277fb2e72fd362168f8fca0b02a6))
+* long chats finish opening instead of restarting on every visit ([#222](https://github.com/constructorfleet/omo-webchat/issues/222)) ([18ed360](https://github.com/constructorfleet/omo-webchat/commit/18ed360799ff3992ff893ec8f32b084c9710b262))
+* **permission-request:** clarify external directory permission requests ([#219](https://github.com/constructorfleet/omo-webchat/issues/219)) ([3b0d4f1](https://github.com/constructorfleet/omo-webchat/commit/3b0d4f1270eaa03c5dc199b4d049605e0fc1b700))
+* **user-input:** alert when sessions need user input ([#220](https://github.com/constructorfleet/omo-webchat/issues/220)) ([6b581ec](https://github.com/constructorfleet/omo-webchat/commit/6b581ecfa64ea9a72bc211185f492b01c29d1ffb))
+
 ## [0.18.0](https://github.com/constructorfleet/omo-webchat/compare/v0.17.0...v0.18.0) (2026-12-16)
 
 
