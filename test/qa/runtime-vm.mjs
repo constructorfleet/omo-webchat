@@ -103,16 +103,27 @@ async function main() {
     scenario: { type: 'string' }, 'evidence-dir': { type: 'string' },
     'payload-dir': { type: 'string' }, 'timeout-seconds': { type: 'string', default: '600' },
     'memory-mib': { type: 'string', default: '512' },
+    'vcpu-count': { type: 'string', default: '1' }, 'tcg-thread': { type: 'string', default: 'single' },
+    'cpu-model': { type: 'string', default: 'qemu64' },
   } });
   assert.ok(values.scenario && values['evidence-dir']);
+  const vcpuCount = Number(values['vcpu-count']);
+  const tcgThread = values['tcg-thread'];
+  const cpuModel = values['cpu-model'];
+  if (!Number.isSafeInteger(vcpuCount) || vcpuCount < 1 || vcpuCount > 32 ||
+      (tcgThread !== 'single' && tcgThread !== 'multi') ||
+      (cpuModel !== 'qemu64' && cpuModel !== 'max')) {
+    throw new VMError('VM_CONFIG', `invalid guest CPU configuration: vcpu-count=${values['vcpu-count']} tcg-thread=${tcgThread} cpu-model=${cpuModel}`);
+  }
+  const vm = { vcpuCount, tcgThread, cpuModel };
   const root = await contained(values.root);
   const evidence = await contained(values['evidence-dir']);
   const lock = await verify(root, values.lock);
   switch (values.scenario) {
     case 'verify-inputs':
       await mkdir(evidence, { recursive: true });
-      await writeFile(path.join(evidence, 'verified-inputs.json'), JSON.stringify(lock, null, 2), { flag: 'wx' });
-      console.log(JSON.stringify({ status: 'VERIFIED' }));
+      await writeFile(path.join(evidence, 'verified-inputs.json'), JSON.stringify({ ...lock, vm }, null, 2), { flag: 'wx' });
+      console.log(JSON.stringify({ status: 'VERIFIED', vm }));
       return;
     case 'environment-smoke': break;
     case 'payload': assert.ok(values['payload-dir']); break;
@@ -154,19 +165,20 @@ async function main() {
     if (!result.includes('Allocated inode:')) throw new VMError('DISK_WRITE', result);
   }
   const command = [loader, '--library-path', libraries, path.join(root, 'host/qemu-system-x86_64'),
-    '-no-user-config', '-nodefaults', '-machine', 'pc', '-accel', 'tcg,thread=single', '-smp', '1', '-m', String(memory),
+    '-no-user-config', '-nodefaults', '-machine', 'pc', '-cpu', cpuModel,
+    '-accel', `tcg,thread=${tcgThread}`, '-smp', String(vcpuCount), '-m', String(memory),
     '-display', 'none', '-monitor', 'none', '-serial', 'stdio', '-nic', 'none', '-no-reboot',
     '-L', path.join(root, 'host'), '-bios', path.join(root, 'host/bios.bin'),
     '-kernel', path.join(root, 'vmlinuz'), '-initrd', path.join(root, 'rootfs.cpio.gz'),
     '-append', 'console=ttyS0 rdinit=/init panic=-1 quiet',
     '-drive', `file=${disk},format=raw,if=virtio,cache=writeback`,
   ];
-  await writeFile(path.join(run, 'command.json'), JSON.stringify({ command, env }, null, 2));
+  await writeFile(path.join(run, 'command.json'), JSON.stringify({ command, env, vm }, null, 2));
   const processResult = await boot(command, { cwd: run, env, timeout });
   const transported = await diskCommand('cat /transport-proof');
   if (transported !== challenge) throw new VMError('TRANSPORT', 'guest did not return the challenge');
   await diskCommand(`dump /artifacts.tar "${path.join(run, 'artifacts.tar')}"`);
-  const receipt = { status: 'PASS', scenario: values.scenario, run, process: processResult,
+  const receipt = { status: 'PASS', scenario: values.scenario, run, process: processResult, vm,
     transport: 'virtio-block-only', network: false, hostShares: [],
     inputs: { lockSHA256: await digest(values.lock), kernelSHA256: await digest(path.join(root, 'vmlinuz')) },
     artifactsSHA256: await digest(path.join(run, 'artifacts.tar')), cleanup: 'guest exited; run disk and evidence retained' };

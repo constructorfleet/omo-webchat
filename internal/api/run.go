@@ -280,7 +280,7 @@ func runEnsureConfig(cfg *config.Config, stateDir string) omorpc.EnsureConfig {
 		WorkingDir:             cfg.Root,
 		StateDir:               stateDir,
 		Env:                    os.Environ(),
-		ReadyTimeout:           17 * time.Second,
+		ReadyTimeout:           approvedRuntimeReadyTimeout,
 	}
 }
 

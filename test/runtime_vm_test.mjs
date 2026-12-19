@@ -22,9 +22,9 @@ async function fixture(t) {
   return root;
 }
 
-function run(root, evidence) {
+function run(root, evidence, options = []) {
   return exec(process.execPath, [runner, '--scenario', 'verify-inputs', '--root', root,
-    '--lock', path.join(root, 'lock.json'), '--evidence-dir', evidence], { timeout: 10_000 });
+    '--lock', path.join(root, 'lock.json'), '--evidence-dir', evidence, ...options], { timeout: 10_000 });
 }
 
 function refuses(code) {
@@ -67,4 +67,29 @@ test('accepts locked bytes when all inputs and outputs are contained', async (t)
   assert.equal(JSON.parse(result.stdout).status, 'VERIFIED');
   const receipt = JSON.parse(await readFile(path.join(root, 'evidence/verified-inputs.json'), 'utf8'));
   assert.equal(receipt.files[0].sha256, hash('verified bytes'));
+  assert.deepEqual(receipt.vm, { vcpuCount: 1, tcgThread: 'single', cpuModel: 'qemu64' });
+});
+
+test('records the selected TCG virtual CPU configuration', async (t) => {
+  const root = await fixture(t);
+  const evidence = path.join(root, 'evidence');
+  await run(root, evidence, ['--vcpu-count', '32', '--tcg-thread', 'multi', '--cpu-model', 'max']);
+  const receipt = JSON.parse(await readFile(path.join(evidence, 'verified-inputs.json'), 'utf8'));
+  assert.deepEqual(receipt.vm, { vcpuCount: 32, tcgThread: 'multi', cpuModel: 'max' });
+});
+
+test('refuses invalid virtual CPU settings before boot', async (t) => {
+  const root = await fixture(t);
+  await assert.rejects(
+    run(root, path.join(root, 'evidence'), ['--vcpu-count', '33']),
+    refuses('VM_CONFIG'),
+  );
+  await assert.rejects(
+    run(root, path.join(root, 'evidence'), ['--tcg-thread', 'unsafe']),
+    refuses('VM_CONFIG'),
+  );
+  await assert.rejects(
+    run(root, path.join(root, 'evidence'), ['--cpu-model', 'host']),
+    refuses('VM_CONFIG'),
+  );
 });

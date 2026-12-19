@@ -37,6 +37,7 @@ func startUserEngines(ctx context.Context, cfg *config.Config, deps userEngineDe
 	launcher := omorpc.NewEngineLauncher(ctx, omorpc.EngineLauncherConfig{
 		Supervisor: deps.supervisor, Client: omorpc.Config{EventBuffer: 1024, RuntimeContract: deps.runtimeContract},
 		ProviderKeyPlaceholders: providerKeyPlaceholders(deps.sharedCredentials, deps.logger),
+		ReadyTimeout:            approvedRuntimeReadyTimeout,
 	})
 	pool, stopPool := deps.startPool(ctx, cfg, launcher)
 	go pool.Run(ctx)
