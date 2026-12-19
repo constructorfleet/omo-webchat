@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
+import { apiErrorCode } from "../../lib/api";
 import { PresenceHero } from "../../components/PresenceHero";
 import { LoadingStatus } from "../../components/LoadingStatus";
 import { listLegacyWorkspaceSessions } from "../workspace/workspace";
@@ -19,6 +20,12 @@ export interface SessionPickerProps {
   readonly onNewChat: (wsId: string) => void;
 }
 
+type LegacyError = "multiUserRequired" | "generic";
+
+function legacyErrorKind(error: unknown): LegacyError {
+  return apiErrorCode(error) === "requires_multi_user" ? "multiUserRequired" : "generic";
+}
+
 /** The sidebar's inventory and open pipeline, also used by narrow empty views. */
 export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsureSessions, onLoadMoreSessions, onOpenSession, onContinueLegacy, onNewChat }: SessionPickerProps) {
   const { t } = useT();
@@ -26,7 +33,7 @@ export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsure
   const [legacySessions, setLegacySessions] = useState<readonly LegacyWorkspaceSession[]>([]);
   const [legacyVisible, setLegacyVisible] = useState(false);
   const [legacyLoading, setLegacyLoading] = useState(false);
-  const [legacyError, setLegacyError] = useState(false);
+  const [legacyError, setLegacyError] = useState<LegacyError | null>(null);
   const [continuing, setContinuing] = useState("");
   const [legacyRefresh, setLegacyRefresh] = useState(0);
   const workspace = workspaces.find(ws => ws.id === selectedWorkspace) ?? workspaces[0];
@@ -44,17 +51,17 @@ export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsure
     if (!workspaceID || !canContinueLegacy || !legacyVisible) {
       setLegacySessions([]);
       setLegacyLoading(false);
-      setLegacyError(false);
+      setLegacyError(null);
       return;
     }
     let current = true;
     setLegacySessions([]);
     setLegacyLoading(true);
-    setLegacyError(false);
+    setLegacyError(null);
     void listLegacyWorkspaceSessions(workspaceID).then(items => {
       if (current) setLegacySessions(items);
-    }).catch(() => {
-      if (current) setLegacyError(true);
+    }).catch(error => {
+      if (current) setLegacyError(legacyErrorKind(error));
     }).finally(() => {
       if (current) setLegacyLoading(false);
     });
@@ -65,11 +72,11 @@ export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsure
     if (!workspace) return;
     const key = `${sessionId}:${mode}`;
     setContinuing(key);
-    setLegacyError(false);
+    setLegacyError(null);
     try {
       await onContinueLegacy(workspace, sessionId, name, mode);
-    } catch {
-      setLegacyError(true);
+    } catch (error) {
+      setLegacyError(legacyErrorKind(error));
     } finally {
       setContinuing("");
     }
@@ -157,10 +164,10 @@ export function SessionPicker({ workspaces, sessionLists, sessionPages, onEnsure
         </section>
       )}
       {canContinueLegacy && legacyVisible && legacyLoading && <div role="status">{t("split.legacyLoading")}</div>}
-      {legacyError && (
+      {legacyError !== null && (
         <div role="alert">
-          {t("split.legacyError")}
-          {canContinueLegacy && legacyVisible && (
+          {t(legacyError === "multiUserRequired" ? "split.legacyRequiresMultiUser" : "split.legacyError")}
+          {legacyError === "generic" && canContinueLegacy && legacyVisible && (
             <button type="button" className="th-btn th-btn--ghost" onClick={() => setLegacyRefresh(value => value + 1)}>
               {t("common.retry")}
             </button>

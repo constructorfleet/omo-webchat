@@ -332,6 +332,7 @@
   "split.legacySessions": "Legacy sessions",
   "split.legacyLoading": "Loading legacy sessions…",
   "split.legacyError": "Could not continue this legacy session.",
+  "split.legacyRequiresMultiUser": "Legacy session continuation requires a multi-user server. Ask the server operator to enable --multi-user, then sign in again.",
   "split.continuePrivately": "Continue privately",
   "split.continueShared": "Continue in shared workspace",
   "settings.title": "Settings",

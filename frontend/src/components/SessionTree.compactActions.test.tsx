@@ -77,6 +77,7 @@ describe("SessionTree compact workspace actions", () => {
     expect([...(dialog?.querySelectorAll("button.th-tree-overflow-item") ?? [])].map((button) => button.textContent)).toEqual([
       "sidebar.ws.files",
       "sidebar.ws.share",
+      "sidebar.ws.storage",
       "sidebar.ws.rename",
       "omoConfig.projectMenu",
       "sidebar.ws.tooling",

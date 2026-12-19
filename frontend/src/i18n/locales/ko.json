@@ -332,6 +332,7 @@
   "split.legacySessions": "이전 세션",
   "split.legacyLoading": "이전 세션 불러오는 중…",
   "split.legacyError": "이전 세션을 이어갈 수 없습니다.",
+  "split.legacyRequiresMultiUser": "이전 세션을 이어가려면 다중 사용자 서버가 필요합니다. 서버 관리자에게 --multi-user로 실행한 뒤 다시 로그인하도록 요청하세요.",
   "split.continuePrivately": "비공개로 이어가기",
   "split.continueShared": "공유 워크스페이스에서 이어가기",
   "settings.title": "설정",

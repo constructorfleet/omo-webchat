@@ -5,9 +5,18 @@
   gap: var(--th-space-3);
 }
 
+.th-retained-work-header > .th-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .th-retained-work-description {
   margin-block: var(--th-space-2) var(--th-space-4);
   color: var(--th-muted);
+}
+
+.th-retained-work-empty {
+  padding: 0 var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
 }
 
 .th-retained-work-list {
@@ -76,6 +85,11 @@
 
 .th-retained-work-notice p {
   margin: 0;
+}
+
+.th-retained-work-notice > .th-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 @media (max-width: 480px) {
