@@ -83,9 +83,11 @@ export interface QuestionEndedSignal {
 // Opening a very long session can keep the server silent for minutes while the
 // engine resumes it, and the server answers every open with history or an error
 // within its own deadlines. Past HISTORY_SLOW_MS the pane says it is still
-// opening; only past HISTORY_STALL_MS is the open declared failed.
+// opening; only past HISTORY_STALL_MS is the open declared failed. The stall
+// window outlasts the server's ten-minute open budget, so the server's answer
+// (history or an error) always arrives first.
 export const HISTORY_SLOW_MS = 30_000;
-export const HISTORY_STALL_MS = 300_000;
+export const HISTORY_STALL_MS = 660_000;
 /** How long a sent steer is confirmed in the status strip. The engine queue
  *  mirror, not this line, is the durable record of what is parked. */
 const STEER_CONFIRM_MS = 3_000;

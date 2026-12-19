@@ -67,6 +67,10 @@ func newSubscriber(c *connection) *subscriber {
 // replay before Acquire returns.
 func (*subscriber) SynchronousAttach() {}
 
+// HistoryTimeout bounds this subscriber's history hydration from its start,
+// not from the create that may have waited minutes for the engine open.
+func (s *subscriber) HistoryTimeout() time.Duration { return s.conn.bridge.cfg.HistoryTimeout }
+
 func (s *subscriber) BeginReplay() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

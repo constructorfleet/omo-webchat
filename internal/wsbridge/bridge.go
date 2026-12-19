@@ -41,9 +41,12 @@ const (
 	defaultWriteTimeout       = 10 * time.Second
 	controlFrameTimeout       = 15 * time.Second
 	closeFrameTimeout         = 2 * time.Second
-	// openFrameTimeout preserves the previous effective HistoryTimeout maximum
-	// while making the route-layer opening budget explicit.
-	openFrameTimeout          = 120 * time.Second
+	// openFrameTimeout bounds opening a chat, including the engine resuming its
+	// session. Resuming a very long session is legitimately slow: a 173 MB
+	// session took almost five minutes in the engine, so the budget leaves
+	// headroom while a genuinely wedged open still ends. Every path that
+	// reopens a session uses it, never the shorter HistoryTimeout.
+	openFrameTimeout          = 10 * time.Minute
 	takeoverActivityWindow    = 250 * time.Millisecond
 	resumeRouteCleanupTimeout = 10 * time.Second
 	resumeOpenAttempts        = 2
@@ -1107,7 +1110,7 @@ func (op *chatSendOperation) enqueueRecovery(stale *session.Session, admitted bo
 }
 
 func (op *chatSendOperation) resumeAndRetry(stale *session.Session, admitted bool, originalErr error) {
-	ctx, cancel := context.WithTimeout(op.bridge.cfg.Context, op.bridge.cfg.HistoryTimeout)
+	ctx, cancel := context.WithTimeout(op.bridge.cfg.Context, openFrameTimeout)
 	defer cancel()
 	retryToken, prepared := stale.PrepareDetachedSendRetry(op.requestID, admitted && op.kind != "prompt" && op.kind != "command")
 	if !prepared {
@@ -1307,7 +1310,7 @@ func (c *connection) create(routeCtx context.Context, f *wscontract.ChatCreateFr
 }
 
 func (c *connection) createWithTransfer(routeCtx context.Context, f *wscontract.ChatCreateFrame, sub *subscriber) (success bool) {
-	ctx, cancel := context.WithTimeout(routeCtx, c.bridge.cfg.HistoryTimeout)
+	ctx, cancel := context.WithCancel(routeCtx)
 	defer cancel()
 	defer func() {
 		if !success {

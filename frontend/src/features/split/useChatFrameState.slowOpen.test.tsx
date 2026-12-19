@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useChatFrameState } from "./useChatFrameState";
+import { HISTORY_STALL_MS, useChatFrameState } from "./useChatFrameState";
 
 let root: Root;
 let state: ReturnType<typeof useChatFrameState>;
@@ -31,8 +31,14 @@ it("reports a slow open instead of failing while the server is still opening a l
   expect(state.historyFailedEmpty).toBe(false);
 });
 
+it("keeps waiting through the server's ten-minute open budget", () => {
+  act(() => vi.advanceTimersByTime(600_000));
+  expect(state.historyStatus).toBe("loading");
+  expect(state.historySlow).toBe(true);
+});
+
 it("still fails an open the server never answers", () => {
-  act(() => vi.advanceTimersByTime(300_000));
+  act(() => vi.advanceTimersByTime(HISTORY_STALL_MS));
   expect(state.historyStatus).toBe("failed");
   expect(state.historySlow).toBe(false);
 });

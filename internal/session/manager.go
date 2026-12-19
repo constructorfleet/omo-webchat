@@ -918,12 +918,24 @@ type hydrationAttemptResetter interface {
 	DiscardHydrationAttempt()
 }
 
+// HistoryBudgetSubscriber bounds its history hydration on a clock that starts
+// with the hydration. Opening a long session can take minutes in the engine;
+// the history that follows keeps the transport's shorter budget.
+type HistoryBudgetSubscriber interface {
+	HistoryTimeout() time.Duration
+}
+
 func hydrateForSubscriber(ctx context.Context, s *Session, path string, target *subscription, onValidated func() error) error {
 	if target == nil {
 		if onValidated != nil {
 			return onValidated()
 		}
 		return nil
+	}
+	if budget, ok := target.sub.(HistoryBudgetSubscriber); ok && budget.HistoryTimeout() > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, budget.HistoryTimeout())
+		defer cancel()
 	}
 	// Installed before the gate opens so the pendingLive drain can always
 	// consult them; suppression is id-confirmed and occurrence-bound, so
@@ -1962,6 +1974,7 @@ func (m *Manager) parkLateOpen(chatID, path string, data omorpc.OpenSessionData,
 	p := &parkedOpen{path: path, data: data, epoch: epoch}
 	p.expiry = time.AfterFunc(m.cfg.IdleAfter, func() { m.expireParkedOpen(chatID, p) })
 	m.parkedOpens[chatID] = p
+	slog.Info("parked late session open", "chat_id", chatID, "session_path", path, "expires_in", m.cfg.IdleAfter)
 	return true
 }
 
@@ -1995,6 +2008,7 @@ func (m *Manager) takeParkedOpen(chatID, path string) (omorpc.OpenSessionData, o
 		m.discardRouting(chatID, p.data.SessionID, p.epoch)
 		return omorpc.OpenSessionData{}, omorpc.EpochToken{}, false
 	}
+	slog.Info("adopted parked session open", "chat_id", chatID, "session_path", path)
 	return p.data, p.epoch, true
 }
 
