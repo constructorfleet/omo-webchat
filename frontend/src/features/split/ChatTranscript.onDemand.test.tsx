@@ -105,7 +105,7 @@ interface OlderHandle {
 
 function render(
   items: readonly TranscriptItem[],
-  extra: { readonly olderHistory?: OlderHandle; readonly historyFailedEmpty?: boolean; readonly onRetryHistory?: () => void; readonly historyLoaded?: boolean } = {},
+  extra: { readonly olderHistory?: OlderHandle; readonly historyFailedEmpty?: boolean; readonly onRetryHistory?: () => void; readonly historyLoaded?: boolean; readonly historySlow?: boolean } = {},
 ): void {
   act(() => root.render(
     <I18nContext.Provider value={i18n}>
@@ -113,6 +113,7 @@ function render(
         doneReason={null} error="" restoreVersion={0} focused={false} historyLoaded={extra.historyLoaded ?? true}
         {...(extra.olderHistory !== undefined ? { olderHistory: extra.olderHistory } : {})}
         {...(extra.historyFailedEmpty !== undefined ? { historyFailedEmpty: extra.historyFailedEmpty } : {})}
+        {...(extra.historySlow !== undefined ? { historySlow: extra.historySlow } : {})}
         {...(extra.onRetryHistory !== undefined ? { onRetryHistory: extra.onRetryHistory } : {})} />
     </I18nContext.Provider>,
   ));
@@ -330,6 +331,13 @@ it("renders the failed-empty status row with a working retry", async () => {
   if (!(retry instanceof HTMLButtonElement)) throw new Error("missing retry button");
   act(() => retry.click());
   expect(onRetryHistory).toHaveBeenCalledTimes(1);
+});
+
+it("tells the reader a slow open is still in progress instead of a bare loading line", async () => {
+  await mount(() => render([], { historyLoaded: false, historySlow: true }));
+  const status = container.querySelector(".th-chat-loading");
+  expect(status?.textContent).toContain("chat.loadingSlow");
+  expect(container.querySelector(".th-chat-history-failed")).toBeNull();
 });
 
 it("does not render the failed-empty row when history committed messages", async () => {

@@ -677,6 +677,7 @@ function ChatPaneContent({
           focused={focused}
           olderHistory={chat.olderHistory}
           historyFailedEmpty={chat.historyFailedEmpty}
+          historySlow={chat.historySlow}
           onRetryHistory={chat.retryHistory}
           mediaSource={{ wsId: chatSession.wsId, chatId: chatSession.id }}
         />

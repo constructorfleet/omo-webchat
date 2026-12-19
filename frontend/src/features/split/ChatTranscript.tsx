@@ -467,6 +467,9 @@ interface ChatTranscriptProps {
    * status row renders at the top of the transcript; notices still render
    * below it. */
   readonly historyFailedEmpty?: boolean;
+  /** The server has been opening this chat for a while (a very long session
+   * can take minutes): the loading line says so instead of a bare spinner. */
+  readonly historySlow?: boolean;
   /** Retry callback for the failed-empty row (resync/recreate history). */
   readonly onRetryHistory?: () => void;
 }
@@ -487,6 +490,7 @@ export function ChatTranscript({
   participants,
   olderHistory,
   historyFailedEmpty = false,
+  historySlow = false,
   onRetryHistory,
   mediaSource,
 }: ChatTranscriptProps) {
@@ -1684,7 +1688,7 @@ export function ChatTranscript({
             </div>
           )}
           {!historyLoaded && rows.length === 0 && !streaming && Object.keys(toolCalls).length === 0 && !error && !doneReason && (
-            <LoadingStatus className="th-chat-loading">{t("chat.loading")}</LoadingStatus>
+            <LoadingStatus className="th-chat-loading">{t(historySlow ? "chat.loadingSlow" : "chat.loading")}</LoadingStatus>
           )}
           <div
             ref={historyRef}

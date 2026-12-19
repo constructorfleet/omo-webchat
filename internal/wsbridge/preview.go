@@ -10,7 +10,10 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/wscontract"
 )
 
-const previewTimeout = 750 * time.Millisecond
+// previewTimeout bounds the disk read that shows the newest entries while
+// the engine opens the chat. It runs beside that open, so it only bounds
+// wasted work; indexing a ~170 MB session takes seconds.
+const previewTimeout = 30 * time.Second
 
 var streamPreviewHistory = coldhistory.StreamTailFirst
 

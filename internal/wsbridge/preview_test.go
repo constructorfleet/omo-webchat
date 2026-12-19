@@ -367,6 +367,68 @@ func TestPreviewReadFailureWritesNothing(t *testing.T) {
 	}
 }
 
+func TestPreviewOfSlowToIndexSessionArrivesWhileEngineOpens(t *testing.T) {
+	// Given a long session whose disk index takes longer than the engine
+	// needs to start opening, and an engine that is still opening.
+	h := newHistoryBridgeHarness(t, historyE2ETestBudget)
+	rec := savePreviewChat(t, h, 4)
+	indexed := make(chan struct{})
+	var once sync.Once
+	finishIndex := func() { once.Do(func() { close(indexed) }) }
+	t.Cleanup(finishIndex)
+	original := streamPreviewHistory
+	t.Cleanup(func() { streamPreviewHistory = original })
+	streamPreviewHistory = func(ctx context.Context, path string, opts coldhistory.Options, tail, warm int, emit func(coldhistory.Metadata, coldhistory.Page) error) (coldhistory.Metadata, error) {
+		select {
+		case <-indexed:
+		case <-ctx.Done():
+			return coldhistory.Metadata{}, ctx.Err()
+		}
+		return original(ctx, path, opts, tail, warm, emit)
+	}
+	release := h.daemon.BlockHandler(omorpc.CmdOpenSession)
+	t.Cleanup(release)
+	socket, frames := connectHistoryVersion(t, h, onDemandHistoryVersion, 0)
+
+	// When the browser opens the chat.
+	writeClient(t, socket, map[string]any{"type": "chat.create", "wsId": rec.WorkspaceID, "chatId": rec.ID})
+
+	// Then the engine open starts without waiting for the index, and the
+	// preview still arrives once the index is ready.
+	if !h.daemon.AwaitRequestCount(omorpc.CmdOpenSession, 1, historyE2ETestBudget) {
+		t.Fatal("engine open never started while the preview was indexing")
+	}
+	finishIndex()
+	ctx, cancel := context.WithTimeout(t.Context(), historyE2ETestBudget)
+	defer cancel()
+	for {
+		batch, closed, _ := frames.takeDecoded(0)
+		for _, item := range batch {
+			if item.typ == "error" {
+				t.Fatalf("create error: %s", item.raw)
+			}
+			var frame map[string]any
+			if err := json.Unmarshal(item.raw, &frame); err != nil {
+				t.Fatal(err)
+			}
+			if item.typ == "entries" && frame["segment"] == "preview" {
+				if ids := wirePageIDs(t, frame); len(ids) != 4 {
+					t.Fatalf("preview entries = %d, want 4", len(ids))
+				}
+				return
+			}
+		}
+		if closed {
+			t.Fatal("socket closed before the preview arrived")
+		}
+		select {
+		case <-frames.notify:
+		case <-ctx.Done():
+			t.Fatal("no preview while the engine was still opening")
+		}
+	}
+}
+
 func TestPreviewTimeoutWritesNothing(t *testing.T) {
 	// Given a disk read held until its bounded context expires.
 	original := streamPreviewHistory
@@ -380,11 +442,11 @@ func TestPreviewTimeoutWritesNothing(t *testing.T) {
 		sub := newSubscriber(c)
 		c.sub = sub
 		start := time.Now()
-		// When preview times out, then it writes nothing and returns at 750 ms.
+		// When preview times out, then it writes nothing and returns at its budget.
 		c.previewHistory(t.Context(), &wscontract.ChatCreateFrame{},
 			cursorstore.Chat{ID: "preview", SessionFile: "blocked", DurableSessionID: "durable"}, sub)
-		if elapsed := time.Since(start); elapsed != 750*time.Millisecond {
-			t.Fatalf("preview timeout = %v, want 750ms", elapsed)
+		if elapsed := time.Since(start); elapsed != previewTimeout {
+			t.Fatalf("preview timeout = %v, want %v", elapsed, previewTimeout)
 		}
 	})
 }

@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseChatServerFrame, type ChatServerFrame } from "../../lib/chatWs";
 import { pressKey, renderChatPane, requireElement, setTextareaValue } from "./chatPaneTestHarness";
+import { HISTORY_STALL_MS } from "./useChatFrameState";
 
 function wireNoticeFrame(seq: number): Record<string, unknown> {
   return {
@@ -108,7 +109,7 @@ describe("ChatPane notices while history is loading", () => {
     expect(noticeRows(container).length).toBe(0);
 
     act(() => {
-      vi.advanceTimersByTime(30_001);
+      vi.advanceTimersByTime(HISTORY_STALL_MS + 1);
     });
 
     expect(noticeRows(container).length).toBe(1);
@@ -197,11 +198,11 @@ describe("ChatPane notices while history is loading", () => {
     act(() => {
       deliverWire(deliver, wireNoticeFrame(1));
       deliver({ type: "ready", sessionId: "chat-1", piSessionId: null, resumed: false });
-      vi.advanceTimersByTime(10_000);
+      vi.advanceTimersByTime(HISTORY_STALL_MS / 3);
       deliver({ type: "ready", sessionId: "chat-1", piSessionId: null, resumed: false });
-      vi.advanceTimersByTime(10_000);
+      vi.advanceTimersByTime(HISTORY_STALL_MS / 3);
       deliver({ type: "ready", sessionId: "chat-1", piSessionId: null, resumed: false });
-      vi.advanceTimersByTime(10_001);
+      vi.advanceTimersByTime(HISTORY_STALL_MS / 3 + 1);
     });
 
     expect(noticeRows(container).length).toBe(1);
@@ -214,14 +215,14 @@ describe("ChatPane notices while history is loading", () => {
     act(() => {
       deliver({ type: "ready", sessionId: "chat-1", piSessionId: null, resumed: false });
       deliverWire(deliver, wireNoticeFrame(1));
-      vi.advanceTimersByTime(20_000);
+      vi.advanceTimersByTime(HISTORY_STALL_MS - 10_000);
       deliver({
         type: "entries",
         sessionId: "chat-1",
         entries: [],
         final: false,
       });
-      vi.advanceTimersByTime(20_000);
+      vi.advanceTimersByTime(HISTORY_STALL_MS - 10_000);
     });
 
     expect(noticeRows(container).length).toBe(0);

@@ -78,9 +78,14 @@ export interface QuestionEndedSignal {
   readonly ended: readonly { readonly key: string; readonly id: string; readonly outcome?: string }[];
 }
 
-// Inactivity window since the last sign of history progress: active multi-page
+// Inactivity windows since the last sign of history progress: active multi-page
 // loads may run indefinitely, while a silent provider cannot hide advisories forever.
-const HISTORY_STALL_MS = 30_000;
+// Opening a very long session can keep the server silent for minutes while the
+// engine resumes it, and the server answers every open with history or an error
+// within its own deadlines. Past HISTORY_SLOW_MS the pane says it is still
+// opening; only past HISTORY_STALL_MS is the open declared failed.
+export const HISTORY_SLOW_MS = 30_000;
+export const HISTORY_STALL_MS = 300_000;
 /** How long a sent steer is confirmed in the status strip. The engine queue
  *  mirror, not this line, is the durable record of what is parked. */
 const STEER_CONFIRM_MS = 3_000;
@@ -318,6 +323,7 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
   // Initial hydration only; older pages are fetched on demand.
   const [historyWarming, updateHistoryWarming] = useState(true);
   const historyWarmingRef = useRef(historyWarming);
+  const [historySlow, setHistorySlow] = useState(false);
   // Frames can batch: watchdog eligibility must see each transition immediately.
   const setHistoryStatus: typeof updateHistoryStatus = (value) => {
     const next = typeof value === "function" ? value(historyStatusRef.current) : value;
@@ -688,14 +694,16 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
   const clearHistoryStall = (): void => {
     if (historyStallTimerRef.current !== null) window.clearTimeout(historyStallTimerRef.current);
     historyStallTimerRef.current = null;
+    setHistorySlow(false);
   };
   const armHistoryStall = (refresh: boolean): void => {
     if (historyStatusRef.current !== "loading") return;
     if (historyStallTimerRef.current !== null && !refresh) return;
     clearHistoryStall();
     const connectionGeneration = connectionGenerationRef.current;
-    historyStallTimerRef.current = window.setTimeout(() => {
+    const fail = (): void => {
       historyStallTimerRef.current = null;
+      setHistorySlow(false);
       if (connectionGeneration !== connectionGenerationRef.current) return;
       const stalled = replayQueueRef.current.filter((candidate) =>
         candidate.connectionGeneration === connectionGeneration);
@@ -708,7 +716,15 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
       }
       setHistoryWarming(false);
       setHistoryStatus((current) => current === "loading" ? "failed" : current);
-    }, HISTORY_STALL_MS);
+    };
+    historyStallTimerRef.current = window.setTimeout(() => {
+      if (connectionGeneration !== connectionGenerationRef.current) {
+        historyStallTimerRef.current = null;
+        return;
+      }
+      setHistorySlow(true);
+      historyStallTimerRef.current = window.setTimeout(fail, HISTORY_STALL_MS - HISTORY_SLOW_MS);
+    }, HISTORY_SLOW_MS);
   };
 
   const bindSteerEntry = (message: UiMessage, bound: UiMessage): void => {
@@ -1120,6 +1136,7 @@ export function useChatFrameState(session?: Pick<ChatSessionRef, "wsId" | "id">)
     historyLoaded,
     historyStatus,
     historyWarming,
+    historySlow,
     historyRootKnown: historyLoaded && pageBuffer.historyRootKnown(),
     historyFailedEmpty: connected && historyStatus === "failed" && messages.length === 0,
     connected,
