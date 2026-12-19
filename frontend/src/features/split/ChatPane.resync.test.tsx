@@ -6,7 +6,7 @@ import { I18nContext, translate, type I18nValue } from "../../i18n";
 import { messageText } from "./chatEntries";
 import { ChatPane } from "./ChatPane";
 import { ChatTranscript } from "./ChatTranscript";
-import { mergeTranscriptItems } from "./useChatFrameState";
+import { HISTORY_STALL_MS, mergeTranscriptItems } from "./useChatFrameState";
 import { useChatSession } from "./useChatSession";
 import {
 	chatSession,
@@ -216,14 +216,14 @@ describe("ChatPane resync", () => {
 		vi.useFakeTimers();
 		try {
 			const probe = renderSessionProbe(root);
-			act(() => vi.advanceTimersByTime(30_000));
+			act(() => vi.advanceTimersByTime(HISTORY_STALL_MS));
 			expect(probe.state().historyFailedEmpty).toBe(true);
 			act(() => probe.disconnect());
 			expect(container.querySelector(".th-chat-history-retry")).toBeNull();
 			act(() => {
 				probe.reconnect();
 				probe.deliver(ready());
-				vi.advanceTimersByTime(30_000);
+				vi.advanceTimersByTime(HISTORY_STALL_MS);
 			});
 			expect(probe.state()).toMatchObject({
 				connected: true, historyStatus: "failed", resyncBusy: false, resyncDisabled: false,

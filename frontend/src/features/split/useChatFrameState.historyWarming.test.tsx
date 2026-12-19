@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatServerFrame } from "../../lib/chatWs";
-import { useChatFrameState } from "./useChatFrameState";
+import { HISTORY_STALL_MS, useChatFrameState } from "./useChatFrameState";
 
 let root: Root;
 let state: ReturnType<typeof useChatFrameState>;
@@ -169,12 +169,12 @@ it("replaces the deadline on connection generation change without a close", () =
   page({ historySessionId: "replacement", final: false });
   act(() => vi.advanceTimersByTime(10_001));
   expect(state.historyWarming).toBe(true);
-  act(() => vi.advanceTimersByTime(20_000));
+  act(() => vi.advanceTimersByTime(HISTORY_STALL_MS - 10_000));
   expect(state.historyWarming).toBe(false);
 });
 
 it("does not refresh on an orphan head before the terminal tail", () => {
-  act(() => vi.advanceTimersByTime(20_000));
+  act(() => vi.advanceTimersByTime(HISTORY_STALL_MS - 10_000));
   page({ segment: "head", entries: [entry("orphan")] });
   act(() => vi.advanceTimersByTime(10_001));
   expect(state.historyWarming).toBe(false);
@@ -196,7 +196,7 @@ it("retires the post-tail deadline on unmount", () => {
 });
 
 it("ends warming when history stalls", () => {
-  act(() => vi.advanceTimersByTime(30_000));
+  act(() => vi.advanceTimersByTime(HISTORY_STALL_MS));
   expect(state.historyStatus).toBe("failed");
   expect(state.historyWarming).toBe(false);
 });
@@ -205,7 +205,7 @@ it("arms a fresh initial-history watchdog after resync from loaded history", () 
   page();
   act(() => state.beginResync());
   expect(vi.getTimerCount()).toBe(1);
-  act(() => vi.advanceTimersByTime(30_000));
+  act(() => vi.advanceTimersByTime(HISTORY_STALL_MS));
   expect(state.historyStatus).toBe("failed");
   expect(state.resyncBusy).toBe(false);
 });

@@ -541,6 +541,7 @@ export function useChatSession(
     historyLoaded: frameState.historyLoaded,
     historyStatus: frameState.historyStatus,
     historyWarming: frameState.historyWarming,
+    historySlow: frameState.historySlow,
     historyRootKnown: frameState.historyRootKnown,
     historyFailedEmpty: frameState.historyFailedEmpty,
     olderHistory,
