@@ -1363,7 +1363,10 @@ func (c *connection) createWithTransfer(routeCtx context.Context, f *wscontract.
 		c.sendError("unsupported_provider", ErrUnsupportedProvider.Error(), "", "")
 		return
 	}
-	c.previewHistory(ctx, f, rec, sub)
+	// The preview reads the disk beside the engine open, never ahead of it:
+	// indexing a very long session takes seconds the open should not wait on.
+	// It ends with this create (ctx) and writes nothing once superseded.
+	go c.previewHistory(ctx, f, rec, sub)
 	// A second-device attach rejected by the in-place activity gate can be
 	// retried explicitly: force authorizes this create attempt's acquisition
 	// at CursorForOpen exactly like the REST open path does. The attempt owns
