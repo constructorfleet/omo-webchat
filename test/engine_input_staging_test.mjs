@@ -4,8 +4,9 @@ import { createServer } from 'node:http';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { once } from 'node:events';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { prepareEngineInputs } from '../scripts/prepare-engine-inputs.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -97,6 +98,21 @@ test('stages hash-checked archives and materialized source trees', async t => {
     assert.equal(await readFile(join(inputs, 'patched', key, 'node_modules', 'locked.js'), 'utf8'), `${key} dependency`);
     await assert.rejects(readFile(join(inputs, 'patched', key, '.git')), { code: 'ENOENT' });
   }
+});
+
+test('the CLI stages pinned inputs from explicit root and input paths', async t => {
+  const { root, inputs } = await fixture(t);
+  const script = fileURLToPath(new URL('../scripts/prepare-engine-inputs.mjs', import.meta.url));
+  const child = spawn(process.execPath, [script, '--root', root, '--inputs', inputs], {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const stderr = [];
+  child.stderr.on('data', chunk => stderr.push(chunk));
+  const [status] = await once(child, 'close');
+  assert.equal(status, 0, Buffer.concat(stderr).toString('utf8'));
+  assert.equal(await readFile(join(inputs, 'patched', 'omo', 'source.js'), 'utf8'), 'omo checkout');
+  assert.equal(await readFile(join(inputs, 'patched', 'senpi', 'source.js'), 'utf8'), 'senpi checkout');
 });
 
 test('rejects a source archive whose bytes differ from the lock', async t => {

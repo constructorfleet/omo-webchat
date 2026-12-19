@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { cp, lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { sha256 } from './engine-seal.mjs';
 
 export async function prepareEngineInputs(root, inputs) {
@@ -56,4 +58,16 @@ export async function prepareEngineInputs(root, inputs) {
       filter: path => basename(path) !== '.git',
     });
   }
+}
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { values } = parseArgs({ options: {
+    root: { type: 'string' },
+    inputs: { type: 'string' },
+  } });
+  const projectRoot = resolve(values.root ?? root);
+  const inputs = resolve(values.inputs ?? process.env.OMO_ENGINE_INPUTS ?? join(projectRoot, '.omo/engine-inputs'));
+  await prepareEngineInputs(projectRoot, inputs);
+  console.log(JSON.stringify({ inputs, sources: ['omo', 'senpi'] }));
 }
