@@ -7,6 +7,10 @@ import { basename, join } from 'node:path';
 
 export const engineTargets = ['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64', 'win32-x64', 'win32-arm64'];
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+export async function sourceLockDigest(root) {
+  const source = await readFile(join(root, 'engine/lock.json'), 'utf8');
+  return digest(Buffer.from(source.replace(/\r\n/g, '\n')));
+}
 export const engineAsset = target => `omo-webchat_engine_${target.replace('win32', 'windows').replace('-x64', '_amd64').replace('-arm64', '_arm64')}.tar.gz`;
 export const serverAsset = target => `omo-webchat_${target.replace('win32', 'windows').replace('-x64', '_amd64').replace('-arm64', '_arm64')}.${target.startsWith('win32-') ? 'zip' : 'tar.gz'}`;
 
@@ -32,15 +36,38 @@ export async function readEngineRelease(directory, options) {
     const manifest = JSON.parse(bytes);
     assert.equal(manifest.target, row.target, 'engine target mismatch');
     assert.equal(manifest.artifactId, row.artifactId, 'engine artifact mismatch');
-    assert.deepEqual(manifest.omo, options.lock.omo, 'OMO source or patch mismatch');
-    assert.deepEqual(manifest.senpi, options.lock.senpi, 'Senpi source or patch mismatch');
-    assert.deepEqual(manifest.recipe, options.lock.recipe, 'engine recipe mismatch');
-    assert.deepEqual(manifest.tools, options.lock.tools, 'engine toolchain mismatch');
-    const policy = row.target === options.policy.target ? options.policy
-      : JSON.parse(await readFile(join(options.root, 'engine/approved-runtime', `${row.target}.json`), 'utf8'));
+    const profile = row.targetProfile;
+    assert.equal(profile?.schemaVersion, 1, 'native target profile missing');
+    assert.equal(profile.target, row.target, 'native target profile mismatch');
+    assert.deepEqual(Object.keys(profile.tools).sort(), ['bun', 'node']);
+    assert.deepEqual(Object.keys(profile.stagingSnapshots).sort(), ['omo', 'senpi']);
+    const targetLock = {
+      ...options.lock,
+      target: row.target,
+      tools: profile.tools,
+      omo: { ...options.lock.omo, stagingSnapshot: profile.stagingSnapshots.omo },
+      senpi: { ...options.lock.senpi, stagingSnapshot: profile.stagingSnapshots.senpi },
+    };
+    assert.equal(digest(Buffer.from(JSON.stringify(targetLock))), row.artifactId, 'target lock artifact mismatch');
+    assert.deepEqual(manifest.omo, targetLock.omo, 'OMO source or patch mismatch');
+    assert.deepEqual(manifest.senpi, targetLock.senpi, 'Senpi source or patch mismatch');
+    assert.deepEqual(manifest.recipe, targetLock.recipe, 'engine recipe mismatch');
+    assert.deepEqual(manifest.tools, targetLock.tools, 'engine toolchain mismatch');
+    assert.equal(manifest.profile, targetLock.profile, 'engine profile mismatch');
+    assert.deepEqual(manifest.webchat, targetLock.webchat, 'webchat source mismatch');
+    assert.equal(manifest.sourceDateEpoch, targetLock.sourceDateEpoch, 'engine source timestamp mismatch');
+    const policy = row.approval;
+    assert.ok(policy, 'target runtime approval missing');
     assert.equal(policy.target, row.target.replace(/^win32-/, 'windows-'), 'approved native target mismatch');
     assert.equal(row.parentManifestSha256, policy.manifestSha256, 'embedded approved parent mismatch');
     assert.equal(row.artifactId, policy.identity.artifactId, 'embedded approved identity mismatch');
+    assert.equal(policy.lockSha256, await sourceLockDigest(options.root), 'approved source lock mismatch');
+    assert.equal(policy.targetProfileSha256, digest(Buffer.from(JSON.stringify(profile))), 'approved target profile mismatch');
+    assert.equal(policy.identity.profileVersion, 1, 'approved runtime profile version mismatch');
+    assert.equal(policy.identity.omoVersion, targetLock.omo.version, 'approved OMO version mismatch');
+    assert.equal(policy.identity.omoSource, targetLock.omo.commit, 'approved OMO source mismatch');
+    assert.equal(policy.identity.senpiVersion, targetLock.senpi.version, 'approved Senpi version mismatch');
+    assert.equal(policy.identity.senpiSource, targetLock.senpi.commit, 'approved Senpi source mismatch');
     assert.equal(row.parent.file, `${row.target}.engine-parent.json`);
     const parentBytes = await readFile(join(directory, row.parent.file));
     assert.equal(digest(parentBytes), policy.manifestSha256, 'approved parent digest mismatch');

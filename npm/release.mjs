@@ -40,8 +40,7 @@ function version(value) {
 }
 async function engines(directory, releaseVersion) {
   const lock = JSON.parse(await fs.readFile(path.join(ROOT, 'engine/lock.json'), 'utf8'));
-  const policy = JSON.parse(await fs.readFile(path.join(ROOT, 'internal/omorpc/approved_runtime.json'), 'utf8'));
-  return readEngineRelease(directory, { root: ROOT, lock, policy, version: releaseVersion, targets: TARGETS });
+  return readEngineRelease(directory, { root: ROOT, lock, version: releaseVersion, targets: TARGETS });
 }
 const ENGINE_ASSETS = ['engine-release.json', ...TARGETS.flatMap(target => [engineAsset(target), `${target}.engine-manifest.json`, `${target}.engine-parent.json`])];
 async function record(directory, file) { return { file, ...hashes(await fs.readFile(path.join(directory, file))) }; }
