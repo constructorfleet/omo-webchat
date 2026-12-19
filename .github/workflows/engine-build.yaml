@@ -52,19 +52,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Confirm the selected source commit
+        shell: bash
         env:
           SOURCE_COMMIT: ${{ inputs.source-commit || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
-      - id: lock
-        name: Read pinned upstream repositories and commits
-        shell: bash
-        run: |
-          {
-            echo "omo-repository=$(node -p "require('./engine/lock.json').omo.repository")"
-            echo "omo-commit=$(node -p "require('./engine/lock.json').omo.commit")"
-            echo "senpi-repository=$(node -p "require('./engine/lock.json').senpi.repository")"
-            echo "senpi-commit=$(node -p "require('./engine/lock.json').senpi.commit")"
-          } >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.24.0'
@@ -78,25 +69,27 @@ jobs:
           go-version: '1.26'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ steps.lock.outputs.omo-repository }}
-          ref: ${{ steps.lock.outputs.omo-commit }}
+          repository: code-yeongyu/oh-my-openagent
+          ref: 269b764f4593cf79c4646cf505d8a166215bebf3
           path: .omo/engine-inputs/checkouts/omo
           submodules: recursive
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ steps.lock.outputs.senpi-repository }}
-          ref: ${{ steps.lock.outputs.senpi-commit }}
+          repository: code-yeongyu/senpi
+          ref: 35b3e1ac995a3fefc8b46a828a6b9739630c16a7
           path: .omo/engine-inputs/checkouts/senpi
           submodules: recursive
           persist-credentials: false
+      - name: Stage source paths before dependency lifecycle scripts
+        run: node scripts/prepare-engine-inputs.mjs --inputs .omo/engine-inputs
       - name: Install pinned OMO source dependencies
         working-directory: .omo/engine-inputs/checkouts/omo
         run: bun install --frozen-lockfile
       - name: Install pinned Senpi source dependencies
         working-directory: .omo/engine-inputs/checkouts/senpi
         run: bun install --frozen-lockfile
-      - name: Prepare hash-checked source and release archives
+      - name: Refresh staged trees with installed dependencies
         run: node scripts/prepare-engine-inputs.mjs --inputs .omo/engine-inputs
       - name: Record the native target lock profile
         env:
