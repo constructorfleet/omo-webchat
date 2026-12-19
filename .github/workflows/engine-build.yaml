@@ -92,10 +92,12 @@ jobs:
       - name: Refresh staged trees with installed dependencies
         run: node scripts/prepare-engine-inputs.mjs --inputs .omo/engine-inputs
       - name: Record the native target lock profile
+        shell: bash
         env:
           ENGINE_TARGET: ${{ matrix.target }}
         run: node scripts/capture-engine-profile.mjs --target "$ENGINE_TARGET" --inputs .omo/engine-inputs --output .omo/engine-inputs/target-profile.json
       - name: Build the sealed engine on its native runner
+        shell: bash
         env:
           ENGINE_TARGET: ${{ matrix.target }}
           ENGINE_OUTPUT: ${{ github.workspace }}/.omo/build/engine-${{ matrix.target }}

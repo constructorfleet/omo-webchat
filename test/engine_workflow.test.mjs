@@ -29,6 +29,8 @@ test('native engine workflow locks, builds and assembles every release target', 
   expect(sourceCheckouts.map(step => step.with.repository)).toEqual([lock.omo.repository, lock.senpi.repository]);
   expect(sourceCheckouts.map(step => step.with.ref)).toEqual([lock.omo.commit, lock.senpi.commit]);
   expect(target.steps.find(step => step.name === 'Confirm the selected source commit').shell).toBe('bash');
+  expect(target.steps.find(step => step.name === 'Record the native target lock profile').shell).toBe('bash');
+  expect(target.steps.find(step => step.name === 'Build the sealed engine on its native runner').shell).toBe('bash');
   const seedIndex = target.steps.findIndex(step => step.name === 'Stage source paths before dependency lifecycle scripts');
   const omoInstallIndex = target.steps.findIndex(step => step.name === 'Install pinned OMO source dependencies');
   const senpiInstallIndex = target.steps.findIndex(step => step.name === 'Install pinned Senpi source dependencies');
