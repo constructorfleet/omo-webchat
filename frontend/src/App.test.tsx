@@ -5,6 +5,7 @@ import { App } from "./App";
 import type { Terminal } from "./features/workspace/workspace";
 import {
   deferred,
+  createNewChat,
   emptyState,
   prepareAppEmptyState,
   renderApp as renderIntoRoot,
@@ -41,7 +42,7 @@ describe("App empty-state creation flow", () => {
     await renderIntoRoot(root, <App />);
   }
 
-  it("creates an omo chat directly for the default workspace", async () => {
+  it("opens the mode chooser for the default workspace and creates privately by default", async () => {
     emptyState.workspaces = [
       { id: "ws-1", name: "one", path: "/one", chats: [] },
       { id: "ws-2", name: "two", path: "/two", chats: [] },
@@ -56,12 +57,16 @@ describe("App empty-state creation flow", () => {
 
     act(() => newChat?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 
+    expect(container.querySelector('[data-testid="new-chat-dialog"]')).not.toBeNull();
+    expect(container.querySelector<HTMLInputElement>('input[name="chat-mode"][value="isolated"]')?.checked)
+      .toBe(true);
+    await createNewChat(container);
     expect(emptyState.createTerminal).toHaveBeenCalledTimes(1);
-    expect(emptyState.createTerminal).toHaveBeenCalledWith("ws-1", "", "omo");
-    expect(container.querySelector('[data-testid="new-chat-dialog"]')).toBeNull();
+    expect(emptyState.createTerminal).toHaveBeenCalledWith("ws-1", "", "omo", "isolated");
     await act(async () => {
       request.resolve({ id: "tm-ws-1", name: "chat-ws-1", provider: "omo" });
     });
+    expect(container.querySelector('[data-testid="new-chat-dialog"]')).toBeNull();
   });
 
   it("does not create a chat when creating a new workspace", async () => {
@@ -105,7 +110,7 @@ describe("App empty-state creation flow", () => {
       .toBe("chat-6");
   });
 
-  it("ignores repeated direct-create clicks while the first request is pending", async () => {
+  it("ignores repeated create clicks while the selected mode is submitting", async () => {
     emptyState.workspaces = [
       { id: "ws-1", name: "one", path: "/one", chats: [] },
     ];
@@ -120,6 +125,8 @@ describe("App empty-state creation flow", () => {
       newChat?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
 
+    await createNewChat(container);
+    await createNewChat(container);
     expect(emptyState.createTerminal).toHaveBeenCalledTimes(1);
     await act(async () => {
       request.resolve({ id: "tm-once", name: "chat-once", provider: "omo" });

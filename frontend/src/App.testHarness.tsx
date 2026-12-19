@@ -156,10 +156,11 @@ export const workspaceWizardMock = {
 };
 
 export const newChatDialogMock = {
-  NewChatDialog: ({ open, providerDiscovery, authMode, onRetryProviders, onClose, onCreate }: {
+  NewChatDialog: ({ open, providerDiscovery, authMode, creating, onRetryProviders, onClose, onCreate }: {
     open: boolean;
     providerDiscovery: ProviderDiscoveryState;
     authMode: "password" | "sso-dev" | "multi-user";
+    creating?: boolean;
     onRetryProviders: () => void;
     onClose: () => void;
     onCreate: (mode: ChatMode) => void;
@@ -168,6 +169,7 @@ export const newChatDialogMock = {
       open={open}
       providerDiscovery={providerDiscovery}
       authMode={authMode}
+      creating={creating ?? false}
       onRetryProviders={onRetryProviders}
       onClose={onClose}
       onCreate={onCreate}
@@ -175,10 +177,11 @@ export const newChatDialogMock = {
   ),
 };
 
-function NewChatDialogHarness({ open, providerDiscovery, authMode, onRetryProviders, onClose, onCreate }: {
+function NewChatDialogHarness({ open, providerDiscovery, authMode, creating = false, onRetryProviders, onClose, onCreate }: {
   readonly open: boolean;
   readonly providerDiscovery: ProviderDiscoveryState;
   readonly authMode: "password" | "sso-dev" | "multi-user";
+  readonly creating?: boolean;
   readonly onRetryProviders: () => void;
   readonly onClose: () => void;
   readonly onCreate: (mode: ChatMode) => void;
@@ -202,7 +205,7 @@ function NewChatDialogHarness({ open, providerDiscovery, authMode, onRetryProvid
       </label>
       <button type="button" onClick={onClose}>Cancel chat</button>
       <button type="button" onClick={onRetryProviders}>Retry providers</button>
-      <button type="button" data-new-chat-create disabled={!available || authMode === "sso-dev"} onClick={() => onCreate(mode)}>
+      <button type="button" data-new-chat-create disabled={creating || !available || authMode === "sso-dev"} onClick={() => onCreate(mode)}>
         Create chat
       </button>
     </div>
@@ -324,6 +327,18 @@ export function teardownAppEmptyState(mount: AppEmptyStateMount): void {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   window.localStorage.clear();
+}
+
+export async function createNewChat(container: ParentNode, mode: ChatMode = "isolated"): Promise<void> {
+  const modeInput = container.querySelector<HTMLInputElement>(`input[name="chat-mode"][value="${mode}"]`);
+  if (modeInput === null) throw new Error("new-chat mode selector");
+  if (!modeInput.checked) act(() => modeInput.click());
+  const createButton = container.querySelector<HTMLButtonElement>("[data-new-chat-create]");
+  if (createButton === null) throw new Error("new-chat create button");
+  await act(async () => {
+    createButton.click();
+    await Promise.resolve();
+  });
 }
 
 export async function renderApp(root: Root, node: ReactElement): Promise<void> {

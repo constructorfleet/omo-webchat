@@ -126,4 +126,22 @@ describe("NewChatDialog", () => {
     expect(onRetryProviders).toHaveBeenCalledOnce();
   });
 
+  it("defaults to a private chat and submits the explicit shared selection", () => {
+    const onCreate = vi.fn();
+    renderDialog({ onCreate });
+
+    const isolated = document.querySelector<HTMLInputElement>('input[name="chat-mode"][value="isolated"]');
+    const shared = document.querySelector<HTMLInputElement>('input[name="chat-mode"][value="shared"]');
+    const create = document.querySelector<HTMLButtonElement>("[data-new-chat-create]");
+    expect(isolated?.checked).toBe(true);
+    expect(shared?.checked).toBe(false);
+
+    act(() => create?.click());
+    expect(onCreate).toHaveBeenNthCalledWith(1, "isolated");
+
+    act(() => shared?.click());
+    expect(shared?.checked).toBe(true);
+    act(() => create?.click());
+    expect(onCreate).toHaveBeenNthCalledWith(2, "shared");
+  });
 });

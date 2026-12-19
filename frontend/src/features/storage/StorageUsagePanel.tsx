@@ -66,6 +66,7 @@ function StorageDetails({ usage }: { readonly usage: StorageUsage }): ReactNode 
     return {
       capacity,
       label: t("stats.storage.volumeKind", { kind, index: occurrence }),
+      showWarning: capacity.warning && capacity.state === "measured",
     };
   });
 
@@ -105,12 +106,17 @@ function StorageDetails({ usage }: { readonly usage: StorageUsage }): ReactNode 
         <p className="th-storage-empty">{t("stats.storage.noVolumes")}</p>
       ) : (
         <dl className="th-stats-grid">
-          {volumes.map(({ capacity, label }, index) => (
-            <div key={`${capacity.kind}-${index}`} className="th-stats-row">
+          {volumes.map(({ capacity, label, showWarning }, index) => (
+            <div
+              key={`${capacity.kind}-${index}`}
+              className={showWarning
+                ? "th-stats-row th-stats-row--responsive th-stats-row--warning"
+                : "th-stats-row"}
+            >
               <dt className="th-stats-label">{label}</dt>
               <dd className="th-stats-value">
                 <span>{capacityValue(capacity, t("stats.storage.unavailable"), t("stats.storage.unknown"))}</span>
-                {capacity.warning && capacity.state === "measured" ? (
+                {showWarning ? (
                   <span className="th-storage-warning" role="status">
                     <IconAlert size={13} />
                     <span>{t("stats.storage.capacityWarning")}</span>

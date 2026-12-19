@@ -1,7 +1,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { deferred, emptyState, prepareAppEmptyState, renderApp, teardownAppEmptyState } from "./App.testHarness";
+import { createNewChat, deferred, emptyState, prepareAppEmptyState, renderApp, teardownAppEmptyState } from "./App.testHarness";
 import { ControlledResizeObserver, pressKey, renderChatPane, requireElement, setTextareaValue } from "./features/split/chatPaneTestHarness";
 import type { ChatClientFrame, ChatConnector, ChatServerFrame } from "./lib/chatWs";
 import type { Terminal, Workspace } from "./features/workspace/workspace";
@@ -76,7 +76,8 @@ describe("App local /new command", () => {
     emptyState.createTerminal.mockReturnValueOnce(request.promise);
     await renderApp(mount.root, <App />);
     submit(" /new \n");
-    expect(emptyState.createTerminal).toHaveBeenCalledExactlyOnceWith("current", "", "omo");
+    await createNewChat(mount.container);
+    expect(emptyState.createTerminal).toHaveBeenCalledExactlyOnceWith("current", "", "omo", "isolated");
     expect(transport.sent.filter(frame => frame.type === "chat.send")).toEqual([]);
     expect(emptyState.assignSession).not.toHaveBeenCalled();
     await act(async () => request.resolve({ id: "new", name: "New chat", provider: "omo" }));
@@ -93,6 +94,7 @@ describe("App local /new command", () => {
     });
     await renderApp(mount.root, <App />);
     await act(async () => submit("/new"));
+    await createNewChat(mount.container);
     const notice = requireElement(mount.container.querySelector(".th-hook-notice"), "hook notice");
     expect(notice.textContent).toContain("Fetch latest default branch");
     expect(notice.textContent).toContain("Recent commits\n• second\n• first");
@@ -107,6 +109,8 @@ describe("App local /new command", () => {
     await renderApp(mount.root, <App />);
     submit("/new");
     submit("/new");
+    await createNewChat(mount.container);
+    await createNewChat(mount.container);
     expect(emptyState.createTerminal).toHaveBeenCalledTimes(1);
     await act(async () => reject(new Error("creation failed")));
     expect(emptyState.assignSession).not.toHaveBeenCalled();
@@ -114,6 +118,7 @@ describe("App local /new command", () => {
     expect(mount.container.querySelector(".th-termhead-name")?.textContent).toBe("Old chat");
     emptyState.createTerminal.mockResolvedValueOnce({ id: "retry", name: "Retry", provider: "omo" });
     await act(async () => submit("/new"));
+    await createNewChat(mount.container);
     expect(emptyState.createTerminal).toHaveBeenCalledTimes(2);
     expect(emptyState.assignSession).toHaveBeenCalledWith("pane-1", "retry", false);
     expect(transport.sent.filter(frame => frame.type === "chat.send")).toEqual([]);
@@ -124,6 +129,7 @@ describe("App local /new command", () => {
     emptyState.createTerminal.mockReturnValueOnce(request.promise);
     await renderApp(mount.root, <App />);
     submit("/new");
+    await createNewChat(mount.container);
     emptyState.hasPane.mockReturnValueOnce(false);
     await act(async () => request.resolve({ id: "unplaced", name: "Unplaced", provider: "omo" }));
     expect(emptyState.assignSession).not.toHaveBeenCalled();
@@ -137,7 +143,8 @@ describe("App local /new command", () => {
     await renderApp(mount.root, <App />);
     expect(mount.container.querySelector('[data-pane-id="pane-2"] textarea')).not.toBeNull();
     submit("/new");
-    expect(emptyState.createTerminal).toHaveBeenCalledExactlyOnceWith("current", "", "omo");
+    await createNewChat(mount.container);
+    expect(emptyState.createTerminal).toHaveBeenCalledExactlyOnceWith("current", "", "omo", "isolated");
     await act(async () => request.resolve({ id: "split-new", name: "Split new", provider: "omo" }));
     expect(emptyState.assignSession).toHaveBeenCalledExactlyOnceWith("pane-2", "split-new", false);
     expect(transport.sent.filter(frame => frame.type === "chat.send")).toEqual([]);
@@ -148,6 +155,7 @@ describe("App local /new command", () => {
     emptyState.createTerminal.mockReturnValueOnce(request.promise);
     await renderApp(mount.root, <App />);
     submit("/new");
+    await createNewChat(mount.container);
     // Selecting an existing chat captures a newer pane intent while creation
     // is pending. Completion must not overwrite that explicit navigation.
     act(() => requireElement(mount.container.querySelector<HTMLButtonElement>('[data-chat-id="old"]'), "old chat").click());
@@ -171,7 +179,8 @@ describe("App local /new command", () => {
     act(() => transport.deliver({ type: "run.started", sessionId: "old" }));
     expect(mount.container.querySelector('[data-chat-run-state]')?.getAttribute('data-chat-run-state')).toBe("responding");
     act(() => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true })));
-    expect(emptyState.createTerminal).toHaveBeenCalledExactlyOnceWith("current", "", "omo");
+    await createNewChat(mount.container);
+    expect(emptyState.createTerminal).toHaveBeenCalledExactlyOnceWith("current", "", "omo", "isolated");
     expect(transport.sent.filter(frame => frame.type === "chat.send")).toEqual([]);
   });
 

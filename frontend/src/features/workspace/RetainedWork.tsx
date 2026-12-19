@@ -165,7 +165,7 @@ function RetainedWorkRow({
           <dt className="th-stats-label">{t("workspace.retained.size")}</dt>
           <dd className="th-stats-value">{bytesLabel(item.bytes, t("workspace.retained.unknown"))}</dd>
         </div>
-        <div className="th-stats-row">
+        <div className="th-stats-row th-stats-row--responsive">
           <dt className="th-stats-label">{t("workspace.retained.retention")}</dt>
           <dd className="th-stats-value">{retentionLabel(item, t, lang)}</dd>
         </div>
@@ -280,7 +280,7 @@ export function RetainedWorkModal({ open, onClose }: RetainedWorkModalProps) {
       break;
     case "loaded":
       content = state.items.length === 0
-        ? <p className="th-storage-empty" id="th-retained-work-list">{t("workspace.retained.empty")}</p>
+        ? <p className="th-storage-empty th-retained-work-empty" id="th-retained-work-list">{t("workspace.retained.empty")}</p>
         : (
           <div className="th-retained-work-list" id="th-retained-work-list" role="list">
             {state.items.map((item) => (
@@ -311,9 +311,9 @@ export function RetainedWorkModal({ open, onClose }: RetainedWorkModalProps) {
         closeLabel={t("common.close")}
       >
         <div className="th-stats th-retained-work">
-          <header className="th-retained-work-header">
+          <header className="th-retained-work-header th-dialog-header">
             <div>
-              <h2 className="th-stats-title" id="th-retained-work-title">
+              <h2 className="th-dialog-title" id="th-retained-work-title">
                 {t("workspace.retained.title")}
               </h2>
               <p className="th-retained-work-description">{t("workspace.retained.description")}</p>

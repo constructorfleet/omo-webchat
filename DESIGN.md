@@ -780,8 +780,14 @@ implicitly because an ancestor does.
 | Run sidebar | supporting pane | `.th-run-body` owns section scrolling; the bottom DAG dock has its own bounded preview scrollport; the full-width mobile state replaces rather than compresses the chat reading column |
 | DAG graph | graph reel | the graph reel owns horizontal scroll only over one left-to-right flow and never scrolls vertically; at phone width the compact flow shows far more than before, at least three whole mixed-stage nodes on first paint at 390, and a taller graph scrolls inside the Run preview or expanded dialog with every card and word reachable; transcript scroll never moves the graph |
 | Palettes, menus, modals, docks | imposter | overlay surfaces render above the region that summoned them, trap their own internal scroll, and never propagate wheel events into the transcript beneath |
+| Storage usage row | responsive label/value pair | the parent surface owns any vertical scroll; when inline space is tight, the volume label, measured value, and advisory warning remain readable without horizontal overflow |
+| Retained-work dialog | overlay stack with a bounded list | the modal header reserves space for Close; `.th-retained-work-list` owns inventory scrolling and never scrolls Settings beneath it; empty-state copy keeps the same dialog gutter |
 
 Layout: Chat with Run sidebar - keep the conversation centered in the visible primary pane beside its utility panel -> panel-layout (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/panel-layout.md); scroll owner: each pane's `.th-chat-scrollport` and `.th-run-body`; anti-patterns: conversation centered behind the Run panel, left navigation or split panes resized by the overlay, transcript scroll transferred to Run.
+
+Layout: Storage capacity warning row - preserve the label and measured value while the advisory wraps beneath them when inline width is tight -> sidebar (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/split-sidebar/sidebar.md); scroll owner: `.th-dialog-scroll` in System status; user and workspace storage use the modal's existing content flow; anti-patterns: shrinking the label into fragments, letting the warning force horizontal overflow, or making the row a scroller.
+
+Layout: Retained work dialog - keep Refresh separate from Close while the inventory scrolls inside the modal -> overlay-stack (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/overlay-exception/overlay-stack.md) composed with a bounded list; scroll owner: `.th-retained-work-list`; anti-patterns: header actions overlap the close target, list scroll escapes into Settings, row labels break mid-word, or empty-state copy sits on the modal edge.
 
 ## OmO configuration
 
@@ -1195,6 +1201,13 @@ The column is the fixed Surface shell in Geometry. Its chrome:
   The list column is at most 280px. Label and trailing status stay on that
   one line; the name truncates first.
 - The New chat creation action is preserved in every empty pane.
+
+### Legacy-session selection errors
+
+| State, and what decides it | The user sees | Next action | Requests that run | Must not show or run | Leaves by |
+| --- | --- | --- | --- | --- | --- |
+| The catalog or continuation API returns `requires_multi_user` | Legacy continuation requires a multi-user server; ask the server operator to enable `--multi-user` | Sign in again after the server is configured | The catalog read or explicit continuation request | Generic retry guidance, candidate rows from a failed read, or an implicit mode change | Reopen the catalog after multi-user mode is available |
+| Any other catalog or continuation failure | The existing generic legacy-session error | Retry when the catalog read can succeed | None until retry | An empty catalog presented as a successful read | Retry |
 
 ## Composer controls
 

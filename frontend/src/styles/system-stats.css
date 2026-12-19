@@ -40,6 +40,25 @@
   transition: background var(--th-dur-fast) var(--th-ease);
 }
 
+.th-stats-row--responsive {
+  flex-wrap: wrap;
+}
+
+.th-stats-row--responsive > .th-stats-label {
+  flex: 1 1 8rem;
+  min-inline-size: min(100%, 8rem);
+}
+
+.th-stats-row--responsive > .th-stats-value {
+  flex: 999 1 12rem;
+  min-inline-size: min(100%, 12rem);
+}
+
+.th-stats-row--warning > .th-stats-value {
+  flex-basis: 16rem;
+  min-inline-size: min(100%, 16rem);
+}
+
 .th-stats-row:first-child {
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
@@ -152,6 +171,11 @@
   letter-spacing: var(--th-type-label-tracking);
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+.th-stats-row--warning .th-storage-warning {
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .th-storage-warning svg {

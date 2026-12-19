@@ -77,6 +77,46 @@ describe("SessionPicker legacy continuation", () => {
     expect(onContinueLegacy).toHaveBeenCalledWith(workspace, "durable-legacy", "Old conversation", "shared");
   });
 
+  it("explains the multi-user prerequisite when legacy discovery is unavailable", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      code: "requires_multi_user",
+      error: "Legacy session selection across identities requires --multi-user.",
+    }), { status: 409, headers: { "Content-Type": "application/json" } })));
+    act(() => root.render(
+      <I18nContext.Provider value={i18n}>
+        <SessionPicker {...makeProps()} />
+      </I18nContext.Provider>,
+    ));
+    const showLegacy = [...container.querySelectorAll("button")].find(button => button.textContent === "split.legacySessions");
+    if (!showLegacy) throw new Error("expected legacy session catalog toggle");
+    act(() => { showLegacy.click(); });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("split.legacyRequiresMultiUser");
+    expect(alert?.textContent).not.toContain("split.legacyError");
+    expect([...container.querySelectorAll("button")].some(button => button.textContent === "common.retry")).toBe(false);
+  });
+
+  it("keeps unknown catalog failures generic and retryable", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw new TypeError("offline");
+    }));
+    act(() => root.render(
+      <I18nContext.Provider value={i18n}>
+        <SessionPicker {...makeProps()} />
+      </I18nContext.Provider>,
+    ));
+    const showLegacy = [...container.querySelectorAll("button")].find(button => button.textContent === "split.legacySessions");
+    if (!showLegacy) throw new Error("expected legacy session catalog toggle");
+    act(() => { showLegacy.click(); });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("split.legacyError");
+    expect([...container.querySelectorAll("button")].some(button => button.textContent === "common.retry")).toBe(true);
+  });
+
   it("offers continuation actions for stored unclassified rows using the durable session ID", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({
       ok: true,
@@ -101,6 +141,37 @@ describe("SessionPicker legacy continuation", () => {
     await act(async () => { privately.click(); });
 
     expect(onContinueLegacy).toHaveBeenCalledWith(workspace, "durable-original", "Stored legacy chat", "isolated");
+  });
+
+  it("explains the multi-user prerequisite when a stored row cannot continue", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      code: "requires_multi_user",
+      error: "Legacy session selection across identities requires --multi-user.",
+    }), { status: 409, headers: { "Content-Type": "application/json" } })));
+    const row = {
+      id: "chat-unclassified",
+      name: "Stored legacy chat",
+      source: "stored" as const,
+      recencyMs: 10,
+      durableSessionID: "durable-original",
+    };
+    act(() => root.render(
+      <I18nContext.Provider value={i18n}>
+        <SessionPicker {...makeProps({
+          sessionLists: new Map([[workspace.id, [row]]]),
+          onContinueLegacy: async (ws, sessionId, name, mode) => {
+            await continueLegacyWorkspaceSession(ws.id, sessionId, name, mode);
+          },
+        })} />
+      </I18nContext.Provider>,
+    ));
+    const privately = [...container.querySelectorAll("button")].find(button => button.textContent === "split.continuePrivately");
+    if (!privately) throw new Error("expected private continuation action");
+    await act(async () => { privately.click(); await Promise.resolve(); await Promise.resolve(); });
+
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("split.legacyRequiresMultiUser");
+    expect([...container.querySelectorAll("button")].some(button => button.textContent === "common.retry")).toBe(false);
   });
 
   it.each([
