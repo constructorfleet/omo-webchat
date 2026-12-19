@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.2](https://github.com/constructorfleet/omo-webchat/compare/v0.18.1...v0.18.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* long session opens get ten minutes instead of two ([#224](https://github.com/constructorfleet/omo-webchat/issues/224)) ([26406db](https://github.com/constructorfleet/omo-webchat/commit/26406db6c316dcaef2ce8fe8e5bd6a0b43854bd7))
+
 ## [0.18.1](https://github.com/constructorfleet/omo-webchat/compare/v0.18.0...v0.18.1) (2026-12-19)
 
 
