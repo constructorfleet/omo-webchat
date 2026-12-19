@@ -71,6 +71,10 @@ export default function(pi) {
 	if err := os.WriteFile(filepath.Join(extensions, "context.js"), []byte(contextExtension), 0600); err != nil {
 		t.Fatal(err)
 	}
+	binary := os.Getenv("WINDOWSPROBE_CHAT_PI_BINARY")
+	if !filepath.IsAbs(binary) {
+		t.Fatal("WINDOWSPROBE_CHAT_PI_BINARY must name the pinned absolute omo.js entry")
+	}
 	env := os.Environ()
 	for key, value := range map[string]string{
 		"HOME": home, "USERPROFILE": home,
@@ -94,7 +98,7 @@ export default function(pi) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
-	cfg := EnsureConfig{BinaryPath: "omo", AgentDir: agent, WorkingDir: dir,
+	cfg := EnsureConfig{BinaryPath: binary, AgentDir: agent, WorkingDir: dir,
 		StateDir: filepath.Join(dir, "state"), Env: env, ReadyTimeout: 35 * time.Second}
 	owner, err := EnsureDaemon(ctx, cfg)
 	if err != nil {
