@@ -29,7 +29,7 @@
       "integrity": "sha512-u5Pf9J9+if2hdC2uX6nvvxw0D+C0ZMNEKZrCPvRCk2ULJUZVRMyRm2esu1/O1eLoWZboVp8q9+xe7a++TuQYZQ=="
     },
     "dependencyLock": "2191bee70aae4d88977b9cdea9e690c16dd28c49aa2893b056b7c685ad20158e",
-    "stagingSnapshot": "0532606c2f25a96a00b7891f91ba2a260233f767680fbb473630da3c05cc30ae",
+    "stagingSnapshot": "d19af7caff8b40fd17f791dcb34e4c6ee04bd9ef49cc679bed242aea1a8cc923",
     "patches": [
       {
         "file": "patches/omo/0001-workspace-runtime.patch",
@@ -84,7 +84,7 @@
   },
   "webchat": {
     "version": "0.18.0",
-    "commit": "bebc3e8c7bf354446b951aaf0ea25fec2a4025d8",
+    "commit": "c0eadbda5697a6b3d55c75eec49a8711b81524a2",
     "integrationBase": "6b581ecfa64ea9a72bc211185f492b01c29d1ffb",
     "carriedFiles": [
       ".release-please-manifest.json",
@@ -99,7 +99,7 @@
       "test/container/engine-auth.test.mjs": "f86a380cf2363ffa5488053e306bfaceb89b61b3ecefa06a41a43e9b3004f63a"
     }
   },
-  "sourceDateEpoch": 1797656869,
+  "sourceDateEpoch": 1797683004,
   "recipe": {
     "scripts/build-engine.mjs": "a9d6d2edaab37df98edfae40899d8a7887472e80ab4ec21b09495062430056d5",
     "scripts/engine-inputs.mjs": "313b408d02ffe7ac584f3233d677b9d3657405ee441226294623b9c2657daec6",
