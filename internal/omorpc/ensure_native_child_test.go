@@ -77,8 +77,12 @@ func TestWindowsNativeChildContext(t *testing.T) {
 const host = ` + string(hostPath) + `;
 const args = process.argv.slice(process.argv.indexOf("--internal-rpc-host-supervisor") + 1);
 delete process.env.SENPI_BRAND; // The real cli-main scrubs before supervisor dispatch.
+const childEnv = {...process.env, SENPI_RPC_HOST_WATCH_FD:"3"};
+if (!process.env.OMO_WEBCHAT_RPC_LAUNCH_CONTEXT) {
+  childEnv.SENPI_RPC_HOST_WATCH_PPID = String(process.pid);
+}
 const child = spawn(process.execPath, [host, "--mode", "rpc", "--multi-session", "--listen", "unix://fixture", ...args], {
- env:{...process.env, SENPI_RPC_HOST_WATCH_PPID:String(process.pid), SENPI_RPC_HOST_WATCH_FD:"3"},
+ env:childEnv,
  stdio:["ignore","pipe","inherit","pipe"]
 });
 child.stdout.pipe(process.stdout);

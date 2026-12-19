@@ -69,7 +69,8 @@ if (/\/(?:senpi|runtime\/[A-Za-z0-9._-]+)\/dist\/(?:bundle\/)?cli(?:-main)?\.js$
     const launcher = process.env.OMO_AGENT_TOOLKIT_BIN || omoBin;
     if (process.env.SENPI_BRAND && launcher) {
       process.env[key] = JSON.stringify({brand: process.env.SENPI_BRAND,
-        extension: path.join(path.dirname(path.dirname(launcher)), "plugin")});
+        extension: path.join(path.dirname(path.dirname(launcher)), "plugin"),
+        watchPpid: process.pid});
     }
     if (process.env[key]) {
       const context = JSON.parse(process.env[key]);
@@ -78,14 +79,18 @@ if (/\/(?:senpi|runtime\/[A-Za-z0-9._-]+)\/dist\/(?:bundle\/)?cli(?:-main)?\.js$
         process.argv.push("--extension", context.extension);
       }
     }
-  } else if (process.env[key] && process.env.SENPI_RPC_HOST_WATCH_PPID &&
+  } else if (process.env[key] &&
       process.argv.includes("--multi-session") && process.argv.includes("--listen")) {
-    process.env.SENPI_BRAND = JSON.parse(process.env[key]).brand;
-    delete process.env[key];
-    const original = %s;
-    for (const [key, value] of Object.entries(original)) {
-      if (value === null) delete process.env[key];
-      else process.env[key] = value;
+    const context = JSON.parse(process.env[key]);
+    if (Number.isSafeInteger(context.watchPpid) && context.watchPpid > 0) {
+      process.env.SENPI_BRAND = context.brand;
+      process.env.SENPI_RPC_HOST_WATCH_PPID = String(context.watchPpid);
+      delete process.env[key];
+      const original = %s;
+      for (const [key, value] of Object.entries(original)) {
+        if (value === null) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   }
 }
