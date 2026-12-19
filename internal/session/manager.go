@@ -244,6 +244,10 @@ type Manager struct {
 	nidGeneration int64
 	pendingOpen   map[string]chan struct{}
 	openSlots     chan struct{}
+	// parkedOpens holds owned routes whose open answered after its caller
+	// stopped waiting, keyed by chat, until the chat's next acquire adopts
+	// one or IdleAfter closes it.
+	parkedOpens map[string]*parkedOpen
 	// openSettled broadcasts detached-open settlement: the channel is
 	// closed and replaced under m.mu each time a retained detached open
 	// releases its slot, so waiters observe settlement without polling.
@@ -294,6 +298,7 @@ func NewManager(cfg Config) *Manager {
 	shutdownCtx, shutdownCancel := context.WithCancel(context.Background())
 	m := &Manager{cfg: cfg, instanceID: rand.Text(), nidGeneration: time.Now().UnixNano(), byChat: make(map[string]*Session), byRoute: make(map[string]*Session), routeCleanup: make(map[string]chan struct{}), operationOwners: make(map[string]*sendOperationOwner), byDurableEpoch: make(map[omorpc.EpochToken]map[string]*durableEpochBinding), durableToChat: make(map[string]string), invalidatedEpochs: make(map[omorpc.EpochToken]struct{}), epochIngestions: make(map[omorpc.EpochToken]int), retiringByChat: make(map[string]map[retiringRoute]struct{}), slotGeneration: make(map[string]uint64), done: make(chan struct{}), shutdownCtx: shutdownCtx, shutdownCancel: shutdownCancel, openCleanupExpired: make(chan struct{}, 64), retiredRoutes: make(map[retiringRoute]struct{}), noticeJournals: make(map[string]*noticeJournal), pendingOpen: make(map[string]chan struct{}), openSlots: make(chan struct{}, cfg.DetachedOpenLimit), openSettled: make(chan struct{}), overviewCache: make(map[string]*overviewCacheEntry), overviewCurrent: make(map[string]Summary), overviewSubscribers: make(map[uint64]*overviewSubscriber)}
 	m.attachClients = make(map[omorpc.EpochToken]*omorpc.Client)
+	m.parkedOpens = make(map[string]*parkedOpen)
 	m.engines = make(map[*omorpc.Client]string)
 	m.chatEngines = make(map[string]*omorpc.Client)
 	m.mainAttachedResiduals = make(map[retiringRoute]struct{})
@@ -1855,6 +1860,9 @@ type openResult struct {
 func (m *Manager) open(ctx context.Context, chatID, cwd, path string, autoEnrolled bool) (omorpc.OpenSessionData, omorpc.EpochToken, error) {
 	var marker chan struct{}
 	for {
+		if data, epoch, ok := m.takeParkedOpen(chatID, path); ok {
+			return data, epoch, nil
+		}
 		select {
 		case m.openSlots <- struct{}{}:
 		default:
@@ -1901,11 +1909,9 @@ func (m *Manager) open(ctx context.Context, chatID, cwd, path string, autoEnroll
 		case got := <-result:
 			timer.Stop()
 			cancel()
+			m.settleLateOpen(chatID, path, got.data, got.epoch, marker)
 			if !got.detached {
 				m.clearPendingOpenMarker(chatID, marker)
-			}
-			if got.data.SessionID != "" && !got.data.Attached {
-				m.discardRouting(chatID, got.data.SessionID, got.epoch)
 			}
 			m.cleanupWG.Done()
 		case <-timer.C:
@@ -1915,15 +1921,101 @@ func (m *Manager) open(ctx context.Context, chatID, cwd, path string, autoEnroll
 			default:
 			}
 			got := <-result
+			m.settleLateOpen(chatID, path, got.data, got.epoch, marker)
 			if !got.detached {
 				m.clearPendingOpenMarker(chatID, marker)
-			}
-			if got.data.SessionID != "" && !got.data.Attached {
-				m.discardRouting(chatID, got.data.SessionID, got.epoch)
 			}
 			m.cleanupWG.Done()
 		}
 		return omorpc.OpenSessionData{}, omorpc.EpochToken{}, ctx.Err()
+	}
+}
+
+type parkedOpen struct {
+	path   string
+	data   omorpc.OpenSessionData
+	epoch  omorpc.EpochToken
+	expiry *time.Timer
+}
+
+// settleLateOpen handles an owned route whose open answered after its caller
+// stopped waiting. A slow resume (a very long session) finishes in the engine
+// regardless, so while this open still holds the chat's fence the route is
+// parked for the chat's next acquire instead of being closed and paid for
+// again. After fence recovery a successor may already be opening the same
+// path, so the route is closed as before.
+func (m *Manager) settleLateOpen(chatID, path string, data omorpc.OpenSessionData, epoch omorpc.EpochToken, marker chan struct{}) {
+	if data.SessionID == "" || data.Attached {
+		return
+	}
+	if !m.parkLateOpen(chatID, path, data, epoch, marker) {
+		m.discardRouting(chatID, data.SessionID, epoch)
+	}
+}
+
+func (m *Manager) parkLateOpen(chatID, path string, data omorpc.OpenSessionData, epoch omorpc.EpochToken, marker chan struct{}) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed || marker == nil || m.pendingOpen[chatID] != marker || m.parkedOpens[chatID] != nil || !m.epochCurrentLocked(epoch) {
+		return false
+	}
+	p := &parkedOpen{path: path, data: data, epoch: epoch}
+	p.expiry = time.AfterFunc(m.cfg.IdleAfter, func() { m.expireParkedOpen(chatID, p) })
+	m.parkedOpens[chatID] = p
+	return true
+}
+
+func (m *Manager) expireParkedOpen(chatID string, p *parkedOpen) {
+	m.mu.Lock()
+	current := m.parkedOpens[chatID] == p
+	if current {
+		delete(m.parkedOpens, chatID)
+	}
+	m.mu.Unlock()
+	if current {
+		m.discardRouting(chatID, p.data.SessionID, p.epoch)
+	}
+}
+
+// takeParkedOpen hands the chat's parked route to its acquire when it still
+// serves the requested path on a live epoch; a parked route that no longer
+// fits is closed.
+func (m *Manager) takeParkedOpen(chatID, path string) (omorpc.OpenSessionData, omorpc.EpochToken, bool) {
+	m.mu.Lock()
+	p := m.parkedOpens[chatID]
+	if p == nil {
+		m.mu.Unlock()
+		return omorpc.OpenSessionData{}, omorpc.EpochToken{}, false
+	}
+	delete(m.parkedOpens, chatID)
+	p.expiry.Stop()
+	fits := p.path == path && m.epochCurrentLocked(p.epoch)
+	m.mu.Unlock()
+	if !fits {
+		m.discardRouting(chatID, p.data.SessionID, p.epoch)
+		return omorpc.OpenSessionData{}, omorpc.EpochToken{}, false
+	}
+	return p.data, p.epoch, true
+}
+
+func (m *Manager) parkedRouteLocked(route string, epoch omorpc.EpochToken) bool {
+	for _, p := range m.parkedOpens {
+		if p.data.SessionID == route && p.epoch == epoch {
+			return true
+		}
+	}
+	return false
+}
+
+// discardParkedOpens closes every parked route at shutdown.
+func (m *Manager) discardParkedOpens() {
+	m.mu.Lock()
+	parked := m.parkedOpens
+	m.parkedOpens = make(map[string]*parkedOpen)
+	m.mu.Unlock()
+	for chatID, p := range parked {
+		p.expiry.Stop()
+		m.discardRouting(chatID, p.data.SessionID, p.epoch)
 	}
 }
 
@@ -2061,9 +2153,7 @@ func (m *Manager) awaitDetachedCompletion(chatID, path string, marker chan struc
 			var late omorpc.OpenSessionData
 			if json.Unmarshal(got.response.Data, &late) == nil && late.SessionID != "" {
 				m.rememberMainAttached(late, got.epoch)
-				if !late.Attached {
-					m.discardRouting(chatID, late.SessionID, got.epoch)
-				}
+				m.settleLateOpen(chatID, path, late, got.epoch, marker)
 			}
 		}
 		if !m.clearPendingOpenMarker(chatID, marker) {
@@ -2168,7 +2258,7 @@ func (m *Manager) reconcileStaleRoutes(chatID, path string) {
 		}
 		m.mu.Lock()
 		key := m.routeKeyLocked(client, route.SessionID)
-		owned := m.byRoute[key] != nil
+		owned := m.byRoute[key] != nil || m.parkedRouteLocked(route.SessionID, epoch)
 		closed := m.closed
 		m.mu.Unlock()
 		if owned {
@@ -2410,6 +2500,7 @@ func (m *Manager) CloseAll(ctx context.Context) error {
 			first = err
 		}
 	}
+	m.discardParkedOpens()
 	m.mu.Lock()
 	retiringChats := make([]string, 0, len(m.retiringByChat))
 	for chatID := range m.retiringByChat {

@@ -282,20 +282,19 @@ func TestHeartbeatDuringPendingOpenWait(t *testing.T) {
 	if got := h.daemon.OpenCount(); got != 0 {
 		t.Fatalf("provider completed %d opens before release", got)
 	}
+	// The canceled open finishing late is adopted by the replacement rather
+	// than closed and reopened: a slow resume is paid for once.
 	release()
-	if !h.daemon.AwaitCloseCount(1, heartbeatTestTimeout) {
-		t.Fatal("canceled open's late route was not closed")
-	}
 	frames.next(t, "ready")
 	frames.nextMatching(t, "entries", heartbeatTestTimeout, func(f map[string]any) bool { return f["final"] == true })
-	if got := h.daemon.RequestCount(omorpc.CmdOpenSession); got != 2 {
-		t.Fatalf("open requests after reacquisition = %d, want 2", got)
+	if got := h.daemon.RequestCount(omorpc.CmdOpenSession); got != 1 {
+		t.Fatalf("open requests after reacquisition = %d, want 1: the replacement must adopt the late open", got)
 	}
-	if got := h.daemon.CloseCount(); got != 1 {
-		t.Fatalf("late route close completions = %d, want 1", got)
+	if got := h.daemon.RequestCount(omorpc.CmdCloseSession); got != 0 {
+		t.Fatalf("close_session requests = %d, want 0: the late open was thrown away", got)
 	}
 	if got := h.daemon.LiveSessions(); len(got) != 1 {
-		t.Fatalf("live routes after reacquisition = %v, want one replacement", got)
+		t.Fatalf("live routes after reacquisition = %v, want the adopted route", got)
 	}
 	if got := h.daemon.RequestCount(omorpc.CmdPrompt); got != 0 {
 		t.Fatalf("heartbeat issued %d prompts", got)

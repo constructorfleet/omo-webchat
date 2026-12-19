@@ -18,10 +18,12 @@ package session
 //   - B4: recovery transitions must revalidate shutdown state and fence
 //     ownership together under the manager lock; after CloseAll's shutdown
 //     barrier, recovery must neither clear the fence nor act.
-//   - B5: a late success's epoch-bound route close strictly precedes both
-//     the pending-open fence release and the detached-open slot release.
-//     The close is parked mid-RPC at the daemon (channel-gated) and the
-//     fence must still be held while it is in flight.
+//   - B5: a late success that recovery already gave up on is closed
+//     epoch-bound, and that close strictly precedes the detached-open slot
+//     release. The close is held mid-RPC at the daemon (channel-gated) and
+//     the slot must still be held while it is in flight. (A late success
+//     that lands while its fence is still held is parked for the chat's
+//     next acquire instead: manager_open_adopt_test.go.)
 //
 // No fixed sleeps: every wait observes a daemon request, a manager
 // notification (the fence marker's close, the settlement broadcast, the
@@ -370,54 +372,41 @@ func TestReviewRecoveryMustNotActAfterShutdownBarrier(t *testing.T) {
 	}
 }
 
-// B5: settlement ordering - the late success's epoch-bound close strictly
-// precedes both the pending-open fence release and the detached-open slot
-// release. The close is parked mid-RPC at the daemon via a channel gate,
-// and while it is provably in flight the fence and slot must still be
-// held: only the close's completion may release them. The schedule is
-// deterministic - with the recovery budget far above the whole scenario,
-// settlement always happens inside the first grace, so recovery never
-// interferes with the ordering window, and the parked close cannot expire
-// its RPC budget because CloseTimeout equally exceeds the scenario.
-func TestReviewLateClosePrecedesFenceRelease(t *testing.T) {
+// B5: settlement ordering - once recovery released the fence, a late
+// success's epoch-bound close strictly precedes the detached-open slot
+// release. The close is held mid-RPC at the daemon via a channel gate,
+// and while it is provably in flight the slot must still be held: only
+// the close's completion may release it. CloseTimeout exceeds the
+// scenario, so the held close cannot expire its RPC budget.
+func TestReviewLateClosePrecedesSlotRelease(t *testing.T) {
 	d := newDaemon(t)
 	client := dial(t, d)
 	mgr := newReviewManager(t, client, newMemStore(), func(cfg *Config) {
 		cfg.CloseTimeout = 500 * time.Millisecond
-		cfg.OpenRecoveryAfter = 2 * time.Second
+		cfg.OpenRecoveryAfter = time.Second
 	})
 	openRelease := d.BlockHandler(omorpc.CmdOpenSession)
 	defer openRelease()
 	closeRelease := d.BlockHandler(omorpc.CmdCloseSession)
 	defer closeRelease()
 	budgetedAcquire(t, mgr, testChat{id: "a", cwd: t.TempDir()}, 60*time.Millisecond)
+	awaitOpenFenceReleased(t, mgr, "a", "recovery of the unanswered open")
 
-	marker := openFenceMarker(mgr, "a")
-	if marker == nil {
-		t.Fatal("pending-open fence absent after the caller budget expired")
-	}
-
-	// The late SUCCESS lands inside the first grace; its route close parks
-	// at the daemon mid-RPC.
+	// The late SUCCESS lands after recovery; its route close is held at
+	// the daemon mid-RPC.
 	openRelease()
 	if !d.AwaitRequestCount(omorpc.CmdCloseSession, 1, testTimeout) {
-		t.Fatal("late successful open was never closed")
+		t.Fatal("late successful open after recovery was never closed")
 	}
 
-	// The close is provably in flight: the fence and the detached-open
-	// slot must both still be held, because settlement releases them only
-	// after the close settles.
 	mgr.mu.Lock()
-	fenceHeld := mgr.pendingOpen["a"] != nil
 	held := len(mgr.openSlots)
 	mgr.mu.Unlock()
-	if !fenceHeld || held != 1 {
-		t.Fatalf("late close in flight but fence held=%v detached-open slots=%d: the release must strictly follow the close", fenceHeld, held)
+	if held != 1 {
+		t.Fatalf("late close in flight but detached-open slots=%d: the release must strictly follow the close", held)
 	}
 
-	// Completing the close is what releases fence and slot.
 	closeRelease()
-	awaitOpenFenceReleased(t, mgr, "a", "fence release after the late close settled")
 	awaitHeldOpenSlots(t, mgr, 0, "detached-open slot release after the late close settled")
 	if _, ok := mgr.Get("a"); ok {
 		t.Fatal("late success was published")
