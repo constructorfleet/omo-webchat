@@ -54,6 +54,16 @@ jobs:
       - name: Install omo CLI
         run: bun install -g omo-ai@5.1.108
 
+      - name: Install pinned npm entry for the server target-refusal probe
+        shell: pwsh
+        run: |
+          $prefix = Join-Path $env:GITHUB_WORKSPACE '.omo\qa\windows\npm prefix & spaces'
+          npm install --global --prefix "$prefix" omo-ai@5.1.108
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $entry = Join-Path $prefix 'node_modules\omo-ai\bin\omo.js'
+          if (-not (Test-Path -LiteralPath $entry -PathType Leaf)) { throw "Pinned omo.js entry is missing: $entry" }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "WINDOWSPROBE_CHAT_PI_BINARY=$entry"
+
       - name: Record omo command form
         shell: pwsh
         run: |
