@@ -16,6 +16,10 @@ import (
 )
 
 func runServerUnsupportedProbe(binary string) (resultErr error) {
+	launcher := os.Getenv("WINDOWSPROBE_CHAT_PI_BINARY")
+	if !filepath.IsAbs(launcher) {
+		return errors.New("WINDOWSPROBE_CHAT_PI_BINARY must name the pinned absolute omo.js entry")
+	}
 	dir, err := os.MkdirTemp("", "wh")
 	if err != nil {
 		return err
@@ -30,6 +34,7 @@ func runServerUnsupportedProbe(binary string) (resultErr error) {
 	cmd := exec.Command(binary, "--host", "127.0.0.1", "--port", "0", "--root", dir, "--state-dir", filepath.Join(dir, "state"))
 	cmd.Env = isolatedEnv(home, agent)
 	cmd.Env = setEnv(cmd.Env, "TH_PASSWORD", "isolated-http-probe")
+	cmd.Env = setEnv(cmd.Env, "CHAT_PI_BINARY", launcher)
 	// A nested server must re-enter the product launcher, not accidentally
 	// consume a parent's unrelated native-host brand profile.
 	cmd.Env = setEnv(cmd.Env, "SENPI_BRAND", `{"name":"unrelated-parent"}`)
