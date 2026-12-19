@@ -28,6 +28,10 @@ test('native engine workflow locks, builds and assembles every release target', 
   expect(target['runs-on']).toBe('${{ matrix.runner }}');
   expect(target.strategy['fail-fast']).toBe(false);
   expect(matrixTargets).toEqual([...engineTargets].sort());
+  const lineEndingStep = target.steps.find(step => step.name === 'Disable Git line-ending conversion');
+  expect(lineEndingStep.shell).toBe('bash');
+  expect(lineEndingStep.run).toContain('core.autocrlf false');
+  expect(target.steps.indexOf(lineEndingStep)).toBeLessThan(target.steps.indexOf(stepsWith(target, 'actions/checkout')[0]));
   expect(sourceCheckouts.map(step => step.with.repository)).toEqual([lock.omo.repository, lock.senpi.repository]);
   expect(sourceCheckouts.map(step => step.with.ref)).toEqual([lock.omo.commit, lock.senpi.commit]);
   expect(target.steps.find(step => step.name === 'Confirm the selected source commit').shell).toBe('bash');

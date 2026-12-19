@@ -33,7 +33,7 @@ export async function buildEngine(options) {
     const omo = join(staging, 'omo');
     const env = { ...process.env, WEBCHAT_ENGINE_BUILD_ID: artifactId, OMO_SENPI_BUILD_CONCURRENCY: '4',
       RAYON_NUM_THREADS: '2', SOURCE_DATE_EPOCH: String(lock.sourceDateEpoch) };
-    for (const workspace of ['tui', 'telemetry', 'ai', 'agent', 'protocol', 'client', 'pty', 'machine-ops']) {
+    for (const workspace of ['chord', 'realm-registry', 'tui', 'telemetry', 'ai', 'agent', 'protocol', 'client', 'pty', 'machine-ops']) {
       run('bun', ['run', 'build'], { cwd: join(senpi, 'packages', workspace), env });
     }
     run(process.execPath, ['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'packages/coding-agent/tsconfig.build.json'], { cwd: senpi, env });
