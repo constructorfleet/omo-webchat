@@ -17,6 +17,7 @@ async function fixture(t, corruptSource = false, corruptCommit = false) {
   const assets = new Map();
   const sources = ['omo', 'senpi'];
   const lock = { omo: { key: 'omo' }, senpi: { key: 'senpi' } };
+  let offline = false;
 
   for (const key of sources) {
     const checkout = join(inputs, 'checkouts', key);
@@ -54,6 +55,10 @@ async function fixture(t, corruptSource = false, corruptCommit = false) {
   }
 
   const server = createServer((request, response) => {
+    if (offline) {
+      response.writeHead(503).end();
+      return;
+    }
     const bytes = assets.get(request.url);
     if (bytes === undefined) {
       response.writeHead(404).end();
@@ -77,7 +82,7 @@ async function fixture(t, corruptSource = false, corruptCommit = false) {
     await once(server, 'close');
     await rm(root, { recursive: true, force: true });
   });
-  return { root, inputs };
+  return { root, inputs, blockNetwork: () => { offline = true; } };
 }
 
 test('stages hash-checked archives and materialized source trees', async t => {
@@ -96,6 +101,21 @@ test('stages hash-checked archives and materialized source trees', async t => {
 
 test('rejects a source archive whose bytes differ from the lock', async t => {
   const { root, inputs } = await fixture(t, true);
+  await assert.rejects(prepareEngineInputs(root, inputs), /source archive SHA-256 mismatch/);
+});
+
+test('reuses verified archives when staging materialized dependencies offline', async t => {
+  const { root, inputs, blockNetwork } = await fixture(t);
+  await prepareEngineInputs(root, inputs);
+  blockNetwork();
+  await prepareEngineInputs(root, inputs);
+});
+
+test('rejects a corrupt cached archive when the network is unavailable', async t => {
+  const { root, inputs, blockNetwork } = await fixture(t);
+  await prepareEngineInputs(root, inputs);
+  await writeFile(join(inputs, 'archives', 'omo-source.tar.gz'), 'corrupt cached bytes');
+  blockNetwork();
   await assert.rejects(prepareEngineInputs(root, inputs), /source archive SHA-256 mismatch/);
 });
 

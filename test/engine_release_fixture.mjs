@@ -17,6 +17,7 @@ export function engineReleaseFixture(root, version) {
     sourceDateEpoch: 1,
     recipe: { builder: 'e'.repeat(64) },
   };
+  mkdirSync(join(root, 'engine'), { recursive: true });
   mkdirSync(join(root, 'internal/omorpc'), { recursive: true });
   writeFileSync(join(root, 'engine/lock.json'), JSON.stringify(lock));
   const targets = engineTargets.map(target => {

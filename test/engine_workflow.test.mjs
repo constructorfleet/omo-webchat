@@ -20,10 +20,22 @@ test('native engine workflow locks, builds and assembles every release target', 
   const target = engine.jobs.build;
   const assembled = engine.jobs.assemble;
   const matrixTargets = target.strategy.matrix.include.map(entry => entry.target).sort();
+  const lock = JSON.parse(readFileSync(path.join(root, 'engine/lock.json'), 'utf8'));
+  const sourceCheckouts = stepsWith(target, 'actions/checkout').slice(1);
 
   expect(target['runs-on']).toBe('${{ matrix.runner }}');
   expect(target.strategy['fail-fast']).toBe(false);
   expect(matrixTargets).toEqual([...engineTargets].sort());
+  expect(sourceCheckouts.map(step => step.with.repository)).toEqual([lock.omo.repository, lock.senpi.repository]);
+  expect(sourceCheckouts.map(step => step.with.ref)).toEqual([lock.omo.commit, lock.senpi.commit]);
+  expect(target.steps.find(step => step.name === 'Confirm the selected source commit').shell).toBe('bash');
+  const seedIndex = target.steps.findIndex(step => step.name === 'Stage source paths before dependency lifecycle scripts');
+  const omoInstallIndex = target.steps.findIndex(step => step.name === 'Install pinned OMO source dependencies');
+  const senpiInstallIndex = target.steps.findIndex(step => step.name === 'Install pinned Senpi source dependencies');
+  const refreshIndex = target.steps.findIndex(step => step.name === 'Refresh staged trees with installed dependencies');
+  expect(seedIndex).toBeLessThan(omoInstallIndex);
+  expect(seedIndex).toBeLessThan(senpiInstallIndex);
+  expect(refreshIndex).toBeGreaterThan(senpiInstallIndex);
   expect(target.steps.some(step => step.run?.includes('capture-engine-profile.mjs'))).toBe(true);
   expect(target.steps.some(step => step.run?.includes('scripts/build-engine.mjs'))).toBe(true);
   expect(target.steps.some(step => step.run?.includes('scripts/build-release.mjs'))).toBe(true);
