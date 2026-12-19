@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFile, realpath } from 'node:fs/promises';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { lstat, mkdir, readdir, readFile, realpath, rm, symlink } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { inventory, sha256 } from './engine-seal.mjs';
 
@@ -34,6 +34,98 @@ export function normalizeText(value) {
 
 export function dependencyLockDigest(value) {
   return sha256(Buffer.from(normalizeText(value)));
+}
+
+async function listWorkspacePackages(root) {
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return new Map();
+    throw error;
+  }
+  const patterns = Array.isArray(manifest.workspaces) ? manifest.workspaces : manifest.workspaces?.packages;
+  if (!Array.isArray(patterns)) return new Map();
+  const packages = new Map();
+  async function visit(base, segments) {
+    if (segments.length === 0) {
+      try {
+        const manifest = JSON.parse(await readFile(join(root, base, 'package.json'), 'utf8'));
+        if (typeof manifest.name === 'string' && manifest.name) packages.set(manifest.name, base);
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+      }
+      return;
+    }
+    const [segment, ...rest] = segments;
+    if (!segment.includes('*')) {
+      await visit(join(base, segment), rest);
+      return;
+    }
+    let entries;
+    try {
+      entries = await readdir(join(root, base), { withFileTypes: true });
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return;
+      throw error;
+    }
+    const pattern = new RegExp(`^${segment.split('*').map(value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+    for (const entry of entries) {
+      if (entry.isDirectory() && pattern.test(entry.name)) await visit(join(base, entry.name), rest);
+    }
+  }
+  for (const pattern of patterns) {
+    if (typeof pattern === 'string' && !pattern.startsWith('!')) {
+      await visit('', pattern.split(/[\\/]/).filter(Boolean));
+    }
+  }
+  return packages;
+}
+
+// Copying a Bun workspace link preserves its original absolute junction on
+// Windows. Re-link it inside the copied tree so built workspace outputs are
+// resolved from this staging directory rather than the checkout or patch tree.
+export async function relinkWorkspacePackages(root, sourceRoot = root) {
+  const rootPath = resolve(root);
+  const sourcePath = resolve(sourceRoot);
+  const packages = await listWorkspacePackages(rootPath);
+  if (packages.size === 0) return;
+  const targets = new Map([...packages].map(([name, directory]) => [name, {
+    target: resolve(rootPath, directory),
+    source: resolve(sourcePath, directory),
+  }]));
+  const nodeModulesRoots = [
+    join(rootPath, 'node_modules'),
+    ...[...packages.values()].map(directory => join(rootPath, directory, 'node_modules')),
+  ];
+  for (const nodeModules of nodeModulesRoots) {
+    for (const [name, { target, source }] of targets) {
+      const link = join(nodeModules, ...name.split('/'));
+      try {
+        await lstat(link);
+      } catch (error) {
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') continue;
+        throw error;
+      }
+      let current;
+      try {
+        current = await realpath(link);
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+      }
+      const pathKey = value => process.platform === 'win32'
+        ? value.replace(/^\\\\\?\\/, '').toLowerCase()
+        : value;
+      if (current === undefined || pathKey(current) !== pathKey(source) || pathKey(current) === pathKey(target)) continue;
+      await rm(link, { recursive: true, force: true });
+      await mkdir(dirname(link), { recursive: true });
+      await symlink(
+        process.platform === 'win32' ? target : relative(dirname(link), target),
+        link,
+        process.platform === 'win32' ? 'junction' : 'dir',
+      );
+    }
+  }
 }
 
 export function applyTargetProfile(lock, profile) {

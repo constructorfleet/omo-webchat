@@ -37,6 +37,8 @@ test('native engine workflow locks, builds and assembles every release target', 
   expect(target.steps.find(step => step.name === 'Confirm the selected source commit').shell).toBe('bash');
   expect(target.steps.find(step => step.name === 'Record the native target lock profile').shell).toBe('bash');
   expect(target.steps.find(step => step.name === 'Build the sealed engine on its native runner').shell).toBe('bash');
+  expect(target.steps.find(step => step.name === 'Test native input staging and workspace links').run)
+    .toBe('node --test test/engine_input_staging_test.mjs');
   const senpiInstall = target.steps.find(step => step.name === 'Install pinned Senpi source dependencies');
   expect(senpiInstall.shell).toBe('bash');
   expect(senpiInstall.env.ENGINE_TARGET).toBe('${{ matrix.target }}');

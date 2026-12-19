@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { dependencyLockDigest } from '../scripts/engine-inputs.mjs';
+import { dependencyLockDigest, relinkWorkspacePackages } from '../scripts/engine-inputs.mjs';
 import { prepareEngineInputs } from '../scripts/prepare-engine-inputs.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const integrity = bytes => `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
 
 async function fixture(t, corruptSource = false, corruptCommit = false) {
-  const root = await import('node:fs/promises').then(({ mkdtemp }) => mkdtemp(join('/tmp', 'engine-input-stage-')));
+  const root = await mkdtemp(join(tmpdir(), 'engine-input-stage-'));
   const inputs = join(root, 'inputs');
   const assets = new Map();
   const sources = ['omo', 'senpi'];
@@ -105,6 +106,32 @@ test('canonicalizes Windows line endings before hashing dependency lock text', (
   const lock = 'lockfileVersion = 1\n\nworkspace:\n  name: senpi\n';
   const windowsLock = lock.replace(/\n/g, '\r\n');
   assert.equal(dependencyLockDigest(windowsLock), digest(Buffer.from(lock)));
+});
+
+test('relinks copied workspace packages inside the staged tree', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'engine-workspace-links-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }));
+  for (const name of ['alpha', 'beta']) {
+    const directory = join(root, 'packages', name);
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, 'package.json'), JSON.stringify({ name: `@scope/${name}` }));
+  }
+  const oldCheckout = join(root, 'old-checkout');
+  for (const name of ['alpha', 'beta']) await mkdir(join(oldCheckout, 'packages', name), { recursive: true });
+  const sourceRoot = join(root, 'old-checkout');
+  await mkdir(join(root, 'node_modules', '@scope'), { recursive: true });
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  for (const name of ['alpha', 'beta']) {
+    await symlink(join(oldCheckout, 'packages', name), join(root, 'node_modules', '@scope', name), linkType);
+  }
+
+  await relinkWorkspacePackages(root, sourceRoot);
+
+  for (const name of ['alpha', 'beta']) {
+    const target = join(root, 'node_modules', '@scope', name);
+    assert.equal(await realpath(target), await realpath(join(root, 'packages', name)));
+  }
 });
 
 test('the CLI stages pinned inputs from explicit root and input paths', async t => {

@@ -6,6 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { relinkWorkspacePackages } from './engine-inputs.mjs';
 import { sha256 } from './engine-seal.mjs';
 
 export async function prepareEngineInputs(root, inputs) {
@@ -57,6 +58,7 @@ export async function prepareEngineInputs(root, inputs) {
       verbatimSymlinks: true,
       filter: path => basename(path) !== '.git',
     });
+    await relinkWorkspacePackages(destination, checkout);
   }
 }
 

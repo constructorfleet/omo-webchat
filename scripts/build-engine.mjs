@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { stageDependencies } from './engine-dependencies.mjs';
-import { applyTargetProfile, run, validateInputs } from './engine-inputs.mjs';
+import { applyTargetProfile, relinkWorkspacePackages, run, validateInputs } from './engine-inputs.mjs';
 import { inventory, sha256, verifyEngine } from './engine-seal.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,6 +25,7 @@ export async function buildEngine(options) {
     for (const source of [lock.omo, lock.senpi]) {
       const cwd = join(staging, source.key);
       await cp(join(options.inputs, 'patched', source.key), cwd, { recursive: true, verbatimSymlinks: true });
+      await relinkWorkspacePackages(cwd, join(options.inputs, 'patched', source.key));
       for (const patch of source.patches) {
         applyEnginePatch(join(root, 'engine', patch.file), cwd);
       }
@@ -33,11 +34,17 @@ export async function buildEngine(options) {
     const omo = join(staging, 'omo');
     const env = { ...process.env, WEBCHAT_ENGINE_BUILD_ID: artifactId, OMO_SENPI_BUILD_CONCURRENCY: '4',
       RAYON_NUM_THREADS: '2', SOURCE_DATE_EPOCH: String(lock.sourceDateEpoch) };
-    for (const workspace of ['chord', 'realm-registry', 'tui', 'telemetry', 'ai', 'agent', 'protocol', 'client', 'pty', 'machine-ops']) {
+    for (const workspace of [
+      'chord',
+      'tui', 'pty', 'telemetry', 'protocol', 'realm-registry',
+      'ai', 'client', 'machine-ops',
+      'agent',
+    ]) {
       run('bun', ['run', 'build'], { cwd: join(senpi, 'packages', workspace), env });
     }
     run(process.execPath, ['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'packages/coding-agent/tsconfig.build.json'], { cwd: senpi, env });
     run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'packages/coding-agent/tsconfig.build.json'], { cwd: senpi, env });
+    run('bun', ['run', 'copy-assets'], { cwd: join(senpi, 'packages', 'coding-agent'), env });
     run(process.execPath, ['scripts/build-coding-agent-bundle.mjs'], { cwd: senpi, env });
     const dependency = join(omo, 'node_modules/@code-yeongyu/senpi');
     await rm(join(dependency, 'dist'), { recursive: true });
