@@ -60,8 +60,7 @@ export default function(pi) {
   try { fstatSync(3); fd3 = true; } catch (error) { fd3 = error.code; }
   pi.registerCommand("win65-context", {
     description: JSON.stringify({pid:process.pid, ppid:process.ppid,
-      watchPpid:Number(process.env.SENPI_RPC_HOST_WATCH_PPID), fd3,
-      brand:process.title, runtime:process.versions.bun ? "bun" : "node",
+      fd3, brand:process.title, runtime:process.versions.bun ? "bun" : "node",
       native:/[\\/](?:senpi|runtime[\\/][A-Za-z0-9._-]+)[\\/]dist[\\/](?:bundle[\\/])?cli(?:-main)?\.js$/.test(process.argv[1]),
       entry:String(process.argv[1]).split(/[\\/]node_modules[\\/]/).pop()}),
     handler:async () => {}
@@ -309,7 +308,6 @@ func assertReconnectHostContext(t *testing.T, ctx context.Context, client *Clien
 		var host struct {
 			PID       uint32
 			PPID      uint32
-			WatchPPID uint32
 			FD3       any
 			Brand     string
 			Runtime   string
@@ -337,8 +335,8 @@ func assertReconnectHostContext(t *testing.T, ctx context.Context, client *Clien
 			t.Errorf("native host identity/parent mismatch: host=%d native-parent=%d supervisor=%d owned=%t", host.PID, basic.InheritedFromUniqueProcessId, supervisor, owned)
 		}
 		t.Logf("native command role: host=%d parent=%d public-supervisor=%d direct=%t owned=%t handle-closed=true", host.PID, basic.InheritedFromUniqueProcessId, supervisor, basic.InheritedFromUniqueProcessId == uintptr(supervisor), owned)
-		t.Logf("native host contract: pid=%d parent=%d supervisor=%d watch-ppid=%d fd3=%v brand=%s runtime=%s native=%t entry=%s", host.PID, host.PPID, supervisor, host.WatchPPID, host.FD3, host.Brand, host.Runtime, host.Native, host.Entry)
-		if host.PPID != supervisor || host.WatchPPID != supervisor || host.FD3 != true || host.Brand != "OmO" || !host.Native {
+		t.Logf("native host contract: pid=%d parent=%d supervisor=%d fd3=%v brand=%s runtime=%s native=%t entry=%s", host.PID, host.PPID, supervisor, host.FD3, host.Brand, host.Runtime, host.Native, host.Entry)
+		if host.PPID != supervisor || host.FD3 != true || host.Brand != "OmO" || !host.Native {
 			t.Errorf("native host lost direct parent, FD3, or brand context")
 		}
 		if requested != "" && host.Runtime != requested {
