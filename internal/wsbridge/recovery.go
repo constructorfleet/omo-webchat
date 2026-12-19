@@ -191,7 +191,7 @@ func (h *Handler) reconcileRecoveredSession(chatID string, stale *session.Sessio
 		if !bound {
 			return true
 		}
-		ctx, cancel := context.WithTimeout(h.cfg.Context, h.cfg.HistoryTimeout)
+		ctx, cancel := context.WithTimeout(h.cfg.Context, openFrameTimeout)
 		defer cancel()
 		binding := &recoveryBinding{workspaceID: wsID, stale: queryBinding{chatID: chatID, generation: generation, session: stale}}
 		recovered, err := c.recoverBindingInFlight(ctx, binding)
@@ -211,7 +211,7 @@ func (h *Handler) reconcileRecoveredSession(chatID string, stale *session.Sessio
 	}
 	// Accepted provider work outlives its browser. Re-establish its route in
 	// this same per-chat FIFO even when there is no connection to rebind.
-	ctx, cancel := context.WithTimeout(h.cfg.Context, h.cfg.HistoryTimeout)
+	ctx, cancel := context.WithTimeout(h.cfg.Context, openFrameTimeout)
 	defer cancel()
 	rec, err := h.cfg.Store.GetChat(chatID)
 	if err == nil {

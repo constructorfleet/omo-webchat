@@ -49,13 +49,13 @@ const (
 	// DefaultOpenRecoveryAfter bounds how long a cancelled-but-unanswered
 	// open_session keeps its per-chat fence after the cleanup timeout
 	// (CloseTimeout) already expired. Resuming a very long session is
-	// legitimately slow: a 173 MB session was observed still resuming
-	// after two minutes, and recovery closes the route that resume is
-	// building. Minutes, not seconds, so a slow resume finishes and is
-	// parked for the chat, while one chat still cannot stay wedged for the
-	// lifetime of the connection. It always exceeds CloseTimeout;
-	// NewManager enforces that for configured values too.
-	DefaultOpenRecoveryAfter = 5 * time.Minute
+	// legitimately slow: a 173 MB session took almost five minutes to
+	// resume, and recovery closes the route that resume is building. It
+	// matches the bridge's ten-minute open budget, so a resume abandoned
+	// early still finishes and is parked for the chat, while one chat still
+	// cannot stay wedged for the lifetime of the connection. It always
+	// exceeds CloseTimeout; NewManager enforces that for configured values too.
+	DefaultOpenRecoveryAfter = 10 * time.Minute
 	DefaultHistoryTimeout    = 2 * time.Minute
 	// DefaultDetachedOpenLimit bounds RPC correlations and cleanup goroutines
 	// retained by cancelled open_session calls across all chat IDs.
