@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  writeProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
 } from "./omo-webchat-hook-test-support.mjs";
@@ -17,23 +18,18 @@ describe("omo-webchat enterprise approval gate", () => {
     const cwd = await createProject({}, "approval-gate");
     const prompts = [];
     try {
-      await mkdir(join(cwd, ".senpi"), { recursive: true });
-      await writeFile(join(cwd, ".senpi", "hooks.json"), JSON.stringify({
-        hooks: {},
-        webchat: {
-          version: 1,
-          enabledHooks: ["approval-gate", "git-finalize", "issue-sync"],
-          options: {
-            "approval-gate": {},
-            "git-finalize": { gitPolicy: { commit: true } },
-            "issue-sync": {
-              issueProvider: "github",
-              issueId: "42",
-              repository: "owner/repo",
-            },
+      await writeProjectHookRuntimeConfig(cwd, {
+        enabledHooks: ["approval-gate", "git-finalize", "issue-sync"],
+        options: {
+          "approval-gate": {},
+          "git-finalize": { gitPolicy: { commit: true } },
+          "issue-sync": {
+            issueProvider: "github",
+            issueId: "42",
+            repository: "owner/repo",
           },
         },
-      }));
+      });
       const session = fakeSession(sessionId, cwd, {
         ui: {
           async confirm(title, message, options) {
@@ -81,18 +77,13 @@ describe("omo-webchat enterprise approval gate", () => {
     const sessionId = "chat-3123456789abcdef0123456789abcdef";
     const cwd = await createProject({}, "approval-gate");
     try {
-      await mkdir(join(cwd, ".senpi"), { recursive: true });
-      await writeFile(join(cwd, ".senpi", "hooks.json"), JSON.stringify({
-        hooks: {},
-        webchat: {
-          version: 1,
-          enabledHooks: ["approval-gate", "git-finalize"],
-          options: {
-            "approval-gate": {},
-            "git-finalize": { gitPolicy: { commit: true } },
-          },
+      await writeProjectHookRuntimeConfig(cwd, {
+        enabledHooks: ["approval-gate", "git-finalize"],
+        options: {
+          "approval-gate": {},
+          "git-finalize": { gitPolicy: { commit: true } },
         },
-      }));
+      });
       const session = fakeSession(sessionId, cwd);
       await runBeforeAgentStart(session, "Finish the source change.");
 
@@ -145,18 +136,13 @@ describe("omo-webchat enterprise approval gate", () => {
     const cwd = await createProject({}, "approval-gate");
     const prompts = [];
     try {
-      await mkdir(join(cwd, ".senpi"), { recursive: true });
-      await writeFile(join(cwd, ".senpi", "hooks.json"), JSON.stringify({
-        hooks: {},
-        webchat: {
-          version: 1,
-          enabledHooks: ["approval-gate", "git-finalize"],
-          options: {
-            "approval-gate": {},
-            "git-finalize": { gitPolicy: { commit: true } },
-          },
+      await writeProjectHookRuntimeConfig(cwd, {
+        enabledHooks: ["approval-gate", "git-finalize"],
+        options: {
+          "approval-gate": {},
+          "git-finalize": { gitPolicy: { commit: true } },
         },
-      }));
+      });
       const session = fakeSession(sessionId, cwd, {
         ui: {
           async confirm(title, message) {
@@ -184,18 +170,13 @@ describe("omo-webchat enterprise approval gate", () => {
     const prompts = [];
     try {
       execFileSync("git", ["init", "-b", "main"], { cwd });
-      await mkdir(join(cwd, ".senpi"), { recursive: true });
-      await writeFile(join(cwd, ".senpi", "hooks.json"), JSON.stringify({
-        hooks: {},
-        webchat: {
-          version: 1,
-          enabledHooks: ["approval-gate", "git-finalize"],
-          options: {
-            "approval-gate": {},
-            "git-finalize": { gitPolicy: { commit: true } },
-          },
+      await writeProjectHookRuntimeConfig(cwd, {
+        enabledHooks: ["approval-gate", "git-finalize"],
+        options: {
+          "approval-gate": {},
+          "git-finalize": { gitPolicy: { commit: true } },
         },
-      }));
+      });
       const session = fakeSession(sessionId, cwd, {
         ui: {
           async confirm(title, message) {

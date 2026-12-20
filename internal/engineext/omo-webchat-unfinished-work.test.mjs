@@ -4,8 +4,10 @@ import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -14,12 +16,11 @@ describe("omo-webchat unfinished work", () => {
   test("consolidates root and child partial work into the next session recovery checkpoint", async () => {
     const sessionId = "chat-0123456789abcdef0123456789abcdef";
     const cwd = await createProject({}, "unfinished-work");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("session-recovery");
-      config.webchat.options["session-recovery"] = {};
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("session-recovery");
+      config.options["session-recovery"] = {};
+      await writeProjectHookRuntimeConfig(cwd, config);
       await mkdir(join(cwd, ".omo", "webchat", "handoffs"), { recursive: true });
       await writeFile(join(cwd, ".omo", "webchat", "handoffs", "task-child.json"), JSON.stringify({
         version: 1,

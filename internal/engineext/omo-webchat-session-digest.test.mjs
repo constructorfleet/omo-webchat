@@ -4,8 +4,10 @@ import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -83,17 +85,16 @@ describe("omo-webchat session digest", () => {
     const sessionId = "chat-1123456789abcdef0123456789abcdef";
     const cwd = await createProject({}, "session-digest");
     try {
-      const configPath = join(cwd, ".senpi", "hooks.json");
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks = ["approval-gate", "git-finalize", "issue-sync", "session-digest"];
-      config.webchat.options["approval-gate"] = {};
-      config.webchat.options["git-finalize"] = { gitPolicy: { commit: true } };
-      config.webchat.options["issue-sync"] = {
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks = ["approval-gate", "git-finalize", "issue-sync", "session-digest"];
+      config.options["approval-gate"] = {};
+      config.options["git-finalize"] = { gitPolicy: { commit: true } };
+      config.options["issue-sync"] = {
         issueProvider: "github",
         issueId: "42",
         repository: "owner/repo",
       };
-      await writeFile(configPath, JSON.stringify(config));
+      await writeProjectHookRuntimeConfig(cwd, config);
 
       const session = fakeSession(sessionId, cwd, {
         ui: {

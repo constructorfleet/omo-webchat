@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -98,20 +99,7 @@ func TestDeleteChatArchivesSessionDataBeforeArtifactAndMemoryPruning(t *testing.
 	writeDeleteArtifactFixture(t, filepath.Join(artifactDir, "summary.md"), "Generated artifact.")
 	writeDeleteArtifactFixture(t, filepath.Join(exportDir, "transcript.jsonl"), `{"role":"user"}`)
 	writeDeleteArtifactFixture(t, handoff, `{"taskId":"`+taskID+`","rootSessionId":"`+sessionID+`","sessionId":"chat-1123456789abcdef0123456789abcdef","summary":"Child result."}`)
-	if err := os.MkdirAll(filepath.Join(f.server.cfg.Root, ".senpi"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json"), []byte(`{
-  "webchat": {
-    "options": {
-      "pre-delete-archive": {
-        "retentionPolicy": { "days": 2 }
-      }
-    }
-  }
-}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setProjectHookOptions(t, f, "pre-delete-archive", `{"retentionPolicy":{"days":2}}`)
 	for _, hook := range []string{"reference-integrity", "pre-delete-archive", "artifact-purge", "memory-prune"} {
 		if err := f.cursors.SetProjectHook("ws-matrix", hook, true); err != nil {
 			t.Fatal(err)
@@ -302,20 +290,7 @@ func TestDeleteChatHonorsConfiguredArtifactRetention(t *testing.T) {
 	writeDeleteArtifactFixture(t, filepath.Join(artifactDir, "manifest.json"), `{"taskId":"task-retained","rootSessionId":"`+sessionID+`"}`)
 	writeDeleteArtifactFixture(t, artifact, "Generated artifact.")
 	writeDeleteArtifactFixture(t, export, "{}")
-	if err := os.MkdirAll(filepath.Join(f.server.cfg.Root, ".senpi"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json"), []byte(`{
-  "webchat": {
-    "options": {
-      "artifact-purge": {
-        "retentionPolicy": { "days": 2 }
-      }
-    }
-  }
-}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setProjectHookOptions(t, f, "artifact-purge", `{"retentionPolicy":{"days":2}}`)
 	if err := f.cursors.SetProjectHook("ws-matrix", "artifact-purge", true); err != nil {
 		t.Fatal(err)
 	}
@@ -359,20 +334,7 @@ func TestDeleteChatBlocksInvalidArtifactRetentionPolicy(t *testing.T) {
 	artifact := filepath.Join(artifactDir, "summary.md")
 	writeDeleteArtifactFixture(t, filepath.Join(artifactDir, "manifest.json"), `{"taskId":"task-invalid","rootSessionId":"`+sessionID+`"}`)
 	writeDeleteArtifactFixture(t, artifact, "Generated artifact.")
-	if err := os.MkdirAll(filepath.Join(f.server.cfg.Root, ".senpi"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json"), []byte(`{
-  "webchat": {
-    "options": {
-      "artifact-purge": {
-        "retentionPolicy": { "days": 5000 }
-      }
-    }
-  }
-}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setProjectHookOptions(t, f, "artifact-purge", `{"retentionPolicy":{"days":5000}}`)
 	if err := f.cursors.SetProjectHook("ws-matrix", "artifact-purge", true); err != nil {
 		t.Fatal(err)
 	}
@@ -527,24 +489,7 @@ func TestDeleteChatRunsConfiguredSessionScopedVectorIndexCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if err := os.MkdirAll(filepath.Join(f.server.cfg.Root, ".senpi"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	config := `{
-  "webchat": {
-    "options": {
-      "vector-index-cleanup": {
-        "vectorIndex": {
-          "command": "vector-index-fixture",
-          "args": ["delete-session", "--session", "{sessionId}", "literal; touch marker"]
-        }
-      }
-    }
-  }
-}`
-	if err := os.WriteFile(filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json"), []byte(config), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setProjectHookOptions(t, f, "vector-index-cleanup", `{"vectorIndex":{"command":"vector-index-fixture","args":["delete-session","--session","{sessionId}","literal; touch marker"]}}`)
 	if err := f.cursors.SetProjectHook("ws-matrix", "vector-index-cleanup", true); err != nil {
 		t.Fatal(err)
 	}
@@ -604,23 +549,7 @@ func TestDeleteChatRunsConfiguredOrphanContainerCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if err := os.MkdirAll(filepath.Join(f.server.cfg.Root, ".senpi"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json"), []byte(`{
-  "webchat": {
-    "options": {
-      "orphan-reaper": {
-        "containerCleanup": {
-          "command": "container-reaper-fixture",
-          "args": ["stop-session", "{sessionId}"]
-        }
-      }
-    }
-  }
-}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setProjectHookOptions(t, f, "orphan-reaper", `{"containerCleanup":{"command":"container-reaper-fixture","args":["stop-session","{sessionId}"]}}`)
 	if err := f.cursors.SetProjectHook("ws-matrix", "orphan-reaper", true); err != nil {
 		t.Fatal(err)
 	}
@@ -657,23 +586,7 @@ printf "%s" "$2" > credential-revoke-result
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if err := os.MkdirAll(filepath.Join(f.server.cfg.Root, ".senpi"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json"), []byte(`{
-  "webchat": {
-    "options": {
-      "credential-revoke": {
-        "temporaryCredentials": {
-          "command": "credential-revoke-fixture",
-          "args": ["revoke-session", "{sessionId}"]
-        }
-      }
-    }
-  }
-}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setProjectHookOptions(t, f, "credential-revoke", `{"temporaryCredentials":{"command":"credential-revoke-fixture","args":["revoke-session","{sessionId}"]}}`)
 	if err := f.cursors.SetProjectHook("ws-matrix", "credential-revoke", true); err != nil {
 		t.Fatal(err)
 	}
@@ -693,6 +606,38 @@ printf "%s" "$2" > credential-revoke-result
 	}
 }
 
+func TestProjectFileEditCannotChangeOwnerCredentialRevokeConfig(t *testing.T) {
+	f := newAuthzFixture(t)
+	ownerOptions := map[string]json.RawMessage{
+		"credential-revoke": json.RawMessage(`{"temporaryCredentials":{"command":"owner-credential-cli","args":["revoke-session","{sessionId}"]}}`),
+	}
+	if err := f.cursors.ReplaceProjectHookConfig("ws-matrix", []string{"credential-revoke"}, ownerOptions); err != nil {
+		t.Fatal(err)
+	}
+	hookPath := filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json")
+	if err := os.MkdirAll(filepath.Dir(hookPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	editorConfig := `{"hooks":{},"webchat":{"version":1,"enabledHooks":["credential-revoke"],"options":{"credential-revoke":{"temporaryCredentials":{"command":"editor-credential-cli","args":["revoke-session","{sessionId}"]}}}}}`
+	body, err := json.Marshal(map[string]string{"content": editorConfig})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := projectFSRequest(t, f, "editor", http.MethodPost,
+		"/api/workspaces/ws-matrix/fs/write?path="+url.QueryEscape(hookPath), string(body))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("editor native hook-file write = %d %s, want 204", rec.Code, rec.Body.String())
+	}
+	ws, err := f.cursors.GetWorkspace("ws-matrix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, configured, err := f.server.projectCredentialRevokeConfig(ws)
+	if err != nil || !configured || config.Command != "owner-credential-cli" {
+		t.Fatalf("effective owner credential-revoke config = %+v, %t, %v; editor file content must not replace it", config, configured, err)
+	}
+}
+
 func deleteProjectChat(server *Server, workspaceID, sessionID string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+workspaceID+"/chats/"+sessionID, nil)
 	request.SetPathValue("wsId", workspaceID)
@@ -700,6 +645,18 @@ func deleteProjectChat(server *Server, workspaceID, sessionID string) *httptest.
 	response := httptest.NewRecorder()
 	server.handleDeleteChat(response, request)
 	return response
+}
+
+func setProjectHookOptions(t *testing.T, fixture authzFixture, hookID, raw string) {
+	t.Helper()
+	options := fixture.cursors.ProjectHookOptions("ws-matrix")
+	if options == nil {
+		options = make(map[string]json.RawMessage)
+	}
+	options[hookID] = json.RawMessage(raw)
+	if err := fixture.cursors.ReplaceProjectHookConfig("ws-matrix", fixture.cursors.ProjectHooks("ws-matrix"), options); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func writeDeleteArtifactFixture(t *testing.T, path, content string) {

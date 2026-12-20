@@ -200,6 +200,7 @@
   "projects.hooks.nativeHooksTitle": "OmO 기본 훅과 규칙",
   "projects.hooks.nativeHooksDescription": "먼저 훅 묶음 선택을 저장한 뒤 프로젝트 파일에서 기본 훅 핸들러와 규칙을 편집합니다.",
   "projects.hooks.nativeHooksPathLabel": "기본 훅 파일",
+  "projects.hooks.importAction": "Webchat 설정 가져오기",
   "projects.hooks.nativeRulesPathLabel": "프로젝트 규칙 디렉터리",
   "projects.hooks.nativeHooksAction": "프로젝트 파일 열기",
   "projects.hooks.nativeConfigTitle": "OmO 핵심 설정",

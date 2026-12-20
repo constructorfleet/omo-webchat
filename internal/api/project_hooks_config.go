@@ -8,8 +8,6 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
@@ -23,19 +21,13 @@ var (
 	errProjectHooksConfigTooLarge = errors.New("native OmO hooks config is too large")
 )
 
-type webchatHookSelection struct {
-	Version      int      `json:"version"`
-	EnabledHooks []string `json:"enabledHooks"`
-}
-
 type projectHookSelectionUpdate struct {
 	Workspace cursorstore.Workspace
 	Previous  []string
-	Selected  []string
 }
 
 func (s *Server) persistProjectHookSelection(ctx context.Context, update projectHookSelectionUpdate) error {
-	if err := s.writeProjectHookSelection(ctx, update.Workspace, update.Selected); err != nil {
+	if err := s.writeProjectHookRuntimeConfig(ctx, update.Workspace); err != nil {
 		rollbackErr := s.cursors.ReplaceProjectHooks(update.Workspace.ID, update.Previous)
 		if rollbackErr != nil {
 			return errors.Join(err, fmt.Errorf("restore stored project hook selection: %w", rollbackErr))
@@ -45,12 +37,33 @@ func (s *Server) persistProjectHookSelection(ctx context.Context, update project
 	return nil
 }
 
-// importProjectHookSelection handles the Webchat-only ProjectCreated seam:
-// projects can bring a versioned Webchat selection with them in .senpi/hooks.json.
+// importProjectHookSelection seeds server-owned Webchat settings at workspace
+// creation. Ordinary project-file edits do not change the private runtime state.
 func (s *Server) importProjectHookSelection(ws cursorstore.Workspace) error {
 	s.projectHooksMu.Lock()
 	defer s.projectHooksMu.Unlock()
+	return s.importProjectHookSelectionLocked(ws)
+}
 
+func (s *Server) importProjectHookRuntimeConfig(ctx context.Context, ws cursorstore.Workspace) error {
+	s.projectHooksMu.Lock()
+	defer s.projectHooksMu.Unlock()
+	previous := s.cursors.ProjectHooks(ws.ID)
+	previousOptions := s.cursors.ProjectHookOptions(ws.ID)
+	if err := s.importProjectHookSelectionLocked(ws); err != nil {
+		return err
+	}
+	if err := s.writeProjectHookRuntimeConfig(ctx, ws); err != nil {
+		rollbackErr := s.cursors.ReplaceProjectHookConfig(ws.ID, previous, previousOptions)
+		if rollbackErr != nil {
+			return errors.Join(err, fmt.Errorf("restore stored project hook config: %w", rollbackErr))
+		}
+		return err
+	}
+	return nil
+}
+
+func (s *Server) importProjectHookSelectionLocked(ws cursorstore.Workspace) error {
 	target, err := openScopedFS(ws.Path, projectHooksConfigPath)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -71,115 +84,34 @@ func (s *Server) importProjectHookSelection(ws cursorstore.Workspace) error {
 	if err := json.Unmarshal(rawWebchat, &webchat); err != nil || webchat == nil {
 		return errInvalidProjectHooksConfig
 	}
-	rawSelection, ok := webchat["enabledHooks"]
-	if !ok {
-		return nil
-	}
-	var requested []string
-	if err := json.Unmarshal(rawSelection, &requested); err != nil || requested == nil {
-		return errInvalidProjectHooksConfig
-	}
-	selected := make(map[string]bool, len(requested))
-	known := projecthooks.AllIDs()
-	for _, id := range requested {
-		if slices.Contains(known, id) {
-			selected[id] = true
+	selected := s.cursors.ProjectHooks(ws.ID)
+	if rawSelection, ok := webchat["enabledHooks"]; ok {
+		var requested []string
+		if err := json.Unmarshal(rawSelection, &requested); err != nil || requested == nil {
+			return errInvalidProjectHooksConfig
+		}
+		selectedSet := make(map[string]bool, len(requested))
+		known := projecthooks.AllIDs()
+		for _, id := range requested {
+			if slices.Contains(known, id) {
+				selectedSet[id] = true
+			}
+		}
+		selected = make([]string, 0, len(selectedSet))
+		for _, id := range known {
+			if selectedSet[id] {
+				selected = append(selected, id)
+			}
 		}
 	}
-	normalized := make([]string, 0, len(selected))
-	for _, id := range known {
-		if selected[id] {
-			normalized = append(normalized, id)
-		}
-	}
-	if slices.Equal(s.cursors.ProjectHooks(ws.ID), normalized) {
-		return nil
-	}
-	return s.cursors.ReplaceProjectHooks(ws.ID, normalized)
-}
-
-func (s *Server) writeProjectHookSelection(ctx context.Context, ws cursorstore.Workspace, ids []string) error {
-	if ids == nil {
-		ids = []string{}
-	}
-	target, err := openScopedFS(ws.Path, projectHooksConfigPath)
-	if err != nil {
-		return fmt.Errorf("open project OmO hook config: %w", err)
-	}
-	defer target.root.Close()
-
-	root, err := readProjectHooksConfig(target)
-	if err != nil {
-		return err
-	}
-	hooks, ok := root["hooks"]
-	if !ok {
-		hooks = json.RawMessage(`{}`)
-	} else {
-		var groups map[string]json.RawMessage
-		if err := json.Unmarshal(hooks, &groups); err != nil || groups == nil {
+	options := s.cursors.ProjectHookOptions(ws.ID)
+	if rawOptions, ok := webchat["options"]; ok {
+		if err := json.Unmarshal(rawOptions, &options); err != nil || options == nil {
 			return errInvalidProjectHooksConfig
 		}
 	}
-	root["hooks"] = hooks
-
-	webchat := make(map[string]json.RawMessage)
-	if raw, ok := root["webchat"]; ok {
-		if err := json.Unmarshal(raw, &webchat); err != nil || webchat == nil {
-			return errInvalidProjectHooksConfig
-		}
-	}
-	selection, err := json.Marshal(webchatHookSelection{Version: 1, EnabledHooks: ids})
-	if err != nil {
-		return fmt.Errorf("encode Webchat hook selection: %w", err)
-	}
-	var selectionFields map[string]json.RawMessage
-	if err := json.Unmarshal(selection, &selectionFields); err != nil {
-		return fmt.Errorf("decode Webchat hook selection: %w", err)
-	}
-	for key, value := range selectionFields {
-		webchat[key] = value
-	}
-	root["webchat"], err = json.Marshal(webchat)
-	if err != nil {
-		return fmt.Errorf("encode Webchat hook config: %w", err)
-	}
-	content, err := json.MarshalIndent(root, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encode native OmO hook config: %w", err)
-	}
-	content = append(content, '\n')
-
-	if err := ctx.Err(); err != nil {
+	if err := s.cursors.ReplaceProjectHookConfig(ws.ID, selected, options); err != nil {
 		return err
-	}
-	parentPath := filepath.Dir(target.relative)
-	parent, err := target.root.OpenRoot(parentPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		if mkdirErr := target.root.Mkdir(parentPath, s.newDirectoryMode()); mkdirErr != nil && !errors.Is(mkdirErr, fs.ErrExist) {
-			return fmt.Errorf("create project OmO config directory: %w", mkdirErr)
-		}
-		parent, err = target.root.OpenRoot(parentPath)
-	}
-	if err != nil {
-		return fmt.Errorf("open project OmO config directory: %w", err)
-	}
-	defer parent.Close()
-
-	leaf := filepath.Base(target.relative)
-	mode := s.newFileMode()
-	if info, statErr := parent.Stat(leaf); statErr == nil {
-		mode = info.Mode().Perm()
-	} else if !errors.Is(statErr, os.ErrNotExist) {
-		return fmt.Errorf("inspect project OmO hook config: %w", statErr)
-	}
-	if err := writeFileAtomicAt(atomicFileDestination{
-		root:              parent,
-		path:              leaf,
-		mode:              mode,
-		inheritDefaultACL: s.cfg != nil && s.cfg.MultiUser && s.pathUsesProjectACL(filepath.Join(target.base, target.relative)),
-	}, content); err != nil {
-		return fmt.Errorf("write project OmO hook config: %w", err)
 	}
 	return nil
 }
@@ -215,7 +147,7 @@ func (s *Server) writeProjectHookConfigError(w http.ResponseWriter, r *http.Requ
 	case errors.Is(err, errProjectHooksConfigTooLarge):
 		writeError(w, http.StatusRequestEntityTooLarge, "native OmO hooks config is too large")
 	default:
-		s.logger.ErrorContext(r.Context(), "saving project OmO hooks config failed", "err", err)
+		s.logger.ErrorContext(r.Context(), "saving project hook config failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "failed to save project hooks")
 	}
 }

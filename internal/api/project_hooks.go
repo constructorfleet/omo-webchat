@@ -47,9 +47,9 @@ func (s *Server) runProjectHooks(ctx context.Context, ws cursorstore.Workspace, 
 	})
 }
 
-func (s *Server) projectOwnerUsername(workspaceID string) (string, error) {
+func (s *Server) projectOwnerAccount(workspaceID string) (identity.Account, error) {
 	if s.supervisor == nil || s.identities == nil {
-		return "", errors.New("project worker unavailable")
+		return identity.Account{}, errors.New("project worker unavailable")
 	}
 	// ProjectMembers is sorted by principal. Only explicit user owners
 	// qualify, not an implicit admin or an editor who created the chat.
@@ -63,10 +63,18 @@ func (s *Server) projectOwnerUsername(workspaceID string) (string, error) {
 		}
 		account, ok := s.identities.Account(member.ID)
 		if ok && account.Provisioned && !account.Locked && !account.Deleted {
-			return account.Username, nil
+			return account, nil
 		}
 	}
-	return "", errors.New("no active project owner account")
+	return identity.Account{}, errors.New("no active project owner account")
+}
+
+func (s *Server) projectOwnerUsername(workspaceID string) (string, error) {
+	account, err := s.projectOwnerAccount(workspaceID)
+	if err != nil {
+		return "", err
+	}
+	return account.Username, nil
 }
 
 type projectHookSetting struct {
@@ -83,8 +91,13 @@ type projectHookCatalog struct {
 
 func (s *Server) handleGetProjectHooks(w http.ResponseWriter, r *http.Request) {
 	ws := projectFrom(r.Context()).workspace
-	if err := s.importProjectHookSelection(ws); err != nil {
-		s.logger.WarnContext(r.Context(), "importing versioned Webchat project hook selection failed", "workspace_id", ws.ID, "err", err)
+	s.projectHooksMu.Lock()
+	err := s.writeProjectHookRuntimeConfig(r.Context(), ws)
+	s.projectHooksMu.Unlock()
+	if err != nil {
+		s.logger.ErrorContext(r.Context(), "syncing project hook runtime config failed", "workspace_id", ws.ID, "err", err)
+		writeError(w, http.StatusInternalServerError, "failed to load project hooks")
+		return
 	}
 	enabled := s.cursors.ProjectHooks(ws.ID)
 	definitions := projecthooks.Definitions()
@@ -127,7 +140,6 @@ func (s *Server) handlePatchProjectHooks(w http.ResponseWriter, r *http.Request)
 	if err := s.persistProjectHookSelection(r.Context(), projectHookSelectionUpdate{
 		Workspace: ws,
 		Previous:  previous,
-		Selected:  s.cursors.ProjectHooks(ws.ID),
 	}); err != nil {
 		s.projectHooksMu.Unlock()
 		s.writeProjectHookConfigError(w, r, err)
@@ -171,12 +183,20 @@ func (s *Server) handlePutProjectHooks(w http.ResponseWriter, r *http.Request) {
 	if err := s.persistProjectHookSelection(r.Context(), projectHookSelectionUpdate{
 		Workspace: ws,
 		Previous:  previous,
-		Selected:  normalized,
 	}); err != nil {
 		s.projectHooksMu.Unlock()
 		s.writeProjectHookConfigError(w, r, err)
 		return
 	}
 	s.projectHooksMu.Unlock()
+	s.handleGetProjectHooks(w, r)
+}
+
+func (s *Server) handleImportProjectHooks(w http.ResponseWriter, r *http.Request) {
+	ws := projectFrom(r.Context()).workspace
+	if err := s.importProjectHookRuntimeConfig(r.Context(), ws); err != nil {
+		s.writeProjectHookConfigError(w, r, err)
+		return
+	}
 	s.handleGetProjectHooks(w, r)
 }

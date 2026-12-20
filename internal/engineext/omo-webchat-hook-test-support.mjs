@@ -1,10 +1,22 @@
 import { expect } from "bun:test";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import omoWebchatProcesses from "./omo-webchat-processes.js";
 
 const REGISTRY_KEY = Symbol.for("omo-webchat.processes.registry.v1");
+let testAgentDir;
+
+async function projectHookRuntimePath(cwd) {
+  if (testAgentDir === undefined) {
+    testAgentDir = await mkdtemp(join(tmpdir(), "omo-webchat-hook-agent-"));
+    process.env.OMO_CODING_AGENT_DIR = testAgentDir;
+  }
+  const projectRoot = resolve(cwd);
+  const hash = createHash("sha256").update(projectRoot).digest("hex");
+  return join(testAgentDir, `webchat-project-hooks-${hash}.json`);
+}
 
 export function fakeSession(sessionId, cwd, runtime = {}) {
   const hooks = new Map();
@@ -37,15 +49,34 @@ export function fakeSession(sessionId, cwd, runtime = {}) {
 export async function createProject(options, hookId = "environment-preflight") {
   const cwd = await mkdtemp(join(tmpdir(), "omo-webchat-preflight-"));
   await mkdir(join(cwd, ".senpi"), { recursive: true });
-  await writeFile(join(cwd, ".senpi", "hooks.json"), JSON.stringify({
-    hooks: {},
-    webchat: {
-      version: 1,
-      enabledHooks: [hookId],
-      options: { [hookId]: options },
-    },
-  }));
+  await writeFile(join(cwd, ".senpi", "hooks.json"), JSON.stringify({ hooks: {} }));
+  await writeProjectHookRuntimeConfig(cwd, {
+    enabledHooks: [hookId],
+    options: { [hookId]: options },
+  });
   return cwd;
+}
+
+export async function readProjectHookRuntimeConfig(cwd) {
+  const path = await projectHookRuntimePath(cwd);
+  try {
+    return JSON.parse(await readFile(path, "utf8"));
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return { version: 1, projectRoot: resolve(cwd), enabledHooks: [], options: {} };
+    }
+    throw error;
+  }
+}
+
+export async function writeProjectHookRuntimeConfig(cwd, config) {
+  const path = await projectHookRuntimePath(cwd);
+  await writeFile(path, JSON.stringify({
+    version: 1,
+    projectRoot: resolve(cwd),
+    enabledHooks: config.enabledHooks ?? [],
+    options: config.options ?? {},
+  }));
 }
 
 export async function runBeforeAgentStart(session, prompt = "begin") {

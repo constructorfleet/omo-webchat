@@ -12,8 +12,8 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/projecthooks"
 )
 
-func projectArtifactRetentionDays(ws cursorstore.Workspace) (int, error) {
-	hookRaw, ok, err := projectWebchatHookOptions(ws, "artifact-purge")
+func (s *Server) projectArtifactRetentionDays(ws cursorstore.Workspace) (int, error) {
+	hookRaw, ok, err := s.projectWebchatHookOptions(ws, "artifact-purge")
 	if err != nil {
 		return 0, err
 	}
@@ -38,8 +38,8 @@ func projectArtifactRetentionDays(ws cursorstore.Workspace) (int, error) {
 	return *days, nil
 }
 
-func projectArchiveRetentionDays(ws cursorstore.Workspace) (int, error) {
-	hookRaw, ok, err := projectWebchatHookOptions(ws, "pre-delete-archive")
+func (s *Server) projectArchiveRetentionDays(ws cursorstore.Workspace) (int, error) {
+	hookRaw, ok, err := s.projectWebchatHookOptions(ws, "pre-delete-archive")
 	if err != nil {
 		return 0, err
 	}
@@ -64,8 +64,8 @@ func projectArchiveRetentionDays(ws cursorstore.Workspace) (int, error) {
 	return days, nil
 }
 
-func projectVectorIndexCleanupOptions(ws cursorstore.Workspace) (projecthooks.VectorIndexCleanupConfig, error) {
-	hookRaw, ok, err := projectWebchatHookOptions(ws, "vector-index-cleanup")
+func (s *Server) projectVectorIndexCleanupOptions(ws cursorstore.Workspace) (projecthooks.VectorIndexCleanupConfig, error) {
+	hookRaw, ok, err := s.projectWebchatHookOptions(ws, "vector-index-cleanup")
 	if err != nil {
 		return projecthooks.VectorIndexCleanupConfig{}, err
 	}
@@ -82,8 +82,8 @@ func projectVectorIndexCleanupOptions(ws cursorstore.Workspace) (projecthooks.Ve
 	return hookOptions.VectorIndex, nil
 }
 
-func projectOrphanReaperContainerCleanup(ws cursorstore.Workspace) (projecthooks.SessionCommandConfig, bool, error) {
-	hookRaw, ok, err := projectWebchatHookOptions(ws, "orphan-reaper")
+func (s *Server) projectOrphanReaperContainerCleanup(ws cursorstore.Workspace) (projecthooks.SessionCommandConfig, bool, error) {
+	hookRaw, ok, err := s.projectWebchatHookOptions(ws, "orphan-reaper")
 	if err != nil || !ok {
 		return projecthooks.SessionCommandConfig{}, false, err
 	}
@@ -102,8 +102,8 @@ func projectOrphanReaperContainerCleanup(ws cursorstore.Workspace) (projecthooks
 	return *hookOptions.ContainerCleanup, true, nil
 }
 
-func projectCredentialRevokeConfig(ws cursorstore.Workspace) (projecthooks.SessionCommandConfig, bool, error) {
-	hookRaw, ok, err := projectWebchatHookOptions(ws, "credential-revoke")
+func (s *Server) projectCredentialRevokeConfig(ws cursorstore.Workspace) (projecthooks.SessionCommandConfig, bool, error) {
+	hookRaw, ok, err := s.projectWebchatHookOptions(ws, "credential-revoke")
 	if err != nil || !ok {
 		return projecthooks.SessionCommandConfig{}, false, err
 	}
@@ -122,28 +122,9 @@ func projectCredentialRevokeConfig(ws cursorstore.Workspace) (projecthooks.Sessi
 	return *hookOptions.TemporaryCredentials, true, nil
 }
 
-func projectWebchatHookOptions(ws cursorstore.Workspace, hookID string) (json.RawMessage, bool, error) {
-	target, err := openScopedFS(ws.Path, projectHooksConfigPath)
-	if err != nil {
-		return nil, false, fmt.Errorf("open project Webchat hook options: %w", err)
-	}
-	defer target.root.Close()
-	root, err := readProjectHooksConfig(target)
-	if err != nil {
-		return nil, false, err
-	}
-	webchatRaw, ok := root["webchat"]
-	if !ok {
-		return nil, false, nil
-	}
-	var webchat struct {
-		Options map[string]json.RawMessage `json:"options"`
-	}
-	if err := json.Unmarshal(webchatRaw, &webchat); err != nil {
-		return nil, false, errors.New("invalid Webchat hook options")
-	}
-	hookRaw, ok := webchat.Options[hookID]
-	return hookRaw, ok, nil
+func (s *Server) projectWebchatHookOptions(ws cursorstore.Workspace, hookID string) (json.RawMessage, bool, error) {
+	hookRaw, ok := s.cursors.ProjectHookOptions(ws.ID)[hookID]
+	return append(json.RawMessage(nil), hookRaw...), ok, nil
 }
 
 func (s *Server) recordChatDeletionAudit(ctx context.Context, workspaceID string, audit projecthooks.SessionDeletionAudit) error {

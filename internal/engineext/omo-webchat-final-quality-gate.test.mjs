@@ -4,8 +4,10 @@ import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -88,12 +90,11 @@ describe("omo-webchat final quality gate", () => {
       }],
     }, "final-quality-gate");
     try {
-      const configPath = join(cwd, ".senpi", "hooks.json");
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("git-finalize", "session-digest");
-      config.webchat.options["git-finalize"] = { gitPolicy: { commit: false } };
-      config.webchat.options["session-digest"] = {};
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("git-finalize", "session-digest");
+      config.options["git-finalize"] = { gitPolicy: { commit: false } };
+      config.options["session-digest"] = {};
+      await writeProjectHookRuntimeConfig(cwd, config);
 
       const session = fakeSession(sessionId, cwd);
       await runBeforeAgentStart(session, "Finish the session checks.");

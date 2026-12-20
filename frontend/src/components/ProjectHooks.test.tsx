@@ -166,6 +166,7 @@ describe("ProjectHooks", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    document.body.removeAttribute("tabindex");
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -449,6 +450,74 @@ describe("ProjectHooks", () => {
       body: { ids: [] },
     });
     expect(onOpenProjectFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it("imports Webchat settings from the native project hook file", async () => {
+    const imported = catalogFor(["fetchDefaultBranch"]);
+    const fetchMock = makeHookApi((request) => {
+      if (request.method === "GET") return jsonResponse(catalogFor([]));
+      if (request.method === "POST" && request.path === "/api/workspaces/project-1/hooks/import") {
+        return jsonResponse(imported);
+      }
+      return jsonResponse(catalogFor([]));
+    });
+    await mount(fetchMock);
+    await settle(fetchMock);
+
+    const importSettings = [...section().querySelectorAll("button")]
+      .find((button) => button.textContent?.includes("Import Webchat settings"));
+    expect(importSettings).not.toBeUndefined();
+    if (importSettings === undefined) throw new Error("Missing Webchat settings import action");
+    await act(async () => importSettings.click());
+    await settle(fetchMock);
+
+    expect(fetchMock.requests.find((request) =>
+      request.method === "POST" && request.path.endsWith("/hooks/import"))).toEqual({
+      path: "/api/workspaces/project-1/hooks/import",
+      method: "POST",
+      body: null,
+    });
+    expect(section().querySelector<HTMLInputElement>('input[role="switch"]')?.checked).toBe(true);
+  });
+
+  it("restores keyboard focus when the disabled import action loses focus", async () => {
+    let releaseImport: ((response: Response) => void) | undefined;
+    const importResponse = new Promise<Response>((resolve) => {
+      releaseImport = resolve;
+    });
+    const fetchMock = makeHookApi((request) => {
+      if (request.method === "GET") return jsonResponse(catalogFor([]));
+      if (request.method === "POST" && request.path.endsWith("/hooks/import")) return importResponse;
+      return jsonResponse(catalogFor([]));
+    });
+    await mount(fetchMock);
+    await settle(fetchMock);
+
+    const importSettings = [...section().querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.includes("Import Webchat settings"));
+    if (importSettings === undefined) throw new Error("Missing Webchat settings import action");
+    importSettings.focus();
+    expect(document.activeElement).toBe(importSettings);
+
+    await act(async () => {
+      importSettings.click();
+      await Promise.resolve();
+    });
+    expect(importSettings.disabled).toBe(true);
+    document.body.tabIndex = -1;
+    document.body.focus();
+    expect(document.activeElement).toBe(document.body);
+
+    const release = releaseImport;
+    if (release === undefined) throw new Error("Missing held Webchat import response");
+    await act(async () => {
+      release(jsonResponse(catalogFor(["fetchDefaultBranch"])));
+      await importResponse;
+      await Promise.resolve();
+    });
+
+    expect(importSettings.disabled).toBe(false);
+    expect(document.activeElement).toBe(importSettings);
   });
 
   it("keeps native OmO configuration available when project checks fail to load", async () => {

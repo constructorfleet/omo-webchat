@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFile, writeFile, rm } from "node:fs/promises";
+import { writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -89,13 +91,12 @@ describe("omo-webchat subagent failure classification", () => {
       qualityCommands: [{ command: "node", args: ["quality-check.mjs"] }],
       maxCorrections: 0,
     }, "quality-gate");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
       await writeFile(join(cwd, "quality-check.mjs"), "process.exitCode = 1;\n");
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("failure-classification");
-      config.webchat.options["failure-classification"] = {};
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("failure-classification");
+      config.options["failure-classification"] = {};
+      await writeProjectHookRuntimeConfig(cwd, config);
       const session = childSession(cwd, "23456789abcdef0123456789abcdef01", "chat-123456789abcdef0123456789abcdef0");
       await runBeforeAgentStart(session, "Update the implementation.");
 
@@ -113,12 +114,11 @@ describe("omo-webchat subagent failure classification", () => {
 
   test("classifies an incomplete task contract as a planning failure", async () => {
     const cwd = await createProject({ maxCorrections: 0 }, "contract-validation");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("failure-classification");
-      config.webchat.options["failure-classification"] = {};
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("failure-classification");
+      config.options["failure-classification"] = {};
+      await writeProjectHookRuntimeConfig(cwd, config);
       const session = childSession(cwd, "3456789abcdef0123456789abcdef012", "chat-123456789abcdef0123456789abcdef0");
       await runBeforeAgentStart(session, "Implement the required change.");
 

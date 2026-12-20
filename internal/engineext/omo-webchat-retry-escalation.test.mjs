@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -32,18 +34,17 @@ describe("omo-webchat subagent retry escalation", () => {
       qualityCommands: [{ command: "node", args: ["quality-check.mjs"] }],
       maxCorrections: 0,
     }, "quality-gate");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     let selectedModel;
     try {
       await writeFile(join(cwd, "quality-check.mjs"), "process.exitCode = 1;\n");
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("failure-classification", "retry-escalation");
-      config.webchat.options["failure-classification"] = {};
-      config.webchat.options["retry-escalation"] = {
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("failure-classification", "retry-escalation");
+      config.options["failure-classification"] = {};
+      config.options["retry-escalation"] = {
         escalationModel: "provider/strong-model",
         maxAttempts: 1,
       };
-      await writeFile(configPath, JSON.stringify(config));
+      await writeProjectHookRuntimeConfig(cwd, config);
       const session = fakeSession("chat-0123456789abcdef0123456789abcdef", cwd, {
         model: { provider: "provider", id: "base-model" },
         scopedModels: [{ model: { provider: "provider", id: "strong-model" } }],
@@ -99,14 +100,13 @@ describe("omo-webchat subagent retry escalation", () => {
       qualityCommands: [{ command: "node", args: ["quality-check.mjs"] }],
       maxCorrections: 0,
     }, "quality-gate");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
       await writeFile(join(cwd, "quality-check.mjs"), "process.exitCode = 1;\n");
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("failure-classification", "retry-escalation");
-      config.webchat.options["failure-classification"] = {};
-      config.webchat.options["retry-escalation"] = {};
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("failure-classification", "retry-escalation");
+      config.options["failure-classification"] = {};
+      config.options["retry-escalation"] = {};
+      await writeProjectHookRuntimeConfig(cwd, config);
       const session = fakeSession("chat-fedcba9876543210fedcba9876543210", cwd, {
         spawnedBy: {
           parentSessionId: "chat-edcba9876543210fedcba9876543210f",
@@ -145,12 +145,11 @@ describe("omo-webchat subagent retry escalation", () => {
 
   test("retries a transient provider failure once, then requests reassignment when it persists", async () => {
     const cwd = await createProject({}, "failure-classification");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("retry-escalation");
-      config.webchat.options["retry-escalation"] = { maxAttempts: 1 };
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("retry-escalation");
+      config.options["retry-escalation"] = { maxAttempts: 1 };
+      await writeProjectHookRuntimeConfig(cwd, config);
       const session = fakeSession("chat-abcdef0123456789abcdef0123456789", cwd, {
         spawnedBy: {
           parentSessionId: "chat-fedcba9876543210fedcba9876543210",

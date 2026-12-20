@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -16,12 +18,11 @@ describe("omo-webchat resource release", () => {
       maxConcurrentChildren: 2,
       limits: { toolCallLimit: 0 },
     }, "resource-reservation");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("resource-release");
-      config.webchat.options["resource-release"] = {};
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("resource-release");
+      config.options["resource-release"] = {};
+      await writeProjectHookRuntimeConfig(cwd, config);
       const child = fakeSession("chat-0123456789abcdef0123456789abcdef", cwd, {
         spawnedBy: {
           parentSessionId: "chat-123456789abcdef0123456789abcdef0",

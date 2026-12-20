@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFile, rm, stat, writeFile } from "node:fs/promises";
+import { readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -13,12 +15,11 @@ afterEach(resetRegistry);
 describe("omo-webchat subagent checkpoint save", () => {
   test("persists incomplete work in the SessionStart recovery format", async () => {
     const cwd = await createProject({}, "checkpoint-save");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("session-recovery");
-      config.webchat.options["session-recovery"] = {};
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("session-recovery");
+      config.options["session-recovery"] = {};
+      await writeProjectHookRuntimeConfig(cwd, config);
       const child = fakeSession("chat-0123456789abcdef0123456789abcdef", cwd, {
         spawnedBy: {
           parentSessionId: "chat-123456789abcdef0123456789abcdef0",

@@ -102,12 +102,13 @@ type State struct {
 	Workspaces []Workspace `json:"workspaces"`
 	// Chats are stored top-level, keyed by chat ID, and reference
 	// Workspace.ID. Any chat whose workspace is deleted is deleted with it.
-	Chats                map[string]Chat                `json:"chats,omitempty"`
-	Layout               json.RawMessage                `json:"layout,omitempty"`
-	EnrollmentTombstones map[string]bool                `json:"enrollmentTombstones,omitempty"`
-	UserTurnDisplay      map[string]TurnDisplaySettings `json:"userTurnDisplay,omitempty"`
-	ProjectTurnDisplay   map[string]TurnDisplaySettings `json:"projectTurnDisplay,omitempty"`
-	ProjectHooks         map[string][]string            `json:"projectHooks,omitempty"`
+	Chats                map[string]Chat                       `json:"chats,omitempty"`
+	Layout               json.RawMessage                       `json:"layout,omitempty"`
+	EnrollmentTombstones map[string]bool                       `json:"enrollmentTombstones,omitempty"`
+	UserTurnDisplay      map[string]TurnDisplaySettings        `json:"userTurnDisplay,omitempty"`
+	ProjectTurnDisplay   map[string]TurnDisplaySettings        `json:"projectTurnDisplay,omitempty"`
+	ProjectHooks         map[string][]string                   `json:"projectHooks,omitempty"`
+	ProjectHookOptions   map[string]map[string]json.RawMessage `json:"projectHookOptions,omitempty"`
 }
 
 // Store is a mutex-guarded in-memory cursor store flushed to disk with an
@@ -272,6 +273,7 @@ func (s *Store) DeleteWorkspace(id string) error {
 	candidate.Workspaces = append(candidate.Workspaces[:idx], candidate.Workspaces[idx+1:]...)
 	delete(candidate.ProjectTurnDisplay, id)
 	delete(candidate.ProjectHooks, id)
+	delete(candidate.ProjectHookOptions, id)
 	for chatID, c := range candidate.Chats {
 		if c.WorkspaceID == id {
 			recordEnrollmentTombstone(&candidate, c)

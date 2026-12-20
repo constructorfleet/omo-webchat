@@ -42,6 +42,12 @@ func cloneState(src State) State {
 			out.ProjectHooks[id] = slices.Clone(hooks)
 		}
 	}
+	if src.ProjectHookOptions != nil {
+		out.ProjectHookOptions = make(map[string]map[string]json.RawMessage, len(src.ProjectHookOptions))
+		for id, options := range src.ProjectHookOptions {
+			out.ProjectHookOptions[id] = cloneHookOptions(options)
+		}
+	}
 	if len(src.Layout) > 0 {
 		out.Layout = make(json.RawMessage, len(src.Layout))
 		copy(out.Layout, src.Layout)

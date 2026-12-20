@@ -20,6 +20,12 @@ func (s *Server) prepareProjectChatOpen(ctx context.Context, request wsbridge.Pr
 	if err != nil {
 		return cursorstore.ErrNotFound
 	}
+	s.projectHooksMu.Lock()
+	err = s.writeProjectHookRuntimeConfig(ctx, workspace)
+	s.projectHooksMu.Unlock()
+	if err != nil {
+		return err
+	}
 	worktreePath := filepath.Join(workspace.Path, ".omo", "worktrees", chat.ID)
 	if filepath.Clean(chat.CWD) == filepath.Clean(worktreePath) {
 		if err := s.verifyProjectWorktree(ctx, workspace, chat.ID); err != nil {

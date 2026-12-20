@@ -5,8 +5,10 @@ import { delimiter, join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -30,11 +32,10 @@ describe("omo-webchat dependency bootstrap", () => {
       execFileSync(process.execPath, ["install"], { cwd });
       await rm(join(cwd, "node_modules"), { recursive: true, force: true });
 
-      const hookConfigPath = join(cwd, ".senpi", "hooks.json");
-      const hookConfig = JSON.parse(await readFile(hookConfigPath, "utf8"));
-      hookConfig.webchat.enabledHooks.push("environment-preflight");
-      hookConfig.webchat.options["environment-preflight"] = {};
-      await writeFile(hookConfigPath, JSON.stringify(hookConfig));
+      const hookConfig = await readProjectHookRuntimeConfig(cwd);
+      hookConfig.enabledHooks.push("environment-preflight");
+      hookConfig.options["environment-preflight"] = {};
+      await writeProjectHookRuntimeConfig(cwd, hookConfig);
 
       const result = await runBeforeAgentStart(fakeSession("dependency-bootstrap-root", cwd));
 

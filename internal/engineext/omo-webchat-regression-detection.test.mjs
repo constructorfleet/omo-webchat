@@ -5,18 +5,19 @@ import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
 
 async function enableRegressionDetection(cwd) {
-  const configPath = join(cwd, ".senpi", "hooks.json");
-  const config = JSON.parse(await readFile(configPath, "utf8"));
-  config.webchat.enabledHooks.push("regression-detection");
-  config.webchat.options["regression-detection"] = { maxCorrections: 1 };
-  await writeFile(configPath, JSON.stringify(config));
+  const config = await readProjectHookRuntimeConfig(cwd);
+  config.enabledHooks.push("regression-detection");
+  config.options["regression-detection"] = { maxCorrections: 1 };
+  await writeProjectHookRuntimeConfig(cwd, config);
 }
 
 function settle(session) {

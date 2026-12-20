@@ -33,6 +33,7 @@ type workspaceCreationFixture struct {
 func newWorkspaceCreationFixture(t *testing.T, cfg *config.Config) workspaceCreationFixture {
 	t.Helper()
 	dir := t.TempDir()
+	t.Setenv("OMO_CODING_AGENT_DIR", filepath.Join(dir, "agent"))
 	root := filepath.Join(dir, "root")
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)

@@ -4,8 +4,10 @@ import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -34,15 +36,14 @@ describe("omo-webchat memory consolidation", () => {
   test("promotes validated discoveries into project memory that later sessions hydrate", async () => {
     const sessionId = "chat-0123456789abcdef0123456789abcdef";
     const cwd = await createProject({}, "memory-consolidation");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
       await mkdir(join(cwd, "internal", "api"), { recursive: true });
       await writeFile(join(cwd, "internal", "api", "authz.go"), "package api\n");
       await writeDecision(cwd, sessionId, "validated", "internal/api/authz.go");
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("session-digest");
-      config.webchat.options["session-digest"] = {};
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("session-digest");
+      config.options["session-digest"] = {};
+      await writeProjectHookRuntimeConfig(cwd, config);
       const session = fakeSession(sessionId, cwd);
       await runBeforeAgentStart(session, "Update API project ownership checks.");
       await session.hook("message_end")({
@@ -69,10 +70,10 @@ describe("omo-webchat memory consolidation", () => {
       expect(memory).toContain("internal/api/authz.go");
       expect((await stat(memoryPath)).mode & 0o777).toBe(0o600);
 
-      const refreshed = JSON.parse(await readFile(configPath, "utf8"));
-      refreshed.webchat.enabledHooks = ["memory-hydrate"];
-      refreshed.webchat.options = { "memory-hydrate": {} };
-      await writeFile(configPath, JSON.stringify(refreshed));
+      const refreshed = await readProjectHookRuntimeConfig(cwd);
+      refreshed.enabledHooks = ["memory-hydrate"];
+      refreshed.options = { "memory-hydrate": {} };
+      await writeProjectHookRuntimeConfig(cwd, refreshed);
       const hydrated = await runBeforeAgentStart(
         fakeSession("chat-fedcba9876543210fedcba9876543210", cwd),
         "Review the API ownership boundary.",
@@ -86,13 +87,12 @@ describe("omo-webchat memory consolidation", () => {
   test("does not promote unvalidated or stale-source decisions", async () => {
     const sessionId = "chat-fedcba9876543210fedcba9876543210";
     const cwd = await createProject({}, "memory-consolidation");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
       await writeDecision(cwd, sessionId, "unvalidated", "internal/missing.go");
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("session-digest");
-      config.webchat.options["session-digest"] = {};
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("session-digest");
+      config.options["session-digest"] = {};
+      await writeProjectHookRuntimeConfig(cwd, config);
       const session = fakeSession(sessionId, cwd);
       await runBeforeAgentStart(session, "Review the project architecture.");
       await session.hook("session_shutdown")();
@@ -106,18 +106,17 @@ describe("omo-webchat memory consolidation", () => {
   test("defers validated decisions when the configured final quality gate fails", async () => {
     const sessionId = "chat-abcdef0123456789abcdef0123456789";
     const cwd = await createProject({}, "memory-consolidation");
-    const configPath = join(cwd, ".senpi", "hooks.json");
     try {
       await mkdir(join(cwd, "internal", "api"), { recursive: true });
       await writeFile(join(cwd, "internal", "api", "authz.go"), "package api\n");
       await writeFile(join(cwd, "final-check.mjs"), "process.exitCode = 1;\n");
       await writeDecision(cwd, sessionId, "validated", "internal/api/authz.go");
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("final-quality-gate");
-      config.webchat.options["final-quality-gate"] = {
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("final-quality-gate");
+      config.options["final-quality-gate"] = {
         qualityCommands: [{ command: "node", args: ["final-check.mjs"] }],
       };
-      await writeFile(configPath, JSON.stringify(config));
+      await writeProjectHookRuntimeConfig(cwd, config);
       const session = fakeSession(sessionId, cwd);
       await runBeforeAgentStart(session, "Review the API ownership boundary.");
 

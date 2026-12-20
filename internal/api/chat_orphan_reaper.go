@@ -61,7 +61,7 @@ func (s *Server) runOrphanReaper(ctx context.Context, workspaceID, chatID string
 		outcome.Status = "failed"
 		return outcome
 	}
-	config, configured, err := projectOrphanReaperContainerCleanup(ws)
+	config, configured, err := s.projectOrphanReaperContainerCleanup(ws)
 	if err != nil {
 		s.logger.WarnContext(ctx, "orphan-reaper container cleanup configuration rejected",
 			"workspace_id", workspaceID, "chat_id", chatID, "error", err)

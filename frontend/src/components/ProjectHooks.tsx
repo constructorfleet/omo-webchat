@@ -2,44 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { apiJson } from "../lib/api";
 import { LoadingStatus } from "./LoadingStatus";
+import { ProjectHookEventGroups } from "./ProjectHookEventGroups";
+import type { ProjectHookCatalog } from "./ProjectHookCatalog";
 import "../styles/project-automation.css";
-
-type HookType =
-  | "Observer"
-  | "Guard"
-  | "Transformer"
-  | "Enricher"
-  | "Validator"
-  | "Interceptor"
-  | "Orchestrator"
-  | "Finalizer";
-
-interface HookSetting {
-  readonly id: string;
-  readonly enabled: boolean;
-  readonly event: "SessionStart" | "SubagentStart" | "SubagentStop" | "SessionEnd" | "SessionDelete";
-  readonly type: HookType;
-}
-
-interface HookBundle {
-  readonly id: string;
-  readonly hookIds: readonly string[];
-}
-
-interface ProjectHookCatalog {
-  readonly hooks: readonly HookSetting[];
-  readonly bundles: readonly HookBundle[];
-  readonly nativeConfigPath: string;
-  readonly rulesPath: string;
-}
-
-const eventGroups = [
-  "SessionStart",
-  "SubagentStart",
-  "SubagentStop",
-  "SessionEnd",
-  "SessionDelete",
-] as const;
 
 export interface ProjectHooksProps {
   readonly workspaceId: string;
@@ -55,6 +20,8 @@ export function ProjectHooks({ workspaceId, onOpenOmoConfig, onOpenProjectFiles 
   const [failed, setFailed] = useState(false);
   const requestController = useRef<AbortController | null>(null);
   const saving = useRef(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const pendingFocusRestore = useRef<HTMLElement | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     requestController.current?.abort();
@@ -79,10 +46,24 @@ export function ProjectHooks({ workspaceId, onOpenOmoConfig, onOpenProjectFiles 
     return () => requestController.current?.abort();
   }, [load]);
 
+  useEffect(() => {
+    if (busy) return;
+    const target = pendingFocusRestore.current;
+    pendingFocusRestore.current = null;
+    if (target === null || document.activeElement !== document.body || !target.isConnected || target.closest("[inert]") !== null) {
+      return;
+    }
+    target.focus();
+  }, [busy]);
+
   const save = async (
     write: (signal: AbortSignal) => Promise<ProjectHookCatalog>,
   ): Promise<void> => {
     if (saving.current || catalog === null) return;
+    const activeElement = document.activeElement;
+    pendingFocusRestore.current = activeElement instanceof HTMLElement && sectionRef.current?.contains(activeElement)
+      ? activeElement
+      : null;
     saving.current = true;
     setBusy(true);
     setFailed(false);
@@ -146,9 +127,15 @@ export function ProjectHooks({ workspaceId, onOpenOmoConfig, onOpenProjectFiles 
       return next;
     });
   };
+  const importNativeSettings = (): void => {
+    void save(signal => apiJson<ProjectHookCatalog>(`${path}/import`, {
+      method: "POST",
+      signal,
+    }));
+  };
 
   return (
-    <section className="th-project-automation-section" aria-labelledby="th-project-hooks" aria-busy={busy || catalog === null}>
+    <section ref={sectionRef} className="th-project-automation-section" aria-labelledby="th-project-hooks" aria-busy={busy || catalog === null}>
       <h3 id="th-project-hooks">{t("projects.hooks.title")}</h3>
       <p className="th-project-automation-intro">{t("projects.hooks.intro")}</p>
       {failed ? (
@@ -187,38 +174,12 @@ export function ProjectHooks({ workspaceId, onOpenOmoConfig, onOpenProjectFiles 
               ? "projects.hooks.bundle.customDescription"
               : `projects.hooks.bundle.${selectedBundle}Description`)}
           </p>
-          {eventGroups.map(event => (
-            <section key={event} className="th-project-automation-event-group">
-              <h4 className="th-project-automation-event-heading">{t(`projects.hooks.event.${event}`)}</h4>
-              <div className="th-project-automation-list">
-                {catalog.hooks.filter(hook => hook.event === event).map(({ id, enabled, type }) => {
-                  const hookName = t(`projects.hooks.${id}`);
-                  const hookType = t(`projects.hooks.type.${type}`);
-                  const descriptionId = `th-project-hook-description-${workspaceId}-${id}`;
-                  return (
-                    <label key={id} className="th-project-automation-toggle">
-                      <input
-                        type="checkbox"
-                        role="switch"
-                        aria-label={`${hookName} (${hookType})`}
-                        aria-describedby={descriptionId}
-                        checked={enabled}
-                        disabled={busy}
-                        onChange={change => switchHook(id, change.currentTarget.checked)}
-                      />
-                      <span className="th-project-automation-label">
-                        <span className="th-project-automation-title">
-                          {hookName}
-                          <span className="th-project-automation-type">{hookType}</span>
-                        </span>
-                        <small id={descriptionId}>{t(`projects.hooks.${id}.description`)}</small>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+          <ProjectHookEventGroups
+            workspaceId={workspaceId}
+            hooks={catalog.hooks}
+            busy={busy}
+            onChange={switchHook}
+          />
         </>
       ) : null}
       <div className="th-project-automation-native">
@@ -236,18 +197,28 @@ export function ProjectHooks({ workspaceId, onOpenOmoConfig, onOpenProjectFiles 
             </li>
           </ul>
         </div>
-        {onOpenProjectFiles ? (
+        <div className="th-project-automation-native-actions">
+          {onOpenProjectFiles ? (
+            <button
+              className="th-btn th-btn--ghost"
+              type="button"
+              aria-haspopup="dialog"
+              aria-controls="th-pfiles-dialog"
+              disabled={busy}
+              onClick={openProjectFiles}
+            >
+              {t("projects.hooks.nativeHooksAction")}
+            </button>
+          ) : null}
           <button
             className="th-btn th-btn--ghost"
             type="button"
-            aria-haspopup="dialog"
-            aria-controls="th-pfiles-dialog"
-            disabled={busy}
-            onClick={openProjectFiles}
+            disabled={busy || catalog === null}
+            onClick={importNativeSettings}
           >
-            {t("projects.hooks.nativeHooksAction")}
+            {t("projects.hooks.importAction")}
           </button>
-        ) : null}
+        </div>
       </div>
       <div className="th-project-automation-native">
         <div className="th-project-automation-native-copy">

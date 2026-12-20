@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+// allow: SIZE_OK — coordinates dependency-ordered lifecycle hook plans and shared session state.
 import { baselineValidation } from "./omo-webchat-project-hooks-baseline.js";
 import { budgetInit, budgetToolCall, recordBudgetUsage, resetBudget } from "./omo-webchat-project-hooks-budget.js";
 import { contextBootstrap, memoryHydrate } from "./omo-webchat-project-hooks-context.js";
@@ -30,11 +29,11 @@ import { resourceReleaseBeforeSettle } from "./omo-webchat-project-hooks-release
 import { workspaceSnapshot } from "./omo-webchat-project-hooks-snapshot.js";
 import { recordSessionUsage } from "./omo-webchat-project-hooks-cost.js";
 import { unfinishedWorkBeforeShutdown } from "./omo-webchat-project-hooks-unfinished.js";
+import { loadProjectHookConfig } from "./omo-webchat-project-hook-config.js";
 import { projectRootForTaskSession } from "./omo-webchat-project-hooks-task-context.js";
 import { runHookPlan } from "./omo-webchat-hook-runner.js";
-import { isRecord, projectRootForSession, stringValues } from "./omo-webchat-project-hooks-utils.js";
+import { isRecord, projectRootForSession } from "./omo-webchat-project-hooks-utils.js";
 
-const HOOK_CONFIG_PATH = ".senpi/hooks.json";
 const PREFLIGHT_BLOCKED_TOOLS = new Set(["bash", "powershell", "edit", "write", "task"]);
 const SESSION_START_HOOK_PLAN = [
   { id: "dependency-bootstrap" },
@@ -70,22 +69,6 @@ const SUBAGENT_START_HOOK_PLAN = [
   { id: "diff-scope-validation", after: ["knowledge-prefetch"] },
 ];
 
-async function projectHookConfig(cwd) {
-  let contents;
-  try {
-    contents = await readFile(join(projectRootForTaskSession(cwd), HOOK_CONFIG_PATH), "utf8");
-  } catch (error) {
-    if (isRecord(error) && error.code === "ENOENT") return { enabledHooks: new Set(), options: {} };
-    throw error;
-  }
-  const config = JSON.parse(contents);
-  if (!isRecord(config) || !isRecord(config.webchat)) return { enabledHooks: new Set(), options: {} };
-  return {
-    enabledHooks: new Set(stringValues(config.webchat.enabledHooks)),
-    options: isRecord(config.webchat.options) ? config.webchat.options : {},
-  };
-}
-
 function hookOptions(config, hookId) {
   return isRecord(config.options[hookId]) ? config.options[hookId] : {};
 }
@@ -93,7 +76,7 @@ function hookOptions(config, hookId) {
 export async function runProjectHooks({ owner, event, cwd, context, extension }) {
   resetBudget(owner);
   resetTaskLease(owner);
-  const config = await projectHookConfig(cwd);
+  const config = await loadProjectHookConfig(cwd);
   owner.projectHookConfig = config;
   owner.sessionObjective = typeof event.prompt === "string" ? event.prompt : "";
   owner.finalQualityGateOptions = config.enabledHooks.has("final-quality-gate")
@@ -275,7 +258,7 @@ export async function runProjectHooks({ owner, event, cwd, context, extension })
 
 export async function runSubagentStartHooks({ owner, event, cwd, context }) {
   resetBudget(owner);
-  const config = await projectHookConfig(cwd);
+  const config = await loadProjectHookConfig(cwd);
   owner.cwd = cwd;
   owner.projectHookConfig = config;
   owner.taskPrompt = event.prompt;
@@ -510,7 +493,7 @@ export async function runSubagentStartHooks({ owner, event, cwd, context }) {
 
 export async function prepareSubagentTask(owner, event) {
   if (event.toolName !== "task" || owner.cwd === undefined || !isRecord(event.input)) return;
-  const config = await projectHookConfig(owner.cwd);
+  const config = await loadProjectHookConfig(owner.cwd);
   if (!config.enabledHooks.has("subagent-worktree")) return;
   if (Array.isArray(event.input.tasks)) {
     for (const task of event.input.tasks) {

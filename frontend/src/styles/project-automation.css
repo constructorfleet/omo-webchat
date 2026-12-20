@@ -122,6 +122,14 @@
   gap: var(--th-space-1);
 }
 
+.th-project-automation-native-actions {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--th-space-1);
+}
+
 .th-project-automation-native-copy h4 {
   margin: 0;
   color: var(--th-text);

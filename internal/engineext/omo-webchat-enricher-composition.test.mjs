@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   createProject,
   fakeSession,
+  readProjectHookRuntimeConfig,
   resetRegistry,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -26,11 +28,14 @@ describe("omo-webchat context enrichers", () => {
         join(memoryDirectory, "session-lifecycle.md"),
         "Decision: session recovery keeps the original session identifier.",
       );
-      const configPath = join(cwd, ".senpi", "hooks.json");
-      const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.webchat.enabledHooks.push("memory-hydrate");
-      config.webchat.options["memory-hydrate"] = { maxItems: 2 };
-      await writeFile(configPath, JSON.stringify(config));
+      const config = await readProjectHookRuntimeConfig(cwd);
+      config.enabledHooks.push("memory-hydrate");
+      config.options["memory-hydrate"] = { maxItems: 2 };
+      await writeProjectHookRuntimeConfig(cwd, config);
+      await writeFile(join(cwd, ".senpi", "hooks.json"), JSON.stringify({
+        hooks: {},
+        webchat: { version: 1, enabledHooks: ["approval-gate"], options: { "approval-gate": {} } },
+      }));
 
       const session = fakeSession("chat-enricher-composition", cwd);
       const event = {

@@ -6,6 +6,7 @@ import {
   fakeSession,
   resetRegistry,
   runBeforeAgentStart,
+  writeProjectHookRuntimeConfig,
 } from "./omo-webchat-hook-test-support.mjs";
 
 afterEach(resetRegistry);
@@ -27,15 +28,15 @@ describe("omo-webchat project context in OmO task clones", () => {
       writeFile(join(root, "AGENTS.md"), "Project instructions apply to every child."),
       writeFile(join(root, "docs", "api", "payments.md"), "Payment retries reuse the same idempotency key."),
       writeFile(join(root, ".senpi", "hooks.json"), JSON.stringify({
-        webchat: {
-          version: 1,
-          enabledHooks: ["context-slice"],
-          options: { "context-slice": { files: ["docs/api/payments.md"] } },
-        },
+        hooks: { SessionStart: [{ hooks: [{ type: "command", command: "echo native" }] }] },
       })),
       writeFile(join(root, ".omo", "rules", "payments.md"), "Use idempotency keys for payment retries."),
     ]);
     try {
+      await writeProjectHookRuntimeConfig(root, {
+        enabledHooks: ["context-slice"],
+        options: { "context-slice": { files: ["docs/api/payments.md"] } },
+      });
       execFileSync("git", ["init"], { cwd: root, stdio: "ignore" });
       execFileSync("git", ["config", "user.name", "Webchat Test"], { cwd: root, stdio: "ignore" });
       execFileSync("git", ["config", "user.email", "webchat-test@example.invalid"], { cwd: root, stdio: "ignore" });
@@ -62,8 +63,8 @@ describe("omo-webchat project context in OmO task clones", () => {
       expect(result?.message?.content).toContain("idempotency key");
       expect(await readFile(join(clone, ".omo", "rules", "payments.md"), "utf8"))
         .toContain("Use idempotency keys");
-      expect(JSON.parse(await readFile(join(clone, ".senpi", "hooks.json"), "utf8")).webchat.enabledHooks)
-        .toEqual(["context-slice"]);
+      expect(JSON.parse(await readFile(join(clone, ".senpi", "hooks.json"), "utf8")).hooks)
+        .toEqual({ SessionStart: [{ hooks: [{ type: "command", command: "echo native" }] }] });
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -179,6 +179,8 @@ Projects have three roles: owner, editor and follower. An admin is the implicit 
 | Rename or delete the project, manage members, invites, team grants and settings, transfer ownership | no | no | yes | yes |
 | Manage users, shared provider credentials, system update and engine restart | no | no | no | yes |
 
+The **Project hooks** settings belong to the project owner. Webchat stores selections and per-hook options in server state and mirrors each project’s runtime config to a mode-`0600` file in the owner’s `~/.omo/agent` directory. A versioned Webchat settings block in `.senpi/hooks.json` may seed that private state when the workspace is created. Later project-file edits, including editor writes, do not change Webchat-managed hooks unless the owner applies the file with **Import Webchat settings** in **Project hooks**. Editors keep their normal access to `.senpi/hooks.json` for native OmO command hooks and `.omo/rules` for native project rules.
+
 Any signed-in user can create projects and teams, leave a project they belong to, and manage their own personal skills. Skills have three scopes. Everyone can read global skills and only admins can change them. A team's skills can be read by its members and changed by the team's owner and managers. The suite checks that a global skill reaches everyone, a team skill reaches only that team, and a personal skill reaches only its owner.
 
 Removing someone from a project detaches their open sockets right away. The suite checks that a follower's live connection gets an `access_revoked` error when the owner removes them.
