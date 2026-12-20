@@ -15,7 +15,7 @@ import (
 
 const (
 	todoWatchInterval = 2 * time.Second
-	todoReadTimeout   = 6 * time.Second
+	todoReadTimeout   = 30 * time.Second
 )
 
 // Only the clock and acquisition boundary are replaceable in lifecycle tests.

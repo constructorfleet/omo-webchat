@@ -7,7 +7,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/DevNewbie1826/omo-webchat/internal/coldhistory"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc/omorpctest"
 )
@@ -15,6 +17,174 @@ import (
 type todoReadResult struct {
 	projection TodoProjection
 	err        error
+}
+
+type todoReadByteCounter struct {
+	bytes int64
+}
+
+type countedTodoReadFile struct {
+	*os.File
+	counter *todoReadByteCounter
+}
+
+func (f *countedTodoReadFile) Read(p []byte) (int, error) {
+	n, err := f.File.Read(p)
+	f.counter.bytes += int64(n)
+	return n, err
+}
+
+func (f *countedTodoReadFile) ReadAt(p []byte, offset int64) (int, error) {
+	n, err := f.File.ReadAt(p, offset)
+	f.counter.bytes += int64(n)
+	return n, err
+}
+
+func TestTodoProjectionAppendReadsOnlyNewBytes(t *testing.T) {
+	s, _ := queueHistorySession(t, todoCustom("todo-before", "", todoData("before", "pending"))+queueEntry("disk-end", "todo-before", "assistant", "end"), false)
+	s.lifecycleMu.Lock()
+	s.resumable = true
+	s.lifecycleMu.Unlock()
+	counter := &todoReadByteCounter{}
+	s.todoRead.open = func(_ context.Context, path string) (todoReadFile, error) {
+		file, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		return &countedTodoReadFile{File: file, counter: counter}, nil
+	}
+	before, err := s.ReadTodoProjection(t.Context())
+	if err != nil || before.Phases[0].Name != "before" {
+		t.Fatalf("initial projection=%+v err=%v", before, err)
+	}
+	initialSize, err := os.Stat(s.SessionFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendTodoFixture(t, s.SessionFile(), todoCustom("todo-after", "disk-end", todoData("after", "in_progress")))
+	counter.bytes = 0
+
+	after, err := s.ReadTodoProjection(t.Context())
+	if err != nil || after.Phases[0].Name != "after" || after.Phases[0].Tasks[0].Status != "in_progress" {
+		t.Fatalf("appended projection=%+v err=%v", after, err)
+	}
+	if counter.bytes >= initialSize.Size() {
+		t.Fatalf("second read consumed %d bytes after appending a small entry to a %d-byte history", counter.bytes, initialSize.Size())
+	}
+}
+
+func TestTodoProjectionAppendDuplicateIDTriggersFullValidation(t *testing.T) {
+	s, _ := queueHistorySession(t, todoCustom("todo-before", "", todoData("before", "pending"))+queueEntry("disk-end", "todo-before", "assistant", "end"), false)
+	s.lifecycleMu.Lock()
+	s.resumable = true
+	s.lifecycleMu.Unlock()
+	if _, err := s.ReadTodoProjection(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	appendTodoFixture(t, s.SessionFile(), todoCustom("todo-before", "disk-end", todoData("duplicate", "completed")))
+
+	_, err := s.ReadTodoProjection(t.Context())
+	if !errors.Is(err, coldhistory.ErrDuplicateID) {
+		t.Fatalf("duplicate append error=%v, want ErrDuplicateID", err)
+	}
+}
+
+func TestTodoProjectionIdentityChangeAndTruncationRescan(t *testing.T) {
+	for _, kind := range []string{"identity-change", "truncation"} {
+		t.Run(kind, func(t *testing.T) {
+			initial := todoCustom("todo-before", "", todoData("before", "pending")) +
+				queueEntry("disk-end", "todo-before", "assistant", "end")
+			s, _ := queueHistorySession(t, initial, false)
+			s.lifecycleMu.Lock()
+			s.resumable = true
+			s.lifecycleMu.Unlock()
+			counter := &todoReadByteCounter{}
+			s.todoRead.open = func(_ context.Context, path string) (todoReadFile, error) {
+				file, err := os.Open(path)
+				if err != nil {
+					return nil, err
+				}
+				return &countedTodoReadFile{File: file, counter: counter}, nil
+			}
+			if _, err := s.ReadTodoProjection(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if kind == "identity-change" {
+				replacement := s.SessionFile() + ".replacement"
+				body := `{"type":"session","id":"queue-durable","version":3}` + "\n" +
+					todoCustom("todo-before", "", todoData("before", "pending")) +
+					queueEntry("disk-end", "todo-before", "assistant", "end") +
+					todoCustom("todo-after", "disk-end", todoData("after", "completed"))
+				if err := os.WriteFile(replacement, []byte(body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Rename(replacement, s.SessionFile()); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				body := `{"type":"session","id":"queue-durable","version":3}` + "\n" +
+					todoCustom("disk-end", "", todoData("after", "completed"))
+				if err := os.WriteFile(s.SessionFile(), []byte(body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			counter.bytes = 0
+
+			got, err := s.ReadTodoProjection(t.Context())
+			if err != nil || got.Phases[0].Name != "after" || got.Phases[0].Tasks[0].Status != "completed" {
+				t.Fatalf("rescanned projection=%+v err=%v", got, err)
+			}
+			current, err := os.Stat(s.SessionFile())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if counter.bytes < current.Size() {
+				t.Fatalf("rescan consumed %d bytes from a %d-byte replacement", counter.bytes, current.Size())
+			}
+		})
+	}
+}
+
+func TestTodoProjectionSlowInitialScanEventuallyCompletes(t *testing.T) {
+	s, _ := queueHistorySession(t, todoCustom("todo-slow", "", todoData("restored", "pending")), false)
+	s.lifecycleMu.Lock()
+	s.resumable = true
+	s.lifecycleMu.Unlock()
+	entered := make(chan time.Duration, 1)
+	release := make(chan struct{})
+	s.todoRead.open = func(ctx context.Context, path string) (todoReadFile, error) {
+		deadline, ok := ctx.Deadline()
+		budget := time.Duration(0)
+		if ok {
+			budget = time.Until(deadline)
+		}
+		entered <- budget
+		if !ok || budget <= 5*time.Second {
+			return nil, context.DeadlineExceeded
+		}
+		<-release
+		return os.Open(path)
+	}
+	type readResult struct {
+		projection TodoProjection
+		err        error
+	}
+	done := make(chan readResult, 1)
+	go func() {
+		projection, err := s.ReadTodoProjection(t.Context())
+		done <- readResult{projection: projection, err: err}
+	}()
+	var budget time.Duration
+	select {
+	case budget = <-entered:
+	case <-time.After(testTimeout):
+		t.Fatal("full scan did not reach the file opener")
+	}
+	close(release)
+	result := <-done
+	if budget <= 5*time.Second || result.err != nil || result.projection.Phases[0].Name != "restored" {
+		t.Fatalf("slow initial read budget=%v projection=%+v err=%v", budget, result.projection, result.err)
+	}
 }
 
 // Hold at the actual RPC wire boundary, then send the chosen response before
