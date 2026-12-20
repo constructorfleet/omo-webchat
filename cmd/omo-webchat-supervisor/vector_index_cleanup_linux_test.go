@@ -15,11 +15,19 @@ import (
 func TestRunProjectVectorIndexCleanupAs_executesForTheDroppedOwner(t *testing.T) {
 	requireRoot(t)
 	fx := newFixture(t)
-	fx.makeHome(t, alice)
+	home := fx.makeHome(t, alice)
 	project := filepath.Join(fx.root, "app")
-	bin := filepath.Join(project, "bin")
+	if err := os.MkdirAll(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(home, ".local", "bin")
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
+	}
+	for _, dir := range []string{filepath.Join(home, ".local"), bin} {
+		if err := os.Chown(dir, testUIDs[alice], testUIDs[alice]); err != nil {
+			t.Fatal(err)
+		}
 	}
 	sessionID := "chat-0123456789abcdef0123456789abcdef"
 	command := filepath.Join(bin, "vector-index-fixture")
@@ -33,6 +41,9 @@ printf "%s" "$2" > vector-index-cleanup-result
 	if err := os.WriteFile(command, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chown(command, testUIDs[alice], testUIDs[alice]); err != nil {
+		t.Fatal(err)
+	}
 	if err := filepath.Walk(project, func(path string, _ os.FileInfo, err error) error {
 		if err != nil {
 			return err
@@ -41,8 +52,6 @@ printf "%s" "$2" > vector-index-cleanup-result
 	}); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-
 	raw := fx.ok(t, privproto.OpRunProjectHooksAs, privproto.RunProjectHooksAsArgs{
 		Username:      alice,
 		Path:          project,

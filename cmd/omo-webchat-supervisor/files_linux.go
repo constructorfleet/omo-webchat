@@ -202,8 +202,13 @@ func (s *Server) runWorker(ctx context.Context, username string, req workerReque
 	if err != nil {
 		return nil, err
 	}
+	home := filepath.Join(s.cfg.HomesDir, username)
+	workerPath := "/usr/local/bin:/usr/bin:/bin"
+	if req.Op == privproto.OpRunProjectHooksAs {
+		workerPath = filepath.Join(home, ".local", "bin") + string(os.PathListSeparator) + workerPath
+	}
 	cmd := exec.CommandContext(ctx, s.helperExe, roleFileWorker)
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C", "HOME=" + filepath.Join(s.cfg.HomesDir, username)}
+	cmd.Env = []string{"PATH=" + workerPath, "LANG=C", "HOME=" + home}
 	cmd.Dir = "/"
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Setsid:     true,

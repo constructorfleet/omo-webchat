@@ -28,6 +28,7 @@ func (s *Server) runProjectHooksAs(ctx context.Context, a privproto.RunProjectHo
 		WorktreeID: a.WorktreeID, WorktreeAction: string(a.WorktreeAction),
 		SessionID: a.SessionID, SessionAction: string(a.SessionAction), RetentionDays: a.RetentionDays, VectorIndex: a.VectorIndex,
 		ContainerCleanup: a.ContainerCleanup, CredentialRevoke: a.CredentialRevoke,
+		DeletionAudit: a.DeletionAudit,
 	}, nil)
 }
 
