@@ -50,8 +50,8 @@ test('accepts the recorded current-main integration only when its exact delta is
   assert.match(artifactId, /^[a-f0-9]{64}$/);
 });
 
-test('rejects a source branch outside the recorded integration base', async () => {
-  const unrelated = { ...lock, webchat: { ...lock.webchat, integrationBase: lock.webchat.commit } };
+test('rejects an unavailable recorded integration base', async () => {
+  const unrelated = { ...lock, webchat: { ...lock.webchat, integrationBase: '0'.repeat(40) } };
   await assert.rejects(validateInputs({ root, inputs, target, lock: unrelated }),
     error => error.code === 'ERR_ASSERTION' && error.message.includes('source integration base mismatch'));
 });
@@ -69,7 +69,10 @@ test('rejects any changed hash for a carried release-channel override', async ()
 test('rejects unrelated edits to exact-main carried files', async t => {
   const fixture = await mkdtemp(join(tmpdir(), 'engine-unrelated-carried-file-'));
   t.after(() => rm(fixture, { recursive: true, force: true }));
-  const files = ['.git', '.release-please-manifest.json', 'CHANGELOG.md', 'npm/cli/package.json'];
+  const gitdir = spawnSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: root, encoding: 'utf8' });
+  assert.equal(gitdir.status, 0, gitdir.stderr);
+  await writeFile(join(fixture, '.git'), `gitdir: ${gitdir.stdout.trim().replaceAll('\\', '/')}\n`);
+  const files = ['.release-please-manifest.json', 'CHANGELOG.md', 'npm/cli/package.json'];
   for (const file of files) {
     const destination = join(fixture, file);
     await mkdir(dirname(destination), { recursive: true });
@@ -127,10 +130,15 @@ test('admits the actual sealed payload when all generated file hashes agree', as
   assert.deepEqual(manifest.capabilities, ['workspace_runtime_v1', 'shared_checkpoint_v1']);
 });
 
-test('refuses an unsealed stock package even when its published version matches', async () => {
-  // Given: the real verified published OMO package.
-  // When/Then: version equality cannot substitute for a sealed manifest.
-  await assert.rejects(verifyEngine(join(inputs, 'stock/omo'), manifest.artifactId), { code: 'ENOENT' });
+test('refuses an unsealed published OMO package when its version matches', { timeout: 180_000 }, async t => {
+  const fixture = await mkdtemp(join(tmpdir(), 'engine-stock-omo-'));
+  t.after(() => rm(fixture, { recursive: true, force: true }));
+  const extracted = spawnSync('tar', ['-xzf', join(inputs, 'archives', lock.omo.releaseArchive.file),
+    '--strip-components=1', '-C', fixture], { encoding: 'utf8' });
+  assert.equal(extracted.status, 0, extracted.stderr);
+  const stock = JSON.parse(await readFile(join(fixture, 'package.json'), 'utf8'));
+  assert.equal(stock.version, lock.omo.version);
+  await assert.rejects(verifyEngine(fixture, manifest.artifactId), { code: 'ENOENT' });
 });
 
 test('refuses startup when a sealed package carries the stock Senpi CLI', { timeout: 180_000 }, async t => {
@@ -139,7 +147,14 @@ test('refuses startup when a sealed package carries the stock Senpi CLI', { time
   t.after(() => rm(fixture, { recursive: true, force: true }));
   const copy = join(fixture, 'engine');
   await cp(artifact, copy, { recursive: true, verbatimSymlinks: true });
-  await copyFile(join(inputs, 'stock/senpi/dist/bundle/cli.js'), join(copy, 'node_modules/@code-yeongyu/senpi/dist/bundle/cli.js'));
+  const stock = join(fixture, 'stock-senpi');
+  await mkdir(stock);
+  const extracted = spawnSync('tar', ['-xzf', join(inputs, 'archives', lock.senpi.releaseArchive.file),
+    '--strip-components=1', '-C', stock], { encoding: 'utf8' });
+  assert.equal(extracted.status, 0, extracted.stderr);
+  const stockPackage = JSON.parse(await readFile(join(stock, 'package.json'), 'utf8'));
+  assert.equal(stockPackage.version, lock.senpi.version);
+  await copyFile(join(stock, 'dist/bundle/cli.js'), join(copy, 'node_modules/@code-yeongyu/senpi/dist/bundle/cli.js'));
   // When: the genuine carried launcher attempts to start the mismatched payload.
   const started = spawnSync(process.execPath, [join(copy, 'bin/omo.js'), '--version'], {
     cwd: fixture, encoding: 'utf8', timeout: 150_000,

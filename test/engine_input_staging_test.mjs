@@ -108,7 +108,7 @@ test('canonicalizes Windows line endings before hashing dependency lock text', (
   assert.equal(dependencyLockDigest(windowsLock), digest(Buffer.from(lock)));
 });
 
-test('relinks copied workspace packages inside the staged tree', async t => {
+test('relinks copied workspace packages when the source path is aliased', async t => {
   const root = await mkdtemp(join(tmpdir(), 'engine-workspace-links-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await writeFile(join(root, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }));
@@ -119,14 +119,15 @@ test('relinks copied workspace packages inside the staged tree', async t => {
   }
   const oldCheckout = join(root, 'old-checkout');
   for (const name of ['alpha', 'beta']) await mkdir(join(oldCheckout, 'packages', name), { recursive: true });
-  const sourceRoot = join(root, 'old-checkout');
-  await mkdir(join(root, 'node_modules', '@scope'), { recursive: true });
   const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+  const sourceAlias = join(root, 'source-alias');
+  await symlink(oldCheckout, sourceAlias, linkType);
+  await mkdir(join(root, 'node_modules', '@scope'), { recursive: true });
   for (const name of ['alpha', 'beta']) {
     await symlink(join(oldCheckout, 'packages', name), join(root, 'node_modules', '@scope', name), linkType);
   }
 
-  await relinkWorkspacePackages(root, sourceRoot);
+  await relinkWorkspacePackages(root, sourceAlias);
 
   for (const name of ['alpha', 'beta']) {
     const target = join(root, 'node_modules', '@scope', name);

@@ -86,8 +86,8 @@ async function listWorkspacePackages(root) {
 // Windows. Re-link it inside the copied tree so built workspace outputs are
 // resolved from this staging directory rather than the checkout or patch tree.
 export async function relinkWorkspacePackages(root, sourceRoot = root) {
-  const rootPath = resolve(root);
-  const sourcePath = resolve(sourceRoot);
+  const rootPath = await realpath(resolve(root));
+  const sourcePath = await realpath(resolve(sourceRoot));
   const packages = await listWorkspacePackages(rootPath);
   if (packages.size === 0) return;
   const targets = new Map([...packages].map(([name, directory]) => [name, {
