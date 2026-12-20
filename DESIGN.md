@@ -218,7 +218,7 @@ contrast rules in the theme contract. `--th-bg` and `--th-accent` are pinned.
 | `--th-text` | `#ededf0` | `#18181b` | Primary text |
 | `--th-text-dim` | `#c4c4cc` | `#3f3f46` | Secondary text |
 | `--th-muted` | `#a1a1aa` | `#5f5f68` | Muted text; 4.5:1 on every fill including hover and active |
-| `--th-faint` | `#85858e` | `#8b8b94` | Metadata only; 4.5:1 on the dark canvas and at least 3.0:1 elsewhere, allowlist enforced by test |
+| `--th-faint` | `#85858e` | `#8b8b94` | Metadata only (not form placeholders); 4.5:1 on the dark canvas and at least 3.0:1 elsewhere, allowlist enforced by test |
 | `--th-disabled-fg`, `--th-disabled-bg` | derived | derived | Disabled text and fill, derived from tested pairs |
 | `--th-accent` | `#8b7cf6` | `#6d5bd0` | Agent-alive glyphs, spinners, strokes and focus treatment; running text uses `--th-accent-ink` |
 | `--th-accent-hover` | `#9d90f8` | `#5b49c2` | Accent hover |
@@ -255,8 +255,9 @@ Text tiers are binding: `--th-text`, `--th-text-dim`, and `--th-muted` meet
 4.5:1 on every fill in both themes, hover and active included.
 `--th-faint` is metadata-only at 3.0:1 on bg, surface, composer, raised, and
 tool fills; the contract test enumerates its allowed selectors and fails any
-faint text outside the allowlist. Status hues used as text keep their hue
-identity but are lightened or darkened as needed to pass the same matrix.
+faint text outside the allowlist. Form placeholders use `--th-muted` and meet
+the 4.5:1 matrix. Status hues used as text keep their hue identity but are
+lightened or darkened as needed to pass the same matrix.
 Contrast wins over reference fidelity everywhere these two disagree; the
 deviation is deliberate and tested, not a taste call.
 
@@ -1328,6 +1329,60 @@ layout class while content keeps ownership of its controls and semantics.
 | Share data loaded | The selected tab and its controls | Change tab or act on a control | Inactive tab content in the active reading order |
 | Tooling or transcript settings loading | Shared animated status indicator beside the relevant heading | Wait for the read | Empty configuration or default settings as if loaded |
 | Transcript history failed | A friendly danger panel and retry action | Retry history | Raw red error text at the transcript edge |
+
+## Project automation
+
+### Screen brief
+
+- **Primary action:** choose a supported project context bundle for new chats.
+- **Priorities:** choose Off or one of the ten bundles; review the checks in
+  each lifecycle event; see each check's localized behavior type and
+  description; open native OmO hooks and rules when advanced configuration is
+  needed.
+- **Left out on purpose:** unsupported lifecycle events and integrations must
+  not appear as working switches. Project creation is handled at the Webchat
+  boundary; OmO lifecycle events use the extension runtime, and session
+  deletion uses Webchat's project lifecycle seam.
+- **Required content:** Off, all ten bundles, and Custom; all five event groups
+  and their hook switches; Observer, Guard, Transformer, Enricher, Validator,
+  Interceptor, Orchestrator, and Finalizer badges; loading and failure states;
+  owner-only controls; `.senpi/hooks.json`; `.omo/rules`; and the separate
+  project-scoped `omo.jsonc` editor action.
+
+### Layout
+
+Layout: Project tooling - configure project context checks and native MCP/LSP
+settings -> overlay-stack composed with the existing ModalDialog; the
+`.th-project-tooling-body` owns vertical scrolling; the automation section
+precedes the native configuration panel; anti-patterns: no document scroll,
+no nested same-direction scroller, no project hooks in the sharing access tab,
+and no unsupported lifecycle event presented as an active switch.
+
+The owner-only automation section moves out of the sharing Access tab and into
+the existing project tooling dialog. Preset changes replace the saved project
+selection in one request; individual switches update one saved check. The
+native OmO config action closes the tooling dialog completely before opening
+the project-scoped editor, so two modal panels never stack.
+
+The automation section uses Title for its heading, Body for the introduction
+and selected-bundle explanation, Secondary for check and native-config
+descriptions, and Label for controls. At widths up to 480px, it keeps scoped
+minimums of 17px for Body and 15px for Secondary and Label text.
+
+### State table
+
+| State | The user sees | Next action | Requests | Must not show | Leaves by |
+| --- | --- | --- | --- | --- | --- |
+| Project tooling opens | Owner hook settings and project MCP/LSP settings | Choose a bundle, edit a switch, or configure native files | GET hook selection and MCP/LSP settings | Owner-only checks to non-owners | Dialog closes |
+| Owner checks loading | Loading status in the automation section | Wait | GET the project's hook selection | Empty selection or disabled defaults | Read settles |
+| Owner read failed | Load error beside checks and Retry; native paths remain available | Retry or open project files | GET the project's hook selection | Presets or stale values as current | Retry succeeds or file editor opens |
+| Loaded Off or a preset | Saved bundle and matching switches grouped by event, with type badges | Choose another bundle or adjust a switch | None | A success notice or pending indicator | Selection changes |
+| Loaded Custom | Custom selection and exact saved switches | Choose a bundle or adjust a switch | None | A preset that does not match the selection | Selection changes |
+| Saving a preset | Existing saved switches; controls disabled | Wait | One atomic replacement | A second write or optimistic success | Write settles |
+| Saving a switch | Existing saved value; controls disabled | Wait | One switch update | A second write or an unsaved-looking switch | Write settles |
+| Save failed | Existing saved selection and inline error | Retry by choosing the value again | None until retry | Unsaved value presented as saved | Retry succeeds |
+| Native hooks requested | Selection is saved; tooling closes before the project file editor opens at `.senpi/hooks.json` or `.omo/rules` | Edit or close project files | PUT selection, then project-file list/read | `omo.jsonc` opened in place of hooks or rules; two modals at once | File dialog closes |
+| Core config requested | Tooling closes before the project-scoped `omo.jsonc` editor opens | Edit or close core config | GET the project config | Native hooks presented as `omo.jsonc` | Config dialog closes |
 
 ## Tool-execution block anatomy
 
