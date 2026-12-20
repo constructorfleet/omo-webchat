@@ -74,17 +74,20 @@ func (c *connection) startGoalWatch(chat cursorstore.Chat) {
 		c.logger().Error("resolving chat owner agent directory failed", "chat_id", chat.ID, "err", err)
 		return
 	}
-	if _, ok := session.GoalStatePath(agentDir, chat.CWD, chat.DurableSessionID); !ok {
-		return
-	}
-	scope := session.AgentDirScope{AgentDir: agentDir, CWD: chat.CWD, DurableSessionID: chat.DurableSessionID}
-	ctx, cancel := context.WithCancel(c.ctx)
 	c.stateMu.Lock()
-	if c.closed.Load() || c.chatID != chat.ID || c.goalCancel != nil {
+	if c.closed.Load() || c.chatID != chat.ID || c.sess == nil || c.goalCancel != nil {
 		c.stateMu.Unlock()
-		cancel()
 		return
 	}
+	// A failed resume may leave the cursor pointing at its previous durable
+	// session while the acquired fallback session owns a new goal file.
+	durableSessionID := c.sess.ID()
+	if _, ok := session.GoalStatePath(agentDir, chat.CWD, durableSessionID); !ok {
+		c.stateMu.Unlock()
+		return
+	}
+	scope := session.AgentDirScope{AgentDir: agentDir, CWD: chat.CWD, DurableSessionID: durableSessionID}
+	ctx, cancel := context.WithCancel(c.ctx)
 	c.goalCancel = cancel
 	c.stateMu.Unlock()
 	go c.runGoalWatch(ctx, chat.ID, scope)

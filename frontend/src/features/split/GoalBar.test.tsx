@@ -53,11 +53,11 @@ class GoalColumnObserver {
   }
 }
 
-function renderBar(goal: ChatGoal | null): void {
+function renderBar(goal: ChatGoal | null, onResume: () => boolean = () => true): void {
   act(() => {
     root.render(
       <I18nContext.Provider value={testI18n}>
-        <GoalBar goal={goal} />
+        <GoalBar goal={goal} onResume={onResume} />
       </I18nContext.Provider>,
     );
   });

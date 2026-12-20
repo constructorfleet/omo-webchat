@@ -161,13 +161,6 @@ export function useChatSession(
           setGoal(frame.goal);
           return;
         }
-        if (frame.type === "run.started") {
-          setGoal((current) => {
-            if (current?.status !== "blocked") return current;
-            const { blockedReason: _blockedReason, ...resumedGoal } = current;
-            return { ...resumedGoal, status: "active" };
-          });
-        }
         if (frame.type === "chat.name") {
           onChatNameRef.current?.(frame.name, frame.origin);
           return;
@@ -303,6 +296,8 @@ export function useChatSession(
     }
     return frameState.submit(draft, nextSendRequestId(), session.id, clientRef.current);
   };
+
+  const resumeGoal = (): boolean => submit({ text: "/goal resume", image: null });
 
   const queueRemove = (itemId: string): boolean =>
     sendControl(queueRemoveFrame(session.id, itemId), "Failed to remove the queued item.");
@@ -594,6 +589,7 @@ export function useChatSession(
     goal,
     notices: frameState.notices,
     submit,
+    resumeGoal,
     compact,
     steer,
     stop,

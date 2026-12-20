@@ -681,7 +681,7 @@ function ChatPaneContent({
           onRetryHistory={chat.retryHistory}
           mediaSource={{ wsId: chatSession.wsId, chatId: chatSession.id }}
         />
-        <GoalBar goal={chat.goal} />
+        <GoalBar goal={chat.goal} onResume={chat.resumeGoal} />
         {/* Fixed queue slot: run-time pending feedback renders here, outside
         the transcript scrollport, anchored above the status strip/composer. */}
         <QueuePanel

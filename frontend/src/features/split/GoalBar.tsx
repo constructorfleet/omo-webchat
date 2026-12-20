@@ -6,6 +6,7 @@ import { useGoalPanelAvailableSpace } from "./useGoalPanelAvailableSpace";
 
 export interface GoalBarProps {
   readonly goal: ChatGoal | null;
+  readonly onResume: () => boolean;
 }
 
 /** Mirrors the `.th-goal-panel` max-height cap in chat-pane.css. */
@@ -26,7 +27,7 @@ const GOAL_PANEL_FLOOR_PX = 48;
  * panel with the unclamped objective and, when blocked, the reason.
  * Unknown statuses read as active.
  */
-export function GoalBar({ goal }: GoalBarProps) {
+export function GoalBar({ goal, onResume }: GoalBarProps) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -99,6 +100,15 @@ export function GoalBar({ goal }: GoalBarProps) {
           </p>
           {goal.blockedReason && (
             <p className="th-goal-blocked-reason">{t("chat.goal.blockedReason")}: {goal.blockedReason}</p>
+          )}
+          {goal.status === "blocked" && (
+            <button
+              type="button"
+              className="th-btn th-btn--ghost th-goal-resume"
+              onClick={() => onResume()}
+            >
+              {t("chat.goal.resume")}
+            </button>
           )}
           </div>
         </div>
