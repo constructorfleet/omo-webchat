@@ -195,7 +195,8 @@ describe("issue 91 transcript parity contracts", () => {
     expect(card).toMatch(/gap:\s*var\(--th-space-1\)/);
     expect(card).toMatch(/padding:\s*var\(--th-space-3\)/);
     expect(ruleBody(transcriptParity, ".th-subagent-card-summary")).toMatch(/margin:\s*0/);
-    expect(ruleBody(transcriptParity, ".th-subagent-card-summary")).toMatch(/font-size:\s*var\(--th-type-title-size\)/);
+    expect(ruleBody(transcriptParity, ".th-subagent-card-summary")).not.toMatch(/font-size:/);
+    expect(ruleBody(transcriptParity, ".th-subagent-card-head strong")).toMatch(/font-size:\s*var\(--th-type-title-size\)/);
     expect(ruleBody(transcriptParity, ".th-subagent-card > .th-tool-preview")).toMatch(/margin:\s*0/);
     const links = ruleBody(transcriptParity, ".th-subagent-card > .th-subagent-card-meta > .th-tool-subagent-links");
     expect(links).toMatch(/margin:\s*0 0 0 auto/);
