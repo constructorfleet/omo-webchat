@@ -20,7 +20,7 @@ func TestPutProjectHooksReplacesSelectionInRegistryOrderAndAllowsEmpty(t *testin
 	f := newAuthzFixture(t)
 	handler := f.server.Handler()
 	const path = "/api/workspaces/ws-matrix/hooks"
-	ids := projecthooks.IDs()
+	ids := projecthooks.AllIDs()
 	selected := []string{ids[len(ids)-1], ids[0]}
 	payload, err := json.Marshal(struct {
 		IDs []string `json:"ids"`
@@ -30,17 +30,19 @@ func TestPutProjectHooksReplacesSelectionInRegistryOrderAndAllowsEmpty(t *testin
 	}
 	response := serveAs(handler, f.tokens["owner"], httptest.NewRequest(
 		http.MethodPut, path, strings.NewReader(string(payload))))
-	var settings []projectHookSetting
-	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &settings) != nil {
+	var catalog struct {
+		Hooks []projectHookSetting `json:"hooks"`
+	}
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &catalog) != nil {
 		t.Fatalf("replace: %d %s", response.Code, response.Body)
 	}
-	if len(settings) != len(ids) {
-		t.Fatalf("settings count: %d, want %d", len(settings), len(ids))
+	if len(catalog.Hooks) != len(ids) {
+		t.Fatalf("settings count: %d, want %d", len(catalog.Hooks), len(ids))
 	}
 	var enabled []string
-	for i, setting := range settings {
+	for i, setting := range catalog.Hooks {
 		if setting.ID != ids[i] {
-			t.Fatalf("settings order: %v, want registry order %v", settings, ids)
+			t.Fatalf("settings order: %v, want registry order %v", catalog.Hooks, ids)
 		}
 		if setting.Enabled {
 			enabled = append(enabled, setting.ID)
@@ -88,24 +90,43 @@ func TestProjectHookRoutes(t *testing.T) {
 	const path = "/api/workspaces/ws-matrix/hooks"
 	const on = `{"id":"fetchDefaultBranch","enabled":true}`
 	const off = `{"id":"fetchDefaultBranch","enabled":false}`
+	disabled, enabled := false, true
 	for _, tc := range []struct {
 		user, method, body string
 		status             int
-		want               string
+		enabled            *bool
 	}{
-		{"owner", "GET", "", 200, off},
-		{"editor", "PATCH", on, 403, ""},
-		{"owner", "PATCH", `{"id":"script","enabled":true}`, 400, ""},
-		{"owner", "PATCH", `{"id":"fetchDefaultBranch"}`, 400, ""},
-		{"owner", "PATCH", on, 200, on},
-		{"owner", "GET", "", 200, on},
-		{"owner", "PATCH", off, 200, off},
+		{"owner", "GET", "", 200, &disabled},
+		{"editor", "PATCH", on, 403, nil},
+		{"owner", "PATCH", `{"id":"script","enabled":true}`, 400, nil},
+		{"owner", "PATCH", `{"id":"fetchDefaultBranch"}`, 400, nil},
+		{"owner", "PATCH", on, 200, &enabled},
+		{"owner", "GET", "", 200, &enabled},
+		{"owner", "PATCH", off, 200, &disabled},
 	} {
 		rec := serveAs(handler, f.tokens[tc.user], httptest.NewRequest(tc.method, path, strings.NewReader(tc.body)))
-		const others = `,{"id":"uncommittedChanges","enabled":false},{"id":"branchDivergence","enabled":false},{"id":"recentCommits","enabled":false},{"id":"dependencyChanges","enabled":false}`
-		if rec.Code != tc.status || tc.want != "" && strings.TrimSpace(rec.Body.String()) != "["+tc.want+others+"]" {
+		if rec.Code != tc.status {
 			t.Fatalf("%+v: %d %s", tc, rec.Code, rec.Body)
 		}
+		if tc.enabled == nil {
+			continue
+		}
+		var catalog struct {
+			Hooks []projectHookSetting `json:"hooks"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &catalog); err != nil {
+			t.Fatalf("%+v: decode catalog: %v", tc, err)
+		}
+		for _, setting := range catalog.Hooks {
+			if setting.ID == "fetchDefaultBranch" {
+				if setting.Enabled != *tc.enabled {
+					t.Fatalf("%+v: fetchDefaultBranch enabled = %t", tc, setting.Enabled)
+				}
+				goto checked
+			}
+		}
+		t.Fatalf("%+v: fetchDefaultBranch missing from catalog", tc)
+	checked:
 	}
 }
 

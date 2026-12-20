@@ -38,9 +38,22 @@ func (s *Server) runProjectHooks(ctx context.Context, ws cursorstore.Workspace, 
 	if s.supervisor == nil || s.identities == nil {
 		return projecthooks.Result{}, errors.New("project worker unavailable")
 	}
+	username, err := s.projectOwnerUsername(ws.ID)
+	if err != nil {
+		return projecthooks.Result{}, err
+	}
+	return s.supervisor.RunProjectHooksAs(ctx, privproto.RunProjectHooksAsArgs{
+		Username: username, Path: ws.Path, Hooks: ids,
+	})
+}
+
+func (s *Server) projectOwnerUsername(workspaceID string) (string, error) {
+	if s.supervisor == nil || s.identities == nil {
+		return "", errors.New("project worker unavailable")
+	}
 	// ProjectMembers is sorted by principal. Only explicit user owners
 	// qualify, not an implicit admin or an editor who created the chat.
-	for _, member := range s.identities.ProjectMembers(ws.ID) {
+	for _, member := range s.identities.ProjectMembers(workspaceID) {
 		if member.Role != identity.RoleOwner.String() {
 			continue
 		}
@@ -50,27 +63,44 @@ func (s *Server) runProjectHooks(ctx context.Context, ws cursorstore.Workspace, 
 		}
 		account, ok := s.identities.Account(member.ID)
 		if ok && account.Provisioned && !account.Locked && !account.Deleted {
-			return s.supervisor.RunProjectHooksAs(ctx, privproto.RunProjectHooksAsArgs{
-				Username: account.Username, Path: ws.Path, Hooks: ids,
-			})
+			return account.Username, nil
 		}
 	}
-	return projecthooks.Result{}, errors.New("no active project owner account")
+	return "", errors.New("no active project owner account")
 }
 
 type projectHookSetting struct {
-	ID      string `json:"id"`
-	Enabled bool   `json:"enabled"`
+	projecthooks.Definition
+	Enabled bool `json:"enabled"`
+}
+
+type projectHookCatalog struct {
+	Hooks            []projectHookSetting  `json:"hooks"`
+	Bundles          []projecthooks.Bundle `json:"bundles"`
+	NativeConfigPath string                `json:"nativeConfigPath"`
+	RulesPath        string                `json:"rulesPath"`
 }
 
 func (s *Server) handleGetProjectHooks(w http.ResponseWriter, r *http.Request) {
-	enabled := s.cursors.ProjectHooks(projectFrom(r.Context()).workspace.ID)
-	ids := projecthooks.IDs()
-	settings := make([]projectHookSetting, 0, len(ids))
-	for _, id := range ids {
-		settings = append(settings, projectHookSetting{id, slices.Contains(enabled, id)})
+	ws := projectFrom(r.Context()).workspace
+	if err := s.importProjectHookSelection(ws); err != nil {
+		s.logger.WarnContext(r.Context(), "importing versioned Webchat project hook selection failed", "workspace_id", ws.ID, "err", err)
 	}
-	writeJSON(w, http.StatusOK, settings)
+	enabled := s.cursors.ProjectHooks(ws.ID)
+	definitions := projecthooks.Definitions()
+	settings := make([]projectHookSetting, 0, len(definitions))
+	for _, definition := range definitions {
+		settings = append(settings, projectHookSetting{
+			Definition: definition,
+			Enabled:    slices.Contains(enabled, definition.ID),
+		})
+	}
+	writeJSON(w, http.StatusOK, projectHookCatalog{
+		Hooks:            settings,
+		Bundles:          projecthooks.Bundles(),
+		NativeConfigPath: projectHooksConfigPath,
+		RulesPath:        ".omo/rules",
+	})
 }
 
 func (s *Server) handlePatchProjectHooks(w http.ResponseWriter, r *http.Request) {
@@ -82,14 +112,28 @@ func (s *Server) handlePatchProjectHooks(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusBadRequest, "invalid project hook settings")
 		return
 	}
-	if !slices.Contains(projecthooks.IDs(), body.ID) {
+	if !slices.Contains(projecthooks.AllIDs(), body.ID) {
 		writeError(w, http.StatusBadRequest, "unknown project hook")
 		return
 	}
-	if err := s.cursors.SetProjectHook(projectFrom(r.Context()).workspace.ID, body.ID, *body.Enabled); err != nil {
+	ws := projectFrom(r.Context()).workspace
+	s.projectHooksMu.Lock()
+	previous := s.cursors.ProjectHooks(ws.ID)
+	if err := s.cursors.SetProjectHook(ws.ID, body.ID, *body.Enabled); err != nil {
+		s.projectHooksMu.Unlock()
 		s.writeStoreError(w, err)
 		return
 	}
+	if err := s.persistProjectHookSelection(r.Context(), projectHookSelectionUpdate{
+		Workspace: ws,
+		Previous:  previous,
+		Selected:  s.cursors.ProjectHooks(ws.ID),
+	}); err != nil {
+		s.projectHooksMu.Unlock()
+		s.writeProjectHookConfigError(w, r, err)
+		return
+	}
+	s.projectHooksMu.Unlock()
 	s.handleGetProjectHooks(w, r)
 }
 
@@ -101,7 +145,7 @@ func (s *Server) handlePutProjectHooks(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid project hook selection")
 		return
 	}
-	known := projecthooks.IDs()
+	known := projecthooks.AllIDs()
 	selected := make(map[string]bool, len(body.IDs))
 	for _, id := range body.IDs {
 		if !slices.Contains(known, id) || selected[id] {
@@ -116,9 +160,23 @@ func (s *Server) handlePutProjectHooks(w http.ResponseWriter, r *http.Request) {
 			normalized = append(normalized, id)
 		}
 	}
-	if err := s.cursors.ReplaceProjectHooks(projectFrom(r.Context()).workspace.ID, normalized); err != nil {
+	ws := projectFrom(r.Context()).workspace
+	s.projectHooksMu.Lock()
+	previous := s.cursors.ProjectHooks(ws.ID)
+	if err := s.cursors.ReplaceProjectHooks(ws.ID, normalized); err != nil {
+		s.projectHooksMu.Unlock()
 		s.writeStoreError(w, err)
 		return
 	}
+	if err := s.persistProjectHookSelection(r.Context(), projectHookSelectionUpdate{
+		Workspace: ws,
+		Previous:  previous,
+		Selected:  normalized,
+	}); err != nil {
+		s.projectHooksMu.Unlock()
+		s.writeProjectHookConfigError(w, r, err)
+		return
+	}
+	s.projectHooksMu.Unlock()
 	s.handleGetProjectHooks(w, r)
 }

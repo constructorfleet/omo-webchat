@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
@@ -14,6 +15,16 @@ func (s *Server) prepareProjectChatOpen(ctx context.Context, request wsbridge.Pr
 	chat, err := s.cursors.GetChat(request.ChatID)
 	if err != nil || chat.WorkspaceID != request.ProjectID {
 		return cursorstore.ErrNotFound
+	}
+	workspace, err := s.cursors.GetWorkspace(request.ProjectID)
+	if err != nil {
+		return cursorstore.ErrNotFound
+	}
+	worktreePath := filepath.Join(workspace.Path, ".omo", "worktrees", chat.ID)
+	if filepath.Clean(chat.CWD) == filepath.Clean(worktreePath) {
+		if err := s.verifyProjectWorktree(ctx, workspace, chat.ID); err != nil {
+			return err
+		}
 	}
 	ready, err := s.projectLifecycle.BeforeOpen(ctx, request.ProjectID, request.UserID)
 	if err != nil {

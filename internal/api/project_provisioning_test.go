@@ -35,6 +35,55 @@ func TestCreateWorkspace_returnsProvisioningStateBeforeSetupCompletes(t *testing
 	}
 }
 
+func TestCreateWorkspaceImportsVersionedWebchatHookSelection(t *testing.T) {
+	f := newWorkspaceCreationFixture(t, &config.Config{})
+	path := filepath.Join(f.root, "configured-project")
+	configDir := filepath.Join(path, ".senpi")
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	nativeConfig := []byte(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo native"}]}]},"webchat":{"version":1,"enabledHooks":["context-bootstrap","approval-gate","fetchDefaultBranch"]}}`)
+	configPath := filepath.Join(configDir, "hooks.json")
+	if err := os.WriteFile(configPath, nativeConfig, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	response := f.create("owner", "Configured project", path)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("create configured project: status %d, body %s", response.Code, response.Body.String())
+	}
+	var created cursorstore.Workspace
+	for _, workspace := range f.server.cursors.ListWorkspaces() {
+		if workspace.Path == path {
+			created = workspace
+			break
+		}
+	}
+	if created.ID == "" {
+		t.Fatal("created project was not stored")
+	}
+	selected := f.server.cursors.ProjectHooks(created.ID)
+	selectedSet := make(map[string]bool, len(selected))
+	for _, id := range selected {
+		selectedSet[id] = true
+	}
+	for _, id := range []string{"context-bootstrap", "approval-gate", "fetchDefaultBranch"} {
+		if !selectedSet[id] {
+			t.Errorf("imported project hook selection %v is missing %q", selected, id)
+		}
+	}
+	if len(selected) != 3 {
+		t.Errorf("imported project hook selection = %v, want three known hook IDs", selected)
+	}
+	after, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(nativeConfig) {
+		t.Fatalf("project-created hook import changed native config: got %s, want %s", after, nativeConfig)
+	}
+}
+
 func TestCreateWorkspace_rejectsSymlinkWithoutProvisioning(t *testing.T) {
 	f := newWorkspaceCreationFixture(t, &config.Config{MultiUser: true})
 	target := filepath.Join(f.root, "unclaimed-folder")
