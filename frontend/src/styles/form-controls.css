@@ -184,7 +184,7 @@
 }
 
 .th-input::placeholder {
-  color: var(--th-faint);
+  color: var(--th-muted);
 }
 
 .th-input:focus {

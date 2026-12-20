@@ -88,37 +88,12 @@ describe("ProjectShareDialog project access controls", () => {
     });
   });
 
-  it("toggles a registered project hook and keeps its saved state on failure", async () => {
-    const fetchMock = makeApi({
-      write: request => request.path.endsWith("/hooks")
-        ? jsonResponse([request.body], (request.body as { enabled: boolean }).enabled ? 200 : 500)
-        : undefined,
-    });
+  it("keeps project automation controls out of the sharing access tab", async () => {
+    const fetchMock = makeApi();
     harness = createProjectShareHarness(fetchMock);
     await harness.mount();
-    const section = document.querySelector('section[aria-labelledby="th-project-hooks"]');
-    expect(section?.textContent).toContain("Fetch latest default branch on new session");
-    expect(section?.querySelectorAll('input[role="switch"]:not(:checked)')).toHaveLength(5);
-    expect(section?.querySelectorAll("small")).toHaveLength(5);
-    expect(section?.textContent).not.toContain("projects.hooks.");
-    for (const label of ["Warn about uncommitted changes", "Branch divergence", "Recent commits", "Upstream dependency changes"]) {
-      expect(section?.textContent).toContain(label);
-    }
-    const toggle = section?.querySelector<HTMLInputElement>('input[role="switch"]');
-    if (!toggle) throw new Error("Missing hook switch");
-    expect(toggle.checked).toBe(false);
-    await act(async () => toggle.click());
-    await settleApi(fetchMock);
-    expect(latestRequest(fetchMock, request => request.method === "PATCH")).toEqual({
-      path: "/api/workspaces/project-1/hooks",
-      method: "PATCH",
-      body: { id: "fetchDefaultBranch", enabled: true },
-    });
-    expect(toggle.checked).toBe(true);
-    await act(async () => toggle.click());
-    await settleApi(fetchMock);
-    expect(toggle.checked).toBe(true);
-    expect(section?.querySelector('[role="alert"]')?.textContent).toBe("Could not load or save project hooks.");
+    await act(async () => buttonNamed("Access").click());
+    expect(document.querySelector('section[aria-labelledby="th-project-hooks"]')).toBeNull();
   });
 
   it("updates whether project followers can read files", async () => {

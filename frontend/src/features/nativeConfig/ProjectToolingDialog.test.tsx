@@ -1,4 +1,4 @@
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +16,18 @@ const WORKSPACE: Workspace = {
 };
 
 const DOCS: Readonly<Record<string, unknown>> = {
+  "/api/workspaces/ws-1/hooks": {
+    hooks: [
+      { id: "fetchDefaultBranch", enabled: false, event: "SessionStart" },
+      { id: "uncommittedChanges", enabled: false, event: "SessionStart" },
+      { id: "branchDivergence", enabled: false, event: "SessionStart" },
+      { id: "recentCommits", enabled: false, event: "SessionStart" },
+      { id: "dependencyChanges", enabled: false, event: "SessionStart" },
+    ],
+    bundles: [],
+    nativeConfigPath: ".senpi/hooks.json",
+    rulesPath: ".omo/rules",
+  },
   "/api/workspaces/ws-1/native-config/mcp": {
     path: "/proj/ws-1/.omo/agent/mcp.json",
     exists: true,
@@ -62,12 +74,20 @@ describe("ProjectToolingDialog", () => {
     vi.restoreAllMocks();
   });
 
-  async function mount(): Promise<void> {
+  async function mount(
+    workspace: Workspace = WORKSPACE,
+    onOpenProjectFiles: (workspace: Workspace) => void = () => undefined,
+  ): Promise<void> {
     function Harness() {
       const config = useAppConfig();
+      const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(workspace);
       return (
         <I18nContext.Provider value={config}>
-          <ProjectToolingDialog workspace={WORKSPACE} onClose={() => undefined} />
+          <ProjectToolingDialog
+            workspace={activeWorkspace}
+            onClose={() => setActiveWorkspace(null)}
+            onOpenProjectFiles={onOpenProjectFiles}
+          />
         </I18nContext.Provider>
       );
     }
@@ -91,5 +111,43 @@ describe("ProjectToolingDialog", () => {
     expect(requested).toContain("/api/workspaces/ws-1/native-config/lsp");
     expect(requested.some((path) => path.startsWith("/api/me/native-config"))).toBe(false);
     expect(dialog?.querySelector(".th-native-form-name")?.textContent).toBe("proj");
+  });
+
+  it("shows project automation only to owners", async () => {
+    await mount();
+    expect(document.querySelector('section[aria-labelledby="th-project-hooks"]')).not.toBeNull();
+
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    requested = [];
+    fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), window.location.origin).pathname;
+      requested.push(path);
+      const doc = DOCS[path];
+      return doc === undefined ? new Response(null, { status: 404 }) : jsonResponse(doc);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await mount({ ...WORKSPACE, role: "editor" });
+    expect(document.querySelector('section[aria-labelledby="th-project-hooks"]')).toBeNull();
+    expect(requested.some((path) => path.endsWith("/hooks"))).toBe(false);
+  });
+
+  it("closes Project Tooling before opening the project file editor", async () => {
+    const onOpenProjectFiles = vi.fn();
+    await mount(WORKSPACE, onOpenProjectFiles);
+    const button = [...document.querySelectorAll("button")]
+      .find((element) => element.textContent?.includes("Open project files"));
+    expect(button).not.toBeUndefined();
+    if (button === undefined) throw new Error("Missing native hook and rule editor action");
+
+    await act(async () => button.click());
+
+    const overlay = document.querySelector<HTMLElement>("#th-project-tooling-dialog")?.closest(".th-modal-overlay");
+    expect(overlay?.getAttribute("data-state")).toBe("closing");
+    expect(onOpenProjectFiles).not.toHaveBeenCalled();
+    await act(async () => overlay?.dispatchEvent(new Event("animationend", { bubbles: true })));
+
+    expect(onOpenProjectFiles).toHaveBeenCalledTimes(1);
+    expect(onOpenProjectFiles).toHaveBeenCalledWith(WORKSPACE);
   });
 });

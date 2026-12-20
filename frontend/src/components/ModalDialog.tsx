@@ -8,6 +8,7 @@ import type { ModalStackEntry } from "./modalStack";
 export interface ModalDialogProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  readonly onAfterClose?: () => void;
   readonly labelledBy?: string;
   readonly id?: string;
   readonly closeLabel?: string;
@@ -17,7 +18,7 @@ export interface ModalDialogProps {
   readonly children: ReactNode;
 }
 
-export function ModalDialog({ open, onClose, labelledBy, id, closeLabel = "Close", initialFocusSelector, variant = "default", children }: ModalDialogProps) {
+export function ModalDialog({ open, onClose, onAfterClose, labelledBy, id, closeLabel = "Close", initialFocusSelector, variant = "default", children }: ModalDialogProps) {
   const [mounted, setMounted] = useState(open);
   const panelRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -44,12 +45,16 @@ export function ModalDialog({ open, onClose, labelledBy, id, closeLabel = "Close
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!mounted || !overlay) return;
+    let exitFinished = false;
     const finishExit = (event: AnimationEvent): void => {
-      if (event.target === overlay && !openRef.current) setMounted(false);
+      if (event.target !== overlay || openRef.current || exitFinished) return;
+      exitFinished = true;
+      setMounted(false);
+      onAfterClose?.();
     };
     overlay.addEventListener("animationend", finishExit);
     return () => overlay.removeEventListener("animationend", finishExit);
-  }, [mounted]);
+  }, [mounted, onAfterClose]);
 
   useEffect(() => {
     if (!open || !mounted) return;

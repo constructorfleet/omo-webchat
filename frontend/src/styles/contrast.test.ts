@@ -603,7 +603,6 @@ describe("token contrast contracts (WCAG 2.1)", () => {
   // list cannot silently rot. Readable prose, including expanded reasoning,
   // is not metadata and is not listed.
   const FAINT_METADATA_ALLOWLIST: Readonly<Record<string, string>> = {
-    ".th-input::placeholder": "input placeholder hint",
     ".th-activity-bar-sep": "activity bar middot separator glyph",
     ".th-tree-chevron": "session-tree disclosure chevron icon",
     ".th-tree-source": "session-tree source badge",
@@ -614,6 +613,15 @@ describe("token contrast contracts (WCAG 2.1)", () => {
     ".th-tool-sep": "tool record separator glyph",
     ".th-tool-caption": "tool record caption (timings/metadata)",
   };
+
+  it("keeps form placeholders in the readable muted text tier", () => {
+    const css = postcss.parse(readFileSync("src/styles/form-controls.css", "utf8"));
+    let color: string | undefined;
+    css.walkRules(".th-input::placeholder", (rule) => {
+      rule.walkDecls("color", (declaration) => { color = declaration.value; });
+    });
+    expect(must(color)).toBe("var(--th-muted)");
+  });
 
   type FaintUsage = {
     readonly file: string;
@@ -706,14 +714,14 @@ describe("token contrast contracts (WCAG 2.1)", () => {
       [
         ".th-tree-source { color: var(--th-faint); }",
         ".th-tree-chevron { border: 1px solid var(--th-faint); }",
-        ".th-input::placeholder { color: var(--th-faint, currentColor); }",
+        ".th-files-meta--dim { color: var(--th-faint); }",
       ].join("\n"),
       "metadata.css",
     );
     expect(usages.map((usage) => usage.selector)).toEqual([
       ".th-tree-source",
       ".th-tree-chevron",
-      ".th-input::placeholder",
+      ".th-files-meta--dim",
     ]);
     expect(faintUsageViolations(usages)).toEqual([]);
   });

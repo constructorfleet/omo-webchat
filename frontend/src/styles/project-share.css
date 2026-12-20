@@ -204,17 +204,6 @@
   accent-color: var(--th-accent-solid);
 }
 
-.th-hook-label {
-  display: grid;
-  gap: var(--th-space-1);
-  color: var(--th-text);
-}
-
-.th-hook-label small {
-  color: var(--th-text-dim);
-  font-size: var(--th-type-secondary-size);
-}
-
 .th-project-share-notice {
   margin: 0;
   padding: var(--th-space-3);

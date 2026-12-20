@@ -18,6 +18,24 @@ function Harness() {
   );
 }
 
+function CallbackHarness({ onAfterClose }: { readonly onAfterClose: () => void }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button" data-reopen onClick={() => setOpen(true)}>Reopen dialog</button>
+      <ModalDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onAfterClose={onAfterClose}
+        labelledBy="exit-title"
+      >
+        <h2 id="exit-title">Project actions</h2>
+        <button type="button">Rename</button>
+      </ModalDialog>
+    </>
+  );
+}
+
 describe("ModalDialog exit", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -66,6 +84,35 @@ describe("ModalDialog exit", () => {
     expect(exitingOverlay).not.toBeNull();
     act(() => container.querySelector<HTMLButtonElement>("[data-reopen]")?.click());
     act(() => exitingOverlay?.dispatchEvent(new Event("animationend", { bubbles: true })));
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it("runs the after-close callback only after the exit animation completes", () => {
+    const onAfterClose = vi.fn();
+    act(() => root.render(<CallbackHarness onAfterClose={onAfterClose} />));
+    const close = document.querySelector<HTMLButtonElement>(".th-modal-close");
+    if (close === null) throw new Error("Missing close action");
+    act(() => close.click());
+
+    expect(onAfterClose).not.toHaveBeenCalled();
+    const overlay = document.querySelector<HTMLElement>('.th-modal-overlay[data-state="closing"]');
+    if (overlay === null) throw new Error("Missing closing modal overlay");
+    act(() => overlay.dispatchEvent(new Event("animationend", { bubbles: true })));
+    expect(onAfterClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not run the after-close callback when the dialog reopens during its exit", () => {
+    const onAfterClose = vi.fn();
+    act(() => root.render(<CallbackHarness onAfterClose={onAfterClose} />));
+    const close = document.querySelector<HTMLButtonElement>(".th-modal-close");
+    if (close === null) throw new Error("Missing close action");
+    act(() => close.click());
+    const exitingOverlay = document.querySelector<HTMLElement>('.th-modal-overlay[data-state="closing"]');
+    if (exitingOverlay === null) throw new Error("Missing closing modal overlay");
+
+    act(() => document.querySelector<HTMLButtonElement>("[data-reopen]")?.click());
+    act(() => exitingOverlay.dispatchEvent(new Event("animationend", { bubbles: true })));
+    expect(onAfterClose).not.toHaveBeenCalled();
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 });
