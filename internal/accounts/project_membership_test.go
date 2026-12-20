@@ -14,14 +14,9 @@ import (
 func TestProjectACLSync_usersChangedAddsLaterAdminToReadyProjectsOnce(t *testing.T) {
 	// Given: a project synced at startup before any admin existed
 	fixture := newProjectFixture(t, false)
-	var gainedRestarts []string
 	lifecycle, err := NewProjectLifecycle(ProjectLifecycleConfig{
 		Context: fixture.ctx, Manager: fixture.manager,
 		Workspaces: func() []cursorstore.Workspace { return fixture.projects },
-		RestartGained: func(_ context.Context, userID string) (bool, error) {
-			gainedRestarts = append(gainedRestarts, userID)
-			return false, nil
-		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -41,31 +36,21 @@ func TestProjectACLSync_usersChangedAddsLaterAdminToReadyProjectsOnce(t *testing
 	afterFirst := len(fixture.supervisor.Calls())
 	lifecycle.UsersChanged()
 
-	// Then: the admin gained deferred access once and the unchanged set did no work
-	ready, err := lifecycle.BeforeOpen(fixture.ctx, fixture.workspace.ID, "admin")
-	if err != nil || ready || !reflect.DeepEqual(gainedRestarts, []string{"admin"}) {
-		t.Fatalf("admin access check = %v, %v; restarts = %v", ready, err, gainedRestarts)
-	}
+	// Then: the admin gained access once and the unchanged set did no work
 	if calls := fixture.supervisor.Calls()[afterFirst:]; len(calls) != 0 {
 		t.Fatalf("unchanged editor set issued supervisor calls: %+v", calls)
 	}
 }
 
-func TestProjectACLSync_membershipChangesRestartLostAndDeferGainedAccess(t *testing.T) {
+func TestProjectACLSync_membershipChangesRestartLostAndGrantsGainedAccess(t *testing.T) {
 	fixture := newProjectFixture(t, false)
 	var lostRestarts []string
-	var gainedRestarts []string
-	gainedReady := false
 	lifecycle, err := NewProjectLifecycle(ProjectLifecycleConfig{
 		Context: fixture.ctx, Manager: fixture.manager,
 		Workspaces: func() []cursorstore.Workspace { return fixture.projects },
 		RestartLost: func(_ context.Context, userID string) error {
 			lostRestarts = append(lostRestarts, userID)
 			return nil
-		},
-		RestartGained: func(_ context.Context, userID string) (bool, error) {
-			gainedRestarts = append(gainedRestarts, userID)
-			return gainedReady, nil
 		},
 	})
 	if err != nil {
@@ -81,15 +66,6 @@ func TestProjectACLSync_membershipChangesRestartLostAndDeferGainedAccess(t *test
 		t.Fatal(err)
 	}
 	lifecycle.MembersChanged(fixture.workspace.ID)
-	ready, err := lifecycle.BeforeOpen(fixture.ctx, fixture.workspace.ID, "editor")
-	if err != nil || ready || !reflect.DeepEqual(gainedRestarts, []string{"editor"}) {
-		t.Fatalf("gained access check = %v, %v; restarts = %v", ready, err, gainedRestarts)
-	}
-	gainedReady = true
-	ready, err = lifecycle.BeforeOpen(fixture.ctx, fixture.workspace.ID, "editor")
-	if err != nil || !ready || !reflect.DeepEqual(gainedRestarts, []string{"editor", "editor"}) {
-		t.Fatalf("idle gained access check = %v, %v; restarts = %v", ready, err, gainedRestarts)
-	}
 
 	if err := fixture.identities.PutUser(identity.User{ID: "team-editor"}); err != nil {
 		t.Fatal(err)
@@ -117,11 +93,6 @@ func TestProjectACLSync_membershipChangesRestartLostAndDeferGainedAccess(t *test
 	if want := []string{"omo-t-" + nameHash("team"), "omo-p-" + nameHash(fixture.workspace.ID)}; !reflect.DeepEqual(teamGroups, want) {
 		t.Fatalf("team change group order = %v, want %v", teamGroups, want)
 	}
-	gainedReady = false
-	ready, err = lifecycle.BeforeOpen(fixture.ctx, fixture.workspace.ID, "team-editor")
-	if err != nil || ready || !reflect.DeepEqual(gainedRestarts, []string{"editor", "editor", "team-editor"}) {
-		t.Fatalf("team grant access check = %v, %v; restarts = %v", ready, err, gainedRestarts)
-	}
 	if err := fixture.identities.DeleteGrant(fixture.workspace.ID, "user:editor"); err != nil {
 		t.Fatal(err)
 	}
@@ -131,5 +102,139 @@ func TestProjectACLSync_membershipChangesRestartLostAndDeferGainedAccess(t *test
 	lifecycle.MembersChanged(fixture.workspace.ID)
 	if !reflect.DeepEqual(lostRestarts, []string{"editor", "team-editor"}) {
 		t.Fatalf("lost access restarts = %v, want [editor team-editor]", lostRestarts)
+	}
+	editor, ok := fixture.identities.Account("editor")
+	if !ok {
+		t.Fatal("editor account was not provisioned")
+	}
+	teamEditor, ok := fixture.identities.Account("team-editor")
+	if !ok {
+		t.Fatal("team editor account was not provisioned")
+	}
+	var projectACL *privproto.ApplyACLArgs
+	for _, call := range fixture.supervisor.Calls() {
+		if call.Op != privproto.OpApplyACL {
+			continue
+		}
+		var args privproto.ApplyACLArgs
+		if err := json.Unmarshal(call.Args, &args); err != nil {
+			t.Fatal(err)
+		}
+		if args.Path == fixture.workspace.Path {
+			projectACL = &args
+		}
+	}
+	if projectACL == nil {
+		t.Fatal("project ACL was not applied after membership removal")
+	}
+	for _, entry := range projectACL.Entries {
+		if entry.Kind == privproto.ACLUser && entry.ID != nil &&
+			(*entry.ID == editor.UID || *entry.ID == teamEditor.UID) {
+			t.Fatalf("removed member still has a direct project ACL: %+v", entry)
+		}
+	}
+}
+
+func TestProjectACLSync_newMemberGetsProjectACLWithoutRestart(t *testing.T) {
+	fixture := newProjectFixture(t, false)
+	awaitProjectReady(t, fixture)
+	lifecycle, err := NewProjectLifecycle(ProjectLifecycleConfig{
+		Context: fixture.ctx, Manager: fixture.manager,
+		Workspaces: func() []cursorstore.Workspace { return fixture.projects },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lifecycle.Startup(fixture.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.identities.PutUser(identity.User{ID: "editor"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := fixture.identities.PutGrant(identity.Grant{
+		ProjectID: fixture.workspace.ID, Principal: "user:editor", Role: identity.RoleEditor,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	lifecycle.MembersChanged(fixture.workspace.ID)
+	account, ok := fixture.identities.Account("editor")
+	if !ok {
+		t.Fatal("new member account was not provisioned")
+	}
+	var projectACL *privproto.ApplyACLArgs
+	for _, call := range fixture.supervisor.Calls() {
+		if call.Op != privproto.OpApplyACL {
+			continue
+		}
+		var args privproto.ApplyACLArgs
+		if err := json.Unmarshal(call.Args, &args); err != nil {
+			t.Fatal(err)
+		}
+		if args.Path == fixture.workspace.Path {
+			projectACL = &args
+		}
+	}
+	if projectACL == nil {
+		t.Fatal("project ACL was not applied for the new member")
+	}
+	for _, entry := range projectACL.Entries {
+		if entry.Kind == privproto.ACLUser && entry.ID != nil && *entry.ID == account.UID && entry.Perms == "rwx" {
+			return
+		}
+	}
+	t.Fatalf("project ACL does not grant the new member UID %d: %+v", account.UID, projectACL.Entries)
+}
+
+func TestProjectACLSync_deletingProjectDoesNotRestartRemainingWorkspaceSessions(t *testing.T) {
+	fixture := newProjectFixture(t, false)
+	awaitProjectReady(t, fixture)
+	var restarts []string
+	lifecycle, err := NewProjectLifecycle(ProjectLifecycleConfig{
+		Context: fixture.ctx, Manager: fixture.manager,
+		Workspaces: func() []cursorstore.Workspace { return fixture.projects },
+		RestartLost: func(_ context.Context, userID string) error {
+			restarts = append(restarts, userID)
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lifecycle.Startup(fixture.ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := lifecycle.Deleted(fixture.ctx, fixture.workspace); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(restarts) != 0 {
+		t.Fatalf("deleting one project restarted user engines %v", restarts)
+	}
+	owner, ok := fixture.identities.Account("owner")
+	if !ok {
+		t.Fatal("owner account was not provisioned")
+	}
+	var retainedACL *privproto.ApplyACLArgs
+	for _, call := range fixture.supervisor.Calls() {
+		if call.Op != privproto.OpApplyACL {
+			continue
+		}
+		var args privproto.ApplyACLArgs
+		if err := json.Unmarshal(call.Args, &args); err != nil {
+			t.Fatal(err)
+		}
+		if args.Path == fixture.workspace.Path {
+			retainedACL = &args
+		}
+	}
+	if retainedACL == nil {
+		t.Fatal("project ACL was not removed during deletion")
+	}
+	for _, entry := range retainedACL.Entries {
+		if entry.Kind == privproto.ACLUser && entry.ID != nil && *entry.ID == owner.UID {
+			t.Fatalf("deleted project ACL still names owner UID %d", owner.UID)
+		}
 	}
 }

@@ -81,22 +81,6 @@ func (l *ProjectLifecycle) syncTeam(ctx context.Context, teamID string, startup 
 			}
 		}
 	}
-	if !startup {
-		for userID := range current {
-			if _, existed := prior[userID]; existed {
-				continue
-			}
-			for _, projectID := range projectIDs {
-				if !slices.Contains(l.cfg.Manager.identities.ProjectEditorUsers(projectID), userID) {
-					continue
-				}
-				if l.pending[projectID] == nil {
-					l.pending[projectID] = make(map[string]struct{})
-				}
-				l.pending[projectID][userID] = struct{}{}
-			}
-		}
-	}
 	l.teamMembers[teamID] = current
 	return nil
 }

@@ -11,7 +11,6 @@ type projectLifecycle interface {
 	Created(context.Context, cursorstore.Workspace) error
 	Deleted(context.Context, cursorstore.Workspace) error
 	Retry(context.Context, cursorstore.Workspace) error
-	BeforeOpen(context.Context, string, string) (bool, error)
 	Startup(context.Context) error
 	MembersChanged(string)
 	TeamMembersChanged(string)
@@ -22,12 +21,9 @@ type noopProjectLifecycle struct{}
 func (noopProjectLifecycle) Created(context.Context, cursorstore.Workspace) error { return nil }
 func (noopProjectLifecycle) Deleted(context.Context, cursorstore.Workspace) error { return nil }
 func (noopProjectLifecycle) Retry(context.Context, cursorstore.Workspace) error   { return nil }
-func (noopProjectLifecycle) BeforeOpen(context.Context, string, string) (bool, error) {
-	return true, nil
-}
-func (noopProjectLifecycle) Startup(context.Context) error { return nil }
-func (noopProjectLifecycle) MembersChanged(string)         {}
-func (noopProjectLifecycle) TeamMembersChanged(string)     {}
+func (noopProjectLifecycle) Startup(context.Context) error                        { return nil }
+func (noopProjectLifecycle) MembersChanged(string)                                {}
+func (noopProjectLifecycle) TeamMembersChanged(string)                            {}
 
 func (s *Server) blockUntilProjectReady(w http.ResponseWriter, projectID string) bool {
 	if s.projectReady(projectID) {

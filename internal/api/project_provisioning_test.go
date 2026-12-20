@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -255,7 +254,7 @@ func TestProjectProvisioning_ownerCanRetryFailedSetup(t *testing.T) {
 	}
 }
 
-func TestProjectProvisioning_restartGateUsesCurrentOpenerNotChatOwner(t *testing.T) {
+func TestProjectProvisioning_readyWorkspaceChatOpensWithoutEngineRestart(t *testing.T) {
 	requireLinuxProjectHookSupervisor(t)
 	fixture := newAuthzFixture(t)
 	fixture.server.cfg.MultiUser = true
@@ -284,23 +283,19 @@ func TestProjectProvisioning_restartGateUsesCurrentOpenerNotChatOwner(t *testing
 		t.Fatal(err)
 	}
 	fixture.server.supervisor = privhelper.NewFake()
-	lifecycle := &projectLifecycleCallRecorder{recordOpen: true}
-	fixture.server.projectLifecycle = lifecycle
 
 	err = fixture.server.prepareProjectChatOpen(t.Context(), wsbridge.ProjectOpenRequest{
 		ProjectID: "ws-matrix", ChatID: "chat-editor", UserID: "newly-added",
 	})
 
-	if !errors.Is(err, wsbridge.ErrEngineRestartRequired) || lifecycle.openedBy != "newly-added" {
-		t.Fatalf("project open preflight error = %v, opener = %q", err, lifecycle.openedBy)
+	if err != nil {
+		t.Fatalf("ready project chat open preflight = %v, want success", err)
 	}
 }
 
 type projectLifecycleCallRecorder struct {
 	created    int
 	identities *identity.Store
-	recordOpen bool
-	openedBy   string
 }
 
 func (r *projectLifecycleCallRecorder) Created(_ context.Context, workspace cursorstore.Workspace) error {
@@ -321,12 +316,5 @@ func (r *projectLifecycleCallRecorder) Retry(_ context.Context, workspace cursor
 	return nil
 }
 func (*projectLifecycleCallRecorder) Startup(context.Context) error { return nil }
-func (r *projectLifecycleCallRecorder) BeforeOpen(_ context.Context, _ string, userID string) (bool, error) {
-	if r.recordOpen {
-		r.openedBy = userID
-		return false, nil
-	}
-	return true, nil
-}
-func (*projectLifecycleCallRecorder) MembersChanged(string)     {}
-func (*projectLifecycleCallRecorder) TeamMembersChanged(string) {}
+func (*projectLifecycleCallRecorder) MembersChanged(string)         {}
+func (*projectLifecycleCallRecorder) TeamMembersChanged(string)     {}

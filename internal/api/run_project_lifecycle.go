@@ -25,9 +25,6 @@ func (runtime projectLifecycleRuntime) start() (*accounts.ProjectLifecycle, erro
 		RestartLost: func(ctx context.Context, userID string) error {
 			return runtime.enginePool.Restart(ctx, userID)
 		},
-		RestartGained: func(ctx context.Context, userID string) (bool, error) {
-			return runtime.enginePool.RestartIfIdle(ctx, userID)
-		},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("configuring project lifecycle: %w", err)
