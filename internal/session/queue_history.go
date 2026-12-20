@@ -175,7 +175,7 @@ func queueFileIdentityError(identity, current os.FileInfo) error {
 	return nil
 }
 
-func checkQueueSnapshot(path string, file *os.File, before os.FileInfo) error {
+func checkQueueSnapshot(path string, file todoReadFile, before os.FileInfo) error {
 	for _, stat := range []func() (os.FileInfo, error){file.Stat, func() (os.FileInfo, error) { return fileid.Lstat(path) }} {
 		now, err := stat()
 		if err != nil {
@@ -191,7 +191,7 @@ func checkQueueSnapshot(path string, file *os.File, before os.FileInfo) error {
 	return nil
 }
 
-func checkQueueSnapshotContent(path string, file *os.File, before os.FileInfo, snapshotDigest []byte) error {
+func checkQueueSnapshotContent(path string, file todoReadFile, before os.FileInfo, snapshotDigest []byte) error {
 	if err := checkQueueSnapshot(path, file, before); err != nil {
 		return err
 	}

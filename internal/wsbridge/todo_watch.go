@@ -13,7 +13,10 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/wscontract"
 )
 
-const todoWatchInterval = 2 * time.Second
+const (
+	todoWatchInterval = 2 * time.Second
+	todoReadTimeout   = 30 * time.Second
+)
 
 // Only the clock and acquisition boundary are replaceable in lifecycle tests.
 type todoWatchOptions struct {
@@ -171,7 +174,7 @@ func (w *todoWatch) run() {
 				w.conn.stateMu.Unlock()
 				return
 			}
-			ctx, cancel := context.WithTimeout(w.conn.ctx, todoWatchInterval)
+			ctx, cancel := context.WithTimeout(w.conn.ctx, todoReadTimeout)
 			w.cancel, w.dirty = cancel, false
 			w.conn.stateMu.Unlock()
 			timer.Reset(todoWatchInterval)

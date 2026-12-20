@@ -3,6 +3,7 @@ package wsbridge
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -107,6 +108,63 @@ func TestTodoWatchIdleMetadataOnlyAndActiveTicks(t *testing.T) {
 		t.Fatalf("active reads=%d, want %d", got, before+1)
 	}
 	w.assertNoTodo(t)
+}
+
+func TestTodoWatchSlowInitialHistoryEventuallyPublishes(t *testing.T) {
+	h := newMockPiHarness(t, "todo-slow-history", func(dir string) []string {
+		return []string{"MOCK_PI_RESUME_IDENTITY=" + filepath.Join(dir, "engine.jsonl")}
+	})
+	ticks := make(chan time.Time, 1)
+	entered := make(chan time.Duration, 1)
+	release := make(chan struct{})
+	slowScanBudget := 7 * time.Second
+	t.Cleanup(func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	})
+	var calls atomic.Int64
+	leaf, entryID, index := "leaf", "todo-entry", 0
+	phases := []session.TodoPhase{{Name: "Restored", Tasks: []session.TodoTask{{Content: "original task", Status: "pending"}}}}
+	h.bridge.cfg.todoWatch = &todoWatchOptions{
+		ticks: ticks,
+		read: func(ctx context.Context, _ *session.Session) (session.TodoProjection, error) {
+			if calls.Add(1) == 1 {
+				deadline, ok := ctx.Deadline()
+				budget := time.Duration(0)
+				if ok {
+					budget = time.Until(deadline)
+				}
+				entered <- budget
+				if !ok || budget <= slowScanBudget {
+					return session.TodoProjection{}, context.DeadlineExceeded
+				}
+				select {
+				case <-release:
+				case <-ctx.Done():
+					return session.TodoProjection{}, ctx.Err()
+				}
+			}
+			return session.TodoProjection{
+				Source: session.TodoSource{Kind: "custom", LeafID: &leaf, EntryID: &entryID, EntryIndex: &index},
+				Phases: phases,
+			}, nil
+		},
+	}
+	sock, frames := h.connect(t)
+	writeClient(t, sock, map[string]any{"type": "chat.create", "wsId": "ws-1", "chatId": "todo-slow-history"})
+	frames.next(t, "ready")
+	budget := <-entered
+	close(release)
+	todo := frames.next(t, "chat.todo")
+	if budget <= slowScanBudget {
+		t.Fatalf("initial acquisition budget=%v, want more than %v", budget, slowScanBudget)
+	}
+	if todo["status"] != "ready" || todo["phases"] == nil {
+		t.Fatalf("slow initial acquisition did not publish a todo snapshot: %v", todo)
+	}
 }
 
 func TestTodoWatchSubscriberAndRefreshInvalidations(t *testing.T) {
@@ -259,8 +317,8 @@ func TestTodoWatchUnbindCancelsAcquisitionAndStopsObservation(t *testing.T) {
 	}
 	close(budgets)
 	for budget := range budgets {
-		if budget <= 0 || budget > todoWatchInterval {
-			t.Fatalf("acquisition deadline=%v, want (0,2s]", budget)
+		if budget <= 0 || budget > todoReadTimeout {
+			t.Fatalf("acquisition deadline=%v, want (0,6s]", budget)
 		}
 	}
 	if err := w.sock.WriteClose(1000, nil); err != nil {
