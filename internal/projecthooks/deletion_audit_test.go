@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -46,7 +47,11 @@ func TestRecordSessionDeletionAuditWritesPrivateOutcomeAndEffects(t *testing.T) 
 		len(saved.Hooks[0].Effects) != 1 || saved.Hooks[0].Effects[0].Status != "protected" {
 		t.Fatalf("saved deletion audit = %+v", saved)
 	}
-	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("deletion audit permissions = %v, %v; want 0600", info, err)
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Fatalf("deletion audit permissions = %v; want 0600", info.Mode().Perm())
 	}
 }

@@ -29,6 +29,13 @@ func TestCreateWorktree_recovers_existing_session(t *testing.T) {
 	}
 }
 
+func TestContainsWorktreeAcceptsCRLFOutput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session-worktree")
+	if !containsWorktree("worktree "+path+"\r\n", path) {
+		t.Fatal("containsWorktree() rejected Git's CRLF-terminated worktree output")
+	}
+}
+
 func TestRemoveWorktree_preserves_dirty_session(t *testing.T) {
 	root := t.TempDir()
 	initWorktreeTestRepo(t, root)

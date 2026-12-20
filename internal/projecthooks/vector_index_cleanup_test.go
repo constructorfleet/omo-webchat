@@ -42,6 +42,34 @@ func TestCleanupVectorIndexRunsConfiguredSessionScopedCommandWithoutShell(t *tes
 	}
 }
 
+func TestCleanupVectorIndexPassesAbsoluteProjectRootFromWorkerCwd(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell fixture requires a POSIX executable")
+	}
+	root := t.TempDir()
+	bin := filepath.Join(root, "bin")
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	command := filepath.Join(bin, "vector-index-root-fixture")
+	if err := os.WriteFile(command, []byte("#!/bin/sh\nprintf '%s' \"$OMO_WEBCHAT_PROJECT_ROOT\" > project-root\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Chdir(root)
+
+	if err := CleanupVectorIndex(context.Background(), ".", "chat-0123456789abcdef0123456789abcdef", VectorIndexCleanupConfig{
+		Command: "vector-index-root-fixture",
+		Args:    []string{"{sessionId}"},
+	}); err != nil {
+		t.Fatalf("CleanupVectorIndex() error = %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(root, "project-root"))
+	if err != nil || string(got) != root {
+		t.Fatalf("project root environment = %q, %v; want %q", got, err, root)
+	}
+}
+
 func TestCleanupVectorIndexRequiresASessionScopedCommand(t *testing.T) {
 	config := VectorIndexCleanupConfig{Command: "vector-index-cli", Args: []string{"delete-all"}}
 	if err := CleanupVectorIndex(context.Background(), t.TempDir(), "chat-0123456789abcdef0123456789abcdef", config); err == nil {

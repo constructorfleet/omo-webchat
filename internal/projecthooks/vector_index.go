@@ -78,7 +78,11 @@ func runSessionScopedCommand(ctx context.Context, projectPath, sessionID, resour
 	if !ValidSessionCommandConfig(config) {
 		return fmt.Errorf("invalid %s cleanup configuration", resource)
 	}
-	projectRoot, err := filepath.EvalSymlinks(projectPath)
+	projectRoot, err := filepath.Abs(projectPath)
+	if err != nil {
+		return fmt.Errorf("resolve project root for %s cleanup: %w", resource, err)
+	}
+	projectRoot, err = filepath.EvalSymlinks(projectRoot)
 	if err != nil {
 		return fmt.Errorf("resolve project root for %s cleanup: %w", resource, err)
 	}
