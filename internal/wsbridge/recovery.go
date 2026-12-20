@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
+	"github.com/DevNewbie1826/omo-webchat/internal/identity"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
 )
 
@@ -71,6 +72,11 @@ func (h *Handler) prepareRecovery(ctx context.Context, workspaceID, chatID strin
 	if rec.WorkspaceID != workspaceID || !cursorstore.IsLaunchableProvider(rec.Provider) {
 		return cursorstore.Chat{}, nil, errors.New("chat metadata changed while resuming")
 	}
+	if admit := h.cfg.AdmitChat; admit != nil {
+		if err := admit(rec.AccessOwner(!h.cfg.MultiUser), chatID); err != nil {
+			return cursorstore.Chat{}, nil, err
+		}
+	}
 	validate := func() error { return nil }
 	if guarded {
 		validate = func() error {
@@ -83,10 +89,59 @@ func (h *Handler) prepareRecovery(ctx context.Context, workspaceID, chatID strin
 	return rec, validate, nil
 }
 
+func (h *Handler) recoverySessionRef(ctx context.Context, rec cursorstore.Chat, stale *session.Session) (session.ChatRef, func() error, error) {
+	chat := chatRef{id: rec.ID, cwd: rec.CWD}
+	if rec.Mode != cursorstore.ChatModeShared {
+		return chat, nil, nil
+	}
+	actor := stale.SharedActor()
+	if actor.ID == "" || actor.Generation == "" || h.cfg.SharedActor == nil ||
+		h.cfg.SharedExecution == nil || h.cfg.AuthorizeChat == nil || h.cfg.AdmitChat == nil {
+		return nil, nil, session.ErrSharedQuarantined
+	}
+	validate := func() error {
+		currentActor, err := h.cfg.SharedActor(ctx, actor.ID)
+		if err != nil || currentActor != actor {
+			return session.ErrSharedRevoked
+		}
+		if h.cfg.AuthorizeChat(actor.ID, rec.ID) < identity.RoleEditor {
+			return session.ErrSharedRevoked
+		}
+		if err := h.cfg.AdmitChat(actor.ID, rec.ID); err != nil {
+			return err
+		}
+		controller, ok := h.cfg.SharedExecution.Controller(rec.ID)
+		if !ok || controller.Actor != actor || controller.Epoch != stale.SharedControllerEpoch() {
+			return session.ErrSharedStaleEpoch
+		}
+		return nil
+	}
+	if err := validate(); err != nil {
+		return nil, nil, err
+	}
+	return sharedChatRef{chatRef: chat, actor: actor, epoch: stale.SharedControllerEpoch()}, validate, nil
+}
+
 func (c *connection) recoverBindingInFlight(ctx context.Context, binding *recoveryBinding) (*session.Session, error) {
+	if err := c.admitChat(binding.stale.chatID); err != nil {
+		return nil, err
+	}
 	rec, validate, err := c.bridge.prepareRecovery(ctx, binding.workspaceID, binding.stale.chatID)
 	if err != nil {
 		return nil, err
+	}
+	ref, actorValidate, err := c.bridge.recoverySessionRef(ctx, rec, binding.stale.session)
+	if err != nil {
+		return nil, err
+	}
+	if actorValidate != nil {
+		previousValidate := validate
+		validate = func() error {
+			if err := previousValidate(); err != nil {
+				return err
+			}
+			return actorValidate()
+		}
 	}
 	for attempt := 0; attempt < 2; attempt++ {
 		staged := &stagedRecovery{sub: newSubscriber(c)}
@@ -100,7 +155,7 @@ func (c *connection) recoverBindingInFlight(ctx context.Context, binding *recove
 			return nil
 		}
 		resumed, _, detach, resumeErr := c.bridge.cfg.Manager.ResumeInitializedCheckedAndRunInFlight(
-			ctx, chatRef{id: rec.ID, cwd: rec.CWD}, staged.sub, initialize, validate, bind, nil,
+			ctx, ref, staged.sub, initialize, validate, bind, nil,
 		)
 		if resumeErr != nil && detach != nil {
 			staged.sub.wrapDetach(detach)()
@@ -216,11 +271,25 @@ func (h *Handler) reconcileRecoveredSession(chatID string, stale *session.Sessio
 	rec, err := h.cfg.Store.GetChat(chatID)
 	if err == nil {
 		var validate func() error
+		var ref session.ChatRef
+		var actorValidate func() error
 		rec, validate, err = h.prepareRecovery(ctx, rec.WorkspaceID, chatID)
+		if err == nil {
+			ref, actorValidate, err = h.recoverySessionRef(ctx, rec, stale)
+		}
+		if err == nil && actorValidate != nil {
+			previousValidate := validate
+			validate = func() error {
+				if err := previousValidate(); err != nil {
+					return err
+				}
+				return actorValidate()
+			}
+		}
 		if err == nil {
 			var recovered *session.Session
 			recovered, _, _, err = h.cfg.Manager.ResumeInitializedCheckedAndRunInFlight(
-				ctx, chatRef{id: rec.ID, cwd: rec.CWD}, nil, nil, validate, nil, nil,
+				ctx, ref, nil, nil, validate, nil, nil,
 			)
 			if err == nil {
 				_, err = recovered.QueryState(ctx)

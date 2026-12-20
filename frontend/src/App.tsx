@@ -22,11 +22,12 @@ import { useLayout } from "./features/split/useLayout";
 import { findLeaf } from "./features/split/paneTree";
 import { createTerminal } from "./features/terminal/terminal";
 import type {
-  ProviderDiscoveryState,
+  ChatMode,
   Terminal,
   Workspace,
   WorkspaceSession,
 } from "./features/workspace/workspace";
+import { continueLegacyWorkspaceSession } from "./features/workspace/workspace";
 import { useLiveSessions } from "./features/workspace/useLiveSessions";
 import { useWorkspaces } from "./features/workspace/useWorkspaces";
 import { PROJECT_PERMISSIONS } from "./features/workspace/projectPermissions";
@@ -77,11 +78,6 @@ interface NewChatTarget {
   readonly generation?: number;
 }
 
-function omoAvailable(discovery: ProviderDiscoveryState): boolean {
-  return discovery.status === "loaded"
-    && discovery.providers.some((provider) => provider.id === "omo" && provider.available);
-}
-
 export function App() {
   const i18n = useAppConfig();
   const { t } = i18n;
@@ -96,6 +92,8 @@ export function App() {
   const [hookNotice, setHookNotice] = useState("");
   const splitEnabled = useMediaQuery(SPLIT_QUERY);
   const [newChatTarget, setNewChatTarget] = useState<NewChatTarget | null>(null);
+  const [newChatCreateError, setNewChatCreateError] = useState<string | null>(null);
+  const [creatingNewChat, setCreatingNewChat] = useState(false);
   const { discovery: providerDiscovery, retry: retryProviders } = useProviderDiscovery(authed === true);
 
   const layout = useLayout(authed === true);
@@ -400,12 +398,14 @@ export function App() {
     </div>
   ) : undefined;
 
-  const createOmoChat = useCallback(async (target: NewChatTarget): Promise<void> => {
+  const createOmoChat = useCallback(async (target: NewChatTarget, mode: "isolated" | "shared"): Promise<void> => {
     if (createChatInFlightRef.current) return;
     createChatInFlightRef.current = true;
-    setNewChatTarget(null);
+    setCreatingNewChat(true);
+    setNewChatCreateError(null);
     try {
-      const { hookMessages, failedHooks, ...tm } = await createTerminal(target.wsId, "", "omo");
+      const { hookMessages, failedHooks, ...tm } = await createTerminal(target.wsId, "", "omo", mode);
+      setNewChatTarget(null);
       setWorkspaces((prev) =>
         prev.map((workspace) =>
           workspace.id === target.wsId
@@ -438,7 +438,13 @@ export function App() {
       }
     } catch (error) {
       if (error instanceof Error) {
-        const provisioning = apiErrorCode(error) === "project_provisioning";
+        const code = apiErrorCode(error);
+        if (code === "requires_multi_user" || code === "shared_actor_required") {
+          setNewChatCreateError("newChat.requiresMultiUser");
+          return;
+        }
+        const provisioning = code === "project_provisioning";
+        setNewChatCreateError("newChat.createFailed");
         notify(t(provisioning ? "toast.projectProvisioning" : "toast.error"), "error");
         if (provisioning) requestDiscovery();
         return;
@@ -446,6 +452,7 @@ export function App() {
       throw error;
     } finally {
       createChatInFlightRef.current = false;
+      setCreatingNewChat(false);
     }
   }, [addCreatedSession, layout, markSessionUsed, notify, requestDiscovery, setExpanded, setWorkspaces, t]);
 
@@ -459,21 +466,39 @@ export function App() {
   const requestNewChat = useCallback((target: NewChatTarget): void => {
     if (createChatInFlightRef.current) return;
     const captured = { ...target, ...captureTarget(target.paneId) };
-    if (omoAvailable(providerDiscovery)) {
-      void createOmoChat(captured);
-      return;
-    }
+    setNewChatCreateError(null);
     setNewChatTarget(captured);
-  }, [createOmoChat, providerDiscovery, layout.focusedPaneId]);
-
-  useEffect(() => {
-    if (!newChatTarget || !omoAvailable(providerDiscovery)) return;
-    void createOmoChat(newChatTarget);
-  }, [createOmoChat, newChatTarget, providerDiscovery]);
+  }, [layout.focusedPaneId]);
 
   const createTerminalInPane = useCallback((paneId: string, wsId: string) => {
     requestNewChat({ paneId, wsId });
   }, [requestNewChat]);
+
+  const continueLegacyInPane = async (
+    paneId: string,
+    ws: Workspace,
+    sessionId: string,
+    name: string,
+    mode: ChatMode,
+  ): Promise<void> => {
+    const target = captureTarget(paneId);
+    layout.focusPane(paneId);
+    const tm = await continueLegacyWorkspaceSession(ws.id, sessionId, name, mode);
+    setWorkspaces(prev => prev.map(workspace => {
+      if (workspace.id !== ws.id) return workspace;
+      const chats = workspace.chats.some(chat => chat.id === tm.id)
+        ? workspace.chats.map(chat => chat.id === tm.id ? { ...chat, ...tm } : chat)
+        : [...workspace.chats, tm];
+      return { ...workspace, chats };
+    }));
+    addCreatedSession(ws.id, tm);
+    setExpanded(prev => new Set(prev).add(ws.id));
+    if (targetCurrent(target)) {
+      layout.assignSession(paneId, tm.id, false);
+      markSessionUsed(ws.id, tm.id);
+    }
+    notify(t("toast.terminalAdded"), "success");
+  };
 
   const openNewChat = useCallback(() => {
     if (defaultWorkspace) requestNewChat({ wsId: defaultWorkspace.id });
@@ -482,6 +507,7 @@ export function App() {
   const splitActions: SplitActions = {
     onFocusPane: layout.focusPane,
     onOpenSession: (paneId, ws, session) => openSession(ws, session, paneId),
+    onContinueLegacy: continueLegacyInPane,
     onLoadMoreSessions: loadMoreSessions,
     onCreateTerminal: createTerminalInPane,
     onSplit: layout.split,
@@ -605,7 +631,9 @@ export function App() {
                 sessionPicker={workspaces.length > 0 ? (
                   <SessionPicker workspaces={workspaces} sessionLists={sessionLists} sessionPages={sessionPages}
                     onEnsureSessions={ensureSessionsLoaded} onLoadMoreSessions={loadMoreSessions}
-                    onOpenSession={openSession} onNewChat={wsId => requestNewChat({ wsId })} />
+                    onOpenSession={openSession}
+                    onContinueLegacy={(ws, sessionId, name, mode) => continueLegacyInPane(layout.focusedPaneId, ws, sessionId, name, mode)}
+                    onNewChat={wsId => requestNewChat({ wsId })} />
                 ) : undefined}
               />
             )}
@@ -613,8 +641,18 @@ export function App() {
           <NewChatDialog
             open={newChatTarget !== null}
             providerDiscovery={providerDiscovery}
+            authMode={authUser?.mode ?? "password"}
+            creating={creatingNewChat}
+            createErrorKey={newChatCreateError}
             onRetryProviders={retryProviders}
-            onClose={() => setNewChatTarget(null)}
+            onClose={() => {
+              if (creatingNewChat) return;
+              setNewChatTarget(null);
+              setNewChatCreateError(null);
+            }}
+            onCreate={mode => {
+              if (newChatTarget !== null) void createOmoChat(newChatTarget, mode);
+            }}
           />
           {projectFilesWorkspace ? (
             <ProjectFilesDialog

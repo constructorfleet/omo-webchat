@@ -69,6 +69,7 @@ var knownOps = map[Op]struct{}{
 	OpKillUserProcesses: {}, OpCopyFileAs: {}, OpWriteFileAs: {}, OpReadFileAs: {},
 	OpListDirAs: {}, OpMkdirAs: {}, OpRemoveAs: {}, OpHomeUsageAs: {}, OpExtractZipAs: {}, OpCloneAs: {},
 	OpCloneProjectAs: {}, OpRunProjectHooksAs: {}, OpUpdateInstallation: {}, OpInstallationVersion: {},
+	OpProvisionRuntime: {}, OpRuntimeGit: {},
 	OpGiteaAuthAs: {}, OpGCloudAuthAs: {}, OpGitHubAuthAs: {},
 }
 

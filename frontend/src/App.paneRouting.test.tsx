@@ -141,6 +141,11 @@ describe("App pane routing with real layout, sidebar, picker and chat", () => {
     return result;
   }
   async function click(target: HTMLElement) { await act(async () => target.click()); }
+  async function confirmNewChat(mode: "isolated" | "shared" = "isolated") {
+    const choice = requireElement(document.querySelector<HTMLInputElement>(`input[name="chat-mode"][value="${mode}"]`), "Missing chat mode choice");
+    await act(async () => choice.click());
+    await click(button(document, "[data-new-chat-create]"));
+  }
   async function focusPane(index: number) { await act(async () => button(pane(index), "button").focus()); }
   function row(scope: ParentNode, name: string) { return button(scope, `[aria-label="Workspace / ${name}"]`); }
   function sidebar(name: string) {
@@ -328,6 +333,8 @@ describe("App pane routing with real layout, sidebar, picker and chat", () => {
     // Given: creation is pending while its captured destination becomes ineligible.
     vi.spyOn(Date, "now").mockReturnValue(1000);
     await mount(); await click(button(pane(1), ".th-picker-pane-create button"));
+    expect(requests.filter(r => r.method === "POST" && r.path.endsWith("/chats"))).toHaveLength(0);
+    await confirmNewChat();
     expect(requests.filter(r => r.method === "POST" && r.path.endsWith("/chats"))).toHaveLength(1);
     if (mode === "newer") {
       await focusPane(1); await click(sidebar("Newer"));
@@ -352,9 +359,22 @@ describe("App pane routing with real layout, sidebar, picker and chat", () => {
     expect([...container.querySelectorAll(".th-termhead-name")].map(e => e.textContent)).toEqual(mode === "newer" ? ["Stored A", "Newer"] : ["Stored A"]);
     expect(container.querySelector(".th-tree-more")).toBeNull();
   });
+  it("waits for an explicit shared-mode choice and sends that server-authoritative value", async () => {
+    await mount();
+    await click(button(pane(1), ".th-picker-pane-create button"));
+    expect(requests.filter(r => r.method === "POST" && r.path.endsWith("/chats"))).toHaveLength(0);
+
+    await confirmNewChat("shared");
+
+    const create = requests.find(r => r.method === "POST" && r.path.endsWith("/chats"));
+    expect(create && JSON.parse(create.body)).toMatchObject({ mode: "shared", provider: "omo" });
+    await act(async () => opening.resolve({ id: "shared-created", name: "Shared", provider: "omo" }));
+    expect(title(1)).toBe("Shared");
+  });
   it("records use when explicit creation is assigned to its captured pane", async () => {
     // Given
     await mount(); await click(button(pane(1), ".th-picker-pane-create button"));
+    await confirmNewChat();
     // When
     await act(async () => opening.resolve({ id: "created", name: "Created", provider: "omo" }));
     // Then
@@ -363,17 +383,18 @@ describe("App pane routing with real layout, sidebar, picker and chat", () => {
       "/api/workspaces/ws/chats/created/touch",
     ]);
   });
-  it("lands deferred New Chat in its captured pane while later active and DOM focus stay authoritative", async () => {
+  it("lands deferred New Chat in its captured pane and restores the focused pane composer", async () => {
     await mount();
     await act(async () => button(pane(1), ".th-picker-pane-create button").focus());
     await click(button(pane(1), ".th-picker-pane-create button"));
+    await confirmNewChat();
     const files = button(pane(0), ".th-files-toggle");
     await act(async () => files.focus());
     expect(pane(0).querySelector(".th-pane--focused")).not.toBeNull();
     expect(document.activeElement).toBe(files);
     await act(async () => opening.resolve({ id: "created", name: "Created", provider: "omo" }));
     expect([title(0), title(1)]).toEqual(["Stored A", "Created"]);
-    expect(document.activeElement).toBe(files);
+    expect(document.activeElement).toBe(editor(0));
     expect(pane(0).querySelector(".th-pane--focused")).not.toBeNull();
     expect(container.querySelectorAll(".th-pane--focused")).toHaveLength(1);
     await click(sidebar("Newer"));

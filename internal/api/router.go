@@ -22,6 +22,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/sendqueue"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
 	"github.com/DevNewbie1826/omo-webchat/internal/toolauth"
+	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 )
 
 const maxChatLifecycleGenerationRecords = 1024
@@ -35,6 +36,7 @@ type chatLifecycleGenerationRecord struct {
 type Server struct {
 	cfg                *config.Config
 	cursors            *cursorstore.Store
+	runtimes           *workspaceruntime.Service
 	sessions           *auth.SessionStore
 	sharedCredentials  *credentials.Store
 	defaultOmoConfig   *defaults.Store
@@ -64,6 +66,8 @@ type Server struct {
 	projectLifecycle   projectLifecycle
 	manager            *session.Manager
 	enginePool         *engines.Pool
+	sharedExecution    *session.SharedStore
+	sharedCheckpoint   bool
 	rpcWatcher         *rpcwatch.Watcher
 	engineWatchMu      sync.Mutex
 	engineWatchers     map[string]*engineWatcher
@@ -83,9 +87,8 @@ type Server struct {
 
 	// Installation updates and engine restarts replace the same binary, so
 	// both endpoints single-flight on one mutex and never overlap.
-	updateMu           sync.Mutex
-	updateInstallation func(context.Context) error
-	installedVersion   func(context.Context) (string, error)
+	updateMu         sync.Mutex
+	installedVersion func(context.Context) (string, error)
 	// restartEngine stops every owned supervisor, retires an engine this
 	// server does not own by terminating its whole process group,
 	// re-establishes the shared client transport so the reconnect hook spawns
@@ -159,6 +162,13 @@ func WithUserAccounts(accounts UserAccounts) Option {
 func WithEnginePool(pool *engines.Pool) Option {
 	return func(server *Server) {
 		server.enginePool = pool
+	}
+}
+
+func withSharedExecution(store *session.SharedStore, checkpointCapability bool) Option {
+	return func(server *Server) {
+		server.sharedExecution = store
+		server.sharedCheckpoint = checkpointCapability
 	}
 }
 
@@ -249,10 +259,10 @@ func WithClock(now func() time.Time) Option {
 // New creates the API server around the required v2 stack.
 func New(ctx context.Context, cfg *config.Config, cursors *cursorstore.Store, sessions *auth.SessionStore, manager *session.Manager, bridge http.Handler, logger *slog.Logger, options ...Option) *Server {
 	binary := os.Getenv("CHAT_PI_BINARY")
-	server := &Server{ctx: ctx, cfg: cfg, cursors: cursors, sessions: sessions, manager: manager, bridge: bridge, logger: logger, activityCheck: observeSessionActivity, chatDeleting: make(map[string]bool), projectLifecycle: noopProjectLifecycle{},
-		updateInstallation: func(ctx context.Context) error { return omorpc.UpdateInstallation(ctx, binary) },
-		installedVersion:   func(context.Context) (string, error) { return omorpc.InstalledVersion(binary) },
-		managedByImage:     os.Getenv("TH_MANAGED_BY_IMAGE") == "1",
+	server := &Server{
+		ctx: ctx, cfg: cfg, cursors: cursors, sessions: sessions, manager: manager, bridge: bridge, logger: logger, activityCheck: observeSessionActivity, chatDeleting: make(map[string]bool), projectLifecycle: noopProjectLifecycle{},
+		installedVersion: func(context.Context) (string, error) { return omorpc.InstalledVersion(binary) },
+		managedByImage:   os.Getenv("TH_MANAGED_BY_IMAGE") == "1",
 	}
 	for _, option := range options {
 		option(server)

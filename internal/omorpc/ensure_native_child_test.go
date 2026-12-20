@@ -77,8 +77,9 @@ func TestWindowsNativeChildContext(t *testing.T) {
 const host = ` + string(hostPath) + `;
 const args = process.argv.slice(process.argv.indexOf("--internal-rpc-host-supervisor") + 1);
 delete process.env.SENPI_BRAND; // The real cli-main scrubs before supervisor dispatch.
+const childEnv = {...process.env, SENPI_RPC_HOST_WATCH_FD:"3"};
 const child = spawn(process.execPath, [host, "--mode", "rpc", "--multi-session", "--listen", "unix://fixture", ...args], {
- env:{...process.env, SENPI_RPC_HOST_WATCH_PPID:String(process.pid), SENPI_RPC_HOST_WATCH_FD:"3"},
+ env:childEnv,
  stdio:["ignore","pipe","inherit","pipe"]
 });
 child.stdout.pipe(process.stdout);
@@ -91,7 +92,7 @@ const stream = createReadStream("", {fd:3, autoClose:true});
 let bytes = "";
 stream.on("data", data => { bytes += data; });
 stream.once("error", error => { throw error; });
-stream.once("end", () => console.log(JSON.stringify({pid:process.pid, ppid:process.ppid, watch:Number(process.env.SENPI_RPC_HOST_WATCH_PPID),
+stream.once("end", () => console.log(JSON.stringify({pid:process.pid, ppid:process.ppid,
  fd:bytes === "FD3_READY", brand:process.env.SENPI_BRAND,
  options:process.env.NODE_OPTIONS || "", bunOptions:process.env.BUN_OPTIONS || "",
  marker:process.env.OMO_WEBCHAT_RPC_LAUNCH_CONTEXT || "", args:process.argv.slice(2)})));
@@ -114,7 +115,7 @@ stream.once("end", () => console.log(JSON.stringify({pid:process.pid, ppid:proce
 					t.Fatalf("native preload fixture: %v (%s)", err, output)
 				}
 				var got struct {
-					PID, PPID, Watch                   int
+					PID, PPID                          int
 					FD                                 bool
 					Brand, Options, BunOptions, Marker string
 					Args                               []string
@@ -133,7 +134,7 @@ stream.once("end", () => console.log(JSON.stringify({pid:process.pid, ppid:proce
 					wantOptions, _ = lookupEnv(env, "NODE_OPTIONS")
 					bunOptions, _ = lookupEnv(env, "BUN_OPTIONS")
 				}
-				if got.PPID != cmd.Process.Pid || got.Watch != cmd.Process.Pid || !got.FD || got.Brand != brand || got.Options != wantOptions || got.BunOptions != bunOptions || got.Marker != "" {
+				if got.PPID != cmd.Process.Pid || !got.FD || got.Brand != brand || got.Options != wantOptions || got.BunOptions != bunOptions || got.Marker != "" {
 					t.Fatalf("native context = %+v", got)
 				}
 				want := []string{"--mode", "rpc", "--multi-session", "--listen", "unix://fixture"}

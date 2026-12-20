@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { accountsAndRestart, authMethods, projectFileIsolation } from "./scenarios/core.mjs";
 import {
   followerCanStreamButCannotSend,
-  promotedEditorUsesChatOwnerEngine,
+  promotedEditorCannotUseOwnerPrivateChat,
   revokedMemberLosesLiveBinding,
   takeoverMovesEngineOwner,
 } from "./scenarios/access.mjs";
@@ -41,8 +41,8 @@ test("scenario 3: project followers stream chat but cannot send", async () => {
   await followerCanStreamButCannotSend(fixture);
 }, 900000);
 
-test("scenario 4: editor sends to owner chat using engine owner account", async () => {
-  await promotedEditorUsesChatOwnerEngine(fixture);
+test("scenario 4: project editor cannot access another user's private chat", async () => {
+  await promotedEditorCannotUseOwnerPrivateChat(fixture);
 }, 900000);
 
 test("scenario 5: global team and user skills are isolated and reloadable", async () => {

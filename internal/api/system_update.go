@@ -6,10 +6,48 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"runtime"
 	"time"
 )
 
 const installationUpdateTimeout = 10 * time.Minute
+
+type systemUpdatePolicy string
+
+const (
+	systemUpdateViaSupervisor     systemUpdatePolicy = "supervisor"
+	systemUpdateViaImage          systemUpdatePolicy = "update_via_image"
+	systemUpdateViaWebchatRelease systemUpdatePolicy = "update_via_webchat_release"
+	systemUpdateUnsupported       systemUpdatePolicy = "unsupported"
+)
+
+func (s *Server) systemUpdatePolicy() systemUpdatePolicy {
+	if s.managedByImage {
+		return systemUpdateViaImage
+	}
+	if s.cfg == nil || !s.cfg.MultiUser {
+		return systemUpdateViaWebchatRelease
+	}
+	if runtime.GOOS == "windows" {
+		return systemUpdateUnsupported
+	}
+	return systemUpdateViaSupervisor
+}
+
+func (p systemUpdatePolicy) refusalMessage() string {
+	switch p {
+	case systemUpdateViaImage:
+		return "Update the webchat container image through your deployment process, then restart webchat."
+	case systemUpdateViaWebchatRelease:
+		return "Install and select the matching webchat release and approved engine, then restart webchat."
+	case systemUpdateUnsupported:
+		return "In-place installation updates are unsupported on this platform."
+	case systemUpdateViaSupervisor:
+		return ""
+	default:
+		return "Installation update policy is unavailable."
+	}
+}
 
 func decodeEmptyObjectRequest(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
@@ -33,6 +71,14 @@ func (s *Server) handleSystemUpdate(w http.ResponseWriter, r *http.Request) {
 	if !decodeEmptyObjectRequest(w, r) {
 		return
 	}
+	policy := s.systemUpdatePolicy()
+	if policy != systemUpdateViaSupervisor {
+		writeJSON(w, http.StatusConflict, map[string]string{
+			"code":  string(policy),
+			"error": policy.refusalMessage(),
+		})
+		return
+	}
 	if !s.updateMu.TryLock() {
 		writeError(w, http.StatusConflict, "installation update already running")
 		return
@@ -42,16 +88,11 @@ func (s *Server) handleSystemUpdate(w http.ResponseWriter, r *http.Request) {
 	// Server shutdown and this deadline still cancel the entire installer tree.
 	ctx, cancel := context.WithTimeout(s.ctx, installationUpdateTimeout)
 	defer cancel()
-	var err error
-	if s.cfg != nil && s.cfg.MultiUser {
-		if s.supervisor == nil {
-			err = errors.New("installation supervisor unavailable")
-		} else {
-			err = s.supervisor.UpdateInstallation(ctx)
-		}
-	} else {
-		err = s.updateInstallation(ctx)
+	if s.supervisor == nil {
+		writeError(w, http.StatusServiceUnavailable, "installation supervisor unavailable")
+		return
 	}
+	err := s.supervisor.UpdateInstallation(ctx)
 	if err != nil {
 		status := http.StatusInternalServerError
 		if errors.Is(err, context.DeadlineExceeded) {
@@ -63,12 +104,7 @@ func (s *Server) handleSystemUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The running daemon and this webchat process retain their current code.
-	version := ""
-	if s.cfg != nil && s.cfg.MultiUser && s.supervisor != nil {
-		version, err = s.supervisor.InstallationVersion(ctx)
-	} else {
-		version, err = s.installedVersion(ctx)
-	}
+	version, err := s.supervisor.InstallationVersion(ctx)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return

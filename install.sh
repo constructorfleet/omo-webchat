@@ -49,9 +49,11 @@ trap 'rm -rf "$tmp"' EXIT
 asset="${BINARY}_${os}_${arch}.tar.gz"
 base="https://github.com/${REPO}/releases/download/${tag}"
 
-curl -fsSL "${base}/${asset}"      -o "${tmp}/${asset}"      || fail "download failed: ${base}/${asset}"
+companion="${BINARY}_engine_${os}_${arch}.tar.gz"
 curl -fsSL "${base}/checksums.txt" -o "${tmp}/checksums.txt" || fail "download failed: ${base}/checksums.txt"
 
+verify_archive() {
+curl -fsSL "${base}/${asset}" -o "${tmp}/${asset}" || fail "download failed: ${base}/${asset}"
 expected="$(awk -v a="$asset" '$2 == a { print $1 }' "${tmp}/checksums.txt")"
 if [ -z "$expected" ]; then
   fail "checksum for ${asset} not found in checksums.txt"
@@ -67,7 +69,15 @@ if [ "$actual" != "$expected" ]; then
   fail "checksum mismatch for ${asset}: expected ${expected}, got ${actual}"
 fi
 
-tar -xzf "${tmp}/${asset}" -C "$tmp"
+tar -xzpf "${tmp}/${asset}" -C "$tmp"
+}
+verify_archive
+asset="$companion"
+verify_archive
+[ -f "${tmp}/engine/engine-manifest.json" ] || fail "companion has no sealed manifest"
+[ -f "${tmp}/engine/bin/omo.js" ] || fail "companion has no engine entry"
+engine_dir="${INSTALL_DIR}/${BINARY}-engine-${tag}"
+[ ! -e "$engine_dir" ] || fail "sealed engine destination already exists: $engine_dir"
 [ -f "${tmp}/${BINARY}" ] || fail "archive did not contain ${BINARY}"
 
 use_sudo=false
@@ -82,8 +92,10 @@ fi
 if [ "$use_sudo" = true ]; then
   command -v sudo >/dev/null 2>&1 || fail "cannot write to ${INSTALL_DIR}; set INSTALL_DIR (e.g. INSTALL_DIR=~/.local/bin) or run as root."
   sudo mkdir -p "$INSTALL_DIR"
+  sudo cp -pR "${tmp}/engine" "$engine_dir"
   sudo install -m 0755 "${tmp}/${BINARY}" "${INSTALL_DIR}/${BINARY}"
 else
+  cp -pR "${tmp}/engine" "$engine_dir"
   install -m 0755 "${tmp}/${BINARY}" "${INSTALL_DIR}/${BINARY}"
 fi
 info "installed ${INSTALL_DIR}/${BINARY}"
@@ -93,9 +105,4 @@ case ":$PATH:" in
   *) warn "${INSTALL_DIR} is not on your PATH." ;;
 esac
 
-if ! command -v omo >/dev/null 2>&1; then
-  warn "'omo' is required at runtime to create chats but was not found on your PATH."
-  warn "install it with:  npm install -g omo-ai"
-fi
-
-printf '\nDone. Run it with:\n\n  %s --password <secret>\n\nthen open http://localhost:8080 in your browser.\n' "$BINARY"
+printf '\nRun with this release companion (Node 24+ required):\n\n  CHAT_PI_BINARY="%s/bin/omo.js" %s --password <secret>\n\n' "$engine_dir" "$BINARY"

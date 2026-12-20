@@ -99,7 +99,7 @@ describe("global pane resize interaction", () => {
     const [node, setNode] = useState(initial), [focused, setFocused] = useState("a");
     return <SplitView node={node} focusedPaneId={focused} splitEnabled workspaces={[]} placed={new Set(["chat"])}
       sessions={new Map([["chat", session]])} sessionLists={new Map()} sessionPages={new Map()} onEnsureSessions={() => undefined}
-      actions={{ onFocusPane: setFocused, onOpenSession: async () => "opened", onLoadMoreSessions: async () => undefined,
+      actions={{ onFocusPane: setFocused, onOpenSession: async () => "opened", onContinueLegacy: async () => undefined, onLoadMoreSessions: async () => undefined,
         onCreateTerminal() {}, onSplit() {}, onClosePane() {}, onOpenSidebar() {}, notify() {},
         onRatioChange(id, ratio) { ratioChanges(id, ratio); setNode(current => setRatio(current, id, ratio)); } }} />;
   }

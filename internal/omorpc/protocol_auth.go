@@ -31,6 +31,7 @@ type RPCAuthTranscript struct {
 
 // ProtocolInfo is the data payload of a get_protocol_info response.
 type ProtocolInfo struct {
+	RuntimeIdentity *RuntimeIdentity  `json:"runtimeIdentity,omitempty"`
 	ProtocolVersion int               `json:"protocolVersion"`
 	ServerVersion   string            `json:"serverVersion"`
 	Capabilities    []string          `json:"capabilities"`

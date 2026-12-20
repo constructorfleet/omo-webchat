@@ -2,10 +2,10 @@ package api
 
 import (
 	"net/http"
-	"runtime"
 )
 
 func (s *Server) handleSystemVersion(w http.ResponseWriter, r *http.Request) {
+	policy := s.systemUpdatePolicy()
 	var version string
 	var err error
 	if s.cfg != nil && s.cfg.MultiUser {
@@ -25,9 +25,11 @@ func (s *Server) handleSystemVersion(w http.ResponseWriter, r *http.Request) {
 		Version        string `json:"version"`
 		CanUpdate      bool   `json:"canUpdate"`
 		ManagedByImage bool   `json:"managedByImage"`
+		UpdatePolicy   string `json:"updatePolicy"`
 	}{
 		Version:        version,
-		CanUpdate:      runtime.GOOS != "windows",
+		CanUpdate:      policy == systemUpdateViaSupervisor,
 		ManagedByImage: s.managedByImage,
+		UpdatePolicy:   string(policy),
 	})
 }

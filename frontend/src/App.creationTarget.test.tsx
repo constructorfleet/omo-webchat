@@ -5,6 +5,7 @@ import { App } from "./App";
 import type { Terminal } from "./features/workspace/workspace";
 import {
   deferred,
+  createNewChat,
   emptyState,
   prepareAppEmptyState,
   renderApp as renderIntoRoot,
@@ -41,7 +42,7 @@ describe("App empty-state creation targeting", () => {
     await renderIntoRoot(root, <App />);
   }
 
-  it("targets the clicked sidebar workspace for direct creation", async () => {
+  it("targets the clicked workspace and creates a private chat by default", async () => {
     emptyState.workspaces = [
       { id: "ws-1", name: "one", path: "/one", chats: [] },
       { id: "ws-2", name: "two", path: "/two", chats: [] },
@@ -53,9 +54,12 @@ describe("App empty-state creation targeting", () => {
     const addChat = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
       .find((button) => button.textContent === "Add chat ws-2");
     act(() => addChat?.click());
+    expect(container.querySelector<HTMLInputElement>('input[name="chat-mode"][value="isolated"]')?.checked)
+      .toBe(true);
+    await createNewChat(container);
 
     expect(emptyState.createTerminal).toHaveBeenCalledTimes(1);
-    expect(emptyState.createTerminal).toHaveBeenCalledWith("ws-2", "", "omo");
+    expect(emptyState.createTerminal).toHaveBeenCalledWith("ws-2", "", "omo", "isolated");
     await act(async () => {
       request.resolve({ id: "tm-ws-2", name: "chat-ws-2", provider: "omo" });
     });
@@ -79,6 +83,7 @@ describe("App empty-state creation targeting", () => {
     const addChat = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
       .find((button) => button.textContent === "Add chat ws-1");
     act(() => addChat?.click());
+    await createNewChat(container);
 
     expect(container.querySelector('[data-testid="sidebar-session-tm-new"]')).toBeNull();
     await act(async () => {
@@ -102,12 +107,33 @@ describe("App empty-state creation targeting", () => {
     const addChat = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
       .find((button) => button.textContent === "Add split chat");
     act(() => addChat?.click());
+    await createNewChat(container);
 
     expect(emptyState.createTerminal).toHaveBeenCalledTimes(1);
-    expect(emptyState.createTerminal).toHaveBeenCalledWith("ws-2", "", "omo");
+    expect(emptyState.createTerminal).toHaveBeenCalledWith("ws-2", "", "omo", "isolated");
     await act(async () => {
       request.resolve({ id: "tm-pane-2", name: "chat-pane-2", provider: "omo" });
     });
     expect(emptyState.assignSession).toHaveBeenCalledWith("pane-2", "tm-pane-2", false);
+  });
+
+  it("sends the user's explicit shared mode selection", async () => {
+    emptyState.workspaces = [
+      { id: "ws-1", name: "one", path: "/one", chats: [] },
+    ];
+    emptyState.createTerminal.mockResolvedValueOnce({
+      id: "tm-shared",
+      name: "Shared chat",
+      provider: "omo",
+      mode: "shared",
+    });
+    await renderApp();
+
+    const addChat = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+      .find((button) => button.textContent === "Add chat ws-1");
+    act(() => addChat?.click());
+    await createNewChat(container, "shared");
+
+    expect(emptyState.createTerminal).toHaveBeenCalledExactlyOnceWith("ws-1", "", "omo", "shared");
   });
 });

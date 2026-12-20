@@ -86,7 +86,7 @@ func TestAgentDirResolution(t *testing.T) {
 	creatorDir := provisionAgentHome(t, fixture.identities, "editor", t.TempDir())
 	followerDir := provisionAgentHome(t, fixture.identities, "follower", t.TempDir())
 	chat := cursorstore.Chat{
-		ID: "chat-engine-owner", WorkspaceID: "ws-matrix", CWD: fixture.cursors.ListWorkspaces()[0].Path,
+		ID: "chat-engine-owner", Mode: cursorstore.ChatModeShared, WorkspaceID: "ws-matrix", CWD: fixture.cursors.ListWorkspaces()[0].Path,
 		CreatedBy: "editor", EngineOwner: "owner", DurableSessionID: "parent-owner",
 		Name: "owner chat", SessionFile: filepath.Join(ownerDir, "sessions", "parent-owner.jsonl"),
 	}
@@ -194,7 +194,7 @@ func TestAgentDirResolutionUnreadableOwnerDirectoryDoesNotFallBack(t *testing.T)
 			break
 		}
 	}
-	chat := cursorstore.Chat{ID: "chat-unreadable-owner", WorkspaceID: "ws-matrix", CWD: workspace.Path, CreatedBy: "owner", DurableSessionID: "parent-owner"}
+	chat := cursorstore.Chat{ID: "chat-unreadable-owner", Mode: cursorstore.ChatModeShared, WorkspaceID: "ws-matrix", CWD: workspace.Path, CreatedBy: "owner", DurableSessionID: "parent-owner"}
 	if err := fixture.cursors.SaveChat(chat); err != nil {
 		t.Fatal(err)
 	}

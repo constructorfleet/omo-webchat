@@ -60,8 +60,7 @@ export default function(pi) {
   try { fstatSync(3); fd3 = true; } catch (error) { fd3 = error.code; }
   pi.registerCommand("win65-context", {
     description: JSON.stringify({pid:process.pid, ppid:process.ppid,
-      watchPpid:Number(process.env.SENPI_RPC_HOST_WATCH_PPID), fd3,
-      brand:process.title, runtime:process.versions.bun ? "bun" : "node",
+      fd3, brand:process.title, runtime:process.versions.bun ? "bun" : "node",
       native:/[\\/](?:senpi|runtime[\\/][A-Za-z0-9._-]+)[\\/]dist[\\/](?:bundle[\\/])?cli(?:-main)?\.js$/.test(process.argv[1]),
       entry:String(process.argv[1]).split(/[\\/]node_modules[\\/]/).pop()}),
     handler:async () => {}
@@ -70,6 +69,10 @@ export default function(pi) {
 `
 	if err := os.WriteFile(filepath.Join(extensions, "context.js"), []byte(contextExtension), 0600); err != nil {
 		t.Fatal(err)
+	}
+	binary := os.Getenv("WINDOWSPROBE_CHAT_PI_BINARY")
+	if !filepath.IsAbs(binary) {
+		t.Fatal("WINDOWSPROBE_CHAT_PI_BINARY must name the pinned absolute omo.js entry")
 	}
 	env := os.Environ()
 	for key, value := range map[string]string{
@@ -94,7 +97,7 @@ export default function(pi) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
-	cfg := EnsureConfig{BinaryPath: "omo", AgentDir: agent, WorkingDir: dir,
+	cfg := EnsureConfig{BinaryPath: binary, AgentDir: agent, WorkingDir: dir,
 		StateDir: filepath.Join(dir, "state"), Env: env, ReadyTimeout: 35 * time.Second}
 	owner, err := EnsureDaemon(ctx, cfg)
 	if err != nil {
@@ -164,8 +167,8 @@ export default function(pi) {
 	if !owner.Owned || owner.supervisor == nil {
 		t.Fatal("fresh sandbox daemon is not tracked/owned")
 	}
-	if owner.ProtocolInfo.ServerVersion != "2026.9.29-5" {
-		t.Fatalf("real runtime version=%q, want 2026.9.29-5", owner.ProtocolInfo.ServerVersion)
+	if owner.ProtocolInfo.ServerVersion != "2026.12.12" {
+		t.Fatalf("real runtime version=%q, want 2026.12.12", owner.ProtocolInfo.ServerVersion)
 	}
 	ownerEpoch, _ := owner.Client.CurrentEpoch()
 	pipes = append(pipes, ownerEpoch.epoch.conn.(*identifiedPipe))
@@ -228,7 +231,7 @@ export default function(pi) {
 		t.Fatal(err)
 	}
 	if !resp.Success || resp.ID == "" || resp.Command != "get_protocol_info" ||
-		info.ProtocolVersion != 1 || info.ServerVersion != "2026.9.29-5" {
+		info.ProtocolVersion != 1 || info.ServerVersion != "2026.12.12" {
 		t.Fatal("reconnect lacked a correlated compatible protocol response")
 	}
 	t.Logf("real reconnect: old=%d new=%d peer=%d get_protocol_info id=%s success=true protocol=%d runtime=%s",
@@ -305,7 +308,6 @@ func assertReconnectHostContext(t *testing.T, ctx context.Context, client *Clien
 		var host struct {
 			PID       uint32
 			PPID      uint32
-			WatchPPID uint32
 			FD3       any
 			Brand     string
 			Runtime   string
@@ -333,8 +335,8 @@ func assertReconnectHostContext(t *testing.T, ctx context.Context, client *Clien
 			t.Errorf("native host identity/parent mismatch: host=%d native-parent=%d supervisor=%d owned=%t", host.PID, basic.InheritedFromUniqueProcessId, supervisor, owned)
 		}
 		t.Logf("native command role: host=%d parent=%d public-supervisor=%d direct=%t owned=%t handle-closed=true", host.PID, basic.InheritedFromUniqueProcessId, supervisor, basic.InheritedFromUniqueProcessId == uintptr(supervisor), owned)
-		t.Logf("native host contract: pid=%d parent=%d supervisor=%d watch-ppid=%d fd3=%v brand=%s runtime=%s native=%t entry=%s", host.PID, host.PPID, supervisor, host.WatchPPID, host.FD3, host.Brand, host.Runtime, host.Native, host.Entry)
-		if host.PPID != supervisor || host.WatchPPID != supervisor || host.FD3 != true || host.Brand != "OmO" || !host.Native {
+		t.Logf("native host contract: pid=%d parent=%d supervisor=%d fd3=%v brand=%s runtime=%s native=%t entry=%s", host.PID, host.PPID, supervisor, host.FD3, host.Brand, host.Runtime, host.Native, host.Entry)
+		if host.PPID != supervisor || host.FD3 != true || host.Brand != "OmO" || !host.Native {
 			t.Errorf("native host lost direct parent, FD3, or brand context")
 		}
 		if requested != "" && host.Runtime != requested {

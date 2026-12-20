@@ -42,7 +42,13 @@ func (c *Client) negotiate(ctx context.Context, ep *connectionEpoch) error {
 		clientNonce = hex.EncodeToString(randomNonce)
 		authRequest = &RPCAuthRequest{ClientNonce: clientNonce}
 	}
-	resp, err := c.callOnEpoch(ctx, ep, GetProtocolInfo{Auth: authRequest})
+	protocolCtx := ctx
+	if c.cfg.ProtocolTimeout > 0 {
+		var cancel context.CancelFunc
+		protocolCtx, cancel = context.WithTimeout(ctx, c.cfg.ProtocolTimeout)
+		defer cancel()
+	}
+	resp, err := c.callOnEpoch(protocolCtx, ep, GetProtocolInfo{Auth: authRequest})
 	if err != nil {
 		return fmt.Errorf("%w: protocol handshake: %w", ErrDisconnected, err)
 	}
@@ -54,12 +60,23 @@ func (c *Client) negotiate(ctx context.Context, ep *connectionEpoch) error {
 		return fmt.Errorf("omorpc: decode protocol info: %w", err)
 	}
 	if info.Auth != nil {
-		if err := c.authenticate(ctx, ep, rpcAuthExchange{clientNonce: clientNonce, challenge: *info.Auth}); err != nil {
+		if err := c.authenticate(protocolCtx, ep, rpcAuthExchange{clientNonce: clientNonce, challenge: *info.Auth}); err != nil {
+			return err
+		}
+	}
+	if c.cfg.RuntimeContract != nil {
+		if err := c.cfg.RuntimeContract.validate(ctx, info); err != nil {
 			return err
 		}
 	}
 	// Advertise capabilities and authentication before publishing the epoch.
-	if err := c.advertiseClientInfo(ctx, ep); err != nil {
+	advertiseCtx := ctx
+	if c.cfg.ProtocolTimeout > 0 {
+		var cancel context.CancelFunc
+		advertiseCtx, cancel = context.WithTimeout(ctx, c.cfg.ProtocolTimeout)
+		defer cancel()
+	}
+	if err := c.advertiseClientInfo(advertiseCtx, ep); err != nil {
 		return err
 	}
 	c.mu.Lock()

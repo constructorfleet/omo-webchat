@@ -9,6 +9,7 @@ import (
 
 	"github.com/DevNewbie1826/omo-webchat/internal/coldhistory"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
+	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 )
 
 var (
@@ -19,8 +20,10 @@ var (
 	ErrSessionResumable   = errors.New("session: provider session is resumable")
 	ErrNoDurableCursor    = errors.New("session: no durable cursor")
 	ErrManagerClosed      = errors.New("session: manager closed")
-	ErrOpenBusy           = errors.New("session: detached open limit reached")
-	ErrSendBackpressure   = errors.New("session: detached mutation limit reached")
+	// ErrChatCleanupNotQuiescent means a guarded stop left manager-owned work unsettled.
+	ErrChatCleanupNotQuiescent = errors.New("session: chat did not quiesce after stop")
+	ErrOpenBusy                = errors.New("session: detached open limit reached")
+	ErrSendBackpressure        = errors.New("session: detached mutation limit reached")
 	// ErrSendOutcomeUnknown marks a detached mutation whose frame was written
 	// to the transport but whose outcome was lost with the connection epoch:
 	// the provider may still apply the original request, so the request-ID
@@ -132,7 +135,10 @@ type Engine struct {
 }
 
 type Config struct {
-	Client *omorpc.Client
+	// RuntimeFor registers and validates the immutable primary runtime before
+	// every native open/resume. Nil retains the unmanaged transport seam.
+	RuntimeFor func(context.Context, string) (*workspaceruntime.Profile, error)
+	Client     *omorpc.Client
 	// DialAttach opens a dedicated, non-reconnecting connection for an
 	// enrolled route. Nil preserves handle-only discovery for legacy callers.
 	DialAttach func(context.Context) (*omorpc.Client, error)
@@ -186,10 +192,28 @@ type Config struct {
 	OnRunSettled func(string, *Session)
 	// OnQueueUpdate is called when the engine publishes a queue snapshot.
 	OnQueueUpdate func(string, *Session)
+	// OnRuntimeTerminal is called only for an authoritative root lifecycle
+	// completion with no waiting descendants or external holds.
+	OnRuntimeTerminal func(RuntimeCompletion)
 	// NoticeDir names the directory where each chat's notice journal
 	// persists across restarts. Empty (the zero value) keeps the journal
 	// memory-only.
 	NoticeDir string
+}
+
+type RuntimeCompletion struct {
+	ChatID, SessionID, SessionFile, CompletionID string
+	LifecycleEpoch, LifecycleSeq                 uint64
+	TransportEpoch                               omorpc.EpochToken
+	WorkspaceRuntime                             workspaceruntime.Profile
+}
+
+type ChatCleanupState struct {
+	Known          bool
+	Quiescent      bool
+	Discardable    bool
+	LifecycleEpoch uint64
+	LifecycleSeq   uint64
 }
 
 type FrameKind string
@@ -257,8 +281,10 @@ type EntriesFrame struct {
 	HistoryComplete  *bool
 }
 
-type RunInfo struct{ Reason string }
-type CompactionInfo struct{ Phase, Error string }
+type (
+	RunInfo        struct{ Reason string }
+	CompactionInfo struct{ Phase, Error string }
+)
 
 type Frame struct {
 	Kind       FrameKind

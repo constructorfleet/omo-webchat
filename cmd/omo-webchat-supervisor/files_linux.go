@@ -221,6 +221,11 @@ func (s *Server) runWorker(ctx context.Context, username string, req workerReque
 		Setsid:     true,
 		Credential: &syscall.Credential{Uid: uint32(acct.UID), Gid: uint32(acct.GID), Groups: toUint32(groups)},
 	}
+	// A same-account runtime worker needs no credential transition. Root
+	// production supervisors always take the dropped-credential branch above.
+	if req.Op == privproto.OpRuntimeGit && os.Geteuid() == acct.UID && os.Getegid() == acct.GID {
+		cmd.SysProcAttr.Credential = nil
+	}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = commandWaitDelay
 	cmd.Stdin = bytes.NewReader(payload)

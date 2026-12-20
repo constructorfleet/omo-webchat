@@ -22,12 +22,12 @@ it("restores the Sidebar main-running badge through fresh fallback requests afte
   let handlers!: ChatHandlers;
   let settle!: (response: unknown) => void;
   let scheduledPoll: (() => void) | undefined;
-  const schedule = window.setTimeout.bind(window);
+  const schedule = globalThis.setTimeout.bind(globalThis);
   // Drive the registered poll callback directly, without elapsed-time waits.
-  vi.spyOn(window, "setTimeout").mockImplementation((handler, timeout, ...args) => {
+  vi.spyOn(globalThis, "setTimeout").mockImplementation((handler, timeout, ...args) => {
     const id = schedule(handler, timeout, ...args);
     if (timeout === 4000 && typeof handler === "function") {
-      scheduledPoll = () => { window.clearTimeout(id); handler(...args); };
+      scheduledPoll = () => { globalThis.clearTimeout(id); handler(...args); };
     }
     return id;
   });

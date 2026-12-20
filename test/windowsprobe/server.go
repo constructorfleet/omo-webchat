@@ -5,13 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,7 +15,11 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/test/windowsprobe/profile"
 )
 
-func runServerProbe(binary, runtimeName string) (resultErr error) {
+func runServerUnsupportedProbe(binary string) (resultErr error) {
+	launcher := os.Getenv("WINDOWSPROBE_CHAT_PI_BINARY")
+	if !filepath.IsAbs(launcher) {
+		return errors.New("WINDOWSPROBE_CHAT_PI_BINARY must name the pinned absolute omo.js entry")
+	}
 	dir, err := os.MkdirTemp("", "wh")
 	if err != nil {
 		return err
@@ -34,14 +34,14 @@ func runServerProbe(binary, runtimeName string) (resultErr error) {
 	cmd := exec.Command(binary, "--host", "127.0.0.1", "--port", "0", "--root", dir, "--state-dir", filepath.Join(dir, "state"))
 	cmd.Env = isolatedEnv(home, agent)
 	cmd.Env = setEnv(cmd.Env, "TH_PASSWORD", "isolated-http-probe")
-	cmd.Env = setEnv(cmd.Env, "OMO_RUNTIME", runtimeName)
+	cmd.Env = setEnv(cmd.Env, "CHAT_PI_BINARY", launcher)
 	// A nested server must re-enter the product launcher, not accidentally
 	// consume a parent's unrelated native-host brand profile.
 	cmd.Env = setEnv(cmd.Env, "SENPI_BRAND", `{"name":"unrelated-parent"}`)
 	logs := &serverReadiness{ready: make(chan string, 1)}
 	cmd.Stdout = logs
 	cmd.Stderr = logs
-	fmt.Printf("server: runtime=%s command=%q\n", runtimeName, cmd.Args)
+	fmt.Printf("server: unsupported Windows target command=%q\n", cmd.Args)
 	done, stop, err := startProbeServer(cmd)
 	if err != nil {
 		return err
@@ -53,42 +53,25 @@ func runServerProbe(binary, runtimeName string) (resultErr error) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	var address string
 	select {
-	case address = <-logs.ready:
+	case address := <-logs.ready:
+		return fmt.Errorf("server listened on unapproved Windows runtime target at %s", address)
 	case err := <-done:
-		return fmt.Errorf("server exited before readiness: %w; %s", err, logs.String())
+		output := logs.String()
+		if err == nil {
+			return fmt.Errorf("server exited without refusing the unapproved Windows runtime target: %s", output)
+		}
+		if !strings.Contains(output, "unsupported_target") || !strings.Contains(output, "windows-x64") {
+			return fmt.Errorf("server did not refuse the unapproved Windows runtime target: %w; %s", err, output)
+		}
+		if strings.Contains(output, "msg=listening ") {
+			return fmt.Errorf("server emitted readiness before rejecting Windows runtime: %s", output)
+		}
+		fmt.Println("server: unsupported Windows runtime refused before listener")
+		return nil
 	case <-ctx.Done():
-		return fmt.Errorf("server readiness: %w; %s", ctx.Err(), logs.String())
+		return fmt.Errorf("server unsupported-target refusal: %w; %s", ctx.Err(), logs.String())
 	}
-	host, port, err := net.SplitHostPort(address)
-	if err != nil {
-		return fmt.Errorf("server readiness address: %w", err)
-	}
-	number, err := strconv.Atoi(port)
-	if err != nil || host != "127.0.0.1" || number < 1 || number > 65535 {
-		return fmt.Errorf("invalid bound loopback address %q", address)
-	}
-	url := "http://" + address + "/"
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("GET %s: %w", url, err)
-	}
-	body, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	closeErr := resp.Body.Close()
-	if err := errors.Join(readErr, closeErr); err != nil {
-		return err
-	}
-	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") || !bytes.Contains(body, []byte("<html")) {
-		return fmt.Errorf("GET %s: status=%d content-type=%q, expected HTML 200", url, resp.StatusCode, resp.Header.Get("Content-Type"))
-	}
-	fmt.Printf("server: runtime=%s GET %s status=%d\n", runtimeName, url, resp.StatusCode)
-	return nil
 }
 
 // The production structured listening record is emitted only after bind. This

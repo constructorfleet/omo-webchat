@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Build once, validate immutable bytes, then publish platforms before the wrapper.
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { npm, requireValue, run, sourceBinding } from './release-process.mjs';
+import { engineAsset, engineTargets, readEngineRelease, serverAsset } from './engine-release.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGETS = ['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64', 'win32-x64', 'win32-arm64'];
@@ -31,7 +31,6 @@ const NAMES = [...TARGETS.map(npmName), WRAPPER];
 const publishTimeout = Number(process.env.RELEASE_NPM_PUBLISH_TIMEOUT_MS ?? 120_000);
 const digest = (bytes, algorithm, encoding) => createHash(algorithm).update(bytes).digest(encoding);
 const hashes = (bytes) => ({ sha256: digest(bytes, 'sha256', 'hex'), integrity: `sha512-${digest(bytes, 'sha512', 'base64')}` });
-function requireValue(condition, message) { if (!condition) throw new Error(message); }
 function version(value) {
   const number = '(0|[1-9][0-9]*)';
   const identifier = '(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)';
@@ -39,36 +38,11 @@ function version(value) {
     value.split(/[.-]/).slice(0, 3).every((n) => Number.isSafeInteger(Number(n))), 'Invalid release version');
   return value;
 }
-async function run(executable, args, { cwd = ROOT, env = process.env, timeout = 120_000 } = {}) {
-  const child = spawn(executable, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  let stdout = '', stderr = '';
-  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
-  child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
-  const timer = setTimeout(() => child.kill('SIGKILL'), timeout);
-  try {
-    const [code, signal] = await once(child, 'close');
-    requireValue(code === 0 && signal === null, `${path.basename(executable)} failed (${signal ?? code}): ${stderr || stdout}`);
-    return stdout.trim();
-  } finally { clearTimeout(timer); }
+async function engines(directory, releaseVersion) {
+  const lock = JSON.parse(await fs.readFile(path.join(ROOT, 'engine/lock.json'), 'utf8'));
+  return readEngineRelease(directory, { root: ROOT, lock, version: releaseVersion, targets: TARGETS });
 }
-function npmCLI() {
-  const candidates = [process.env.RELEASE_NPM_CLI,
-    path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js'),
-    path.resolve(path.dirname(process.execPath), '../lib/node_modules/npm/bin/npm-cli.js')];
-  const file = candidates.find((file) => file && existsSync(file));
-  requireValue(file, 'npm CLI not found; set RELEASE_NPM_CLI to npm/bin/npm-cli.js');
-  return file;
-}
-async function npm(args, options) { return run(process.execPath, [npmCLI(), ...args], options); }
-async function sourceBinding(value, releaseVersion) {
-  requireValue(typeof value === 'string' && /^[a-f0-9]{40}$/.test(value), 'Invalid sourceCommit');
-  requireValue(value === await run('git', ['rev-parse', 'HEAD']), 'sourceCommit differs from checked-out source');
-  if (process.env.GITHUB_SHA) requireValue(value === process.env.GITHUB_SHA, 'sourceCommit differs from workflow source');
-  if (process.env.GITHUB_REF?.startsWith('refs/tags/')) {
-    requireValue(process.env.GITHUB_REF === `refs/tags/v${releaseVersion}`, 'Tag/version mismatch');
-    requireValue(value === await run('git', ['rev-parse', `${process.env.GITHUB_REF}^{commit}`]), 'Tag/sourceCommit mismatch');
-  }
-}
+const ENGINE_ASSETS = ['engine-release.json', ...TARGETS.flatMap(target => [engineAsset(target), `${target}.engine-manifest.json`, `${target}.engine-parent.json`])];
 async function record(directory, file) { return { file, ...hashes(await fs.readFile(path.join(directory, file))) }; }
 
 async function pack(out) {
@@ -86,6 +60,18 @@ async function pack(out) {
     await fs.cp(path.join(ROOT, 'npm/cli'), path.join(source, 'npm/cli'), { recursive: true });
     await fs.copyFile(path.join(ROOT, 'npm/platform/generate.mjs'), path.join(source, 'npm/platform/generate.mjs'));
     await fs.cp(path.join(ROOT, 'dist'), path.join(source, 'dist'), { recursive: true });
+    const catalogPath = path.join(source, 'dist/engine-release.json');
+    const catalog = JSON.parse(await fs.readFile(catalogPath, 'utf8'));
+    requireValue(catalog.schemaVersion === 1 && catalog.version === releaseVersion &&
+      Array.isArray(catalog.targets), 'Invalid engine release catalog');
+    for (const row of catalog.targets) {
+      requireValue(engineTargets.includes(row.target), `Unsupported engine target: ${row.target}`);
+      const expectedServer = serverAsset(row.target);
+      requireValue(row.server?.file === expectedServer, `Invalid server archive path for ${row.target}`);
+      row.server.sha256 = hashes(await fs.readFile(path.join(source, 'dist', expectedServer))).sha256;
+    }
+    await fs.writeFile(catalogPath, JSON.stringify(catalog, null, 2) + '\n');
+    await engines(path.join(source, 'dist'), releaseVersion);
     for (const notice of NOTICES) await fs.copyFile(path.join(ROOT, notice), path.join(source, notice));
     // The strict generator validates every archive before creating any package.
     await run(process.execPath, [path.join(source, 'npm/platform/generate.mjs'), '--skip-build', '--version', releaseVersion]);
@@ -103,8 +89,8 @@ async function pack(out) {
       packages.push(entry);
     }
     const archives = [];
-    for (const file of [...ARCHIVES, ...NOTICES]) {
-      await fs.copyFile(path.join(source, ARCHIVES.includes(file) ? 'dist' : '', file), path.join(output, 'archives', file));
+    for (const file of [...ARCHIVES, ...ENGINE_ASSETS, ...NOTICES]) {
+      await fs.copyFile(path.join(source, NOTICES.includes(file) ? '' : 'dist', file), path.join(output, 'archives', file));
       archives.push(await record(output, `archives/${file}`));
     }
     await fs.writeFile(path.join(output, 'archives/checksums.txt'), archives.map((a) => `${a.sha256}  ${path.basename(a.file)}\n`).join(''));
@@ -167,11 +153,12 @@ async function validate(manifestFile) {
     const file = await checkedFile(directory, entry, tarballName(name, releaseVersion));
     packages.push({ ...entry, file, payload: await payload(file, entry, releaseVersion) });
   }
-  const expectedArchives = [...ARCHIVES, ...NOTICES, 'checksums.txt'].map((name) => `archives/${name}`);
+  const expectedArchives = [...ARCHIVES, ...ENGINE_ASSETS, ...NOTICES, 'checksums.txt'].map((name) => `archives/${name}`);
   requireValue(Array.isArray(manifest.archives) && isDeepStrictEqual(manifest.archives.map((a) => a.file).sort(), [...expectedArchives].sort()), 'Invalid release archive set');
   for (const file of expectedArchives) await checkedFile(directory, manifest.archives.find((a) => a.file === file), file);
   const expectedChecksums = manifest.archives.filter((a) => a.file !== 'archives/checksums.txt').map((a) => `${a.sha256}  ${path.basename(a.file)}\n`).join('');
   requireValue(await fs.readFile(path.join(directory, 'archives/checksums.txt'), 'utf8') === expectedChecksums, 'Release checksums mismatch');
+  await engines(path.join(directory, 'archives'), releaseVersion);
   return { manifest, packages };
 }
 async function remote(registry, name) {

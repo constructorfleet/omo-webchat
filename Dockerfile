@@ -1,3 +1,4 @@
+# allow: SIZE_OK - One container build graph, including an immutable vendor PGP key table; splitting stages would change build-context contracts.
 ARG LANGUAGES="go rust python playwright"
 ARG GO_VERSION=1.27.5
 ARG GOPLS_VERSION=0.25.0
@@ -11,12 +12,26 @@ COPY contract/fixtures/ ./contract/fixtures/
 COPY internal/session/testdata/ ./internal/session/testdata/
 RUN npm run build --prefix frontend
 
+FROM node:24-bookworm-slim AS sealed-engine
+WORKDIR /src
+ARG TARGETARCH
+ARG OMO_VERSION=5.1.108
+COPY engine/lock.json ./engine/lock.json
+COPY internal/omorpc/approved_runtime.json ./internal/omorpc/approved_runtime.json
+COPY .release-please-manifest.json ./
+COPY scripts/select-release-engine.mjs scripts/engine-seal.mjs ./scripts/
+COPY npm/engine-release.mjs ./npm/
+COPY release-artifacts/archives/ /release/
+RUN case "$TARGETARCH" in amd64) target=linux-x64 ;; arm64) target=linux-arm64 ;; *) exit 1 ;; esac \
+ && OMO_VERSION="$OMO_VERSION" node scripts/select-release-engine.mjs --artifacts /release --target "$target" --output /sealed
+
 FROM golang:1.26-bookworm AS go-build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 COPY --from=frontend /src/frontend/dist ./frontend/dist
+COPY --from=sealed-engine /sealed/approved-runtime.json ./internal/omorpc/approved_runtime.json
 ARG TARGETOS=linux
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/omo-webchat ./cmd/server \
@@ -40,7 +55,6 @@ RUN mkdir -p /out/bin \
 FROM node:24-bookworm-slim AS node-runtime
 
 FROM debian:stable-slim AS runtime
-ARG OMO_VERSION=latest
 ARG GH_VERSION=2.106.1
 ARG GLAB_VERSION=1.136.0
 ARG GT_VERSION=2.1.0
@@ -83,7 +97,7 @@ RUN set -eu; \
       libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libgtk-3-0t64 ;; esac \
  && ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
- && npm install --global --no-audit --no-fund --allow-scripts=bun,omo-ai,esbuild,@google/genai,protobufjs "bun@1.2.21" "omo-ai@${OMO_VERSION}" \
+ && npm install --global --no-audit --no-fund --allow-scripts=bun "bun@1.4.4" \
  && cli_dir="$(mktemp -d)" \
  && case "$TARGETARCH" in amd64) cli_arch=amd64 ;; arm64) cli_arch=arm64 ;; *) echo "Unsupported TARGETARCH for developer CLIs: $TARGETARCH" >&2; exit 1 ;; esac \
  && gh_archive="gh_${GH_VERSION}_linux_${cli_arch}.tar.gz" \
@@ -246,6 +260,8 @@ RUN set -eu; \
  rm -rf /var/lib/apt/lists/*; \
  chmod 0755 /tmp
 COPY docker/ssh_known_hosts /etc/ssh/ssh_known_hosts
+COPY --from=sealed-engine /sealed/engine /usr/local/lib/omo-webchat-engine
+ENV CHAT_PI_BINARY=/usr/local/lib/omo-webchat-engine/bin/omo.js
 COPY --from=go-build /out/omo-webchat /usr/local/bin/omo-webchat
 COPY --from=go-build /out/omo-webchat-supervisor /usr/local/bin/omo-webchat-supervisor
 COPY --from=go-build /out/omo-tool-auth-helper /usr/local/bin/omo-tool-auth-helper
@@ -259,7 +275,8 @@ COPY docker/gcloud-wrapper.sh /usr/local/bin/gcloud
 COPY docker/containers.conf /usr/local/share/omo-webchat/containers.conf
 COPY docker/podman-socket /usr/local/share/omo-webchat/podman-socket
 COPY docker/with-display /usr/local/share/omo-webchat/with-display
-RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-tool-auth-helper /usr/local/bin/omo-webchat-entrypoint \
+RUN ln -s /usr/local/lib/omo-webchat-engine/bin/omo.js /usr/local/bin/omo \
+ && chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor /usr/local/bin/omo-tool-auth-helper /usr/local/bin/omo-webchat-entrypoint \
  /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/aws /usr/local/bin/gcloud \
  && chown -R root:root /usr/local/lib/omo-webchat && chmod 0755 /usr/local/lib/omo-webchat \
  && chmod 0644 /usr/local/lib/omo-webchat/omo-webchat-processes.js \

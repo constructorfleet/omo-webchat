@@ -50,7 +50,7 @@ try {
         @{ Name='arch-native-unsupported'; NativeArch='IA64'; Failure=$true },
         @{ Name='directory-fresh'; Kind='directory'; Failure=$true }
     )
-    foreach ($kind in @('mismatch','malformed','unlisted','missing-checksums','missing-archive','invalid-zip','missing-exe','directory')) {
+    foreach ($kind in @('mismatch','malformed','unlisted','missing-checksums','missing-archive','invalid-zip','missing-exe','directory','engine-mismatch','engine-missing')) {
         $cases += @{ Name="$kind-existing"; Kind=$kind; Existing=$true; Failure=$true }
     }
     if ($windows) { $cases += @{ Name='held-lock'; Kind='locked'; Existing=$true; Failure=$true } }
@@ -104,9 +104,21 @@ try {
             if ($c.Kind -eq 'malformed') { $digest = 'not-sha256' }
             $listed = if ($c.Kind -eq 'unlisted') { "wrong-$asset" } else { $asset }
             Add-Content -LiteralPath (Join-Path $release 'checksums.txt') -Value "$digest  $listed"
+            $enginePayload = Join-Path $root "companion-$arch"
+            New-Item -ItemType Directory -Path (Join-Path $enginePayload 'engine/bin') -Force | Out-Null
+            [IO.File]::WriteAllText((Join-Path $enginePayload 'engine/engine-manifest.json'), ('{"target":"win32-' + $(if ($arch -eq 'amd64') { 'x64' } else { 'arm64' }) + '"}'))
+            [IO.File]::WriteAllText((Join-Path $enginePayload 'engine/bin/omo.js'), "// fixture $arch")
+            $engineAsset = "omo-webchat_engine_windows_$arch.tar.gz"
+            $engineArchive = Join-Path $release $engineAsset
+            & (Join-Path $env:SystemRoot 'System32/tar.exe') -czf $engineArchive -C $enginePayload engine
+            if ($LASTEXITCODE -ne 0) { throw 'companion fixture archive failed' }
+            $engineDigest = (Get-FileHash -LiteralPath $engineArchive).Hash
+            if ($c.Kind -eq 'engine-mismatch') { $engineDigest = '0' * 64 }
+            Add-Content -LiteralPath (Join-Path $release 'checksums.txt') -Value "$engineDigest  $engineAsset"
         }
         if ($c.Kind -eq 'missing-checksums') { Remove-Item -LiteralPath (Join-Path $release 'checksums.txt') }
         if ($c.Kind -eq 'missing-archive') { Remove-Item -Path (Join-Path $release '*.zip') }
+        if ($c.Kind -eq 'engine-missing') { Remove-Item -Path (Join-Path $release '*engine*.tar.gz') }
         $config = Join-Path $root 'config.json'
         $c | ConvertTo-Json | Set-Content -LiteralPath $config
         foreach ($key in $oldTemp.Keys) { [Environment]::SetEnvironmentVariable($key, $scratch) }

@@ -167,8 +167,8 @@ Projects have three roles: owner, editor and follower. An admin is the implicit 
 
 | What | Follower | Editor | Owner | Admin |
 |---|---|---|---|---|
-| See the project, its members, chats and sessions | yes | yes | yes | yes |
-| Read chat history, tasks, goal and media, and watch a chat live | yes | yes | yes | yes |
+| See the project and its members | yes | yes | yes | yes |
+| See shared chats and read their published history, tasks, goals and media | yes | yes | yes | yes |
 | Read project files | only if the owner turned on follower file reading | yes | yes | yes |
 | Send a prompt, create or rename chats, upload, write files, make folders | no | yes | yes | yes |
 | Delete a chat | no | only chats they created | any chat | any chat |
@@ -176,9 +176,15 @@ Projects have three roles: owner, editor and follower. An admin is the implicit 
 | Rename or delete the project, manage members, invites, team grants and settings, transfer ownership | no | no | yes | yes |
 | Manage users, shared provider credentials, system update and engine restart | no | no | no | yes |
 
+Project roles do not override chat mode. An isolated or unclassified chat is visible only to its creator or owner, and only while they retain project access. A project owner or admin cannot read another user's isolated history by virtue of that role. The [workspace runtime guide](workspace-runtime.md) describes the boundary.
+
 Any signed-in user can create projects and teams, leave a project they belong to, and manage their own personal skills. Skills have three scopes. Everyone can read global skills and only admins can change them. A team's skills can be read by its members and changed by the team's owner and managers. The suite checks that a global skill reaches everyone, a team skill reaches only that team, and a personal skill reaches only its owner.
 
 Removing someone from a project detaches their open sockets right away. The suite checks that a follower's live connection gets an `access_revoked` error when the owner removes them.
+
+## Workspace runtime and chat privacy
+
+New chats are private and isolated by default. Shared workspace mode is an explicit choice; each actor runs turns on their own engine, while the project checkout remains shared. The [workspace runtime guide](workspace-runtime.md) covers paths, history, retained work, storage reporting, and sealed engine upgrades.
 
 ## Tools, SSH keys and Git access
 
@@ -287,10 +293,11 @@ Each run starts its own Xvfb on a free display number, protected by a random aut
 Read this before you invite people you don't fully trust.
 
 - **Per-user OS accounts are the isolation boundary.** Each user gets an account named `omo-u-` plus a hash, a UID from `--uid-range`, and a home under `--homes-dir`. Their engine runs under that account, and project folders are shared through ACLs. The suite checks that one user can't read another's project files or list `/projects`, and that revoking a grant takes effect for an engine that is already running. This is not a sandbox. Everyone shares one container, one kernel, one network namespace, and the same CPU, memory and disk.
-- **Sending into another user's chat runs as that chat's engine owner.** A chat's engine belongs to whoever created it or took it over. An editor who prompts in someone else's chat makes that owner's account run the tools, with that account's files. The suite shows an editor's prompt running as the owner's OS account. Treat editor access as permission to run code as the chat owner.
-- **Followers see transcripts, and transcripts can contain secrets.** Followers stream a chat live and can read its history. Anything someone pastes into a chat, or a tool prints, is visible to every member of the project, whatever their role.
+- **Isolated chats are visible only to their owner.** Project role, project ownership, and administrator status do not reveal another user's isolated chat, transcript, files, tasks, or live activity.
+- **Shared chats execute as the authenticated actor.** Project members with the required role can access the shared conversation. Each turn uses that actor's engine and operating-system account. Shared project files are visible to collaborators, but the actor's private history and runtime are not part of the shared conversation.
+- **Shared chat output can contain secrets.** Anything a participant pastes into a shared chat, or a tool publishes there, is visible to members who can access that shared chat. Keep private credentials and private file contents out of shared messages.
 - **Shared provider keys are usable but not readable.** An admin stores a key once. Engines don't get it in their environment or settings; their requests go through a loopback proxy in the server that adds the real key. The suite checks that the key is absent from the admin API's responses, from each user's engine settings and from the engine's environment, and that requests still reach the provider with it. A user can still spend the key by chatting, and the server sets no per-user spending limit.
-- **SSH keys and CLI tokens are as safe as the account that holds them.** Private keys sit unencrypted in the user's `~/.ssh`, and CLI tokens in their home. Anything running as that account can read them, and that includes an editor's prompt in a chat that user owns (see the point above about sending into another user's chat). The Tool authentication API reports only whether a credential is configured and never returns its value, but it cannot hide that value from the account's own agent. Give each key only the access it needs, such as a deploy key or a fine-grained, repository-scoped, expiring token.
+- **SSH keys and CLI tokens are as safe as the account that holds them.** Private keys sit unencrypted in the user's `~/.ssh`, and CLI tokens in their home. Anything running as that user can read them, including their own turns in a shared chat. If an agent prints a credential into shared output, other members who can read that chat may see it. The Tool authentication API reports only whether a credential is configured and never returns its value, but it cannot hide that value from the account's own agent. Give each key only the access it needs, such as a deploy key or a fine-grained, repository-scoped, expiring token.
 - **Personal subscription logins stay in the user's own account.** Under Providers, each person can sign in to OAuth providers such as Anthropic Subscription or ChatGPT Subscription. The engine stores the result in that person's `~/.omo/agent/auth.json`, never in shared state. Several of these providers send the browser back to a `localhost` callback on the server, and a remote browser can't reach it. After signing in, the person copies the address of the page that fails to load and pastes it into the sign-in question; the engine accepts the pasted redirect in place of the callback. The container suite doesn't cover this flow; the Go and frontend tests for the provider login routes do.
 - **Admins can read what the server can read.** The admin console's System files tab (see [Browsing files](#browsing-files)) reads and writes anything the server account can, which includes shared provider keys in the state directory and any user-home files the server has ACL access to. The shared-credentials API never returns a key, but this tab can read the file that holds it. Narrow it with `--system-files-root`.
 - **Admins have root.** The [web terminal](#terminal) gives every admin a root shell in the container, and through it everything root can reach: every user's home and keys, the state directory, and the supervisor's own config. With `EXTRA_TOOLS=podman`, root in the container is close to root on the host. A root shell is also something the server can ask the supervisor for, so a compromised server account can get one too. Set `TH_ADMIN_ROOT_SHELL=0` if admins don't need it.
@@ -304,7 +311,7 @@ Plan for roughly 150 MB per running engine plus 5 to 8 MB per open session. Thes
 
 ## No disk quotas
 
-The server sets no per-user or per-project disk limits. One person can fill their home or `/projects` for everyone. If you need limits, enforce them in the filesystem or volume layer and watch usage.
+The server sets no per-user or per-project disk limits. The storage views report logical usage and filesystem pressure, but do not enforce a quota. One person can fill their home or `/projects` for everyone. If you need limits, enforce them in the filesystem or volume layer and watch usage. See the [workspace runtime guide](workspace-runtime.md#storage-reporting).
 
 ## Container privileges
 
@@ -330,7 +337,7 @@ Each `--legacy-path-map` rewrites a host path prefix to where that data lives in
 
 The import runs once, on a first start with an empty state directory. It doesn't run if the server already has state of its own.
 
-Imported projects keep their chats, but those chats have no engine owner yet. An admin opens each chat and takes it over, which gives the chat to their own account. After that the old history loads and new turns run as the admin. The suite imports a copied install this way and runs a new turn after takeover.
+Imported projects keep their chats, but legacy chats remain unclassified until a user explicitly continues one. Continue privately to copy the selected history into that user's private runtime, or continue in shared mode only when the sealed actor-owned checkpoint engine is available. The original transcript stays unchanged, and a missing or ambiguous choice never silently makes a chat shared. The local password admin has no OS account or engine, so a provisioned user must perform the continuation. See the [workspace runtime guide](workspace-runtime.md).
 
 ## Back up the volumes
 

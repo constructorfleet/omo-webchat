@@ -1,4 +1,5 @@
-// Command windowsprobe exercises the production daemon lifecycle with real omo.
+// Command windowsprobe exercises real omo and the server's Windows fail-closed
+// behavior when no Windows engine artifact is approved.
 package main
 
 import (
@@ -25,11 +26,9 @@ func main() {
 		os.Exit(1)
 	}
 	if *server != "" {
-		for _, runtimeName := range []string{"node", "bun"} {
-			if err := runServerProbe(*server, runtimeName); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(1)
-			}
+		if err := runServerUnsupportedProbe(*server); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
 		}
 	}
 }
@@ -64,8 +63,8 @@ func runProbe(binary string) (resultErr error) {
 	if !daemon.Owned {
 		return errors.New("fresh isolated daemon was not owned")
 	}
-	if daemon.ProtocolInfo.ServerVersion != "2026.9.29-5" {
-		return fmt.Errorf("unexpected runtime version %q, want 2026.9.29-5", daemon.ProtocolInfo.ServerVersion)
+	if daemon.ProtocolInfo.ServerVersion != "2026.12.12" {
+		return fmt.Errorf("unexpected runtime version %q, want 2026.12.12", daemon.ProtocolInfo.ServerVersion)
 	}
 	fmt.Printf("production: fresh owned=%t protocol=%d serverVersion=%s\n", daemon.Owned, daemon.ProtocolInfo.ProtocolVersion, daemon.ProtocolInfo.ServerVersion)
 	resp, err := daemon.Client.Call(ctx, omorpc.OpenSession{CWD: dir})

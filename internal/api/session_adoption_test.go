@@ -1,3 +1,5 @@
+//go:build linux
+
 package api
 
 import (
@@ -6,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -26,47 +27,28 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc/omorpctest"
 	"github.com/DevNewbie1826/omo-webchat/internal/session"
+	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge/testsupport"
 )
 
-func writeAdoptableDiskSession(t *testing.T, agentDir, cwd, id, name string) string {
-	t.Helper()
-	dir := filepath.Join(agentDir, "sessions", sessionDirNameForCwd(cwd))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, id+".jsonl")
-	body := fmt.Sprintf("{\"type\":\"session\",\"id\":%q,\"version\":3,\"timestamp\":\"2026-09-02T00:00:00Z\",\"cwd\":%q}\n", id, cwd)
-	if name != "" {
-		body += fmt.Sprintf("{\"type\":\"session_info\",\"id\":\"info\",\"parentId\":null,\"name\":%q}\n", name)
-	}
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
-
-func appendAdoptableUserMessage(t *testing.T, path, id, text string) {
-	t.Helper()
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer file.Close()
-	message := map[string]any{"type": "message", "id": id, "parentId": nil, "message": map[string]any{"role": "user", "content": text}}
-	encoded, err := json.Marshal(message)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := file.Write(append(encoded, '\n')); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func adoptWorkspaceSession(t *testing.T, s *Server, wsID string, body any) *httptest.ResponseRecorder {
 	t.Helper()
+	if s.runtimes == nil {
+		withWorkspaceRuntime()(s)
+	}
 	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["mode"] == nil {
+		payload["mode"] = "isolated"
+	}
+	raw, err = json.Marshal(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,6 +146,7 @@ func TestLegacyChatCreateRequiresAdoptionBeforeProviderOpen(t *testing.T) {
 		ChatVersion: func(chatID string) uint64 { return server.chatLifecycleVersion(chatID) },
 	})
 	server = New(t.Context(), &config.Config{Root: dir}, store, sessionStore, manager, bridge, logger)
+	withWorkspaceRuntime()(server)
 	testServer := httptest.NewServer(server.Handler())
 	t.Cleanup(func() {
 		testServer.Close()
@@ -243,6 +226,7 @@ func TestAdoptionHTTPToBridgePreservesOriginalThroughCompletedTurn(t *testing.T)
 		ChatVersion: func(chatID string) uint64 { return server.chatLifecycleVersion(chatID) },
 	})
 	server = New(t.Context(), &config.Config{Root: dir}, store, sessionStore, manager, bridge, logger)
+	withWorkspaceRuntime()(server)
 	testServer := httptest.NewServer(server.Handler())
 	t.Cleanup(func() {
 		testServer.Close()
@@ -313,7 +297,7 @@ func TestAdoptionHTTPToBridgePreservesOriginalThroughCompletedTurn(t *testing.T)
 	}
 
 	resp := post("/api/workspaces/"+ws.ID+"/sessions/adopt", map[string]string{
-		"id": "durable-e2e", "resumeIdentity": source,
+		"id": "durable-e2e", "resumeIdentity": source, "mode": "isolated",
 	})
 	if resp.StatusCode != http.StatusOK {
 		raw, _ := io.ReadAll(resp.Body)
@@ -333,7 +317,7 @@ func TestAdoptionHTTPToBridgePreservesOriginalThroughCompletedTurn(t *testing.T)
 	if err != nil {
 		t.Fatalf("migrated chat is not openable: %v", err)
 	}
-	if !cursorstore.IsOwnedSession(stored, store.OwnedSessionDir()) || stored.SessionFile == source {
+	if !cursorstore.IsRuntimePrivateSession(stored) || stored.SessionFile == source {
 		t.Fatalf("migration did not install an owned copy: %+v", stored)
 	}
 	if err := daemon.LoadSessionFile(stored.SessionFile); err != nil {
@@ -413,28 +397,6 @@ func TestAdoptionHTTPToBridgePreservesOriginalThroughCompletedTurn(t *testing.T)
 	}
 }
 
-type adoptionSessionSubscriber struct {
-	frames chan session.Frame
-}
-
-func (s *adoptionSessionSubscriber) Deliver(frame session.Frame) { s.frames <- frame }
-func (s *adoptionSessionSubscriber) Cancel() error               { return nil }
-func (s *adoptionSessionSubscriber) await(t *testing.T, kind session.FrameKind) session.Frame {
-	t.Helper()
-	timer := time.NewTimer(5 * time.Second)
-	defer timer.Stop()
-	for {
-		select {
-		case frame := <-s.frames:
-			if frame.Kind == kind {
-				return frame
-			}
-		case <-timer.C:
-			t.Fatalf("timed out waiting for session frame %s", kind)
-		}
-	}
-}
-
 type adoptionUnsafeCursorStore struct {
 	store *cursorstore.Store
 }
@@ -468,11 +430,6 @@ func (s adoptionUnsafeCursorStore) UpdateIdentity(_ context.Context, id, path, d
 func (s adoptionUnsafeCursorStore) UpdateName(_ context.Context, id, name, source string) error {
 	return s.store.UpdateName(id, name, source)
 }
-
-type adoptionChatRef struct{ chat cursorstore.Chat }
-
-func (r adoptionChatRef) ChatID() string { return r.chat.ID }
-func (r adoptionChatRef) CWD() string    { return r.chat.CWD }
 
 func newAdoptionLifecycleHarness(t *testing.T, store *cursorstore.Store) (*session.Manager, *omorpctest.Daemon) {
 	t.Helper()
@@ -669,7 +626,7 @@ func TestAdoptWorkspaceSessionStopsLiveOriginalBeforeInstallingCopy(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stored.SessionFile == source || !cursorstore.IsOwnedSession(stored, st.OwnedSessionDir()) {
+	if stored.SessionFile == source || !cursorstore.IsRuntimePrivateSession(stored) {
 		t.Fatalf("stored identity was not replaced with owned copy: %+v", stored)
 	}
 }
@@ -743,12 +700,12 @@ func TestAdoptWorkspaceSessionSerializesWithInflightOriginalOpen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stored.SessionFile == source || !cursorstore.IsOwnedSession(stored, st.OwnedSessionDir()) {
+	if stored.SessionFile == source || !cursorstore.IsRuntimePrivateSession(stored) {
 		t.Fatalf("racing adoption stored unsafe identity: %+v", stored)
 	}
 }
 
-func TestAdoptWorkspaceSessionCreatesOwnedChatWithoutTouchingOriginal(t *testing.T) {
+func TestPrivateContinuationCopiesIntoRuntimeHistory(t *testing.T) {
 	s, st, ws := newChatCreateTestServer(t)
 	agentDir := t.TempDir()
 	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
@@ -780,8 +737,12 @@ func TestAdoptWorkspaceSessionCreatesOwnedChatWithoutTouchingOriginal(t *testing
 	if chat.DurableSessionID != "durable-1" {
 		t.Fatalf("durable id = %q", chat.DurableSessionID)
 	}
-	if filepath.Dir(chat.SessionFile) != filepath.Join(st.StateDir(), "adopted") || chat.SessionFile == source {
-		t.Fatalf("session file = %q, want owned adopted copy", chat.SessionFile)
+	if !cursorstore.IsRuntimePrivateSession(chat) || chat.SessionFile == source {
+		t.Fatalf("session file = %q, want runtime-private adopted copy", chat.SessionFile)
+	}
+	migrated, err := st.MigrateLegacySession(t.Context(), chat.ID)
+	if err != nil || migrated.SessionFile != chat.SessionFile {
+		t.Fatalf("runtime-private history was re-adopted during open preparation: %+v, %v", migrated, err)
 	}
 	copyBytes, err := os.ReadFile(chat.SessionFile)
 	if err != nil {
@@ -896,7 +857,7 @@ func TestAdoptWorkspaceSessionCreatesChatWithCompleteIdentityInOneSave(t *testin
 	calls := 0
 	saveAdoptedChat = func(store *cursorstore.Store, chat cursorstore.Chat) error {
 		calls++
-		if chat.SessionFile == "" || chat.DurableSessionID != "durable-atomic" || !cursorstore.IsOwnedSession(chat, store.OwnedSessionDir()) {
+		if chat.SessionFile == "" || chat.DurableSessionID != "durable-atomic" || !cursorstore.IsRuntimePrivateSession(chat) {
 			t.Fatalf("incomplete adopted chat reached save: %+v", chat)
 		}
 		if _, err := store.GetChat(chat.ID); !errors.Is(err, cursorstore.ErrNotFound) {
@@ -951,7 +912,7 @@ func TestAdoptWorkspaceSessionIsIdempotentAndCatalogSuppressesSource(t *testing.
 	if firstChat.ID != secondChat.ID || len(st.ListChats(ws.ID)) != 1 {
 		t.Fatalf("chat ids = %q, %q; chats = %+v", firstChat.ID, secondChat.ID, st.ListChats(ws.ID))
 	}
-	entries, err := os.ReadDir(filepath.Join(st.StateDir(), "adopted"))
+	entries, err := os.ReadDir(filepath.Dir(firstStored.SessionFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -995,7 +956,7 @@ func TestAdoptExistingChatReturnsProvenanceDestinationAfterTurnAppend(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat := cursorstore.Chat{ID: "chat-existing-drift", WorkspaceID: ws.ID, CWD: ws.Path, SessionFile: result.Path, DurableSessionID: source.ID, SessionProvenance: cursorstore.SessionProvenanceAdopted, Name: "existing", NameSource: cursorstore.NameSourceAuto}
+	chat := cursorstore.Chat{ID: "chat-existing-drift", WorkspaceID: ws.ID, Mode: cursorstore.ChatModeIsolated, CWD: ws.Path, SessionFile: result.Path, DurableSessionID: source.ID, SessionProvenance: cursorstore.SessionProvenanceAdopted, Name: "existing", NameSource: cursorstore.NameSourceAuto}
 	if err := st.SaveChat(chat); err != nil {
 		t.Fatal(err)
 	}
@@ -1020,6 +981,7 @@ func TestAdoptExistingChatReturnsProvenanceDestinationAfterTurnAppend(t *testing
 
 func TestConcurrentWorkspaceSessionAdoptionsCreateOneChat(t *testing.T) {
 	s, st, ws := newChatCreateTestServer(t)
+	withWorkspaceRuntime()(s)
 	agentDir := t.TempDir()
 	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
 	source := writeAdoptableDiskSession(t, agentDir, ws.Path, "durable-concurrent", "")
@@ -1053,12 +1015,23 @@ func TestConcurrentWorkspaceSessionAdoptionsCreateOneChat(t *testing.T) {
 	if created != 1 || len(ids) != 1 || len(st.ListChats(ws.ID)) != 1 {
 		t.Fatalf("created=%d ids=%v chats=%+v", created, ids, st.ListChats(ws.ID))
 	}
-	entries, err := os.ReadDir(filepath.Join(st.StateDir(), "adopted"))
+	chats := st.ListChats(ws.ID)
+	record, err := s.runtimes.Lookup(chats[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(chats[0].SessionFile) != record.Profile.DurableSessionDir {
+		t.Fatalf("adopted history path = %q, want runtime session directory %q", chats[0].SessionFile, record.Profile.DurableSessionDir)
+	}
+	entries, err := os.ReadDir(record.Profile.DurableSessionDir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(entries) != 1 {
-		t.Fatalf("adopted entries = %v", entries)
+		t.Fatalf("private runtime history entries = %v", entries)
+	}
+	if _, err := os.Stat(filepath.Join(st.StateDir(), "adopted")); !os.IsNotExist(err) {
+		t.Fatalf("private history was written to cursorstore adoption state: %v", err)
 	}
 }
 
@@ -1140,6 +1113,25 @@ func TestAdoptedChatRemainsUsableWhenSourceDisappears(t *testing.T) {
 	page := listWorkspaceSessions(t, s, ws.ID, "")
 	if len(page.Items) != 1 || page.Items[0].ID != chat.ID || page.Items[0].Dangling {
 		t.Fatalf("catalog after source removal = %+v", page.Items)
+	}
+}
+
+func TestAdoptWorkspaceSessionReportsUnsupportedRuntime(t *testing.T) {
+	s, store, ws := newChatCreateTestServer(t)
+	agentDir := t.TempDir()
+	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
+	source := writeAdoptableDiskSession(t, agentDir, ws.Path, "durable-unsupported", "")
+	s.runtimes = workspaceruntime.New(filepath.Join(store.StateDir(), "workspace-runtimes"), unsupportedRuntimeBackend{})
+
+	response := adoptWorkspaceSession(t, s, ws.ID, map[string]string{"id": "durable-unsupported", "resumeIdentity": source})
+	var result struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusConflict || result.Code != "workspace_runtime_unsupported" || len(store.ListChats(ws.ID)) != 0 {
+		t.Fatalf("unsupported adoption = %d %s, chats=%+v", response.Code, response.Body.String(), store.ListChats(ws.ID))
 	}
 }
 

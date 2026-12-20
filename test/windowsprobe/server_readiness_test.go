@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc/omorpctest"
+	"github.com/DevNewbie1826/omo-webchat/test/runtimefixture"
 )
 
 // The foreground binary's structured listening record is the smoke's startup
@@ -37,6 +38,7 @@ func TestServerReadinessSignalRequiresBoundListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(daemon.Stop)
+	daemon.SetCapabilities([]string{"multi_session", "extension_events", "workspace_runtime_v1"})
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -49,19 +51,25 @@ func TestServerReadinessSignalRequiresBoundListener(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	build := exec.CommandContext(ctx, "go", "build", "-o", binary, "./cmd/server")
-	build.Dir = filepath.Join("..", "..")
-	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build: %v: %s", err, out)
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("resolve repository root")
 	}
+	repo := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+	engineEntry, identity := runtimefixture.BuildServer(t, repo, binary)
+	daemon.SetRuntimeIdentity(identity)
 	cmd := exec.CommandContext(ctx, binary, "--host", "127.0.0.1", "--port", strconv.Itoa(port), "--password", "readiness-test", "--root", dir, "--state-dir", filepath.Join(dir, "state"))
 	cmd.Env = isolatedEnv(filepath.Join(dir, "home"), agent)
+	cmd.Env = setEnv(cmd.Env, "CHAT_PI_BINARY", engineEntry)
 	output, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatal("server accepted an occupied port")
 	}
 	if ctx.Err() != nil {
 		t.Fatal(ctx.Err())
+	}
+	if !strings.Contains(strings.ToLower(string(output)), "bind") {
+		t.Fatalf("server did not reach the occupied listener: %s", output)
 	}
 	if strings.Contains(string(output), "msg=listening") {
 		t.Fatal("server emitted readiness before binding its listener")

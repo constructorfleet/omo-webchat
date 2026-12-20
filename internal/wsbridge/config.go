@@ -56,6 +56,15 @@ type Config struct {
 	// so grant changes and disabled users apply to the next frame. Nil denies
 	// every project operation.
 	Authorize func(userID, wsID string) identity.Role
+	// AuthorizeChat applies creator privacy plus the current project role.
+	AuthorizeChat func(userID, chatID string) identity.Role
+	// AdmitChat is the deployment's execution gate, wired by the API server.
+	AdmitChat func(userID, chatID string) error
+	// SharedExecution owns the actor/controller/projection ledger for explicit
+	// shared chats. SharedActor resolves authenticated account incarnation.
+	SharedExecution       *session.SharedStore
+	SharedCheckpointReady bool
+	SharedActor           func(context.Context, string) (session.SharedActor, error)
 	// Identity, when set, makes grant and user changes reach live sockets
 	// immediately: lost project access detaches the bound chat with
 	// access_revoked, a changed role sends access.changed, and an inactive user

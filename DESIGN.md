@@ -780,8 +780,14 @@ implicitly because an ancestor does.
 | Run sidebar | supporting pane | `.th-run-body` owns section scrolling; the bottom DAG dock has its own bounded preview scrollport; the full-width mobile state replaces rather than compresses the chat reading column |
 | DAG graph | graph reel | the graph reel owns horizontal scroll only over one left-to-right flow and never scrolls vertically; at phone width the compact flow shows far more than before, at least three whole mixed-stage nodes on first paint at 390, and a taller graph scrolls inside the Run preview or expanded dialog with every card and word reachable; transcript scroll never moves the graph |
 | Palettes, menus, modals, docks | imposter | overlay surfaces render above the region that summoned them, trap their own internal scroll, and never propagate wheel events into the transcript beneath |
+| Storage usage row | responsive label/value pair | the parent surface owns any vertical scroll; when inline space is tight, the volume label, measured value, and advisory warning remain readable without horizontal overflow |
+| Retained-work dialog | overlay stack with a bounded list | the modal header reserves space for Close; `.th-retained-work-list` owns inventory scrolling and never scrolls Settings beneath it; empty-state copy keeps the same dialog gutter |
 
 Layout: Chat with Run sidebar - keep the conversation centered in the visible primary pane beside its utility panel -> panel-layout (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/viewport-shell/panel-layout.md); scroll owner: each pane's `.th-chat-scrollport` and `.th-run-body`; anti-patterns: conversation centered behind the Run panel, left navigation or split panes resized by the overlay, transcript scroll transferred to Run.
+
+Layout: Storage capacity warning row - preserve the label and measured value while the advisory wraps beneath them when inline width is tight -> sidebar (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/split-sidebar/sidebar.md); scroll owner: `.th-dialog-scroll` in System status; user and workspace storage use the modal's existing content flow; anti-patterns: shrinking the label into fragments, letting the warning force horizontal overflow, or making the row a scroller.
+
+Layout: Retained work dialog - keep Refresh separate from Close while the inventory scrolls inside the modal -> overlay-stack (https://raw.githubusercontent.com/changeroa/StyleGallery/main/patterns/overlay-exception/overlay-stack.md) composed with a bounded list; scroll owner: `.th-retained-work-list`; anti-patterns: header actions overlap the close target, list scroll escapes into Settings, row labels break mid-word, or empty-state copy sits on the modal edge.
 
 ## OmO configuration
 
@@ -915,8 +921,13 @@ place. All labels use `useT()` and both locale tables.
   global skills with ZIP/Git install and plugins with Git install, enabled
   state, toggle, and remove. ZIP archives remain skill-only because the
   resource API validates them as skill bundles containing `SKILL.md`. System
-  stats and restart remain separate admin-only SettingsMenu surfaces; the
-  multi-user restart shows per-user results. Errors, loading, empty states,
+  stats and restart remain separate admin-only SettingsMenu surfaces. The
+  general settings pane offers My storage to every authenticated user in a
+  storage-only dialog with no machine metrics or admin actions. System status
+  also shows the administrator's own HOME/runtime byte totals and advisory
+  filesystem capacity, with measured time and explicit unbounded/no-quota
+  status. Storage views never reveal private paths, filenames, or chat names;
+  the multi-user restart shows per-user results. Errors, loading, empty states,
   and success remain beside their subject.
 
 ### Layout
@@ -939,6 +950,39 @@ controls. Body-family copy uses the next named type tier so the global
 minimum font preference remains readable; larger user-selected sizes still
 scale with the system tokens. Every label uses `useT()` with English and
 Korean strings.
+
+### Omo update and activation
+
+- **Primary action:** update only an installation whose server policy allows
+  the supervisor package updater, then explicitly restart the engine.
+- **Priorities:** installed version and update policy; the reason an update is
+  unavailable; update progress and failure; the engine version before and
+  after activation.
+- **Left out:** upstream latest/beta installation success for a webchat-managed
+  single-user installation; in-place package updates for an image-managed
+  multi-user installation; success inferred from a package-manager exit alone.
+- **Required content:** image-managed multi-user installs explain that the
+  matching webchat image must be updated and restarted; managed single-user
+  installs explain that the matching webchat release and approved engine must
+  be selected before restart; supported multi-user installs retain the
+  confirmed update flow; Windows never offers in-place update; restart is
+  offered only after an accepted update and reports the versions actually
+  loaded.
+
+| State, and what decides it | The user sees | Next action offered | Requests that run | Must not show or run | Leaves by |
+|---|---|---|---|---|---|
+| Version unknown: the first request is pending | Loading status in the update region | None | `GET /api/system/version` | Update or restart controls | Version response |
+| Version unknown: the request failed | Error beside the update region | Retry the version read | None until retry | Version `0`, an update button, or an empty state | Retry |
+| Image-managed multi-user | Installed version and image-update guidance | Update the webchat image, then restart webchat | Version read only | Supervisor package update or success state | A later version read after deployment |
+| Managed single-user | Installed version and matching webchat-release guidance | Install/select the approved webchat release, then restart webchat | Version read only; an update attempt returns `update_via_webchat_release` | Upstream latest/beta package mutation or success state | A later version read after deployment |
+| Supported multi-user | Installed version and update action | Confirm update | Version read | Image or single-user guidance | Confirmation or policy refresh |
+| Update confirmation | Exact installation scope and restart consequence | Confirm or cancel | None | Package mutation before confirmation | Confirm or cancel |
+| Updating | Progress and a close action | Wait for result | One authorized update request | A second request or success before the server accepts the update | Accepted result or failure |
+| Update failed or refused | The typed cause and actionable guidance | Retry only a transient supported failure; close a policy refusal | None until an allowed retry | Success, or retry for `update_via_image` / `update_via_webchat_release` | Retry or close |
+| Updated, awaiting activation | Accepted version and explicit restart action | Apply now | None | Claim that the running engine already changed | Restart |
+| Restarting | Progress with the action disabled | Wait for result | One restart request | A second restart request | Loaded version response or failure |
+| Applied | Actual before/after engine versions | Close | None | A further update action in the completed dialog | Close |
+| Windows | Installed version and no in-place update action | Use the supported external release path | Version read only | In-place updater invocation | A later version read |
 
 ## Providers, skills, and chat ownership
 
@@ -1120,6 +1164,7 @@ The column is the fixed Surface shell in Geometry. Its chrome:
 - Role is text plus a neutral `--th-active` wash, never color alone. The sidebar name remains the activation target; the role label is non-interactive metadata and may not reduce the 44px coarse-pointer action target.
 - A follower composer stays in its existing slot and height while disabled. A project role change updates that pane in place; revoked access closes its socket and replaces the composer with the Access removed state.
 - The file panel is absent for followers unless the project enables file reading. When enabled, browsing and downloads remain available while upload and editor-save controls are absent.
+- Workspace overflow exposes an owner-only Storage action. Its dialog reports logical regular-file bytes for the workspace's shared and runtime buckets, the measurement time, and advisory filesystem capacity; it never lists file paths, filenames, or chat names. Measured zero, unavailable, and not-scoped values remain distinct. My storage, Workspace Storage, and System status reuse `StorageUsagePanel` for consistent units, measurement states, and advisory warnings.
 
 ## Empty panes and session opening
 
@@ -1156,6 +1201,13 @@ The column is the fixed Surface shell in Geometry. Its chrome:
   The list column is at most 280px. Label and trailing status stay on that
   one line; the name truncates first.
 - The New chat creation action is preserved in every empty pane.
+
+### Legacy-session selection errors
+
+| State, and what decides it | The user sees | Next action | Requests that run | Must not show or run | Leaves by |
+| --- | --- | --- | --- | --- | --- |
+| The catalog or continuation API returns `requires_multi_user` | Legacy continuation requires a multi-user server; ask the server operator to enable `--multi-user` | Sign in again after the server is configured | The catalog read or explicit continuation request | Generic retry guidance, candidate rows from a failed read, or an implicit mode change | Reopen the catalog after multi-user mode is available |
+| Any other catalog or continuation failure | The existing generic legacy-session error | Retry when the catalog read can succeed | None until retry | An empty catalog presented as a successful read | Retry |
 
 ## Composer controls
 

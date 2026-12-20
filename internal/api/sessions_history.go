@@ -34,12 +34,13 @@ const (
 var now = time.Now
 
 type sessionHistoryItem struct {
-	ID               string `json:"id"`
-	Name             string `json:"name"`
-	Source           string `json:"source"`
-	RecencyMs        int64  `json:"recencyMs"`
-	DurableSessionID string `json:"durableSessionID,omitempty"`
-	Live             bool   `json:"live,omitempty"`
+	ID               string               `json:"id"`
+	Name             string               `json:"name"`
+	Source           string               `json:"source"`
+	Mode             cursorstore.ChatMode `json:"mode,omitempty"`
+	RecencyMs        int64                `json:"recencyMs"`
+	DurableSessionID string               `json:"durableSessionID,omitempty"`
+	Live             bool                 `json:"live,omitempty"`
 	// Dangling flags a stored row whose session file is gone.
 	Dangling bool `json:"dangling,omitempty"`
 	// Preparing flags a live stored chat whose session file is missing. A
@@ -55,11 +56,12 @@ type sessionHistoryPage struct {
 }
 
 type diskSession struct {
-	ID        string
-	Name      string
-	Path      string
-	CWD       string
-	RecencyMs int64
+	ID              string
+	Name            string
+	NameEstablished bool
+	Path            string
+	CWD             string
+	RecencyMs       int64
 	// ModTime is the session file's modification time, captured when the file
 	// is parsed. Zero for hand-built rows, which disables the freshness gate.
 	ModTime time.Time
@@ -79,27 +81,61 @@ func listDiskSessions(agentDir, cwd string) ([]diskSession, error) {
 	if agentDir == "" || !ok {
 		return nil, errors.New("invalid agent directory or workspace path")
 	}
-	dir := filepath.Join(agentDir, "sessions", sessionDirNameForCwd(cwd))
-	// Windows ReadDir can report ErrNotExist for an existing regular file.
-	// Only an absent directory is a successful empty scan.
-	f, err := os.Open(dir)
+	root, err := os.OpenRoot(agentDir)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("open session directory %s: %w", dir, err)
+		return nil, fmt.Errorf("open agent directory %s: %w", agentDir, err)
 	}
-	defer f.Close()
-	info, err := f.Stat()
+	defer root.Close()
+	sessionsInfo, err := root.Lstat("sessions")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
-		return nil, fmt.Errorf("stat session directory %s: %w", dir, err)
+		return nil, fmt.Errorf("stat sessions directory under %s: %w", agentDir, err)
 	}
-	if !info.IsDir() {
-		return nil, fmt.Errorf("session path %s is not a directory", dir)
+	if !sessionsInfo.IsDir() || sessionsInfo.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("sessions path under %s is not a real directory", agentDir)
 	}
-	entries, err := f.ReadDir(-1)
+	sessionsRoot, err := root.OpenRoot("sessions")
 	if err != nil {
-		return nil, fmt.Errorf("read session directory %s: %w", dir, err)
+		return nil, fmt.Errorf("open sessions directory under %s: %w", agentDir, err)
+	}
+	defer sessionsRoot.Close()
+	openedSessionsInfo, err := sessionsRoot.Stat(".")
+	if err != nil || !os.SameFile(sessionsInfo, openedSessionsInfo) {
+		return nil, fmt.Errorf("sessions directory under %s changed while opening: %w", agentDir, err)
+	}
+	dirName := sessionDirNameForCwd(cwd)
+	dirInfo, err := sessionsRoot.Lstat(dirName)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("stat session directory %s: %w", dirName, err)
+	}
+	if !dirInfo.IsDir() || dirInfo.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("session path %s is not a real directory", dirName)
+	}
+	sessionRoot, err := sessionsRoot.OpenRoot(dirName)
+	if err != nil {
+		return nil, fmt.Errorf("open session directory %s: %w", dirName, err)
+	}
+	defer sessionRoot.Close()
+	openedDirInfo, err := sessionRoot.Stat(".")
+	if err != nil || !os.SameFile(dirInfo, openedDirInfo) {
+		return nil, fmt.Errorf("session directory %s changed while opening: %w", dirName, err)
+	}
+	directory, err := sessionRoot.Open(".")
+	if err != nil {
+		return nil, fmt.Errorf("open session directory %s for listing: %w", dirName, err)
+	}
+	defer directory.Close()
+	entries, err := directory.ReadDir(-1)
+	if err != nil {
+		return nil, fmt.Errorf("read session directory %s: %w", dirName, err)
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Name() < entries[j].Name() })
 	out := make([]diskSession, 0, len(entries))
@@ -107,7 +143,37 @@ func listDiskSessions(agentDir, cwd string) ([]diskSession, error) {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".jsonl") {
 			continue
 		}
-		sess, ok := parseSessionFile(filepath.Join(dir, entry.Name()))
+		info, err := sessionRoot.Lstat(entry.Name())
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("stat session entry %s: %w", entry.Name(), err)
+		}
+		if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
+		file, err := sessionRoot.Open(entry.Name())
+		if err != nil {
+			return nil, fmt.Errorf("open session entry %s: %w", entry.Name(), err)
+		}
+		openedInfo, err := file.Stat()
+		if err != nil || !os.SameFile(info, openedInfo) {
+			file.Close()
+			if err == nil {
+				err = errors.New("session entry changed while opening")
+			}
+			return nil, fmt.Errorf("open session entry %s: %w", entry.Name(), err)
+		}
+		path := filepath.Join(agentDir, "sessions", dirName, entry.Name())
+		sess, ok := parseSessionFileFrom(file, path)
+		if ok {
+			sess.Name, sess.NameEstablished = readSessionNameSourceFrom(file)
+		}
+		closeErr := file.Close()
+		if closeErr != nil {
+			return nil, fmt.Errorf("close session entry %s: %w", entry.Name(), closeErr)
+		}
 		if !ok {
 			continue
 		}
@@ -137,7 +203,10 @@ func parseSessionFile(path string) (diskSession, bool) {
 		return diskSession{}, false
 	}
 	defer f.Close()
+	return parseSessionFileFrom(f, path)
+}
 
+func parseSessionFileFrom(f *os.File, path string) (diskSession, bool) {
 	headerLine, tooLong, _ := readJSONLLine(bufio.NewReader(f))
 	if tooLong || len(headerLine) == 0 {
 		return diskSession{}, false
@@ -184,7 +253,13 @@ func readSessionNameSource(path string) (name string, established bool) {
 		return "", false
 	}
 	defer f.Close()
+	return readSessionNameSourceFrom(f)
+}
 
+func readSessionNameSourceFrom(f *os.File) (name string, established bool) {
+	if _, err := f.Seek(0, 0); err != nil {
+		return "", false
+	}
 	reader := bufio.NewReader(f)
 	firstUserText := ""
 	for {
@@ -298,6 +373,7 @@ func mergeSessionHistoryLive(chats []cursorstore.Chat, disk []diskSession, liveC
 			ID:               ch.ID,
 			Name:             ch.Name,
 			Source:           sessionHistorySourceStored,
+			Mode:             ch.Mode,
 			DurableSessionID: ch.DurableSessionID,
 			RecencyMs:        chatRecencyMs(ch, disk),
 			// A cheap Stat per stored row flags an owned copy that vanished.
@@ -411,7 +487,7 @@ func (s *Server) handleListWorkspaceSessions(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusBadRequest, "invalid limit")
 		return
 	}
-	chats := s.cursors.ListChats(ws.ID)
+	chats := s.visibleChats(principalFromRequest(r).UserID, ws.ID)
 	// Disk metadata only contributes recency to stored chats; only editors'
 	// engine directories are inspected in multi-user mode.
 	agentDirs, err := s.workspaceHistoryAgentDirs(ws.ID)

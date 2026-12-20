@@ -52,6 +52,8 @@ type Server struct {
 	github  *githubAuthSessions
 	engines *engineTable
 	events  *eventHub
+	// runtimeMu serializes private provisioning with every broad ACL replay.
+	runtimeMu sync.Mutex
 }
 
 func newServer(cfg Config, allowedUID int, helperExe string) *Server {

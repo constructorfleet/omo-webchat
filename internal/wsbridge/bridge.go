@@ -466,6 +466,9 @@ type connection struct {
 	boundRole          identity.Role // role on wsID when last bound or announced
 	sess               *session.Session
 	detach             func()
+	sharedActor        session.SharedActor
+	sharedEpoch        uint64
+	sharedObserver     bool
 	goalCancel         context.CancelFunc
 	todoBindingID      string
 	todo               *todoWatch
@@ -628,6 +631,7 @@ func (c *connection) detachBindingIf(current func() bool) (string, *session.Sess
 	id, s, detach, sub := c.chatID, c.sess, c.detach, c.sub
 	c.invalidateTodoWatchLocked()
 	c.wsID, c.chatID, c.sess, c.detach = "", "", nil, nil
+	c.sharedActor, c.sharedEpoch, c.sharedObserver = session.SharedActor{}, 0, false
 	c.bindingGeneration++
 	c.healthySince = time.Time{}
 	c.sub = nil
@@ -908,11 +912,15 @@ func (c *connection) routeFrame(ctx context.Context, frame wscontract.ClientFram
 		c.sendError("session_mismatch", "frame sessionId does not match this socket's chat", "", requestID(frame))
 		return
 	}
-	if sess == nil && typ != "activity.refresh" {
-		c.sendError("session_mismatch", "no chat is bound to this socket", "", requestID(frame))
+	if bound != "" && !c.authorizeBoundFrame(workspaceID, bindingGeneration, typ, frame) {
 		return
 	}
-	if bound != "" && !c.authorizeBoundFrame(workspaceID, bindingGeneration, typ, frame) {
+	if c.isSharedObserverBinding(bound, bindingGeneration) {
+		c.handleSharedObserverFrame(ctx, bound, frame)
+		return
+	}
+	if sess == nil && typ != "activity.refresh" {
+		c.sendError("session_mismatch", "no chat is bound to this socket", "", requestID(frame))
 		return
 	}
 
@@ -927,7 +935,7 @@ func (c *connection) routeFrame(ctx context.Context, frame wscontract.ClientFram
 		defer release()
 		var current bool
 		sess, current = c.sessionForBinding(bound, bindingGeneration)
-		if !current {
+		if !current || !c.authorizeBoundFrame(workspaceID, bindingGeneration, typ, frame) {
 			return
 		}
 	}
@@ -988,7 +996,7 @@ func (c *connection) routeFrame(ctx context.Context, frame wscontract.ClientFram
 		c.unbind()
 	case *wscontract.ChatDisconnectFrame:
 		id, _ := c.unbind()
-		if id != "" {
+		if id != "" && !c.sharedChatBound(id) {
 			_ = c.bridge.cfg.Manager.StopContext(ctx, id)
 		}
 	default:
@@ -1110,6 +1118,10 @@ func (op *chatSendOperation) enqueueRecovery(stale *session.Session, admitted bo
 }
 
 func (op *chatSendOperation) resumeAndRetry(stale *session.Session, admitted bool, originalErr error) {
+	if err := op.conn.admitChat(op.chatID); err != nil {
+		op.publishResumeFailure(stale, err)
+		return
+	}
 	ctx, cancel := context.WithTimeout(op.bridge.cfg.Context, openFrameTimeout)
 	defer cancel()
 	retryToken, prepared := stale.PrepareDetachedSendRetry(op.requestID, admitted && op.kind != "prompt" && op.kind != "command")
@@ -1253,6 +1265,10 @@ func (op *chatSendOperation) publishResumeFailure(stale *session.Session, err er
 }
 
 func resumeFailureInfo(err error) session.ErrorInfo {
+	var admission *ChatAdmissionError
+	if errors.As(err, &admission) {
+		return session.ErrorInfo{Code: admission.Code, Message: admission.Message}
+	}
 	message := resumeFailedMessage
 	var stable *omorpc.StableError
 	if errors.As(err, &stable) && stable.Code == omorpc.ErrCodeOpenFailed && strings.TrimSpace(stable.Detail) != "" {
@@ -1326,6 +1342,14 @@ func (c *connection) createWithTransfer(routeCtx context.Context, f *wscontract.
 		c.sendError("no_workspace", "workspace not found", "", "")
 		return
 	}
+	if c.bridge.cfg.AuthorizeChat != nil && c.chatRole(f.ChatID) == identity.RoleNone {
+		c.sendError("no_chat", "chat not found", "", "")
+		return
+	}
+	if err := c.admitChat(f.ChatID); err != nil {
+		c.sendSessionError(err, "chat.create", "")
+		return
+	}
 	if !c.prepareProjectOpen(ctx, f.WsID, f.ChatID) {
 		return
 	}
@@ -1370,6 +1394,30 @@ func (c *connection) createWithTransfer(routeCtx context.Context, f *wscontract.
 		c.sendError("unsupported_provider", ErrUnsupportedProvider.Error(), "", "")
 		return
 	}
+	var sharedActor *session.SharedActor
+	var sharedController session.SharedController
+	if rec.Mode == cursorstore.ChatModeShared {
+		if !c.bridge.cfg.SharedCheckpointReady || c.bridge.cfg.SharedExecution == nil || c.bridge.cfg.SharedActor == nil {
+			c.sendError("shared_checkpoint_required", "shared execution requires actor-owned checkpoint support", "chat.create", "")
+			return
+		}
+		actor, err := c.bridge.cfg.SharedActor(ctx, c.principal.UserID)
+		if err != nil {
+			c.sendError("requires_multi_user", "shared execution requires an active actor-owned engine", "chat.create", "")
+			return
+		}
+		controller, ok := c.bridge.cfg.SharedExecution.Controller(rec.ID)
+		if !ok {
+			c.sendError("shared_controller_missing", "shared controller admission is not established", "chat.create", "")
+			return
+		}
+		if actor != controller.Actor {
+			success = c.bindSharedObserver(f, sub, role, actor, controller)
+			return
+		}
+		sharedActor = &actor
+		sharedController = controller
+	}
 	// The preview reads the disk beside the engine open, never ahead of it:
 	// indexing a very long session takes seconds the open should not wait on.
 	// It ends with this create (ctx) and writes nothing once superseded.
@@ -1389,7 +1437,10 @@ func (c *connection) createWithTransfer(routeCtx context.Context, f *wscontract.
 		// acquisition runs the activity gate normally and leaves the bit armed.
 		ctx = context.WithValue(ctx, inPlaceForceAttemptContextKey{}, attempt)
 	}
-	ref := chatRef{id: rec.ID, cwd: rec.CWD}
+	var ref session.ChatRef = chatRef{id: rec.ID, cwd: rec.CWD}
+	if sharedActor != nil {
+		ref = sharedChatRef{chatRef: chatRef{id: rec.ID, cwd: rec.CWD}, actor: *sharedActor, epoch: sharedController.Epoch}
+	}
 	commitBinding := func(acquired *session.Session, started bool, acquiredDetach func()) error {
 		wrappedDetach := sub.wrapDetach(acquiredDetach)
 		c.stateMu.Lock()
@@ -1402,6 +1453,9 @@ func (c *connection) createWithTransfer(routeCtx context.Context, f *wscontract.
 		c.invalidateTodoWatchLocked()
 		c.wsID, c.chatID, c.sess, c.detach = f.WsID, f.ChatID, acquired, wrappedDetach
 		c.boundRole = role
+		if sharedActor != nil {
+			c.sharedActor, c.sharedEpoch, c.sharedObserver = *sharedActor, sharedController.Epoch, false
+		}
 		c.stateMu.Unlock()
 		sub.signalRecovery()
 		if activateErr := sub.activate(ctx, !started); activateErr != nil {
@@ -1426,14 +1480,17 @@ func (c *connection) createWithTransfer(routeCtx context.Context, f *wscontract.
 	var sess *session.Session
 	var detach func()
 	recovery := f.Recovery != nil && *f.Recovery
-	var validate func() error
-	if guarded {
-		validate = func() error {
-			if c.bridge.cfg.ChatVersion(f.ChatID) != preparedGeneration {
-				return ErrChatDeleted
-			}
-			return nil
+	validate := func() error {
+		if err := c.admitChat(f.ChatID); err != nil {
+			return err
 		}
+		if c.bridge.cfg.AuthorizeChat != nil && c.chatRole(f.ChatID) == identity.RoleNone {
+			return &ChatAdmissionError{Code: "no_chat", Message: "chat not found"}
+		}
+		if guarded && c.bridge.cfg.ChatVersion(f.ChatID) != preparedGeneration {
+			return ErrChatDeleted
+		}
+		return nil
 	}
 	if attachOnly {
 		// Re-checked inside the per-chat flight: a route that died after the
@@ -1551,6 +1608,53 @@ func (c *connection) createWithTransfer(routeCtx context.Context, f *wscontract.
 		}
 	}
 	return stillBound && !recoveryFailed
+}
+
+func (c *connection) bindSharedObserver(f *wscontract.ChatCreateFrame, sub *subscriber, role identity.Role, actor session.SharedActor, controller session.SharedController) bool {
+	if sub != nil {
+		sub.releaseTransfer()
+	}
+	c.stateMu.Lock()
+	if c.closed.Load() || c.recoveryExhausted || c.sub != sub {
+		c.stateMu.Unlock()
+		return false
+	}
+	c.bindingGeneration++
+	c.invalidateTodoWatchLocked()
+	c.wsID, c.chatID, c.sess, c.detach = f.WsID, f.ChatID, nil, nil
+	c.boundRole = role
+	c.sharedActor, c.sharedEpoch, c.sharedObserver = actor, controller.Epoch, true
+	generation := c.bindingGeneration
+	c.stateMu.Unlock()
+	if !sub.automatic {
+		_ = c.write(map[string]any{
+			"type": "ready", "sessionId": f.ChatID, "resumed": true,
+			"shared": true, "controller": false, "controllerEpoch": controller.Epoch,
+		})
+	}
+	c.writeSharedProjection(f.ChatID, generation)
+	return true
+}
+
+func (c *connection) writeSharedProjection(chatID string, generation uint64) {
+	store := c.bridge.cfg.SharedExecution
+	if store == nil {
+		return
+	}
+	controller, revision, revisions, ok := store.Projection(chatID)
+	if !ok {
+		return
+	}
+	c.stateMu.Lock()
+	current := !c.closed.Load() && c.chatID == chatID && c.bindingGeneration == generation && c.sharedActor.ID != "" && c.sharedEpoch == controller.Epoch
+	c.stateMu.Unlock()
+	if !current {
+		return
+	}
+	_ = c.write(map[string]any{
+		"type": "shared.projection", "sessionId": chatID,
+		"revision": revision, "revisions": revisions,
+	})
 }
 
 func (c *connection) handleQueueRemove(chatID string, sess *session.Session, f *wscontract.ChatQueueRemoveFrame) {
@@ -1674,7 +1778,20 @@ func (h *Handler) SessionQueueUpdated(chatID string, sess *session.Session) {
 
 // SessionRunSettled schedules one persistent queue head for the next run.
 func (h *Handler) SessionRunSettled(chatID string, sess *session.Session) {
-	if h.cfg.SendQueue == nil || h.cfg.Manager == nil {
+	if h.cfg.Manager == nil {
+		return
+	}
+	if h.isSharedChat(chatID) && h.cfg.SharedExecution != nil {
+		h.cfg.Manager.EnqueueChat(chatID, func() {
+			ctx, cancel := context.WithTimeout(h.cfg.Context, h.cfg.HistoryTimeout)
+			defer cancel()
+			if h.publishSharedDraft(chatID, sess) {
+				h.flushSharedActions(ctx, chatID)
+			}
+		})
+		return
+	}
+	if h.cfg.SendQueue == nil {
 		return
 	}
 	h.cfg.Manager.EnqueueChat(chatID, func() { h.flushHead(chatID, sess) })
@@ -1742,6 +1859,11 @@ func (c *connection) sendExternalWriteError(drift *session.ExternalWriteError, c
 }
 
 func (c *connection) sendSessionError(err error, command, requestID string) {
+	var admission *ChatAdmissionError
+	if errors.As(err, &admission) {
+		c.sendError(admission.Code, admission.Message, command, requestID)
+		return
+	}
 	var drift *session.ExternalWriteError
 	if errors.As(err, &drift) {
 		c.sendExternalWriteError(drift, command, requestID)
@@ -1756,6 +1878,12 @@ func (c *connection) sendSessionError(err error, command, requestID string) {
 	}
 	if errors.Is(err, session.ErrSendBackpressure) {
 		code = "send_backpressure"
+	}
+	if errors.Is(err, session.ErrSharedCheckpointTooLarge) {
+		code = "shared_checkpoint_too_large"
+	}
+	if errors.Is(err, session.ErrSharedMediaInvalid) {
+		code = "shared_media_invalid"
 	}
 	c.sendError(code, err.Error(), command, requestID)
 }
@@ -1795,6 +1923,9 @@ func (c *connection) writeIfCurrentResult(q queryBinding, v any) (bool, error) {
 	c.stateMu.Lock()
 	defer c.stateMu.Unlock()
 	if !c.queryCurrentLocked(q) {
+		return false, nil
+	}
+	if c.bridge.cfg.AuthorizeChat != nil && c.chatRole(q.chatID) == identity.RoleNone {
 		return false, nil
 	}
 	err := c.write(v)
@@ -2048,6 +2179,15 @@ type chatRef struct{ id, cwd string }
 
 func (c chatRef) ChatID() string { return c.id }
 func (c chatRef) CWD() string    { return c.cwd }
+
+type sharedChatRef struct {
+	chatRef
+	actor session.SharedActor
+	epoch uint64
+}
+
+func (c sharedChatRef) SharedActor() session.SharedActor { return c.actor }
+func (c sharedChatRef) SharedControllerEpoch() uint64    { return c.epoch }
 
 // CursorStore adapts cursorstore's atomic chat records to session persistence.
 type CursorStore cursorstore.Store

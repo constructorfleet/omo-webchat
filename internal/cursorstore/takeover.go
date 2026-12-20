@@ -6,7 +6,7 @@ import (
 )
 
 // IsOwnedSession reports whether chat carries adopted-copy provenance and its
-// file is under the cursor store or a direct child of an owner sessions dir.
+// file is a direct child of a supplied owned session directory.
 func IsOwnedSession(chat Chat, ownedDirs ...string) bool {
 	if chat.SessionProvenance != SessionProvenanceAdopted || chat.SessionFile == "" {
 		return false
@@ -31,6 +31,25 @@ func IsOwnedSession(chat Chat, ownedDirs ...string) bool {
 		filepath.Base(filepath.Dir(agentDir)) == ".omo"
 }
 
+// IsRuntimePrivateSession recognizes only the managed per-chat history layout.
+func IsRuntimePrivateSession(chat Chat) bool {
+	if chat.SessionProvenance != SessionProvenanceAdopted || chat.SessionFile == "" ||
+		chat.ID == "" || chat.DurableSessionID == "" {
+		return false
+	}
+	sessionFile, err := filepath.Abs(filepath.Clean(chat.SessionFile))
+	if err != nil || !filepath.IsAbs(sessionFile) {
+		return false
+	}
+	chatDir := filepath.Dir(sessionFile)
+	ownerDir := filepath.Dir(chatDir)
+	privateDir := filepath.Dir(ownerDir)
+	return filepath.Base(chatDir) == chat.ID &&
+		filepath.Base(ownerDir) != "" &&
+		filepath.Base(privateDir) == "webchat-private" &&
+		filepath.Base(filepath.Dir(privateDir)) == "sessions"
+}
+
 // GetChatForOpen returns only identities safe to pass to the provider. The
 // caller supplies any per-user sessions directory that owns an adopted copy.
 func (s *Store) GetChatForOpen(id string, ownedDirs ...string) (Chat, error) {
@@ -39,6 +58,7 @@ func (s *Store) GetChatForOpen(id string, ownedDirs ...string) (Chat, error) {
 		return Chat{}, err
 	}
 	if chat.SessionFile != "" && !IsOwnedSession(chat, append([]string{s.OwnedSessionDir()}, ownedDirs...)...) &&
+		!IsRuntimePrivateSession(chat) &&
 		!IsInPlaceSession(chat) && !IsNativeSession(chat) {
 		return Chat{}, fmt.Errorf("%w: chat %q", ErrAdoptionRequired, id)
 	}
@@ -55,7 +75,7 @@ func (s *Store) CompareAndSwapChat(expected, updated Chat, ownedDirs ...string) 
 		return false, err
 	}
 	if updated.SessionProvenance == SessionProvenanceAdopted &&
-		!IsOwnedSession(updated, ownedDirs...) {
+		!IsOwnedSession(updated, ownedDirs...) && !IsRuntimePrivateSession(updated) {
 		return false, fmt.Errorf("%w: invalid owned session destination", ErrAdoptionRequired)
 	}
 	s.mu.Lock()

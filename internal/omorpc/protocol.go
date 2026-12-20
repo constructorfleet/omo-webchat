@@ -22,6 +22,7 @@ package omorpc
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -29,6 +30,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/DevNewbie1826/omo-webchat/internal/workspaceruntime"
 	"github.com/DevNewbie1826/omo-webchat/internal/wscontract"
 )
 
@@ -66,6 +68,10 @@ const (
 
 	CmdGetFollowUpMessages = "get_follow_up_messages"
 	CmdClearQueue          = "clear_queue"
+
+	// CmdImportSharedCheckpoint applies one published shared revision to an
+	// offline native session under the engine's exclusive writer lease.
+	CmdImportSharedCheckpoint = "import_shared_checkpoint"
 
 	CmdExtensionUIResponse = "extension_ui_response"
 	CmdExtensionUIProgress = "extension_ui_progress"
@@ -162,8 +168,9 @@ type Notification interface {
 // stays omitted via omitempty. The reply's data payload is an
 // OpenSessionData.
 type OpenSession struct {
-	CWD         string `json:"cwd,omitempty"`
-	SessionPath string `json:"sessionPath,omitempty"`
+	CWD              string                    `json:"cwd,omitempty"`
+	SessionPath      string                    `json:"sessionPath,omitempty"`
+	WorkspaceRuntime *workspaceruntime.Profile `json:"workspaceRuntime,omitempty"`
 }
 
 func (OpenSession) commandName() string { return CmdOpenSession }
@@ -328,6 +335,72 @@ type ExtensionRequest struct {
 }
 
 func (ExtensionRequest) commandName() string { return CmdExtensionRequest }
+
+// SharedCheckpointMessage is one attributed message of a published shared
+// revision; it carries no native, launch, auth, runtime or task metadata.
+type SharedCheckpointMessage struct {
+	Actor string                  `json:"actor"`
+	Role  string                  `json:"role"`
+	Text  string                  `json:"text"`
+	Media []SharedCheckpointMedia `json:"media,omitempty"`
+}
+
+type SharedCheckpointMedia struct {
+	Data     string `json:"data"`
+	MimeType string `json:"mimeType"`
+}
+
+// SharedCheckpoint is the strict conversation-only payload an import applies:
+// the shared chat identity, the revision and its attributed messages.
+type SharedCheckpoint struct {
+	ChatID   string                    `json:"chatId"`
+	Revision int                       `json:"revision"`
+	Messages []SharedCheckpointMessage `json:"messages"`
+}
+
+// ImportSharedCheckpoint imports one published shared revision into an
+// offline native session as inert, idempotent-by-revision history. The engine
+// proves the exclusive native writer lease; a live holder refuses the import.
+// CreateIfMissing mints a header-only native session with a fresh engine-side
+// durable identity so a new actor binding imports before its first open.
+type ImportSharedCheckpoint struct {
+	SessionPath      string                    `json:"sessionPath"`
+	DurableSessionID string                    `json:"durableSessionId,omitempty"`
+	CreateIfMissing  bool                      `json:"createIfMissing,omitempty"`
+	WorkspaceRuntime *workspaceruntime.Profile `json:"workspaceRuntime"`
+	Checkpoint       SharedCheckpoint          `json:"checkpoint"`
+}
+
+func (ImportSharedCheckpoint) commandName() string { return CmdImportSharedCheckpoint }
+
+// ImportSharedCheckpointData is the import acknowledgment: the native durable
+// session identity, the native entry the revision maps to, and the revision
+// content hash. Replays after acknowledgment loss return the same mapping.
+type ImportSharedCheckpointData struct {
+	DurableSessionID string `json:"durableSessionId"`
+	SessionFile      string `json:"sessionFile"`
+	EntryID          string `json:"entryId"`
+	Hash             string `json:"hash"`
+	Revision         int    `json:"revision"`
+}
+
+// ImportSharedCheckpoint applies one shared revision to the named offline
+// native session on this engine, creating the header-only native file when
+// asked. The lease proof is the engine's; a held session fails closed.
+func (c *Client) ImportSharedCheckpoint(ctx context.Context, profile *workspaceruntime.Profile, sessionPath, durableSessionID string, create bool, checkpoint SharedCheckpoint) (ImportSharedCheckpointData, error) {
+	var data ImportSharedCheckpointData
+	resp, err := c.Call(ctx, ImportSharedCheckpoint{
+		SessionPath: sessionPath, DurableSessionID: durableSessionID, CreateIfMissing: create,
+		WorkspaceRuntime: profile, Checkpoint: checkpoint,
+	})
+	if err != nil {
+		return data, err
+	}
+	if err := json.Unmarshal(resp.Data, &data); err != nil {
+		return data, fmt.Errorf("omorpc: decoding import_shared_checkpoint response: %w", err)
+	}
+	return data, nil
+}
 
 // QuestionAnswer is the engine's answer shape. Even a text-only answer must
 // carry selected:[] so the engine can inspect and copy its selection.
@@ -526,7 +599,8 @@ type OpenSessionData struct {
 	// Attached reports that this open_session bound an already-open
 	// session instead of creating one. The field is omitted on the wire
 	// when false, so a payload without it decodes as not attached.
-	Attached bool `json:"attached,omitempty"`
+	Attached         bool                      `json:"attached,omitempty"`
+	WorkspaceRuntime *workspaceruntime.Profile `json:"workspaceRuntime,omitempty"`
 }
 
 // EncodeFrame renders v as one wire frame: compact JSON terminated by

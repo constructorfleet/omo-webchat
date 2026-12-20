@@ -149,8 +149,10 @@ func testEnrolledAttachIntegration(t *testing.T, persisted bool) {
 	// When: opening through the real browser WebSocket chat.create path.
 	writeEvictedCountsFrame(t, conn, map[string]any{"type": "chat.create", "wsId": f.workspaceID(), "chatId": f.chat.ID})
 	ready := frames.next(t, "ready")
-	writeEvictedCountsFrame(t, conn, map[string]any{"type": "ping"})
-	frames.next(t, "pong")
+	writeEvictedCountsFrame(t, conn, map[string]any{"type": "sessions.subscribe", "mode": "none"})
+	if ack := frames.next(t, "ack"); ack["command"] != "sessions.subscribe" {
+		t.Fatalf("unexpected completion fence: %#v", ack)
+	}
 	attached, ok := f.manager.Get(f.chat.ID)
 	if !ok || attached.RoutingID() != opened.SessionID || attached.ID() != opened.State.SessionID || ready["resumed"] != true {
 		t.Fatalf("attached = %v, ready = %#v, original = %+v", attached, ready, opened)

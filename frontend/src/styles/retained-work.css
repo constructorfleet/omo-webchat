@@ -1,0 +1,105 @@
+.th-retained-work-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--th-space-3);
+}
+
+.th-retained-work-header > .th-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.th-retained-work-description {
+  margin-block: var(--th-space-2) var(--th-space-4);
+  color: var(--th-muted);
+}
+
+.th-retained-work-empty {
+  padding: 0 var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
+}
+
+.th-retained-work-list {
+  display: grid;
+  gap: var(--th-space-3);
+  max-block-size: min(60vh, 44rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--th-space-1);
+  scrollbar-color: var(--th-muted) var(--th-surface);
+  scrollbar-width: thin;
+}
+
+.th-retained-work-item {
+  display: grid;
+  gap: var(--th-space-2);
+  padding: var(--th-space-4);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius);
+  background: var(--th-surface);
+}
+
+.th-retained-work-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--th-space-2);
+}
+
+.th-retained-work-title {
+  margin: 0;
+  font-size: var(--th-type-secondary-size);
+  overflow-wrap: anywhere;
+}
+
+.th-retained-work-title code,
+.th-retained-work-generation code {
+  color: var(--th-text-dim);
+  font-size: var(--th-type-label-size);
+  overflow-wrap: anywhere;
+}
+
+.th-retained-work-generation {
+  margin: 0;
+  color: var(--th-muted);
+}
+
+.th-retained-work-status {
+  flex: 0 0 auto;
+  color: var(--th-text-dim);
+}
+
+.th-retained-work-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--th-space-2);
+}
+
+.th-retained-work-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--th-space-3);
+  margin-block: var(--th-space-3);
+}
+
+.th-retained-work-notice p {
+  margin: 0;
+}
+
+.th-retained-work-notice > .th-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .th-retained-work-header,
+  .th-retained-work-heading,
+  .th-retained-work-notice {
+    flex-wrap: wrap;
+  }
+
+  .th-retained-work-actions .th-btn {
+    inline-size: 100%;
+  }
+}

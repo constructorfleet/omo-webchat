@@ -18,12 +18,12 @@ func TestUnresolvedSendOwnershipRequiresItsOwnOutcome(t *testing.T) {
 			s, _, detach := acquire(t, mgr, testChat{id: "send-owner", cwd: t.TempDir()}, nil)
 			detach()
 			owner := s.operationOwner()
-			write := &sendWrite{requestID: "unresolved"}
+			write := &sendWrite{operationKey: s.operationKey("unresolved")}
 			owner.mu.Lock()
 			owner.unresolvedWrites = map[*sendWrite]struct{}{write: {}}
 			owner.unresolvedWriteCount.Store(1)
 			owner.mu.Unlock()
-			if err, duplicate := s.beginSendOperation(write.requestID); err != nil || duplicate {
+			if err, duplicate := s.beginSendOperation(write.operationKey.requestID); err != nil || duplicate {
 				t.Fatalf("admission = %v, %v", err, duplicate)
 			}
 			if _, err := s.QueryState(context.Background()); err != nil {
@@ -43,7 +43,7 @@ func TestUnresolvedSendOwnershipRequiresItsOwnOutcome(t *testing.T) {
 			if got := d.RequestCount(omorpc.CmdCloseSession); got != 0 {
 				t.Fatalf("idle eviction crossed unresolved ownership: %d closes", got)
 			}
-			s.CompleteDetachedSend(write.requestID, outcome)
+			s.CompleteDetachedSend(write.operationKey.requestID, outcome)
 			s.lifecycleMu.Lock()
 			owned = s.recoveryWorkLocked()
 			s.lifecycleMu.Unlock()
@@ -66,7 +66,7 @@ func TestUnresolvedSendLateQueryCannotOverwriteLiveSettlement(t *testing.T) {
 	defer detach()
 	owner := s.operationOwner()
 	owner.mu.Lock()
-	owner.unresolvedWrites = map[*sendWrite]struct{}{{requestID: "held"}: {}}
+	owner.unresolvedWrites = map[*sendWrite]struct{}{{operationKey: s.operationKey("held")}: {}}
 	owner.unresolvedWriteCount.Store(1)
 	owner.mu.Unlock()
 	d.EmitSession(s.SessionFile(), map[string]any{"type": "agent_start"})

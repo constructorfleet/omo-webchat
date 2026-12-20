@@ -23,7 +23,25 @@ import (
 
 func openWorkspaceSession(t *testing.T, server *Server, wsID string, body any) *httptest.ResponseRecorder {
 	t.Helper()
+	if server.sharedExecution == nil {
+		shared, err := session.OpenSharedStore(filepath.Join(t.TempDir(), "shared-execution.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		withSharedExecution(shared, true)(server)
+	}
 	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["mode"] == nil {
+		payload["mode"] = "shared"
+	}
+	raw, err = json.Marshal(payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +81,80 @@ func TestOpenWorkspaceSessionPersistsValidatedOriginal(t *testing.T) {
 	}
 	if _, err := os.Stat(store.OwnedSessionDir()); !os.IsNotExist(err) {
 		t.Fatalf("in-place open created adoption directory: %v", err)
+	}
+}
+
+func TestOpenWorkspaceSessionRequiresExplicitSharedMode(t *testing.T) {
+	server, store, ws := newChatCreateTestServer(t)
+	agentDir := t.TempDir()
+	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
+	source := writeAdoptableDiskSession(t, agentDir, ws.Path, "durable-mode-required", "Legacy")
+	raw, err := json.Marshal(map[string]string{"id": "durable-mode-required", "resumeIdentity": source})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/api/workspaces/"+ws.ID+"/sessions/open", bytes.NewReader(raw))
+	request.SetPathValue("wsId", ws.ID)
+	response := httptest.NewRecorder()
+	guardedRoute(t, server, "POST /api/workspaces/{wsId}/sessions/open")(response, request)
+	if response.Code != http.StatusConflict || !bytes.Contains(response.Body.Bytes(), []byte(`"runtime_mode_required"`)) {
+		t.Fatalf("missing mode status=%d body=%s", response.Code, response.Body.String())
+	}
+	if chats := store.ListChats(ws.ID); len(chats) != 0 {
+		t.Fatalf("missing-mode request created a chat: %+v", chats)
+	}
+}
+
+func TestSharedContinuationSeedsLegacyProjection(t *testing.T) {
+	server, store, ws := newChatCreateTestServer(t)
+	agentDir := t.TempDir()
+	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
+	source := writeAdoptableDiskSession(t, agentDir, ws.Path, "durable-shared-seed", "Legacy")
+	appendAdoptableUserMessage(t, source, "user-1", "Keep this user message")
+	file, err := os.OpenFile(source, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = file.WriteString(
+		"{\"type\":\"message\",\"id\":\"assistant-1\",\"parentId\":\"user-1\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Keep this reply\"}]}}\n" +
+			"{\"type\":\"message\",\"id\":\"tool-1\",\"parentId\":\"assistant-1\",\"message\":{\"role\":\"tool\",\"content\":[{\"type\":\"text\",\"text\":\"/private/path\"}]}}\n" +
+			"{\"type\":\"task\",\"id\":\"private-task-handle\",\"parentId\":\"tool-1\",\"cwd\":\"/private/path\"}\n",
+	)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.activityCheck = func(context.Context, string, time.Duration) (sessionActivity, error) {
+		return sessionActivity{}, nil
+	}
+
+	response := openWorkspaceSession(t, server, ws.ID, map[string]any{
+		"id": "durable-shared-seed", "resumeIdentity": source, "mode": "shared",
+	})
+	if response.Code != http.StatusCreated {
+		t.Fatalf("shared continuation status=%d body=%s", response.Code, response.Body.String())
+	}
+	var projected chatResponse
+	if err := json.NewDecoder(response.Body).Decode(&projected); err != nil {
+		t.Fatal(err)
+	}
+	chat, err := store.GetChat(projected.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chat.Mode != cursorstore.ChatModeShared || chat.SessionFile != source || !cursorstore.IsInPlaceSession(chat) {
+		t.Fatalf("shared continuation changed the original identity: %+v", chat)
+	}
+	controller, revision, revisions, ok := server.sharedExecution.Projection(chat.ID)
+	if !ok || revision != 1 || controller.Actor.ID != "local" || len(revisions) != 1 {
+		t.Fatalf("shared projection controller=%+v revision=%d revisions=%+v exists=%v", controller, revision, revisions, ok)
+	}
+	messages := revisions[0].Messages
+	if len(messages) != 2 || messages[0].Role != "user" || messages[0].Text != "Keep this user message" ||
+		messages[1].Role != "assistant" || messages[1].Text != "Keep this reply" {
+		t.Fatalf("legacy projection included unsafe or missing content: %+v", messages)
 	}
 }
 
@@ -111,7 +203,7 @@ func TestOpenWorkspaceSessionBoundChatReopenSkipsActivityGate(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
 	source := writeAdoptableDiskSession(t, agentDir, ws.Path, "durable-bound-active", "Bound active")
-	chat := cursorstore.Chat{ID: "chat-bound-active", WorkspaceID: ws.ID, CWD: ws.Path, SessionFile: source, DurableSessionID: "durable-bound-active", SessionProvenance: cursorstore.SessionProvenanceInPlace, Name: "Bound active", NameSource: cursorstore.NameSourceAuto}
+	chat := cursorstore.Chat{ID: "chat-bound-active", WorkspaceID: ws.ID, CWD: ws.Path, SessionFile: source, DurableSessionID: "durable-bound-active", SessionProvenance: cursorstore.SessionProvenanceInPlace, Mode: cursorstore.ChatModeShared, Name: "Bound active", NameSource: cursorstore.NameSourceAuto}
 	if err := store.SaveChat(chat); err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +307,7 @@ func TestStoredInPlaceRowReopenWhileActiveDoesNotOpenOrConsumeBackup(t *testing.
 	agentDir := t.TempDir()
 	t.Setenv("OMO_CODING_AGENT_DIR", agentDir)
 	source := writeAdoptableDiskSession(t, agentDir, ws.Path, "durable-reopen-active", "Reopen active")
-	chat := cursorstore.Chat{ID: "chat-reopen-active", WorkspaceID: ws.ID, CWD: ws.Path, SessionFile: source, DurableSessionID: "durable-reopen-active", SessionProvenance: cursorstore.SessionProvenanceInPlace, Name: "Reopen active", NameSource: cursorstore.NameSourceAuto}
+	chat := cursorstore.Chat{ID: "chat-reopen-active", WorkspaceID: ws.ID, CWD: ws.Path, SessionFile: source, DurableSessionID: "durable-reopen-active", SessionProvenance: cursorstore.SessionProvenanceInPlace, Mode: cursorstore.ChatModeShared, Name: "Reopen active", NameSource: cursorstore.NameSourceAuto}
 	if err := store.SaveChat(chat); err != nil {
 		t.Fatal(err)
 	}

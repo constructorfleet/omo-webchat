@@ -103,6 +103,10 @@ try {
     } else {
         Assert (Test-Path -LiteralPath $target -PathType Leaf) 'regular executable missing'
         Assert ((Get-FileHash -LiteralPath $target).Hash -eq $c.Digest) 'installed executable bytes differ'
+        $engineDigest = (Get-FileHash -LiteralPath (Join-Path $c.Release "omo-webchat_engine_windows_$($c.ExpectedArch).tar.gz")).Hash.ToLowerInvariant()
+        $engineRoot = Join-Path $c.Target "omo-webchat-engine-$engineDigest"
+        Assert (Test-Path -LiteralPath (Join-Path $engineRoot 'bin/omo.js') -PathType Leaf) 'sealed companion entry missing'
+        Assert (Test-Path -LiteralPath (Join-Path $engineRoot 'engine-manifest.json') -PathType Leaf) 'sealed companion manifest missing'
         if ($c.Kind -eq 'real-server') {
             & $target --help
             Assert ($LASTEXITCODE -eq 0) 'installed real server --help exit'

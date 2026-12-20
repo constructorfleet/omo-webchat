@@ -28,6 +28,9 @@ type Client interface {
 	UnlockUser(context.Context, privproto.UserArgs) error
 	DeleteUser(context.Context, privproto.DeleteUserArgs) error
 	SetGroupMembers(context.Context, privproto.SetGroupMembersArgs) error
+	ProvisionRuntime(context.Context, privproto.ProvisionRuntimeArgs) (privproto.ProvisionRuntimeResult, error)
+	RuntimeGit(context.Context, privproto.RuntimeGitArgs) (privproto.RuntimeGitIdentity, error)
+	RuntimeGitLifecycle(context.Context, privproto.RuntimeGitArgs) (privproto.RuntimeGitState, error)
 	ApplyACL(context.Context, privproto.ApplyACLArgs) error
 	ProbeACL(context.Context, privproto.ProbeACLArgs) (privproto.ProbeACLResult, error)
 	SpawnEngine(context.Context, privproto.SpawnEngineArgs) (privproto.SpawnEngineResult, error)

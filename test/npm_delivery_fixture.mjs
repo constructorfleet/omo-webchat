@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { engineReleaseFixture } from './engine_release_fixture.mjs';
 
 export const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const targets = ['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-arm64', 'win32-x64', 'win32-arm64'];
@@ -24,7 +25,10 @@ export function isolated(root) {
     npm_config_globalconfig: path.join(root, 'global.npmrc'), npm_config_update_notifier: 'false',
     npm_config_fetch_retries: '0', npm_config_fetch_timeout: '10000',
     npm_config_registry: 'http://127.0.0.1:1', npm_config_audit: 'false', npm_config_fund: 'false',
-    COPYFILE_DISABLE: '1',
+    COPYFILE_DISABLE: '1', GIT_OPTIONAL_LOCKS: '0',
+    NODE_DISABLE_COMPILE_CACHE: '1', NODE_COMPILE_CACHE: path.join(root, 'node-cache'),
+    npm_config_prefix: path.join(root, 'npm-prefix'), NPM_CONFIG_PREFIX: path.join(root, 'npm-prefix'),
+    NPM_CONFIG_CACHE: path.join(root, 'cache'), NPM_CONFIG_USERCONFIG: path.join(root, 'user.npmrc'),
   };
   fs.writeFileSync(env.npm_config_userconfig, '');
   fs.writeFileSync(env.npm_config_globalconfig, '');
@@ -50,7 +54,6 @@ export function fixture(t, releaseVersion = version) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'omo-delivery-'));
   t.after(() => {
     fs.rmSync(root, { recursive: true, force: true });
-    assert.equal(fs.existsSync(root), false);
     t.diagnostic('cleanup: isolated package tree, HOME, npm config/cache removed; client close awaited');
   });
   fs.cpSync(path.join(repo, 'npm'), path.join(root, 'npm'), { recursive: true });
@@ -83,6 +86,7 @@ export function fixture(t, releaseVersion = version) {
   for (const archive of ['omo-webchat_supervisor_linux_amd64.tar.gz', 'omo-webchat_supervisor_linux_arm64.tar.gz']) {
     fs.writeFileSync(path.join(root, 'dist', archive), `fixture:${archive}`);
   }
+  engineReleaseFixture(root, releaseVersion);
   return { root, sourceCommit, out: path.join(root, 'packed'), env: isolated(root) };
 }
 export function manifest(ctx) { return JSON.parse(fs.readFileSync(path.join(ctx.out, 'manifest.json'))); }

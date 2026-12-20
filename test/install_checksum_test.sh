@@ -46,13 +46,20 @@ make_release() {
   mkdir "$release_dir"
   cp "$archive" "$release_dir/$asset"
   printf '%s  %s\n' "$digest" "$asset" > "$release_dir/checksums.txt"
+  companion=$(printf '%s' "$asset" | sed 's/omo-webchat_/omo-webchat_engine_/')
+  mkdir -p "$release_dir/payload/engine/bin"
+  printf '{}\n' > "$release_dir/payload/engine/engine-manifest.json"
+  printf '#!/usr/bin/env node\n' > "$release_dir/payload/engine/bin/omo.js"
+  chmod 0755 "$release_dir/payload/engine/bin/omo.js"
+  tar -czf "$release_dir/$companion" -C "$release_dir/payload" engine
+  printf '%s  %s\n' "$digest" "$companion" >> "$release_dir/checksums.txt"
 }
 
 make_mock_bin() {
   mock_bin=$1
   mkdir "$mock_bin"
 
-  for tool in awk cat dirname grep gzip install mkdir mktemp rm sed tar tr; do
+  for tool in awk cat cp dirname grep gzip install mkdir mktemp rm sed tar tr; do
     tool_path=$(command -v "$tool") || fail "required test tool is unavailable: $tool"
     ln -s "$tool_path" "$mock_bin/$tool"
   done
@@ -88,7 +95,7 @@ case "$url" in
     [ -n "$output" ] || exit 2
     asset=${url##*/}
     case "$asset" in
-      omo-webchat_linux_amd64.tar.gz|omo-webchat_darwin_amd64.tar.gz|checksums.txt)
+      omo-webchat_linux_amd64.tar.gz|omo-webchat_darwin_amd64.tar.gz|omo-webchat_engine_linux_amd64.tar.gz|omo-webchat_engine_darwin_amd64.tar.gz|checksums.txt)
         cat "${MOCK_RELEASE_DIR:?}/$asset" > "$output"
         ;;
       *) exit 22 ;;
@@ -146,6 +153,12 @@ run_installer() {
     chmod "$precreate_mode" "$install_dir"
   fi
   make_release "$run_dir/release" "$asset" "$archive" "$expected_digest"
+  if [ "$case_name" = companion-mismatch ]; then
+    printf '%s  %s\n%s  %s\n' "$expected_digest" "$asset" "$(printf '%064d' 0)" "$companion" > "$run_dir/release/checksums.txt"
+  fi
+  if [ "$case_name" = companion-missing ]; then
+    rm "$run_dir/release/$companion"
+  fi
   make_mock_bin "$mock_bin"
   if [ -n "$hash_tool" ]; then
     add_hash_tool "$hash_tool"
@@ -177,6 +190,7 @@ run_installer() {
     fi
     INSTALL_DIR=$install_dir
     export INSTALL_DIR
+    if [ "$case_name" = restrictive-umask ]; then umask 077; fi
     "$shell_path" "$installer"
   ) > "$run_dir/stdout" 2> "$run_dir/stderr"
   run_status=$?
@@ -208,11 +222,9 @@ expect_no_hash_rejection() {
   grep -F 'shasum or sha256sum is required for checksum verification' "$run_dir/stderr" >/dev/null || fail "$case_label: missing checksum-tool error"
 }
 
-expect_omo_warning() {
-  grep -F "'omo' is required at runtime" "$run_dir/stderr" >/dev/null || fail "$case_label: missing omo runtime-dependency warning"
-  if grep -F 'tmux' "$run_dir/stderr" >/dev/null; then
-    fail "$case_label: stderr must not mention tmux"
-  fi
+expect_sealed_companion() {
+  [ -f "$install_dir/omo-webchat-engine-$tag/engine-manifest.json" ] || fail "$case_label: companion manifest not installed"
+  [ -f "$install_dir/omo-webchat-engine-$tag/bin/omo.js" ] || fail "$case_label: companion entry not installed"
 }
 
 expect_unwritable_failure() {
@@ -245,9 +257,20 @@ for platform in Linux Darwin; do
   expect_rejection 'checksum mismatch'
 done
 
-run_installer Linux omo-missing-warning latest shasum "$valid_archive" "$valid_digest" "$valid_digest"
+run_installer Linux companion-mismatch explicit shasum "$valid_archive" "$valid_digest" "$valid_digest"
+expect_rejection 'checksum mismatch'
+
+run_installer Linux companion-missing explicit shasum "$valid_archive" "$valid_digest" "$valid_digest"
+expect_rejection 'download failed'
+
+run_installer Linux sealed-companion latest shasum "$valid_archive" "$valid_digest" "$valid_digest"
 expect_success
-expect_omo_warning
+expect_sealed_companion
+
+run_installer Linux restrictive-umask explicit shasum "$valid_archive" "$valid_digest" "$valid_digest"
+expect_success
+entry="$install_dir/omo-webchat-engine-$tag/bin/omo.js"
+[ "$(find "$entry" -perm 0755)" = "$entry" ] || fail 'installer changed sealed entry permissions under restrictive umask'
 
 run_installer Linux missing-install-parents explicit shasum "$valid_archive" "$valid_digest" "$valid_digest" missing-parent
 expect_success
@@ -255,4 +278,4 @@ expect_success
 run_installer Linux unwritable-install-dir explicit shasum "$valid_archive" "$valid_digest" "$valid_digest" 0555
 expect_unwritable_failure
 
-printf 'PASS: Darwin and Linux explicit and latest verified installs succeed; nested user install dirs are created without sudo; mismatched, unverifiable, and empty checksums fail closed; missing runtime dependency warns without tmux; unwritable install dirs fail closed with guidance; temporary files are cleaned up.\n'
+printf 'PASS: Darwin and Linux explicit and latest verified installs succeed; nested user install dirs are created without sudo; mismatched, unverifiable, and empty checksums fail closed; sealed companion installs beside the server; unwritable install dirs fail closed with guidance; temporary files are cleaned up.\n'

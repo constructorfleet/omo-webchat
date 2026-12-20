@@ -28,6 +28,7 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc"
 	"github.com/DevNewbie1826/omo-webchat/internal/omorpc/omorpctest"
+	"github.com/DevNewbie1826/omo-webchat/test/runtimefixture"
 )
 
 const (
@@ -173,11 +174,7 @@ func TestServerKillPreservesDaemonSessionAndReconnectResumes(t *testing.T) {
 
 	repo := repositoryRoot(t)
 	binary := filepath.Join(t.TempDir(), "omo-webchat")
-	build := exec.Command("go", "build", "-o", binary, "./cmd/server")
-	build.Dir = repo
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build real server: %v\n%s", err, output)
-	}
+	engineEntry, runtimeIdentity := runtimefixture.BuildServer(t, repo, binary)
 
 	agentDir, err := os.MkdirTemp("", "omo-cutover-agent-")
 	if err != nil {
@@ -189,6 +186,8 @@ func TestServerKillPreservesDaemonSessionAndReconnectResumes(t *testing.T) {
 		t.Fatal(err)
 	}
 	daemon := omorpctest.New(rpcDir)
+	daemon.SetCapabilities([]string{"multi_session", "extension_events", "workspace_runtime_v1"})
+	daemon.SetRuntimeIdentity(runtimeIdentity)
 	if err := daemon.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +204,7 @@ func TestServerKillPreservesDaemonSessionAndReconnectResumes(t *testing.T) {
 	port := freeLoopbackPort(t)
 	address := fmt.Sprintf("127.0.0.1:%d", port)
 	args := []string{"--host", "127.0.0.1", "--port", fmt.Sprint(port), "--root", root, "--state-dir", stateDir, "--password", password}
-	env := append(os.Environ(), "OMO_CODING_AGENT_DIR="+agentDir)
+	env := append(os.Environ(), "OMO_CODING_AGENT_DIR="+agentDir, "CHAT_PI_BINARY="+engineEntry)
 
 	first := startServer(t, binary, args, env)
 	cookie := login(t, first, address)

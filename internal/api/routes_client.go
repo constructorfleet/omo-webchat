@@ -6,6 +6,9 @@ import (
 
 func (s *Server) clientRoutes() []route {
 	return []route{
+		{method: http.MethodGet, pattern: "/api/runtime/retained", policy: authenticatedPolicy, handler: s.handleListRetainedRuntime},
+		{method: http.MethodPost, pattern: "/api/runtime/retained/{chatId}/cleanup", policy: authenticatedPolicy, handler: s.handleCleanupRuntime},
+		{method: http.MethodGet, pattern: "/api/me/storage", policy: authenticatedPolicy, handler: s.handleUserStorage},
 		{method: http.MethodGet, pattern: "/api/providers", policy: authenticatedPolicy, handler: s.handleListProviders},
 		{method: http.MethodGet, pattern: "/api/sessions/live", policy: authenticatedPolicy, handler: s.handleListLiveSessions},
 		{method: http.MethodGet, pattern: "/api/v2/ws", policy: authenticatedPolicy, handler: func(w http.ResponseWriter, r *http.Request) { s.bridge.ServeHTTP(w, r) }},
