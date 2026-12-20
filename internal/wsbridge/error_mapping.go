@@ -16,8 +16,6 @@ func chatPreparationError(err error) (string, string) {
 		return "no_chat", "chat not found"
 	case errors.Is(err, ErrUnsupportedProvider):
 		return "unsupported_provider", ErrUnsupportedProvider.Error()
-	case errors.Is(err, ErrEngineRestartRequired):
-		return "engine_restart_required", ErrEngineRestartRequired.Error()
 	case errors.Is(err, ErrProjectProvisioning):
 		return "start_failed", ErrProjectProvisioning.Error()
 	case errors.Is(err, cursorstore.ErrAdoptionRequired):
@@ -33,8 +31,6 @@ func chatOpenError(err error) (string, string) {
 		return "subscriber_overflow", "could not recover the session stream; please reconnect"
 	case errors.Is(err, ErrChatDeleted):
 		return "no_chat", "could not open the session; please retry"
-	case errors.Is(err, ErrEngineRestartRequired):
-		return "engine_restart_required", ErrEngineRestartRequired.Error()
 	case errors.Is(err, ErrProjectProvisioning):
 		return "start_failed", ErrProjectProvisioning.Error()
 	case errors.Is(err, errAttachOnly):

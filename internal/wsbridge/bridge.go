@@ -60,10 +60,9 @@ var (
 	// metadata generation but before the acquired provider route was published.
 	ErrChatDeleted = errors.New("chat was deleted while opening")
 	// ErrUnsupportedProvider reports metadata that this bridge cannot launch.
-	ErrUnsupportedProvider   = errors.New("chat provider is not supported")
-	ErrProjectProvisioning   = errors.New("project provisioning is incomplete")
-	ErrEngineRestartRequired = errors.New("engine restart required before project access")
-	inPlaceAuthorizations    sync.Map
+	ErrUnsupportedProvider = errors.New("chat provider is not supported")
+	ErrProjectProvisioning = errors.New("project provisioning is incomplete")
+	inPlaceAuthorizations  sync.Map
 	// inPlaceAuthMu serializes mutations of an in-place authorization entry
 	// (arming, attempt takeover, release, checker swap, force consumption) so
 	// that a WS create attempt, a REST re-authorization, and the
