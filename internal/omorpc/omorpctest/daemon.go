@@ -37,6 +37,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -214,6 +215,7 @@ type Daemon struct {
 	compactScripts       map[string][]map[string]any
 	promptHolds          map[string]chan struct{}
 	promptApplyBarriers  map[string]*promptApplyBarrier
+	extensionResponses   map[string]map[string]any
 	requests             []map[string]any
 	dropQuestionResponse bool
 
@@ -276,6 +278,7 @@ func New(dir string) *Daemon {
 		compactScripts:      map[string][]map[string]any{},
 		promptHolds:         map[string]chan struct{}{},
 		promptApplyBarriers: map[string]*promptApplyBarrier{},
+		extensionResponses:  map[string]map[string]any{},
 		connOrdinals:        map[net.Conn]int{},
 		connAttachments:     map[net.Conn]map[string]int{},
 		sessionAttachments:  map[string]int{},
@@ -290,6 +293,27 @@ func New(dir string) *Daemon {
 		refusalFeed:      make(chan struct{}, 1),
 		closeFeed:        make(chan struct{}, 256),
 	}
+}
+
+// SetExtensionRequestResult scripts the response data for one extension
+// request name. Unconfigured extension requests continue to return an empty
+// object, matching the default fake-engine behavior.
+func (d *Daemon) SetExtensionRequestResult(name string, result map[string]any) error {
+	if strings.TrimSpace(name) == "" || result == nil {
+		return fmt.Errorf("invalid extension request result")
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil {
+		return err
+	}
+	var cloned map[string]any
+	if err := json.Unmarshal(encoded, &cloned); err != nil {
+		return err
+	}
+	d.mu.Lock()
+	d.extensionResponses[name] = cloned
+	d.mu.Unlock()
+	return nil
 }
 
 // NewAt is New with an explicit socket path: the daemon serves
@@ -789,10 +813,20 @@ func (d *Daemon) handle(conn net.Conn, req map[string]any) {
 		}))
 		return
 
+	case omorpc.CmdExtensionRequest:
+		name, _ := req["name"].(string)
+		d.mu.Lock()
+		result := d.extensionResponses[name]
+		d.mu.Unlock()
+		if result == nil {
+			result = map[string]any{}
+		}
+		d.write(conn, d.resp(id, cmd, sid, result))
+		return
+
 	default:
 		// set_model, set_thinking_level, set_session_name, set_auto_compaction,
-		// get_session_stats, extension_request: plain success, no data
-		// payload required.
+		// get_session_stats: plain success, no data payload required.
 		d.write(conn, d.resp(id, cmd, sid, map[string]any{}))
 	}
 }
