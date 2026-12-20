@@ -272,7 +272,7 @@ func (s *Server) runChatDeleteHooks(ctx context.Context, chat cursorstore.Chat) 
 				}}
 			}
 		case "pre-delete-archive":
-			retentionDays, err := projectArchiveRetentionDays(ws)
+			retentionDays, err := s.projectArchiveRetentionDays(ws)
 			if err != nil {
 				hookErr = err
 				break
@@ -308,7 +308,7 @@ func (s *Server) runChatDeleteHooks(ctx context.Context, chat cursorstore.Chat) 
 				}}
 			}
 		case "artifact-purge":
-			retentionDays, err := projectArtifactRetentionDays(ws)
+			retentionDays, err := s.projectArtifactRetentionDays(ws)
 			if err != nil {
 				hookErr = err
 				break
@@ -340,7 +340,7 @@ func (s *Server) runChatDeleteHooks(ctx context.Context, chat cursorstore.Chat) 
 				}}
 			}
 		case "credential-revoke":
-			config, configured, err := projectCredentialRevokeConfig(ws)
+			config, configured, err := s.projectCredentialRevokeConfig(ws)
 			if err != nil {
 				hookErr = err
 				break
@@ -360,7 +360,7 @@ func (s *Server) runChatDeleteHooks(ctx context.Context, chat cursorstore.Chat) 
 				}}
 			}
 		case "vector-index-cleanup":
-			config, err := projectVectorIndexCleanupOptions(ws)
+			config, err := s.projectVectorIndexCleanupOptions(ws)
 			if err != nil {
 				hookErr = err
 				break

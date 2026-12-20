@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -19,6 +20,13 @@ import (
 	"github.com/DevNewbie1826/omo-webchat/internal/projecthooks"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 )
+
+func requireLinuxProjectHookSupervisor(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		t.Skip("multi-user project hooks require the Linux supervisor")
+	}
+}
 
 func TestCreateChat_UsesDedicatedWorktreeWhenWorktreeInitIsEnabled(t *testing.T) {
 	f := newAuthzFixture(t)
@@ -201,6 +209,7 @@ func initProjectWorktreeTestRepo(t *testing.T, root string) {
 }
 
 func TestCreateChat_InitializesWorktreeAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -268,6 +277,7 @@ func TestCreateChat_InitializesWorktreeAsProjectOwnerInMultiUserMode(t *testing.
 }
 
 func TestDeleteChatRemovesSessionWorktreeAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -334,6 +344,7 @@ func TestDeleteChatRemovesSessionWorktreeAsProjectOwnerInMultiUserMode(t *testin
 }
 
 func TestDeleteChatPurgesArtifactsAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -404,6 +415,7 @@ func TestDeleteChatPurgesArtifactsAsProjectOwnerInMultiUserMode(t *testing.T) {
 }
 
 func TestDeleteChatPrunesMemoryAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -468,6 +480,7 @@ func TestDeleteChatPrunesMemoryAsProjectOwnerInMultiUserMode(t *testing.T) {
 }
 
 func TestDeleteChatRunsVectorIndexCleanupAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -489,23 +502,7 @@ func TestDeleteChatRunsVectorIndexCleanupAsProjectOwnerInMultiUserMode(t *testin
 	if err := f.cursors.SetProjectHook("ws-matrix", "vector-index-cleanup", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(f.server.cfg.Root, ".senpi"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json"), []byte(`{
-  "webchat": {
-    "options": {
-      "vector-index-cleanup": {
-        "vectorIndex": {
-          "command": "vector-index-cli",
-          "args": ["delete-session", "{sessionId}"]
-        }
-      }
-    }
-  }
-}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setProjectHookOptions(t, f, "vector-index-cleanup", `{"vectorIndex":{"command":"vector-index-cli","args":["delete-session","{sessionId}"]}}`)
 	supervisor := privhelper.NewFake()
 	if err := supervisor.SetResult(privproto.OpRunProjectHooksAs, projecthooks.Result{}); err != nil {
 		t.Fatal(err)
@@ -555,6 +552,7 @@ func TestDeleteChatRunsVectorIndexCleanupAsProjectOwnerInMultiUserMode(t *testin
 }
 
 func TestDeleteChatRunsOrphanContainerCleanupAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -576,23 +574,7 @@ func TestDeleteChatRunsOrphanContainerCleanupAsProjectOwnerInMultiUserMode(t *te
 	if err := f.cursors.SetProjectHook("ws-matrix", "orphan-reaper", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(f.server.cfg.Root, ".senpi"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json"), []byte(`{
-  "webchat": {
-    "options": {
-      "orphan-reaper": {
-        "containerCleanup": {
-          "command": "container-reaper",
-          "args": ["stop-session", "{sessionId}"]
-        }
-      }
-    }
-  }
-}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setProjectHookOptions(t, f, "orphan-reaper", `{"containerCleanup":{"command":"container-reaper","args":["stop-session","{sessionId}"]}}`)
 	supervisor := privhelper.NewFake()
 	if err := supervisor.SetResult(privproto.OpRunProjectHooksAs, projecthooks.Result{}); err != nil {
 		t.Fatal(err)
@@ -642,6 +624,7 @@ func TestDeleteChatRunsOrphanContainerCleanupAsProjectOwnerInMultiUserMode(t *te
 }
 
 func TestDeleteChatArchivesSessionAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -714,6 +697,7 @@ func TestDeleteChatArchivesSessionAsProjectOwnerInMultiUserMode(t *testing.T) {
 }
 
 func TestDeleteChatCleansLeasesAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -780,6 +764,7 @@ func TestDeleteChatCleansLeasesAsProjectOwnerInMultiUserMode(t *testing.T) {
 }
 
 func TestDeleteChatRevokesTemporaryCredentialsAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -801,23 +786,7 @@ func TestDeleteChatRevokesTemporaryCredentialsAsProjectOwnerInMultiUserMode(t *t
 	if err := f.cursors.SetProjectHook("ws-matrix", "credential-revoke", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(f.server.cfg.Root, ".senpi"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(f.server.cfg.Root, ".senpi", "hooks.json"), []byte(`{
-  "webchat": {
-    "options": {
-      "credential-revoke": {
-        "temporaryCredentials": {
-          "command": "credential-cli",
-          "args": ["revoke-session", "{sessionId}"]
-        }
-      }
-    }
-  }
-}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setProjectHookOptions(t, f, "credential-revoke", `{"temporaryCredentials":{"command":"credential-cli","args":["revoke-session","{sessionId}"]}}`)
 	supervisor := privhelper.NewFake()
 	if err := supervisor.SetResult(privproto.OpRunProjectHooksAs, projecthooks.Result{}); err != nil {
 		t.Fatal(err)
@@ -868,6 +837,7 @@ func TestDeleteChatRevokesTemporaryCredentialsAsProjectOwnerInMultiUserMode(t *t
 }
 
 func TestDeleteChatWritesDeletionAuditAsProjectOwnerInMultiUserMode(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	if err := f.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {

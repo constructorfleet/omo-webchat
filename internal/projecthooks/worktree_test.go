@@ -36,6 +36,21 @@ func TestContainsWorktreeAcceptsCRLFOutput(t *testing.T) {
 	}
 }
 
+func TestContainsWorktreeAcceptsEquivalentRegisteredDirectory(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "session-worktree")
+	alias := filepath.Join(root, "registered-worktree")
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(path, alias); err != nil {
+		t.Skipf("directory symlinks are unavailable: %v", err)
+	}
+	if !containsWorktree("worktree "+alias+"\n", path) {
+		t.Fatal("containsWorktree() rejected a registered path to the same directory")
+	}
+}
+
 func TestRemoveWorktree_preserves_dirty_session(t *testing.T) {
 	root := t.TempDir()
 	initWorktreeTestRepo(t, root)

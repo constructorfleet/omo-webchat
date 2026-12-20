@@ -247,11 +247,21 @@ func ValidWorktreeID(sessionID string) bool {
 }
 
 func containsWorktree(list, path string) bool {
+	expected, expectedErr := os.Stat(path)
 	for _, line := range strings.Split(list, "\n") {
 		line = strings.TrimSpace(line)
 		worktree, ok := strings.CutPrefix(line, "worktree ")
-		if ok && filepath.Clean(worktree) == filepath.Clean(path) {
+		if !ok {
+			continue
+		}
+		if filepath.Clean(worktree) == filepath.Clean(path) {
 			return true
+		}
+		if expectedErr == nil {
+			registered, err := os.Stat(worktree)
+			if err == nil && os.SameFile(registered, expected) {
+				return true
+			}
 		}
 	}
 	return false
