@@ -23,26 +23,35 @@ import (
 // stdin; Path and Dst are already confined relative to the user's home, or
 // to RootDir for project operations.
 type workerRequest struct {
-	Op            privproto.Op `json:"op"`
-	HomesDir      string       `json:"homesDir"`
-	RootDir       string       `json:"rootDir,omitempty"`
-	Username      string       `json:"username"`
-	Path          string       `json:"path,omitempty"`
-	Dst           string       `json:"dst,omitempty"`
-	ContentBase64 string       `json:"contentBase64,omitempty"`
-	Mode          uint32       `json:"mode,omitempty"`
-	MaxBytes      int64        `json:"maxBytes,omitempty"`
-	Recursive     bool         `json:"recursive,omitempty"`
-	Limit         int          `json:"limit,omitempty"`
-	ZipBase64     string       `json:"zipBase64,omitempty"`
-	SourceFD      bool         `json:"sourceFd,omitempty"`
-	URL           string       `json:"url,omitempty"`
-	GitPath       string       `json:"gitPath,omitempty"`
-	Hooks         []string     `json:"hooks,omitempty"`
-	GTPath        string       `json:"gtPath,omitempty"`
-	Action        string       `json:"action,omitempty"`
-	Host          string       `json:"host,omitempty"`
-	User          string       `json:"user,omitempty"`
+	Op               privproto.Op                          `json:"op"`
+	HomesDir         string                                `json:"homesDir"`
+	RootDir          string                                `json:"rootDir,omitempty"`
+	Username         string                                `json:"username"`
+	Path             string                                `json:"path,omitempty"`
+	Dst              string                                `json:"dst,omitempty"`
+	ContentBase64    string                                `json:"contentBase64,omitempty"`
+	Mode             uint32                                `json:"mode,omitempty"`
+	MaxBytes         int64                                 `json:"maxBytes,omitempty"`
+	Recursive        bool                                  `json:"recursive,omitempty"`
+	Limit            int                                   `json:"limit,omitempty"`
+	ZipBase64        string                                `json:"zipBase64,omitempty"`
+	SourceFD         bool                                  `json:"sourceFd,omitempty"`
+	URL              string                                `json:"url,omitempty"`
+	GitPath          string                                `json:"gitPath,omitempty"`
+	Hooks            []string                              `json:"hooks,omitempty"`
+	WorktreeID       string                                `json:"worktreeId,omitempty"`
+	WorktreeAction   string                                `json:"worktreeAction,omitempty"`
+	SessionID        string                                `json:"sessionId,omitempty"`
+	SessionAction    string                                `json:"sessionAction,omitempty"`
+	RetentionDays    int                                   `json:"retentionDays,omitempty"`
+	VectorIndex      projecthooks.VectorIndexCleanupConfig `json:"vectorIndex,omitempty"`
+	ContainerCleanup projecthooks.SessionCommandConfig     `json:"containerCleanup,omitempty"`
+	CredentialRevoke projecthooks.SessionCommandConfig     `json:"credentialRevoke,omitempty"`
+	DeletionAudit    *projecthooks.SessionDeletionAudit    `json:"deletionAudit,omitempty"`
+	GTPath           string                                `json:"gtPath,omitempty"`
+	Action           string                                `json:"action,omitempty"`
+	Host             string                                `json:"host,omitempty"`
+	User             string                                `json:"user,omitempty"`
 }
 
 type workerResponse struct {
@@ -57,7 +66,7 @@ const workerSourceFD = 3
 
 func runFileWorker(stdin io.Reader, stdout io.Writer) int {
 	syscall.Umask(0)
-	result, err := workerMain(stdin)
+	result, err := workerMain(context.Background(), stdin)
 	resp := workerResponse{OK: err == nil}
 	if err != nil {
 		resp.Error = err.Error()
@@ -71,13 +80,13 @@ func runFileWorker(stdin io.Reader, stdout io.Writer) int {
 	return 0
 }
 
-func workerMain(stdin io.Reader) (any, error) {
+func workerMain(ctx context.Context, stdin io.Reader) (any, error) {
 	var req workerRequest
 	if err := json.NewDecoder(io.LimitReader(stdin, 2*privproto.MaxFrameBytes)).Decode(&req); err != nil {
 		return nil, fmt.Errorf("decode worker request: %w", err)
 	}
 	if req.Op == privproto.OpCloneProjectAs || req.Op == privproto.OpRunProjectHooksAs {
-		return runProjectGit(req)
+		return runProjectGit(ctx, req)
 	}
 	homesFD, err := openTrustedDir(req.HomesDir)
 	if err != nil {
@@ -166,7 +175,7 @@ func execClone(homeFD int, req workerRequest) error {
 }
 
 // runProjectGit pins the worker's cwd to the project folder without symlinks.
-func runProjectGit(req workerRequest) (any, error) {
+func runProjectGit(ctx context.Context, req workerRequest) (any, error) {
 	rootFD, err := openTrustedDir(req.RootDir)
 	if err != nil {
 		return nil, err
@@ -188,7 +197,65 @@ func runProjectGit(req workerRequest) (any, error) {
 	if req.Op == privproto.OpRunProjectHooksAs {
 		syscall.Umask(0o022)
 		// The supervisor bounds and kills the entire worker process group.
-		return projecthooks.Run(context.Background(), req.GitPath, ".", true, req.Hooks)
+		if req.SessionAction != "" {
+			switch privproto.ProjectSessionAction(req.SessionAction) {
+			case privproto.ProjectArtifactPurge:
+				return projecthooks.Result{}, projecthooks.PurgeSessionArtifacts(ctx, ".", req.SessionID, req.RetentionDays)
+			case privproto.ProjectMemoryPrune:
+				if req.RetentionDays != 0 {
+					return nil, fmt.Errorf("%w: memory-prune does not accept retention days", privproto.ErrRejected)
+				}
+				return projecthooks.Result{}, projecthooks.PruneSessionMemory(ctx, ".", req.SessionID)
+			case privproto.ProjectLeaseCleanup:
+				if req.RetentionDays != 0 {
+					return nil, fmt.Errorf("%w: lease-cleanup does not accept retention days", privproto.ErrRejected)
+				}
+				return projecthooks.Result{}, projecthooks.CleanupSessionLeases(ctx, ".", req.SessionID)
+			case privproto.ProjectVectorIndexCleanup:
+				if req.RetentionDays != 0 {
+					return nil, fmt.Errorf("%w: vector-index-cleanup does not accept retention days", privproto.ErrRejected)
+				}
+				return projecthooks.Result{}, projecthooks.CleanupVectorIndex(ctx, ".", req.SessionID, req.VectorIndex)
+			case privproto.ProjectOrphanReaper:
+				if req.RetentionDays != 0 {
+					return nil, fmt.Errorf("%w: orphan-reaper does not accept retention days", privproto.ErrRejected)
+				}
+				return projecthooks.Result{}, projecthooks.CleanupSessionContainers(ctx, ".", req.SessionID, req.ContainerCleanup)
+			case privproto.ProjectCredentialRevoke:
+				if req.RetentionDays != 0 {
+					return nil, fmt.Errorf("%w: credential-revoke does not accept retention days", privproto.ErrRejected)
+				}
+				return projecthooks.Result{}, projecthooks.RevokeSessionCredentials(ctx, ".", req.SessionID, req.CredentialRevoke)
+			case privproto.ProjectReferenceIntegrity:
+				return projecthooks.Result{}, projecthooks.CheckSessionArtifactReferences(ctx, ".", req.SessionID)
+			case privproto.ProjectPreDeleteArchive:
+				if req.RetentionDays < 0 || req.RetentionDays > projecthooks.MaxArtifactRetentionDays {
+					return nil, fmt.Errorf("%w: archive retention days out of range", privproto.ErrRejected)
+				}
+				return projecthooks.Result{}, projecthooks.ArchiveSessionData(ctx, ".", req.SessionID, req.RetentionDays)
+			case privproto.ProjectDeletionAudit:
+				if req.DeletionAudit == nil || req.DeletionAudit.SessionID != req.SessionID {
+					return nil, fmt.Errorf("%w: invalid session deletion audit", privproto.ErrRejected)
+				}
+				return projecthooks.Result{}, projecthooks.RecordSessionDeletionAudit(ctx, ".", *req.DeletionAudit)
+			default:
+				return nil, fmt.Errorf("%w: project session action %q", privproto.ErrRejected, req.SessionAction)
+			}
+		}
+		switch privproto.ProjectWorktreeAction(req.WorktreeAction) {
+		case privproto.ProjectWorktreeCreate:
+			worktree, err := projecthooks.CreateWorktree(ctx, req.GitPath, ".", req.WorktreeID, true)
+			return projecthooks.Result{WorktreePath: worktree.Path, WorktreeCreated: worktree.Created}, err
+		case privproto.ProjectWorktreeRemove:
+			return projecthooks.Result{}, projecthooks.RemoveWorktree(ctx, req.GitPath, ".", req.WorktreeID, true)
+		case privproto.ProjectWorktreeVerify:
+			worktree, err := projecthooks.VerifyWorktree(ctx, req.GitPath, ".", req.WorktreeID, true)
+			return projecthooks.Result{WorktreePath: worktree.Path}, err
+		case "":
+		default:
+			return nil, fmt.Errorf("%w: worktree action %q", privproto.ErrRejected, req.WorktreeAction)
+		}
+		return projecthooks.Run(ctx, req.GitPath, ".", true, req.Hooks)
 	}
 	argv, env := cloneCommand(req.GitPath, req.HomesDir+"/"+req.Username, req.URL, ".", false)
 	return nil, fmt.Errorf("exec git: %w", syscall.Exec(req.GitPath, argv, env))

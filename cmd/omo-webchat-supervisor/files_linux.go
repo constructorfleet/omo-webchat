@@ -83,18 +83,6 @@ func (s *Server) cloneAs(ctx context.Context, a privproto.CloneAsArgs) (any, err
 	return s.fileOp(ctx, a.Username, req, map[*string]string{&req.Dst: a.Dst}, nil)
 }
 
-func (s *Server) runProjectHooksAs(ctx context.Context, a privproto.RunProjectHooksAsArgs) (any, error) {
-	rel, ok := beneath(s.cfg.RootDir, a.Path)
-	if !ok {
-		return nil, reject("project hooks outside project root")
-	}
-	ctx, cancel := context.WithTimeout(ctx, projecthooks.Timeout)
-	defer cancel()
-	return s.runWorker(ctx, a.Username, workerRequest{
-		Op: privproto.OpRunProjectHooksAs, GitPath: s.tools.git, RootDir: s.cfg.RootDir, Dst: rel, Hooks: a.Hooks,
-	}, nil)
-}
-
 // cloneProjectAs confines Dst strictly beneath rootDir; the worker pins it and
 // requires it empty.
 func (s *Server) cloneProjectAs(ctx context.Context, a privproto.CloneProjectAsArgs) (any, error) {
@@ -239,7 +227,8 @@ func (s *Server) runWorker(ctx context.Context, username string, req workerReque
 		// Never echo worker diagnostics, even for malformed output or timeout.
 		var result projecthooks.Result
 		if runErr != nil || json.Unmarshal(stdout.Bytes(), &resp) != nil || !resp.OK ||
-			json.Unmarshal(resp.Result, &result) != nil || !result.ValidFor(req.Hooks) {
+			json.Unmarshal(resp.Result, &result) != nil || !result.ValidFor(req.Hooks) ||
+			!validProjectHookWorkerResult(s.cfg.RootDir, req, result) {
 			return nil, errors.New("project hook worker failed")
 		}
 		return result, nil
