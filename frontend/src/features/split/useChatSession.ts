@@ -161,6 +161,13 @@ export function useChatSession(
           setGoal(frame.goal);
           return;
         }
+        if (frame.type === "run.started") {
+          setGoal((current) => {
+            if (current?.status !== "blocked") return current;
+            const { blockedReason: _blockedReason, ...resumedGoal } = current;
+            return { ...resumedGoal, status: "active" };
+          });
+        }
         if (frame.type === "chat.name") {
           onChatNameRef.current?.(frame.name, frame.origin);
           return;
