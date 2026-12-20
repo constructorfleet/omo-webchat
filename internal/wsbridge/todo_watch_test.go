@@ -109,6 +109,22 @@ func TestTodoWatchIdleMetadataOnlyAndActiveTicks(t *testing.T) {
 	w.assertNoTodo(t)
 }
 
+func TestTodoWatchHistoryReadOutlivesPollingCadence(t *testing.T) {
+	var budget time.Duration
+	w := newTodoTestWatch(t, "todo-history-read-window", func(ctx context.Context, _ *session.Session) (session.TodoProjection, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Fatal("todo history read has no deadline")
+		}
+		budget = time.Until(deadline)
+		return session.TodoProjection{Source: session.TodoSource{Kind: "custom"}}, nil
+	})
+	if budget <= todoWatchInterval {
+		t.Fatalf("history read budget=%v, want longer than polling cadence %v", budget, todoWatchInterval)
+	}
+	w.assertNoTodo(t)
+}
+
 func TestTodoWatchSubscriberAndRefreshInvalidations(t *testing.T) {
 	w := newTodoTestWatch(t, "todo-hints", nil)
 	for _, tc := range []struct {
@@ -259,8 +275,8 @@ func TestTodoWatchUnbindCancelsAcquisitionAndStopsObservation(t *testing.T) {
 	}
 	close(budgets)
 	for budget := range budgets {
-		if budget <= 0 || budget > todoWatchInterval {
-			t.Fatalf("acquisition deadline=%v, want (0,2s]", budget)
+		if budget <= 0 || budget > todoReadTimeout {
+			t.Fatalf("acquisition deadline=%v, want (0,6s]", budget)
 		}
 	}
 	if err := w.sock.WriteClose(1000, nil); err != nil {
