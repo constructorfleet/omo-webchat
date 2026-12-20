@@ -195,8 +195,11 @@ describe("issue 91 transcript parity contracts", () => {
     expect(card).toMatch(/gap:\s*var\(--th-space-1\)/);
     expect(card).toMatch(/padding:\s*var\(--th-space-3\)/);
     expect(ruleBody(transcriptParity, ".th-subagent-card-summary")).toMatch(/margin:\s*0/);
+    expect(ruleBody(transcriptParity, ".th-subagent-card-summary")).toMatch(/font-size:\s*var\(--th-type-title-size\)/);
     expect(ruleBody(transcriptParity, ".th-subagent-card > .th-tool-preview")).toMatch(/margin:\s*0/);
-    expect(ruleBody(transcriptParity, ".th-subagent-card > .th-tool-subagent-links")).toMatch(/justify-content:\s*flex-end/);
+    const links = ruleBody(transcriptParity, ".th-subagent-card > .th-subagent-card-meta > .th-tool-subagent-links");
+    expect(links).toMatch(/margin:\s*0 0 0 auto/);
+    expect(links).toMatch(/padding:\s*0/);
   });
 });
 

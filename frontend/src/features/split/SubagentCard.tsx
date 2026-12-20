@@ -43,8 +43,10 @@ export function SubagentCard(props: SubagentCardProps) {
     </button>
     <p className="th-subagent-card-summary th-tool-name">{task?.taskSummary ?? props.title}</p>
     {props.text !== "" && <p className="th-tool-preview">{props.text.split("\n").filter((line) => line.trim() !== "").at(-1)}</p>}
-    {props.actions}
+    {(task?.model !== undefined || props.actions !== null) && <div className="th-subagent-card-meta">
+      {task?.model !== undefined && <span className="th-subagent-model" title={task.model} data-subagent-model>{task.model}</span>}
+      {props.actions}
+    </div>}
     {props.open && props.text.length > 0 && <ToolCardBody text={props.text} />}
-    {task?.model !== undefined && <span className="th-subagent-model" title={task.model} data-subagent-model>{task.model}</span>}
   </div>;
 }

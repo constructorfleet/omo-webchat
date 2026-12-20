@@ -71,12 +71,14 @@ describe("ToolCard subagent links", () => {
     const card = container.querySelector<HTMLElement>(".th-subagent-card");
     const head = card?.querySelector<HTMLElement>(".th-subagent-card-head");
     const summary = card?.querySelector<HTMLElement>(".th-subagent-card-summary");
+    const metadata = card?.querySelector<HTMLElement>(".th-subagent-card-meta");
     const actions = card?.querySelector<HTMLElement>(".th-tool-subagent-links");
     expect(head?.parentElement).toBe(card);
     expect(summary?.parentElement).toBe(card);
-    expect(actions?.parentElement).toBe(card);
+    expect(metadata?.parentElement).toBe(card);
+    expect(actions?.parentElement).toBe(metadata);
     expect(card?.querySelectorAll(":scope > .th-subagent-card-summary")).toHaveLength(1);
-    expect(card?.querySelectorAll(":scope > .th-tool-subagent-links")).toHaveLength(1);
+    expect(metadata?.querySelectorAll(":scope > .th-tool-subagent-links")).toHaveLength(1);
   });
 
   it("shows the running task's model on the card and nothing when it is unknown", () => {
@@ -93,6 +95,27 @@ describe("ToolCard subagent links", () => {
     expect(container.querySelector(".th-subagent-card [data-subagent-model]")?.textContent).toBe("anthropic/claude-opus-4");
     withTask(undefined);
     expect(container.querySelector("[data-subagent-model]")).toBeNull();
+  });
+
+  it("keeps transcript navigation on the provider and model row", () => {
+    act(() => {
+      root.render(
+        <I18nContext.Provider value={i18n}>
+          <SubagentNavigationContext.Provider value={() => undefined}>
+            <SubagentTasksContext.Provider value={new Map([["st_1", makeTask({
+              taskId: "st_1",
+              model: "anthropic/claude-opus-4",
+            })]])}>
+              <ToolCard {...launch} />
+            </SubagentTasksContext.Provider>
+          </SubagentNavigationContext.Provider>
+        </I18nContext.Provider>,
+      );
+    });
+
+    const metadata = container.querySelector(".th-subagent-card-meta");
+    expect(metadata?.querySelector("[data-subagent-model]")?.textContent).toBe("anthropic/claude-opus-4");
+    expect(metadata?.querySelector('[data-subagent-open="st_1"]')).not.toBeNull();
   });
 
   it("opens the launched subagent's transcript from its card", () => {
