@@ -75,7 +75,7 @@ RUN set -eu; \
    case "$language" in go|rust|python|playwright) ;; *) echo "Unknown LANGUAGES token: $language (supported: go rust python playwright)" >&2; exit 1 ;; esac; \
  done; \
  apt-get update \
- && apt-get install -y --no-install-recommends tini acl passwd git bash util-linux procps ca-certificates libstdc++6 openssh-client curl jq ripgrep unzip make xz-utils \
+ && apt-get install -y --no-install-recommends tini acl passwd git bash util-linux procps ca-certificates libstdc++6 openssh-client curl jq ripgrep unzip make xz-utils btrfs-progs \
  && case " $EXTRA_TOOLS " in *" gcloud "*|*" aws "*) apt-get install -y --no-install-recommends gnupg ;; esac \
  && case " $EXTRA_TOOLS " in *" podman "*) apt-get install -y --no-install-recommends podman uidmap catatonit podman-docker docker-compose ;; esac \
  && case " $EXTRA_TOOLS " in *" display "*) apt-get install -y --no-install-recommends \
