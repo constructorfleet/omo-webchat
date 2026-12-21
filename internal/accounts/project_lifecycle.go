@@ -2,7 +2,6 @@ package accounts
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"sync"
@@ -13,11 +12,10 @@ import (
 )
 
 type ProjectLifecycleConfig struct {
-	Context       context.Context
-	Manager       *Manager
-	Workspaces    func() []cursorstore.Workspace
-	RestartLost   func(context.Context, string) error
-	RestartGained func(context.Context, string) (bool, error)
+	Context     context.Context
+	Manager     *Manager
+	Workspaces  func() []cursorstore.Workspace
+	RestartLost func(context.Context, string) error
 }
 
 type ProjectLifecycle struct {
@@ -25,7 +23,6 @@ type ProjectLifecycle struct {
 
 	mu          sync.Mutex
 	members     map[string]map[string]struct{}
-	pending     map[string]map[string]struct{}
 	teamMembers map[string]map[string]struct{}
 	// cloning holds in-flight clones; they run outside mu because they can take minutes.
 	cloning map[string]context.CancelFunc
@@ -36,7 +33,7 @@ func NewProjectLifecycle(cfg ProjectLifecycleConfig) (*ProjectLifecycle, error) 
 		return nil, ErrConfig
 	}
 	return &ProjectLifecycle{
-		cfg: cfg, members: make(map[string]map[string]struct{}), pending: make(map[string]map[string]struct{}),
+		cfg: cfg, members: make(map[string]map[string]struct{}),
 		teamMembers: make(map[string]map[string]struct{}), cloning: make(map[string]context.CancelFunc),
 	}, nil
 }
@@ -156,24 +153,8 @@ func (l *ProjectLifecycle) Deleted(ctx context.Context, workspace cursorstore.Wo
 	if cancel, cloning := l.cloning[workspace.ID]; cloning {
 		cancel()
 	}
-	users := make([]string, 0, len(l.members[workspace.ID]))
-	for userID := range l.members[workspace.ID] {
-		users = append(users, userID)
-	}
-	sort.Strings(users)
-	err := l.cfg.Manager.DeleteProject(ctx, workspace, func() error {
-		var restartErrors []error
-		for _, userID := range users {
-			if l.cfg.RestartLost != nil {
-				if err := l.cfg.RestartLost(ctx, userID); err != nil {
-					restartErrors = append(restartErrors, fmt.Errorf("restart engine after project deletion for %s: %w", userID, err))
-				}
-			}
-		}
-		return errors.Join(restartErrors...)
-	})
+	err := l.cfg.Manager.DeleteProject(ctx, workspace, nil)
 	delete(l.members, workspace.ID)
-	delete(l.pending, workspace.ID)
 	return err
 }
 
@@ -225,26 +206,6 @@ func (l *ProjectLifecycle) membersCurrent(projectID string) bool {
 	return count == len(prior)
 }
 
-func (l *ProjectLifecycle) BeforeOpen(ctx context.Context, projectID, userID string) (bool, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if _, pending := l.pending[projectID][userID]; !pending {
-		return true, nil
-	}
-	if l.cfg.RestartGained == nil {
-		return false, nil
-	}
-	ready, err := l.cfg.RestartGained(ctx, userID)
-	if err != nil {
-		return false, err
-	}
-	if !ready {
-		return false, nil
-	}
-	delete(l.pending[projectID], userID)
-	return true, nil
-}
-
 func (l *ProjectLifecycle) syncProjectFromCurrent(ctx context.Context, projectID string) {
 	workspace, ok := l.workspace(projectID)
 	if !ok {
@@ -271,10 +232,6 @@ func (l *ProjectLifecycle) syncProject(ctx context.Context, workspace cursorstor
 		}
 	}
 	prior := l.members[workspace.ID]
-	pending := l.pending[workspace.ID]
-	if pending == nil {
-		pending = make(map[string]struct{})
-	}
 	lostUsers := make([]string, 0, len(prior))
 	for userID := range prior {
 		lostUsers = append(lostUsers, userID)
@@ -284,22 +241,13 @@ func (l *ProjectLifecycle) syncProject(ctx context.Context, workspace cursorstor
 		if _, retained := current[userID]; retained {
 			continue
 		}
-		delete(pending, userID)
 		if !startup && l.cfg.RestartLost != nil {
 			if err := l.cfg.RestartLost(ctx, userID); err != nil {
 				return fmt.Errorf("restart engine after project access loss for %s: %w", userID, err)
 			}
 		}
 	}
-	if !startup {
-		for userID := range current {
-			if _, existed := prior[userID]; !existed {
-				pending[userID] = struct{}{}
-			}
-		}
-	}
 	l.members[workspace.ID] = current
-	l.pending[workspace.ID] = pending
 	return nil
 }
 

@@ -49,7 +49,6 @@
         "engine_capacity",
         "engine_owner_required",
         "engine_owner_disabled",
-        "engine_restart_required",
         "provisioning_failed"
       ]
     }

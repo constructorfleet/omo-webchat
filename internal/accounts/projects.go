@@ -59,7 +59,7 @@ func (m *Manager) SyncProject(ctx context.Context, workspace cursorstore.Workspa
 		}
 	}
 	if err := m.applyTreeACL(ctx, privproto.ApplyACLArgs{
-		Path: workspace.Path, Entries: projectACLEntries(group.GID), Default: true, Recursive: recursive,
+		Path: workspace.Path, Entries: projectACLEntries(group.GID, accounts), Default: true, Recursive: recursive,
 	}); err != nil {
 		return nil, provisioningError("apply project ACL "+workspace.ID, err)
 	}
@@ -173,8 +173,8 @@ func (m *Manager) applyTreeACL(ctx context.Context, args privproto.ApplyACLArgs)
 	return m.supervisor.ApplyACL(ctx, args)
 }
 
-func projectACLEntries(groupID int) []privproto.ACLEntry {
-	return []privproto.ACLEntry{
+func projectACLEntries(groupID int, accounts []identity.Account) []privproto.ACLEntry {
+	entries := []privproto.ACLEntry{
 		{Kind: privproto.ACLUser, Perms: "rwx"},
 		{Kind: privproto.ACLGroup, Perms: "---"},
 		{Kind: privproto.ACLGroup, ID: intPointer(groupID), Perms: "rwx"},
@@ -182,6 +182,12 @@ func projectACLEntries(groupID int) []privproto.ACLEntry {
 		{Kind: privproto.ACLMask, Perms: "rwx"},
 		{Kind: privproto.ACLOther, Perms: "---"},
 	}
+	for _, account := range accounts {
+		entries = append(entries, privproto.ACLEntry{
+			Kind: privproto.ACLUser, ID: intPointer(account.UID), Perms: "rwx",
+		})
+	}
+	return entries
 }
 
 func retainedProjectACLEntries() []privproto.ACLEntry {

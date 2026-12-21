@@ -21,7 +21,6 @@ func TestEngineCapacityAndOwnerFailuresUseStableErrorCodes(t *testing.T) {
 		{err: engines.ErrOwnerRequired, code: "engine_owner_required"},
 		{err: fmt.Errorf("%w: locked", engines.ErrOwnerDisabled), code: "engine_owner_disabled"},
 		{err: fmt.Errorf("%w: ensure user", engines.ErrProvisioning), code: "provisioning_failed"},
-		{projectOpenErr: ErrEngineRestartRequired, code: "engine_restart_required"},
 		{projectOpenErr: ErrProjectProvisioning, code: "start_failed"},
 	} {
 		t.Run(test.code, func(t *testing.T) {

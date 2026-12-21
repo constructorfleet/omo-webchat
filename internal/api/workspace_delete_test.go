@@ -244,6 +244,43 @@ func TestDeleteWorkspaceStopsEveryActiveChatBeforeDeletingMetadata(t *testing.T)
 	}
 }
 
+func TestDeleteWorkspaceLeavesOtherWorkspaceSessionRunning(t *testing.T) {
+	h := newWorkspaceDeleteHarness(t, 1)
+	otherRoot := filepath.Join(h.ws.Path, "other-workspace")
+	if err := os.Mkdir(otherRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	other := cursorstore.Workspace{ID: "ws-other", Name: "other", Path: otherRoot}
+	if err := h.store.SaveWorkspace(other); err != nil {
+		t.Fatal(err)
+	}
+	otherChat := cursorstore.Chat{ID: "chat-other", WorkspaceID: other.ID, CWD: other.Path, Name: "other chat"}
+	if err := h.store.SaveChat(otherChat); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, detach, err := h.manager.Acquire(context.Background(), workspaceDeleteChatRef{id: otherChat.ID, cwd: otherChat.CWD}, nil); err != nil {
+		t.Fatal(err)
+	} else {
+		detach()
+	}
+
+	rec := h.delete(context.Background())
+
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("delete status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	summaries := h.manager.LiveSummaries()
+	if len(summaries) != 1 || summaries[0].ChatID != otherChat.ID {
+		t.Fatalf("live sessions after deleting %s = %+v, want only %s", h.ws.ID, summaries, otherChat.ID)
+	}
+	if got := h.daemon.LiveSessions(); len(got) != 1 {
+		t.Fatalf("daemon sessions after deleting %s = %v, want one live session", h.ws.ID, got)
+	}
+	if got := h.daemon.RequestCount(omorpc.CmdCloseSession); got != 1 {
+		t.Fatalf("close requests after deleting %s = %d, want only its one chat", h.ws.ID, got)
+	}
+}
+
 func TestDeleteWorkspaceStopFailurePreservesMetadataAndRetrySucceeds(t *testing.T) {
 	h := newWorkspaceDeleteHarness(t, 3)
 	h.daemon.FailNext(omorpc.CmdCloseSession, omorpc.ErrCodeMissingSessionID)

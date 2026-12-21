@@ -32,12 +32,5 @@ func (s *Server) prepareProjectChatOpen(ctx context.Context, request wsbridge.Pr
 			return err
 		}
 	}
-	ready, err := s.projectLifecycle.BeforeOpen(ctx, request.ProjectID, request.UserID)
-	if err != nil {
-		return err
-	}
-	if !ready {
-		return wsbridge.ErrEngineRestartRequired
-	}
 	return nil
 }

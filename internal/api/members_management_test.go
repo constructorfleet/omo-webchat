@@ -138,9 +138,6 @@ func (*memberLifecycleRecorder) Created(_ context.Context, _ cursorstore.Workspa
 func (*memberLifecycleRecorder) Deleted(_ context.Context, _ cursorstore.Workspace) error { return nil }
 func (*memberLifecycleRecorder) Retry(_ context.Context, _ cursorstore.Workspace) error   { return nil }
 func (*memberLifecycleRecorder) Startup(context.Context) error                            { return nil }
-func (*memberLifecycleRecorder) BeforeOpen(context.Context, string, string) (bool, error) {
-	return true, nil
-}
 func (r *memberLifecycleRecorder) MembersChanged(projectID string) {
 	r.projectIDs = append(r.projectIDs, projectID)
 }
