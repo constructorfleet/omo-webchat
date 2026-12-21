@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useT } from "../../i18n";
+import { useT, type Translate } from "../../i18n";
+import { useConfirm } from "../../components/ConfirmDialog";
 import { IconCheck, IconCopy, IconLink, IconMore } from "../../components/icons";
 import { copyToClipboard } from "../../lib/clipboard";
+import { findLikelySecrets, type CopySecret } from "./transcriptSecrets";
 import {
   DEFAULT_COPY_INCLUDE,
   formatSegments,
@@ -55,9 +57,17 @@ export interface TranscriptCopyMenuProps {
 
 type CopyStatus = "idle" | "copied" | "linked" | "failed" | "empty";
 
+function secretBlockName(secret: CopySecret, t: Translate): string {
+  if (secret.kind === "tool") {
+    return secret.name !== undefined && secret.name.length > 0 ? secret.name : t("chat.copySecretToolFallback");
+  }
+  return secret.kind === "thinking" ? t("chat.thinking") : t("chat.copySecretMessageBlock");
+}
+
 export function TranscriptCopyMenu({ kind, copyLabel, segments, scope, link, linkLabel, className = "" }: TranscriptCopyMenuProps) {
   const { t } = useT();
   const labels = useCopyLabels();
+  const { confirm, dialog: confirmDialog } = useConfirm(t);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [sharedInclude, setSharedInclude] = useCopyInclude();
@@ -120,10 +130,23 @@ export function TranscriptCopyMenu({ kind, copyLabel, segments, scope, link, lin
 
   const copy = async (format: CopyFormat): Promise<void> => {
     setMenuOpen(false);
-    const payload = formatSegments(segments(include), format, labels);
+    const copiedSegments = segments(include);
+    const payload = formatSegments(copiedSegments, format, labels);
     if (payload.text.length === 0) {
       setStatus("empty");
       return;
+    }
+    const secrets = findLikelySecrets(copiedSegments);
+    if (secrets.length > 0) {
+      const blocks = Array.from(new Set(secrets.map((secret) => secretBlockName(secret, t)))).join(", ");
+      const ok = await confirm({
+        title: t("chat.copySecretTitle"),
+        message: t("chat.copySecretMessage", { blocks }),
+        confirmLabel: t("chat.copySecretConfirm"),
+        cancelLabel: t("chat.copySecretCancel"),
+        danger: true,
+      });
+      if (!ok) return;
     }
     await write(payload.text, payload.html, "copied");
   };
@@ -210,6 +233,7 @@ export function TranscriptCopyMenu({ kind, copyLabel, segments, scope, link, lin
         )}
       </div>
       {statusText.length > 0 && <span className="th-copy-menu-status" role="status" aria-live="polite">{statusText}</span>}
+      {confirmDialog}
     </div>
   );
 }
