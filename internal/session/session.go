@@ -1813,6 +1813,12 @@ func (s *Session) executeClose(ctx context.Context, txn *closeTransaction) error
 		defer releaseCleanup.Do(func() { s.manager.endRouteCleanup(s.routeKey(), cleanupDone) })
 		complete(resp, epoch, callErr)
 	}
+	currentEpoch, _ := s.client.CurrentEpoch()
+	if !s.client.EpochCurrent(currentEpoch) {
+		// There is no live epoch on which to send a fenced close; retire the local route instead of waiting for reconnect.
+		fallbackComplete(nil, omorpc.EpochToken{}, nil)
+		return nil
+	}
 	s.lifecycleMu.Lock()
 	resumable := s.resumable
 	s.lifecycleMu.Unlock()

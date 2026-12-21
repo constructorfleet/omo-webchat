@@ -154,6 +154,27 @@ func TestDeleteWorkspaceStopsLiveUnsupportedProviderSession(t *testing.T) {
 	}
 }
 
+func TestDeleteChatWithDisconnectedResidentSession(t *testing.T) {
+	h := newWorkspaceDeleteHarness(t, 1)
+	chat := h.chats[0]
+	h.daemon.Stop()
+
+	request := httptest.NewRequest(http.MethodDelete, "/api/workspaces/"+h.ws.ID+"/chats/"+chat.ID, nil)
+	request.SetPathValue("wsId", h.ws.ID)
+	request.SetPathValue("chatId", chat.ID)
+	response := httptest.NewRecorder()
+	h.server.handleDeleteChat(response, request)
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("delete status = %d, body = %s", response.Code, response.Body.String())
+	}
+	if _, err := h.store.GetChat(chat.ID); !errors.Is(err, cursorstore.ErrNotFound) {
+		t.Fatalf("chat remains after disconnected-session delete: %v", err)
+	}
+	if _, live := h.manager.Get(chat.ID); live {
+		t.Fatal("session route remains after disconnected-session delete")
+	}
+}
+
 func TestDeleteWorkspaceStopsHiddenResumableAndRetiringRoutes(t *testing.T) {
 	h := newWorkspaceDeleteHarness(t, 0)
 	resumable := cursorstore.Chat{ID: "resumable-hidden", WorkspaceID: h.ws.ID, CWD: h.ws.Path, Provider: "omp", Name: "resumable"}
