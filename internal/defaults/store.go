@@ -52,7 +52,7 @@ func (s *Store) Get() (Config, error) {
 }
 
 func (s *Store) Set(content, expectedRevision string) (Config, error) {
-	if err := omoconfig.Validate([]byte(content)); err != nil {
+	if err := omoconfig.ValidateSchema([]byte(content)); err != nil {
 		return Config{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	s.mu.Lock()

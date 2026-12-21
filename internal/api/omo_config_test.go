@@ -152,6 +152,28 @@ func TestProjectOmoConfigWritesTheProjectFolder(t *testing.T) {
 	}
 }
 
+func TestProjectOmoConfigRejectsSchemaInvalidEnum(t *testing.T) {
+	f := newOmoConfigServer(t, &config.Config{}, nil, "")
+	response := f.omoConfigRequest(
+		http.MethodPut,
+		"/api/workspaces/ws-matrix/omo-config",
+		"editor",
+		saveBody(`{"task":{"host_shard_prewarm":"not-a-mode"}}`, ""),
+	)
+	if response.Code != http.StatusBadRequest ||
+		!strings.Contains(response.Body.String(), "invalid_config") ||
+		!strings.Contains(response.Body.String(), "task.host_shard_prewarm") {
+		t.Fatalf("invalid schema config = %d %s, want 400 naming task.host_shard_prewarm", response.Code, response.Body.String())
+	}
+	workspace, err := f.cursors.GetWorkspace("ws-matrix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(workspace.Path, ".omo", omoconfig.FileName)); !os.IsNotExist(err) {
+		t.Fatalf("schema-invalid config reached disk: %v", err)
+	}
+}
+
 func TestProjectOmoConfigRefusesSymlinks(t *testing.T) {
 	f := newOmoConfigServer(t, &config.Config{}, nil, "")
 	workspace, err := f.cursors.GetWorkspace("ws-matrix")

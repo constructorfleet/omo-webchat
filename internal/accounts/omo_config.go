@@ -25,7 +25,7 @@ func (m *Manager) ReadOmoConfig(ctx context.Context, userID string) (omoconfig.C
 
 // WriteOmoConfig replaces the user's config when revision still matches the file.
 func (m *Manager) WriteOmoConfig(ctx context.Context, userID, content, revision string) (omoconfig.Config, error) {
-	if err := omoconfig.Validate([]byte(content)); err != nil {
+	if err := omoconfig.ValidateSchema([]byte(content)); err != nil {
 		return omoconfig.Config{}, err
 	}
 	m.omoConfigMu.Lock()

@@ -59,13 +59,14 @@ func TestOmoConfigKeepsALegacyOmoJSON(t *testing.T) {
 	ctx := context.Background()
 	legacy := path.Join(account.home, ".omo", "omo.json")
 	home.dirs[path.Join(account.home, ".omo")] = 0o700
-	home.files[legacy] = memoryFile{content: []byte(`{"a":1}`), mode: 0o600}
+	initial := `{"categories":{"quick":{"model":"a/b"}}}`
+	home.files[legacy] = memoryFile{content: []byte(initial), mode: 0o600}
 
 	config, err := manager.ReadOmoConfig(ctx, account.userID)
-	if err != nil || config.Path != legacy || config.Content != `{"a":1}` {
+	if err != nil || config.Path != legacy || config.Content != initial {
 		t.Fatalf("legacy config = %+v, %v", config, err)
 	}
-	if _, err := manager.WriteOmoConfig(ctx, account.userID, `{"a":2}`, config.Revision); err != nil {
+	if _, err := manager.WriteOmoConfig(ctx, account.userID, `{"task":{"default_concurrency":2}}`, config.Revision); err != nil {
 		t.Fatal(err)
 	}
 	if home.exists(path.Join(account.home, ".omo", "omo.jsonc")) {
