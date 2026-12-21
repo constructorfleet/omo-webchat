@@ -2,7 +2,7 @@ import type { AuthUser } from "../auth/auth";
 
 export const HOME_TERMINAL_PATH = "/api/me/terminal";
 
-export type TerminalAccess = "none" | "user" | "root";
+export type TerminalAccess = "none" | "user";
 
 export function projectTerminalPath(workspaceId: string): string {
   return `/api/workspaces/${encodeURIComponent(workspaceId)}/terminal`;

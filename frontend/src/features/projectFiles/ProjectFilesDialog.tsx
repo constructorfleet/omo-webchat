@@ -59,7 +59,7 @@ export function ProjectFilesDialog({ workspace, readOnly, terminal, onClose, not
         <TerminalDialog
           title={t("shell.projectTitle", { project: workspace.name })}
           path={projectTerminalPath(workspace.id)}
-          root={terminal === "root"}
+          root={false}
           onClose={() => setTerminalOpen(false)}
         />
       ) : null}

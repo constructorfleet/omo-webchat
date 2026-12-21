@@ -475,7 +475,7 @@ export function SettingsDialog({
                       <div className="th-settings-row">
                         <div className="th-settings-row-copy">
                           <span className="th-settings-row-label">{t("shell.title")}</span>
-                          <span className="th-settings-row-hint">{t(terminal === "root" ? "shell.menuHintRoot" : "shell.menuHint")}</span>
+                          <span className="th-settings-row-hint">{t("shell.menuHint")}</span>
                         </div>
                         <button
                           type="button"
@@ -746,7 +746,7 @@ export function SettingsDialog({
       <AgentSettingsDialog open={agentSettingsOpen} onClose={() => setAgentSettingsOpen(false)} />
       {homeFilesOpen && hasHome ? <HomeFilesDialog onClose={() => setHomeFilesOpen(false)} /> : null}
       {terminalOpen && terminal !== "none" ? (
-        <TerminalDialog title={t("shell.title")} path={HOME_TERMINAL_PATH} root={terminal === "root"} onClose={() => setTerminalOpen(false)} />
+        <TerminalDialog title={t("shell.title")} path={HOME_TERMINAL_PATH} root={false} onClose={() => setTerminalOpen(false)} />
       ) : null}
     </>
   );
