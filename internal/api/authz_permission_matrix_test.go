@@ -155,6 +155,7 @@ func TestPermissionMatrix(t *testing.T) {
 		"DELETE /api/me/home/fs/entry":                                        everyone,
 		"GET /api/me/terminal":                                                everyone,
 		"GET /api/workspaces/{wsId}/terminal":                                 editors,
+		"GET /api/admin/terminal":                                             admins,
 		"GET /api/fs/list":                                                    admins,
 		"GET /api/fs/download":                                                admins,
 		"GET /api/fs/read":                                                    admins,

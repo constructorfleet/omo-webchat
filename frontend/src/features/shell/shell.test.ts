@@ -7,9 +7,9 @@ function user(mode: AuthUser["mode"], admin: boolean, userId = "u-1"): AuthUser 
 }
 
 describe("terminalAccess", () => {
-  it("gives multi-user admins root, other accounts their own shell, and the account-less local user none", () => {
-    expect(terminalAccess(user("multi-user", true))).toBe("root");
-    expect(terminalAccess(user("multi-user", true, "local"))).toBe("root");
+  it("gives multi-user accounts their own shell and the account-less local admin none", () => {
+    expect(terminalAccess(user("multi-user", true))).toBe("user");
+    expect(terminalAccess(user("multi-user", true, "local"))).toBe("none");
     expect(terminalAccess(user("multi-user", false))).toBe("user");
     expect(terminalAccess(user("multi-user", false, "local"))).toBe("none");
   });

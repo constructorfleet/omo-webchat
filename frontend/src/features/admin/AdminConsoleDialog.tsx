@@ -4,16 +4,21 @@ import type { AuthUser } from "../auth/auth";
 import { useT } from "../../i18n";
 import { ModalDialog } from "../../components/ModalDialog";
 import { useConfirm } from "../../components/ConfirmDialog";
-import { IconFolder, IconGlobe, IconKey, IconSettings, IconUsers } from "../../components/icons";
+import { IconFolder, IconGlobe, IconKey, IconSettings, IconTerminal, IconUsers } from "../../components/icons";
 import { AdminUsersPanel } from "./AdminUsersPanel";
 import { SharedCredentialsPanel } from "./SharedCredentialsPanel";
 import { DefaultOmoConfigPanel } from "./DefaultOmoConfigPanel";
 import { GlobalResourcesPanel } from "./GlobalResourcesPanel";
 import { SystemFilesPanel } from "./SystemFilesPanel";
+import { TerminalDialog } from "../shell/TerminalDialog";
 import "../../styles/admin-console.css";
 
 type AdminTab = "users" | "credentials" | "defaults" | "resources" | "files";
 type DirtyPanel = "credentials" | "defaults" | "resources" | "files";
+
+// The admin launch context: /api/admin/terminal opens a root shell only in
+// multi-user mode; outside it the server runs the shell as its own account.
+const ADMIN_TERMINAL_PATH = "/api/admin/terminal";
 
 export interface AdminConsoleDialogProps {
   readonly open: boolean;
@@ -26,6 +31,7 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
   const { confirm, dialog: discardDialog } = useConfirm(t);
   const titleId = useId();
   const [activeTab, setActiveTab] = useState<AdminTab>("users");
+  const [terminalOpen, setTerminalOpen] = useState(false);
   const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<AdminTab>>(() => new Set(["users"]));
   const dirtyPanels = useRef<Record<DirtyPanel, boolean>>({
     credentials: false,
@@ -133,6 +139,12 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
         <header className="th-admin-header th-dialog-header">
           <h2 id={titleId} className="th-dialog-title">{t("admin.title")}</h2>
           <p className="th-admin-subtitle">{t("admin.subtitle")}</p>
+          <div className="th-admin-actions">
+            <button type="button" className="th-btn th-btn--ghost" onClick={() => setTerminalOpen(true)}>
+              <IconTerminal size={14} />
+              <span>{t("shell.title")}</span>
+            </button>
+          </div>
         </header>
         <div className="th-admin-layout">
           {/* Orientation flips to horizontal under 720px; keys handle both axes. */}
@@ -184,6 +196,14 @@ export function AdminConsoleDialog({ open, onClose, user }: AdminConsoleDialogPr
         </div>
       </div>
       {discardDialog}
+      {terminalOpen ? (
+        <TerminalDialog
+          title={t("shell.title")}
+          path={ADMIN_TERMINAL_PATH}
+          root={user.mode === "multi-user"}
+          onClose={() => setTerminalOpen(false)}
+        />
+      ) : null}
     </ModalDialog>
   );
 }
