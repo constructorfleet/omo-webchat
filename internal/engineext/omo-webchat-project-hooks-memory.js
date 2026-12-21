@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, open, readdir, realpath, link, unlink, writeFile } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import {
   ensureProjectStateDirectory,
   isRecord,
@@ -226,7 +226,7 @@ export async function memoryConsolidationBeforeShutdown(owner) {
           verifiedSources.length = 0;
           break;
         }
-        verifiedSources.push(cleanText(source.path, 512));
+        verifiedSources.push(cleanText(source.path));
       }
       if (verifiedSources.length === 0) {
         skipped++;

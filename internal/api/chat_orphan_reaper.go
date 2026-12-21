@@ -54,7 +54,6 @@ func (s *Server) runOrphanReaper(ctx context.Context, workspaceID, chatID string
 	if err != nil {
 		s.logger.WarnContext(ctx, "orphan-reaper could not load project configuration",
 			"workspace_id", workspaceID, "chat_id", chatID, "error", err)
-		failures = append(failures, err)
 		outcome.Effects = append(outcome.Effects, projecthooks.DeletionResourceEffect{
 			Resource: "session containers", Status: "failed", Reason: "project_configuration_unavailable",
 		})
@@ -65,7 +64,6 @@ func (s *Server) runOrphanReaper(ctx context.Context, workspaceID, chatID string
 	if err != nil {
 		s.logger.WarnContext(ctx, "orphan-reaper container cleanup configuration rejected",
 			"workspace_id", workspaceID, "chat_id", chatID, "error", err)
-		failures = append(failures, err)
 		outcome.Effects = append(outcome.Effects, projecthooks.DeletionResourceEffect{
 			Resource: "session containers", Status: "failed", Reason: "container_cleanup_configuration_invalid",
 		})

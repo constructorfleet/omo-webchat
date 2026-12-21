@@ -105,16 +105,6 @@ async function verifySource(root, value) {
   return true;
 }
 
-function validationEntry(details, content) {
-  return {
-    type: "custom_message",
-    customType: "omo-webchat.hook",
-    content,
-    display: false,
-    details,
-  };
-}
-
 async function writeDriftReport(projectRoot, sessionId, report) {
   const state = await ensureProjectStateDirectory({
     projectRoot,
