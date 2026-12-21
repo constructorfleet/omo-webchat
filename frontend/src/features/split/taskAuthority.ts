@@ -113,8 +113,10 @@ export function applyTaskActivity(task: ActivityTask, activity: TaskActivity): A
 }
 
 function preserveActivity(previous: ActivityTask | undefined, incoming: ActivityTask): ActivityTask {
-  if (previous?.activityAt === undefined) return incoming;
-  return applyTaskActivity(incoming, { at: previous.activityAt, ...previous.activityProgress });
+  const task = incoming.runStats === undefined && previous?.runStats !== undefined
+    ? { ...incoming, runStats: previous.runStats } : incoming;
+  if (previous?.activityAt === undefined) return task;
+  return applyTaskActivity(task, { at: previous.activityAt, ...previous.activityProgress });
 }
 
 /** Equal raw versions retain all raw fields. Only provenance or missing compact
@@ -287,6 +289,10 @@ export function taskAuthorityPayload(authority: TaskAuthority): unknown {
     task_id: task.taskId, name: task.name, status: task.status,
     raw_status: task.rawStatus, updated_at: task.activityAt === undefined ? task.updatedAt : task.rawUpdatedAt,
     task_summary: task.taskSummary, agent_type: task.agentType, category: task.category, model: task.model,
+    run_stats: task.runStats === undefined ? undefined : {
+      turns: task.runStats.turns,
+      tool_calls: task.runStats.toolCalls,
+    },
     created_at: task.createdAt, final_response: task.finalResponse, error_message: task.errorMessage,
     live_progress: task.liveProgress === undefined ? undefined : {
       activity: task.liveProgress.activity, started_at: task.liveProgress.startedAt,

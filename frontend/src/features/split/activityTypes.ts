@@ -14,6 +14,11 @@ export interface ActivityLiveProgress {
   readonly tokensPerSecond?: number;
 }
 
+export interface ActivityRunStats {
+  readonly turns?: number;
+  readonly toolCalls?: number;
+}
+
 export interface ActivityTask {
   readonly taskId: string;
   readonly name: string;
@@ -37,6 +42,7 @@ export interface ActivityTask {
   readonly finalResponse?: string;
   readonly errorMessage?: string;
   readonly liveProgress?: ActivityLiveProgress;
+  readonly runStats?: ActivityRunStats;
 }
 
 export interface ActivityDagNode {

@@ -98,7 +98,11 @@ export function mergeRosterTasks(
   const byId = new Map<string, ActivityTask>();
   for (const task of roster) {
     const current = live.get(task.taskId);
-    byId.set(task.taskId, current === undefined ? task : { ...task, ...current });
+    byId.set(task.taskId, current === undefined ? task : {
+      ...task,
+      ...current,
+      ...(current.runStats === undefined && task.runStats !== undefined ? { runStats: task.runStats } : {}),
+    });
   }
   for (const [id, task] of live) {
     if (!byId.has(id)) byId.set(id, task);
