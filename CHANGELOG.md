@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.19.0](https://github.com/constructorfleet/omo-webchat/compare/v0.18.2...v0.19.0) (2026-12-21)
+
+
+### Features
+
+* project hook bundles and automation settings ([#213](https://github.com/constructorfleet/omo-webchat/issues/213)) ([fbdd04f](https://github.com/constructorfleet/omo-webchat/commit/fbdd04fa7f1f791bd48bc1d5fb57dfc485968a35))
+
+
+### Bug Fixes
+
+* **chat:** clear stale blocked goal on new turn ([#229](https://github.com/constructorfleet/omo-webchat/issues/229)) ([e8e2721](https://github.com/constructorfleet/omo-webchat/commit/e8e2721b70cfd6ddc4e92f2a621fcd92c0ffee6c)), refs [#214](https://github.com/constructorfleet/omo-webchat/issues/214)
+* **frontend:** improve subagent card layout ([#227](https://github.com/constructorfleet/omo-webchat/issues/227)) ([eb0ad10](https://github.com/constructorfleet/omo-webchat/commit/eb0ad10a8d8cc4e4549bf0e631966a30a6190bbb))
+* make project access live without engine restart ([#230](https://github.com/constructorfleet/omo-webchat/issues/230)) ([d777255](https://github.com/constructorfleet/omo-webchat/commit/d77725508869c5c5af5673054298b374d83cdbf4))
+* **wsbridge:** allow long todo history reads ([#228](https://github.com/constructorfleet/omo-webchat/issues/228)) ([36953e6](https://github.com/constructorfleet/omo-webchat/commit/36953e6e1c23b02ce9dbb5b34191fac333dab89e)), refs [#216](https://github.com/constructorfleet/omo-webchat/issues/216)
+
 ## [0.18.2](https://github.com/constructorfleet/omo-webchat/compare/v0.18.1...v0.18.2) (2026-12-19)
 
 
