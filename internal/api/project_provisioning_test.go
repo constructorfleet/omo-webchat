@@ -256,6 +256,7 @@ func TestProjectProvisioning_ownerCanRetryFailedSetup(t *testing.T) {
 }
 
 func TestProjectProvisioning_restartGateUsesCurrentOpenerNotChatOwner(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	fixture := newAuthzFixture(t)
 	fixture.server.cfg.MultiUser = true
 	if err := fixture.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {

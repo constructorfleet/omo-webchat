@@ -251,6 +251,7 @@ func projectHookRuntimeConfigForTest(t *testing.T, fixture authzFixture) project
 }
 
 func TestProjectHooks_RuntimeConfigWritesAsProjectOwner(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	f := newAuthzFixture(t)
 	f.server.cfg.MultiUser = true
 	uidRange, err := identity.NewUIDRange(20000, 20100)
