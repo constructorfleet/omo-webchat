@@ -297,6 +297,8 @@ export function useChatSession(
     return frameState.submit(draft, nextSendRequestId(), session.id, clientRef.current);
   };
 
+  const resumeGoal = (): boolean => submit({ text: "/goal resume", image: null });
+
   const queueRemove = (itemId: string): boolean =>
     sendControl(queueRemoveFrame(session.id, itemId), "Failed to remove the queued item.");
 
@@ -587,6 +589,7 @@ export function useChatSession(
     goal,
     notices: frameState.notices,
     submit,
+    resumeGoal,
     compact,
     steer,
     stop,

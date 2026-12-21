@@ -61,9 +61,10 @@ func TestGoalWatchPushesOnChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	bridge := New(Config{Manager: mgr, Store: store, ServerVersion: client.ServerVersion(), Logger: logger, AgentDirFor: func(cursorstore.Chat) (string, error) { return agentDir, nil }, Principal: LocalAdminForTests, Authorize: AllowAllForTests})
 	handler := sessions.Middleware(func(userID string) (auth.Principal, bool) {
 		return auth.Principal{UserID: userID, Admin: userID == "local"}, userID == "local"
-	}, New(Config{Manager: mgr, Store: store, ServerVersion: client.ServerVersion(), Logger: logger, AgentDirFor: func(cursorstore.Chat) (string, error) { return agentDir, nil }, Principal: LocalAdminForTests, Authorize: AllowAllForTests}))
+	}, bridge)
 	ts := httptest.NewServer(handler)
 	t.Cleanup(ts.Close)
 
@@ -89,6 +90,22 @@ func TestGoalWatchPushesOnChange(t *testing.T) {
 	chat, err := store.GetChat("chat-goal")
 	if err != nil || chat.DurableSessionID == "" {
 		t.Fatalf("durable identity missing after open: %+v, %v", chat, err)
+	}
+	var acquired *connection
+	bridge.conns.Range(func(_, value any) bool {
+		acquired = value.(*connection)
+		return false
+	})
+	if acquired == nil {
+		t.Fatal("bound WebSocket connection missing")
+	}
+	acquired.stopGoalWatch()
+	staleChat := chat
+	staleChat.DurableSessionID = "durable-session-before-resume-fallback"
+	acquired.startGoalWatch(staleChat)
+	restarted := c.nextWithin(t, "chat.goal", 5*time.Second)
+	if goal, exists := restarted["goal"]; !exists || goal != nil {
+		t.Fatalf("stale-cursor bind snapshot = %v, want explicit goal:null", restarted)
 	}
 	goalPath, ok := session.GoalStatePath(agentDir, dir, chat.DurableSessionID)
 	if !ok {

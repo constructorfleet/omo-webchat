@@ -799,6 +799,11 @@
   color: var(--th-text-dim);
 }
 
+.th-goal-resume {
+  align-self: flex-start;
+  margin-top: var(--th-space-2);
+}
+
 /* The recoverable chat banners (external write, session active, send error)
    stack a title over its detail against one action that never wraps. */
 :is(.th-external-write-banner, .th-session-active-banner, .th-send-error-banner) {

@@ -547,6 +547,7 @@
   "chat.goal.statusComplete": "완료",
   "chat.goal.statusBlocked": "중단됨",
   "chat.goal.blockedReason": "중단 사유",
+  "chat.goal.resume": "골 재개",
   "chat.goal.expand": "골 펼쳐 보기",
   "chat.goal.collapse": "골 접기",
   "chat.placeholder": "메시지…",
