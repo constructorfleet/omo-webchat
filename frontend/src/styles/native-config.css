@@ -16,6 +16,9 @@
 }
 
 .th-project-tooling-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--th-space-3);
   padding: var(--th-space-1) var(--th-space-dialog-gutter) var(--th-space-dialog-gutter);
 }
 

@@ -40,6 +40,7 @@ type authzFixture struct {
 func newAuthzFixture(t *testing.T) authzFixture {
 	t.Helper()
 	dir := t.TempDir()
+	t.Setenv("OMO_CODING_AGENT_DIR", t.TempDir())
 	cursors, err := cursorstore.Open(filepath.Join(dir, "state-v2.json"))
 	if err != nil {
 		t.Fatal(err)

@@ -97,6 +97,7 @@ type Server struct {
 
 	chatLifecycleMu             sync.Mutex
 	adoptionMu                  sync.Mutex
+	projectHooksMu              sync.Mutex
 	activityCheck               sessionActivityCheck
 	chatLifecycleGeneration     sync.Map
 	chatLifecycleGenerationFIFO []chatLifecycleGenerationRecord

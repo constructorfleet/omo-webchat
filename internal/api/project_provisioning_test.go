@@ -8,12 +8,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/DevNewbie1826/omo-webchat/internal/config"
 	"github.com/DevNewbie1826/omo-webchat/internal/cursorstore"
 	"github.com/DevNewbie1826/omo-webchat/internal/identity"
+	"github.com/DevNewbie1826/omo-webchat/internal/privhelper"
 	"github.com/DevNewbie1826/omo-webchat/internal/wsbridge"
 )
 
@@ -32,6 +34,126 @@ func TestCreateWorkspace_returnsProvisioningStateBeforeSetupCompletes(t *testing
 	}
 	if response.Code != http.StatusCreated || body.Status != "provisioning" {
 		t.Fatalf("create response = %d %s, want 201 with status provisioning", response.Code, response.Body.String())
+	}
+}
+
+func TestCreateWorkspaceImportsVersionedWebchatHookSelectionAndOptions(t *testing.T) {
+	f := newWorkspaceCreationFixture(t, &config.Config{})
+	path := filepath.Join(f.root, "configured-project")
+	configDir := filepath.Join(path, ".senpi")
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	nativeConfig := []byte(`{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo native"}]}]},"webchat":{"version":1,"enabledHooks":["context-bootstrap","approval-gate","fetchDefaultBranch"],"options":{"vector-index-cleanup":{"vectorIndex":{"command":"vector-index-cli","args":["delete-session","{sessionId}"]}}}}}`)
+	configPath := filepath.Join(configDir, "hooks.json")
+	if err := os.WriteFile(configPath, nativeConfig, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	response := f.create("owner", "Configured project", path)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("create configured project: status %d, body %s", response.Code, response.Body.String())
+	}
+	var created cursorstore.Workspace
+	for _, workspace := range f.server.cursors.ListWorkspaces() {
+		if workspace.Path == path {
+			created = workspace
+			break
+		}
+	}
+	if created.ID == "" {
+		t.Fatal("created project was not stored")
+	}
+	selected := f.server.cursors.ProjectHooks(created.ID)
+	selectedSet := make(map[string]bool, len(selected))
+	for _, id := range selected {
+		selectedSet[id] = true
+	}
+	for _, id := range []string{"context-bootstrap", "approval-gate", "fetchDefaultBranch"} {
+		if !selectedSet[id] {
+			t.Errorf("imported project hook selection %v is missing %q", selected, id)
+		}
+	}
+	if len(selected) != 3 {
+		t.Errorf("imported project hook selection = %v, want three known hook IDs", selected)
+	}
+	options := f.server.cursors.ProjectHookOptions(created.ID)
+	wantOptions := map[string]any{
+		"vectorIndex": map[string]any{
+			"command": "vector-index-cli",
+			"args":    []any{"delete-session", "{sessionId}"},
+		},
+	}
+	var importedOptions map[string]any
+	if err := json.Unmarshal(options["vector-index-cleanup"], &importedOptions); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(importedOptions, wantOptions) {
+		t.Fatalf("imported owner-private options = %#v, want %#v", importedOptions, wantOptions)
+	}
+	settingsResponse := serveAs(f.server.Handler(), f.tokens["owner"], httptest.NewRequest(
+		http.MethodGet, "/api/workspaces/"+created.ID+"/hooks", nil))
+	if settingsResponse.Code != http.StatusOK {
+		t.Fatalf("read imported project hooks: status %d, body %s", settingsResponse.Code, settingsResponse.Body.String())
+	}
+	runtimePath, err := projectHookRuntimeConfigPath(os.Getenv("OMO_CODING_AGENT_DIR"), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtimeContent, err := os.ReadFile(runtimePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var runtimeConfig projectHookRuntimeConfig
+	if err := json.Unmarshal(runtimeContent, &runtimeConfig); err != nil {
+		t.Fatal(err)
+	}
+	var runtimeOptions map[string]any
+	if err := json.Unmarshal(runtimeConfig.Options["vector-index-cleanup"], &runtimeOptions); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(runtimeConfig.EnabledHooks, selected) || !reflect.DeepEqual(runtimeOptions, wantOptions) {
+		t.Fatalf("project runtime config = %+v, want selection %v and imported options", runtimeConfig, selected)
+	}
+	after, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(nativeConfig) {
+		t.Fatalf("project-created hook import changed native config: got %s, want %s", after, nativeConfig)
+	}
+}
+
+func TestCreateWorkspaceKeepsImportedHooksBeforeMultiUserOwnerProvisioning(t *testing.T) {
+	f := newWorkspaceCreationFixture(t, &config.Config{MultiUser: true})
+	path := filepath.Join(f.root, "configured-project")
+	configPath := filepath.Join(path, ".senpi", "hooks.json")
+	if err := os.MkdirAll(filepath.Dir(configPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath, []byte(`{"webchat":{"version":1,"enabledHooks":["credential-revoke"],"options":{"credential-revoke":{"temporaryCredentials":{"command":"credential-cli","args":["revoke-session","{sessionId}"]}}}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	response := f.create("owner", "Configured project", path)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("create configured project: status %d, body %s", response.Code, response.Body.String())
+	}
+	var created cursorstore.Workspace
+	for _, workspace := range f.server.cursors.ListWorkspaces() {
+		if workspace.Path == path {
+			created = workspace
+			break
+		}
+	}
+	if created.ID == "" {
+		t.Fatal("created project was not stored")
+	}
+	if got := f.server.cursors.ProjectHooks(created.ID); len(got) != 1 || got[0] != "credential-revoke" {
+		t.Fatalf("imported hooks before account provisioning = %v", got)
+	}
+	if options := f.server.cursors.ProjectHookOptions(created.ID); len(options) != 1 {
+		t.Fatalf("imported options before account provisioning = %v", options)
 	}
 }
 
@@ -134,6 +256,7 @@ func TestProjectProvisioning_ownerCanRetryFailedSetup(t *testing.T) {
 }
 
 func TestProjectProvisioning_restartGateUsesCurrentOpenerNotChatOwner(t *testing.T) {
+	requireLinuxProjectHookSupervisor(t)
 	fixture := newAuthzFixture(t)
 	fixture.server.cfg.MultiUser = true
 	if err := fixture.identities.SetProjectProvisioning("ws-matrix", identity.ProjectProvisioningReady, ""); err != nil {
@@ -147,6 +270,20 @@ func TestProjectProvisioning_restartGateUsesCurrentOpenerNotChatOwner(t *testing
 	if err := fixture.cursors.SaveChat(chat); err != nil {
 		t.Fatal(err)
 	}
+	uidRange, err := identity.NewUIDRange(20000, 20100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := fixture.identities.ReserveAccount(identity.AccountAllocation{
+		UserID: "owner", Username: "omo-u-abcdefghij", Home: t.TempDir(),
+	}, uidRange)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.identities.MarkAccountProvisioned(account); err != nil {
+		t.Fatal(err)
+	}
+	fixture.server.supervisor = privhelper.NewFake()
 	lifecycle := &projectLifecycleCallRecorder{recordOpen: true}
 	fixture.server.projectLifecycle = lifecycle
 

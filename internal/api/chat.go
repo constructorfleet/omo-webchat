@@ -2,11 +2,9 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -19,84 +17,6 @@ import (
 const chatStopTimeout = 10 * time.Second
 
 var newChatStopContext = context.WithTimeout
-
-type createChatRequest struct {
-	Name                   string           `json:"name"`
-	Provider               string           `json:"provider"`
-	RejectedResumeIdentity *json.RawMessage `json:"resumeIdentity"`
-}
-
-func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
-	ws := projectFrom(r.Context()).workspace
-	if s.blockUntilProjectReady(w, ws.ID) {
-		return
-	}
-	var req createChatRequest
-	if decodeJSON(r, &req) != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-	if req.RejectedResumeIdentity != nil {
-		writeError(w, http.StatusBadRequest, "resumeIdentity is opened from the workspace session catalog")
-		return
-	}
-	provider := strings.TrimSpace(req.Provider)
-	if provider != "" && provider != "omo" && provider != "senpi" {
-		writeError(w, http.StatusBadRequest, "provider must be omo")
-		return
-	}
-	name := strings.TrimSpace(req.Name)
-	placeholder := name == ""
-	if placeholder {
-		name = s.defaultChatName(ws)
-	}
-	id, err := newID("chat-")
-	if err != nil {
-		s.writeStoreError(w, err)
-		return
-	}
-	principal, _ := auth.PrincipalFrom(r.Context())
-	c := cursorstore.Chat{ID: id, WorkspaceID: ws.ID, CreatedBy: principal.UserID, CWD: ws.Path, Name: name, NameSource: cursorstore.NameSourceAuto, TitleIsPlaceholder: placeholder, CreatedAt: time.Now().UnixMilli()}
-	if err = s.cursors.SaveChat(c); err != nil {
-		s.writeStoreError(w, err)
-		return
-	}
-	// Run once after persistence, not on each lazy engine open or reconnect.
-	writeJSON(w, http.StatusCreated, struct {
-		chatResponse
-		projecthooks.Result
-	}{projectChat(c), s.runNewSessionHooks(r.Context(), ws)})
-}
-func (s *Server) defaultChatName(ws cursorstore.Workspace) string {
-	base := filepath.Base(filepath.Clean(ws.Path))
-	if base == "" || base == "." || base == string(filepath.Separator) {
-		base = "chat"
-	}
-	taken := map[string]bool{}
-	for _, c := range s.cursors.ListChats(ws.ID) {
-		taken[c.Name] = true
-	}
-	for i := 1; i <= 1000; i++ {
-		n := base + "-" + itoa(i)
-		if !taken[n] {
-			return n
-		}
-	}
-	return "chat"
-}
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	b := [20]byte{}
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(b[i:])
-}
 
 func (s *Server) prepareChatVersion(_ context.Context, wsID, chatID string) (uint64, error) {
 	c, err := s.cursors.GetChat(chatID)
@@ -156,6 +76,21 @@ func (s *Server) handleDeleteChat(w http.ResponseWriter, r *http.Request) {
 	s.chatDeleting[id] = true
 	s.bumpChatLifecycleVersion(id)
 	s.chatLifecycleMu.Unlock()
+	var auditHooks []projecthooks.DeletionHookOutcome
+	recordAudit := func(outcome string) {
+		audit := projecthooks.SessionDeletionAudit{
+			SessionID: id, WorkspaceID: c.WorkspaceID, Outcome: outcome, Hooks: auditHooks,
+		}
+		if err := s.recordChatDeletionAudit(context.WithoutCancel(r.Context()), c.WorkspaceID, audit); err != nil {
+			s.logger.WarnContext(r.Context(), "chat deletion audit could not be written",
+				"workspace_id", c.WorkspaceID, "chat_id", id, "error", err)
+		}
+	}
+	orphanCtx, orphanCancel := context.WithTimeout(context.WithoutCancel(r.Context()), processTerminateTimeout)
+	if orphan := s.runOrphanReaper(orphanCtx, c.WorkspaceID, id); orphan != nil {
+		auditHooks = append(auditHooks, *orphan)
+	}
+	orphanCancel()
 	ctx, cancel := newChatStopContext(context.Background(), chatStopTimeout)
 	if s.manager != nil {
 		err = s.manager.StopContext(ctx, id)
@@ -165,9 +100,25 @@ func (s *Server) handleDeleteChat(w http.ResponseWriter, r *http.Request) {
 		s.chatLifecycleMu.Lock()
 		delete(s.chatDeleting, id)
 		s.chatLifecycleMu.Unlock()
+		recordAudit("stop_failed")
 		writeError(w, http.StatusInternalServerError, "failed to stop chat")
 		return
 	}
+	if current, lookupErr := s.cursors.GetChat(id); lookupErr == nil {
+		c = current
+	}
+	deleteHookOutcomes, deleteHookErr := s.runChatDeleteHooks(context.WithoutCancel(r.Context()), c)
+	auditHooks = append(auditHooks, deleteHookOutcomes...)
+	if deleteHookErr != nil {
+		s.chatLifecycleMu.Lock()
+		delete(s.chatDeleting, id)
+		s.chatLifecycleMu.Unlock()
+		s.logger.ErrorContext(r.Context(), "chat deletion hook failed", "workspace_id", c.WorkspaceID, "chat_id", id, "error", deleteHookErr)
+		recordAudit("blocked")
+		writeError(w, http.StatusConflict, "session cleanup failed; chat was retained")
+		return
+	}
+	recordAudit("pending")
 	s.chatLifecycleMu.Lock()
 	if s.queue != nil {
 		err = s.queue.Delete(id)
@@ -196,9 +147,11 @@ func (s *Server) handleDeleteChat(w http.ResponseWriter, r *http.Request) {
 	delete(s.chatDeleting, id)
 	s.chatLifecycleMu.Unlock()
 	if err != nil && !errors.Is(err, cursorstore.ErrNotFound) {
+		recordAudit("delete_failed")
 		s.writeStoreError(w, err)
 		return
 	}
+	recordAudit("deleted")
 	w.WriteHeader(http.StatusNoContent)
 }
 func (s *Server) handleRenameChat(w http.ResponseWriter, r *http.Request) {

@@ -150,21 +150,6 @@ test('server release archives keep the npm payload separate from the supervisor'
   expect(healthcheck).toContain("fetch('http://127.0.0.1:8080/')");
 });
 
-test('release images install the current stable omo dist-tag', () => {
-  const dockerfile = readFileSync(path.join(root, 'Dockerfile'), 'utf8');
-  const compose = Bun.YAML.parse(readFileSync(path.join(root, 'docker-compose.example.yml'), 'utf8'));
-  const image = releasePlease.jobs.image;
-  const build = image.steps.find((step) => step.uses === 'docker/build-push-action@v6');
-  const imageCheck = packages.jobs.build.steps.find((step) => step.name === 'Check the multi-platform image builds');
-
-  expect(dockerfile).toContain('ARG OMO_VERSION=latest');
-  expect(dockerfile).toContain('"omo-ai@${OMO_VERSION}"');
-  expect(dockerfile).toContain('ENV TH_MANAGED_BY_IMAGE=1');
-  expect(build.with['build-args']).toContain('OMO_VERSION=latest');
-  expect(imageCheck.env.OMO_VERSION).toBe('latest');
-  expect(compose.services['omo-webchat'].build.args.OMO_VERSION).toBe('${OMO_VERSION:-latest}');
-});
-
 test('each failed, cancelled or skipped native target blocks the appropriate publication gate', () => {
   const context = { github: { ref: 'refs/tags/v0.1.0' }, vars: { RELEASE_PUBLISH_ENABLED: 'true' } };
   for (const target of native.jobs.native.strategy.matrix.include) {

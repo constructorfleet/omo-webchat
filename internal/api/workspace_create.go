@@ -155,6 +155,9 @@ func (s *Server) handleCreateWorkspace(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if err := s.importProjectHookSelection(ws); err != nil {
+		s.logger.WarnContext(r.Context(), "importing versioned Webchat project hook selection failed", "workspace_id", ws.ID, "err", err)
+	}
 	response := s.projectWorkspaceFor(ws, principal.UserID, identity.RoleOwner)
 	if s.cfg != nil && s.cfg.MultiUser {
 		response.Status = string(identity.ProjectProvisioning)

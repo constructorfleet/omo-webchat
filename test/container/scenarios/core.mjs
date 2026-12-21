@@ -124,6 +124,101 @@ export async function projectFileIsolation(fixture) {
   });
 }
 
+export async function sessionWorktrees(fixture) {
+  const owner = person(fixture, "A");
+  const editor = person(fixture, "C");
+  const projectPath = fixture.pa.path;
+  const membership = await owner.client.request(`/api/workspaces/${fixture.pa.id}/members`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ userId: editor.userId, role: "editor" }),
+  });
+  expect(membership.status).toBe(201);
+
+  const initialized = await userExec(
+    fixture,
+    owner,
+    `git -C '${projectPath}' init -b main && mkdir -p '${projectPath}/fixture' && printf '%s' row37-worktree-base > '${projectPath}/worktree-base.txt' && printf '%s\\n' 'node_modules/' '.omo/' '.senpi/' > '${projectPath}/.gitignore' && printf '%s' '{"name":"local-bootstrap-fixture","version":"1.0.0"}' > '${projectPath}/fixture/package.json' && printf '%s' '{"name":"row37-bootstrap-project","packageManager":"bun@1.4.2","dependencies":{"local-bootstrap-fixture":"file:./fixture"}}' > '${projectPath}/package.json' && cd '${projectPath}' && bun install && rm -rf node_modules && git -C '${projectPath}' add worktree-base.txt .gitignore package.json bun.lock fixture/package.json && git -C '${projectPath}' -c user.name=Row37 -c user.email=row37@example.test commit -m base`,
+  );
+  expect(initialized.exitCode).toBe(0);
+
+  const enabled = await owner.client.json(`/api/workspaces/${fixture.pa.id}/hooks`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: "worktree-init", enabled: true }),
+  });
+  expect(enabled.response.status).toBe(200);
+  expect(enabled.payload.hooks.find((hook) => hook.id === "worktree-init")?.enabled).toBe(true);
+  for (const id of ["dependency-bootstrap", "environment-preflight", "task-lease"]) {
+    const hook = await owner.client.json(`/api/workspaces/${fixture.pa.id}/hooks`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, enabled: true }),
+    });
+    expect(hook.response.status).toBe(200);
+    expect(hook.payload.hooks.find((entry) => entry.id === id)?.enabled).toBe(true);
+  }
+  const leaseConfigPath = `${projectPath}/.senpi/hooks.json`;
+  const leaseOptions = await userExec(
+    fixture,
+    owner,
+    `node -e 'const fs=require("node:fs");const p=${JSON.stringify(leaseConfigPath)};const config=JSON.parse(fs.readFileSync(p,"utf8"));config.webchat.options={...(config.webchat.options??{}),"task-lease":{resources:["issue:row37-session-worktrees"]}};fs.writeFileSync(p,JSON.stringify(config));'`,
+  );
+  expect(leaseOptions.exitCode).toBe(0);
+
+  const chat = await createChat(editor.client, fixture.pa.id, "owner-managed session worktree");
+  const expectedPath = `${projectPath}/.omo/worktrees/${chat.id}`;
+  expect(chat.engineOwner).toBe(editor.userId);
+  expect(chat.cwd).toBe(expectedPath);
+  const ownerPasswd = await fixture.suite.exec("getent", "passwd", owner.account);
+  expect(ownerPasswd.exitCode).toBe(0);
+  const ownerUid = Number(ownerPasswd.stdout.split(":")[2]);
+  const worktreeOwner = await rootExec(fixture.suite, `stat -c '%u' '${chat.cwd}'`);
+  expect(worktreeOwner.exitCode).toBe(0);
+  expect(Number(worktreeOwner.stdout.trim())).toBe(ownerUid);
+
+  const editorWrite = await userExec(fixture, editor, `printf editor > '${chat.cwd}/editor-change.txt'`);
+  expect(editorWrite.exitCode).toBe(0);
+  await exerciseTool(fixture, {
+    user: editor,
+    projectId: fixture.pa.id,
+    chatId: chat.id,
+    script: {
+      id: "row37-dependency-bootstrap-worktree",
+      command: "id -un && test -f node_modules/local-bootstrap-fixture/package.json && printf row37-dependency-bootstrap-installed",
+      expectedResult: "row37-dependency-bootstrap-installed",
+      expectedAccount: editor.account,
+      completion: "row37-dependency-bootstrap-confirmed",
+      failureCompletion: "row37-dependency-bootstrap-failed",
+    },
+  });
+  const leaseDirectory = `${projectPath}/.omo/webchat/leases`;
+  const ownerLeaseRead = await userExec(
+    fixture,
+    owner,
+    `node -e 'const fs=require("node:fs");const path=require("node:path");const dir=${JSON.stringify(leaseDirectory)};const files=fs.readdirSync(dir).filter((name)=>name.endsWith(".json"));if(files.length!==1)process.exit(2);process.stdout.write(fs.readFileSync(path.join(dir,files[0]),"utf8"));'`,
+  );
+  expect(ownerLeaseRead.exitCode).toBe(0);
+  expect(JSON.parse(ownerLeaseRead.stdout.trim()).sessionId).toBe(chat.id);
+
+  const ownerChat = await createChat(owner.client, fixture.pa.id, "owner resource lease probe");
+  expect(ownerChat.engineOwner).toBe(owner.userId);
+  await exerciseTool(fixture, {
+    user: owner,
+    projectId: fixture.pa.id,
+    chatId: ownerChat.id,
+    script: {
+      id: "row37-task-lease-owner-blocked",
+      command: "printf row37-task-lease-owner-command-ran > task-lease-marker.txt && printf row37-task-lease-owner-command-ran",
+      expectedResult: "task-lease could not acquire every configured project resource",
+      completion: "row37-task-lease-owner-blocked-confirmed",
+      failureCompletion: "row37-task-lease-owner-blocked-failed",
+    },
+  });
+  const ownerMarker = await userExec(fixture, owner, `test ! -e '${ownerChat.cwd}/task-lease-marker.txt'`);
+  expect(ownerMarker.exitCode).toBe(0);
+}
+
 export async function exerciseTool(fixture, probe) {
   const reset = await fetch(`${fixture.suite.modelOrigin}/__reset`, { method: "POST" });
   expect(reset.status).toBe(204);

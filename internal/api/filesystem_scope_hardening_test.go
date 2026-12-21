@@ -389,6 +389,55 @@ func TestProjectScopedFS_FollowerCannotMutateWhenFileReadsAreEnabled(t *testing.
 	}
 }
 
+func TestProjectScopedFS_EditorWriteCannotChangeOwnerHookSelection(t *testing.T) {
+	fixture, projectPath, _ := newProjectFSFixture(t)
+	if err := fixture.server.cursors.ReplaceProjectHooks("ws-matrix", []string{"worktree-init"}); err != nil {
+		t.Fatal(err)
+	}
+	hookPath := filepath.Join(projectPath, ".senpi", "hooks.json")
+	if err := os.MkdirAll(filepath.Dir(hookPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	original := `{"hooks":{},"webchat":{"version":1,"enabledHooks":["worktree-init"]}}`
+	if err := os.WriteFile(hookPath, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	updated := `{"hooks":{},"webchat":{"version":1,"enabledHooks":["credential-revoke"]}}`
+	changed, err := json.Marshal(map[string]string{
+		"content": updated,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writeURL := "/api/workspaces/ws-matrix/fs/write?path=" + url.QueryEscape(hookPath)
+	rec := projectFSRequest(t, fixture, "editor", http.MethodPost, writeURL, string(changed))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("editor native hook-config write = %d %s, want 204", rec.Code, rec.Body.String())
+	}
+	if got, err := os.ReadFile(hookPath); err != nil || string(got) != updated {
+		t.Fatalf("native hook config after editor write = %q, %v; want updated content", got, err)
+	}
+
+	rec = projectFSRequest(t, fixture, "owner", http.MethodGet, "/api/workspaces/ws-matrix/hooks", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner project hook settings = %d %s, want 200", rec.Code, rec.Body.String())
+	}
+	var catalog projectHookCatalog
+	if err := json.Unmarshal(rec.Body.Bytes(), &catalog); err != nil {
+		t.Fatal(err)
+	}
+	enabled := make([]string, 0, 1)
+	for _, hook := range catalog.Hooks {
+		if hook.Enabled {
+			enabled = append(enabled, hook.ID)
+		}
+	}
+	if len(enabled) != 1 || enabled[0] != "worktree-init" {
+		t.Fatalf("owner hook selection after editor file write = %v, want [worktree-init]", enabled)
+	}
+}
+
 // TestProjectScopedFS_MalformedPathsReturnBadRequest pins the 400 mapping for
 // path input the OS rejects (NUL bytes, over-long names) and that no host path
 // reaches the client.

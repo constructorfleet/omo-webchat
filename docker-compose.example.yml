@@ -5,7 +5,8 @@ services:
     build:
       context: .
       args:
-        OMO_VERSION: ${OMO_VERSION:-latest}
+        OMO_VERSION: ${OMO_VERSION:-5.1.135}
+        BUN_VERSION: ${BUN_VERSION:-1.4.2}
         EXTRA_TOOLS: ${EXTRA_TOOLS:-}
     # init: true is unnecessary because the image runs tini as PID 1.
     ports:

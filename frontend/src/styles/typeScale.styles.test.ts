@@ -25,7 +25,7 @@ describe("stylesheet type contracts", () => {
         const value = declaration.value.trim();
         if (
           isPickerPathReadableFloor(file, selector, value) ||
-          /^var\((?:--th-type-(?:display|title|input|body|secondary|label|micro|dag-compact-(?:details|name|counts|graph-state))-size|--login-(?:desktop-(?:body|secondary)|mobile-(?:body|secondary|input))-size|--(?:sidebar-mobile-(?:secondary|label)|user-menu-mobile-secondary|empty-mobile-(?:body|secondary)|picker-mobile-(?:body|secondary))-size)\)$/.test(value)
+          /^var\((?:--th-type-(?:display|title|input|body|secondary|label|micro|dag-compact-(?:details|name|counts|graph-state))-size|--login-(?:desktop-(?:body|secondary)|mobile-(?:body|secondary|input))-size|--(?:sidebar-mobile-(?:secondary|label)|user-menu-mobile-secondary|empty-mobile-(?:body|secondary)|picker-mobile-(?:body|secondary)|project-automation-(?:body|secondary|label))-size)\)$/.test(value)
         ) {
           return;
         }

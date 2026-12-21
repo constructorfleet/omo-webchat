@@ -70,8 +70,13 @@ export function makeApi(options: {
 
     if (method === "GET" && path.endsWith("/members")) return jsonResponse(options.members ?? []);
     if (method === "GET" && path.endsWith("/hooks")) {
-      return jsonResponse(["fetchDefaultBranch", "uncommittedChanges", "branchDivergence", "recentCommits", "dependencyChanges"]
-        .map(id => ({ id, enabled: false })));
+      return jsonResponse({
+        hooks: ["fetchDefaultBranch", "uncommittedChanges", "branchDivergence", "recentCommits", "dependencyChanges"]
+          .map((id) => ({ id, enabled: false, event: "SessionStart" })),
+        bundles: [],
+        nativeConfigPath: ".senpi/hooks.json",
+        rulesPath: ".omo/rules",
+      });
     }
     if (method === "GET" && path === "/api/teams") return jsonResponse(options.teams ?? []);
     if (method === "GET" && path.endsWith("/invites")) return jsonResponse(options.invites ?? []);

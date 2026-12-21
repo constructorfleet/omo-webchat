@@ -50,8 +50,10 @@ type Message struct {
 }
 
 type Result struct {
-	Failed   []string  `json:"failedHooks,omitempty"`
-	Messages []Message `json:"hookMessages,omitempty"`
+	Failed          []string  `json:"failedHooks,omitempty"`
+	Messages        []Message `json:"hookMessages,omitempty"`
+	WorktreePath    string    `json:"worktreePath,omitempty"`
+	WorktreeCreated bool      `json:"worktreeCreated,omitempty"`
 }
 
 const maxMessage = 1024

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-
-	"github.com/DevNewbie1826/omo-webchat/internal/projecthooks"
 )
 
 // UpdateInstallationArgs is deliberately empty: only the configured installation may be updated.
@@ -336,21 +334,6 @@ type CloneProjectAsArgs struct {
 
 func (a CloneProjectAsArgs) Validate() error {
 	return errors.Join(validateUsername(a.Username), ValidateCloneURL(a.URL), validatePath("dst", a.Dst))
-}
-
-type RunProjectHooksAsArgs struct {
-	Username string   `json:"username"`
-	Path     string   `json:"path"`
-	Hooks    []string `json:"hooks"`
-}
-
-type ProjectHooksResult = projecthooks.Result
-
-func (a RunProjectHooksAsArgs) Validate() error {
-	if !projecthooks.ValidSelection(a.Hooks) {
-		return errors.New("invalid project hook selection")
-	}
-	return errors.Join(validateUsername(a.Username), validatePath("path", a.Path))
 }
 
 type GiteaAuthAction string

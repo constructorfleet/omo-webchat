@@ -765,6 +765,7 @@ export function SessionTree({
       <ProjectToolingDialog
         workspace={toolingWorkspace}
         onClose={() => setToolingWorkspaceId(null)}
+        {...(onOpenProjectFiles ? { onOpenProjectFiles } : {})}
       />
     </div>
   );

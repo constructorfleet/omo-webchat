@@ -83,12 +83,86 @@ describe("SessionTree project row actions", () => {
     expect(container.querySelector("#th-tree-overflow-ws-1")).toBeNull();
   });
 
+  it("opens project automation from the owner's Tooling menu action", async () => {
+    const response = (body: unknown): Response => new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://localhost").pathname;
+      if (path.endsWith("/hooks")) {
+        return response({
+          hooks: [
+            { id: "fetchDefaultBranch", enabled: false, event: "SessionStart" },
+            { id: "uncommittedChanges", enabled: false, event: "SessionStart" },
+            { id: "branchDivergence", enabled: false, event: "SessionStart" },
+            { id: "recentCommits", enabled: false, event: "SessionStart" },
+            { id: "dependencyChanges", enabled: false, event: "SessionStart" },
+          ],
+          bundles: [],
+          nativeConfigPath: ".senpi/hooks.json",
+          rulesPath: ".omo/rules",
+        });
+      }
+      if (path.endsWith("/native-config/mcp")) {
+        return response({ path: "/work/project/.omo/agent/mcp.json", exists: false, content: "" });
+      }
+      if (path.endsWith("/native-config/lsp")) {
+        return response({ path: "/work/project/.omo/lsp-client.json", exists: false, content: "" });
+      }
+      if (path.endsWith("/omo-config")) {
+        return response({ path: "/work/project/.omo/omo.jsonc", exists: false, content: "{}", revision: "" });
+      }
+      if (path === "/api/omo-config/schema") return response({ type: "object", properties: {} });
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(owned);
+    act(() => container.querySelector<HTMLButtonElement>("button[aria-controls='th-tree-overflow-ws-1']")?.click());
+    const tooling = Array.from(container.querySelectorAll<HTMLButtonElement>("#th-tree-overflow-ws-1 button"))
+      .find((button) => button.textContent === "sidebar.ws.tooling");
+    expect(tooling).not.toBeUndefined();
+    if (tooling === undefined) throw new Error("Missing project tooling menu item");
+
+    await act(async () => {
+      tooling.click();
+      await Promise.all(fetchMock.mock.results.flatMap((result) =>
+        result.type === "return" ? [result.value] : [],
+      ));
+      await Promise.resolve();
+    });
+    expect(document.querySelector("#th-project-tooling-dialog")).not.toBeNull();
+    expect(document.querySelector('section[aria-labelledby="th-project-hooks"]')).not.toBeNull();
+    const projectConfig = document.querySelector<HTMLButtonElement>(
+      '#th-project-tooling-dialog button[aria-controls="th-omo-config-dialog"]',
+    );
+    expect(projectConfig).not.toBeNull();
+    if (projectConfig === null) throw new Error("Missing native OmO configuration action");
+
+    await act(async () => projectConfig.click());
+    const closingOverlay = document.querySelector<HTMLElement>('.th-modal-overlay[data-state="closing"]');
+    expect(closingOverlay).not.toBeNull();
+    expect(document.querySelector("#th-omo-config-dialog")).toBeNull();
+    if (closingOverlay === null) throw new Error("Project tooling dialog did not begin closing");
+    await act(async () => {
+      closingOverlay.dispatchEvent(new Event("animationend", { bubbles: true }));
+      await Promise.all(fetchMock.mock.results.flatMap((result) =>
+        result.type === "return" ? [result.value] : [],
+      ));
+      await Promise.resolve();
+    });
+    expect(document.querySelector("#th-project-tooling-dialog")).toBeNull();
+    expect(document.querySelector("#th-omo-config-dialog")).not.toBeNull();
+  });
+
   it("draws New session as a compose glyph, not a bare plus", () => {
     render(owned);
     const add = container.querySelector("button[aria-label='sidebar.ws.addTerminal']");
     const paths = Array.from(add?.querySelectorAll("path") ?? []).map((path) => path.getAttribute("d"));
-    expect(paths).not.toContain("M12 5v14M5 12h14");
-    expect(paths.length).toBeGreaterThan(1);
+    expect(paths).toEqual([
+      "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+      "M12 7v6M9 10h6",
+    ]);
   });
 
   it("opens project files through the Files action", () => {

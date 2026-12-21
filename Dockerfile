@@ -40,7 +40,8 @@ RUN mkdir -p /out/bin \
 FROM node:24-bookworm-slim AS node-runtime
 
 FROM debian:stable-slim AS runtime
-ARG OMO_VERSION=latest
+ARG OMO_VERSION=5.1.135
+ARG BUN_VERSION=1.4.2
 ARG GH_VERSION=2.106.1
 ARG GLAB_VERSION=1.136.0
 ARG GT_VERSION=2.1.0
@@ -83,7 +84,7 @@ RUN set -eu; \
       libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libgtk-3-0t64 ;; esac \
  && ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
- && npm install --global --no-audit --no-fund --allow-scripts=bun,omo-ai,esbuild,@google/genai,protobufjs "bun@1.2.21" "omo-ai@${OMO_VERSION}" \
+ && npm install --global --no-audit --no-fund --allow-scripts=bun,omo-ai,esbuild,@google/genai,protobufjs "bun@${BUN_VERSION}" "omo-ai@${OMO_VERSION}" \
  && cli_dir="$(mktemp -d)" \
  && case "$TARGETARCH" in amd64) cli_arch=amd64 ;; arm64) cli_arch=arm64 ;; *) echo "Unsupported TARGETARCH for developer CLIs: $TARGETARCH" >&2; exit 1 ;; esac \
  && gh_archive="gh_${GH_VERSION}_linux_${cli_arch}.tar.gz" \
@@ -252,6 +253,57 @@ COPY --from=go-build /out/omo-tool-auth-helper /usr/local/bin/omo-tool-auth-help
 COPY --from=gopls /out/bin/ /usr/local/bin/
 COPY docker/entrypoint.sh /usr/local/bin/omo-webchat-entrypoint
 COPY internal/engineext/omo-webchat-processes.js /usr/local/lib/omo-webchat/omo-webchat-processes.js
+COPY internal/engineext/omo-webchat-project-hooks.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks.js
+COPY internal/engineext/omo-webchat-project-hooks-announce.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-announce.js
+COPY internal/engineext/omo-webchat-project-hooks-baseline.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-baseline.js
+COPY internal/engineext/omo-webchat-project-hooks-budget.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-budget.js
+COPY internal/engineext/omo-webchat-project-hooks-provider.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-provider.js
+COPY internal/engineext/omo-webchat-project-hooks-permissions.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-permissions.js
+COPY internal/engineext/omo-webchat-project-hooks-reservations.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-reservations.js
+COPY internal/engineext/omo-webchat-project-hooks-routing.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-routing.js
+COPY internal/engineext/omo-webchat-project-hooks-lease.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-lease.js
+COPY internal/engineext/omo-webchat-project-command.js /usr/local/lib/omo-webchat/omo-webchat-project-command.js
+COPY internal/engineext/omo-webchat-project-hooks-context.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-context.js
+COPY internal/engineext/omo-webchat-project-hooks-contract.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-contract.js
+COPY internal/engineext/omo-webchat-project-hooks-conflicts.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-conflicts.js
+COPY internal/engineext/omo-webchat-project-hooks-dedup.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-dedup.js
+COPY internal/engineext/omo-webchat-project-hooks-knowledge.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-knowledge.js
+COPY internal/engineext/omo-webchat-project-hooks-dependencies.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-dependencies.js
+COPY internal/engineext/omo-webchat-project-hooks-environment.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-environment.js
+COPY internal/engineext/omo-webchat-project-hooks-recovery.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-recovery.js
+COPY internal/engineext/omo-webchat-project-hooks-snapshot.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-snapshot.js
+COPY internal/engineext/omo-webchat-project-hooks-slice.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-slice.js
+COPY internal/engineext/omo-webchat-project-hooks-trace.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-trace.js
+COPY internal/engineext/omo-webchat-project-hooks-task-context.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-task-context.js
+COPY internal/engineext/omo-webchat-project-hooks-quality.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-quality.js
+COPY internal/engineext/omo-webchat-project-hooks-verification.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-verification.js
+COPY internal/engineext/omo-webchat-project-hooks-scope.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-scope.js
+COPY internal/engineext/omo-webchat-project-hooks-regression.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-regression.js
+COPY internal/engineext/omo-webchat-project-hooks-artifacts.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-artifacts.js
+COPY internal/engineext/omo-webchat-project-hooks-distill.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-distill.js
+COPY internal/engineext/omo-webchat-project-hooks-decisions.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-decisions.js
+COPY internal/engineext/omo-webchat-project-hooks-failure.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-failure.js
+COPY internal/engineext/omo-webchat-project-hooks-retry.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-retry.js
+COPY internal/engineext/omo-webchat-project-hooks-checkpoint.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-checkpoint.js
+COPY internal/engineext/omo-webchat-project-hooks-release.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-release.js
+COPY internal/engineext/omo-webchat-project-hooks-dependency.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-dependency.js
+COPY internal/engineext/omo-webchat-project-hooks-worktree.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-worktree.js
+COPY internal/engineext/omo-webchat-project-hooks-digest.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-digest.js
+COPY internal/engineext/omo-webchat-project-hooks-memory.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-memory.js
+COPY internal/engineext/omo-webchat-project-hooks-knowledge-index.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-knowledge-index.js
+COPY internal/engineext/omo-webchat-project-hooks-final-quality.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-final-quality.js
+COPY internal/engineext/omo-webchat-project-hooks-approval.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-approval.js
+COPY internal/engineext/omo-webchat-project-hooks-git.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-git.js
+COPY internal/engineext/omo-webchat-project-hooks-issue.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-issue.js
+COPY internal/engineext/omo-webchat-project-hooks-cost.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-cost.js
+COPY internal/engineext/omo-webchat-project-hooks-unfinished.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-unfinished.js
+COPY internal/engineext/omo-webchat-project-hooks-architecture.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-architecture.js
+COPY internal/engineext/omo-webchat-project-hooks-export.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-export.js
+COPY internal/engineext/omo-webchat-project-hooks-notify.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-notify.js
+COPY internal/engineext/omo-webchat-project-hooks-retrospective.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-retrospective.js
+COPY internal/engineext/omo-webchat-hook-runner.js /usr/local/lib/omo-webchat/omo-webchat-hook-runner.js
+COPY internal/engineext/omo-webchat-project-hooks-utils.js /usr/local/lib/omo-webchat/omo-webchat-project-hooks-utils.js
+COPY internal/engineext/omo-webchat-project-http.js /usr/local/lib/omo-webchat/omo-webchat-project-http.js
 COPY docker/gh-wrapper.sh /usr/local/bin/gh
 COPY docker/glab-wrapper.sh /usr/local/bin/glab
 COPY docker/aws-wrapper.sh /usr/local/bin/aws
@@ -263,6 +315,57 @@ RUN chmod 0755 /usr/local/bin/omo-webchat /usr/local/bin/omo-webchat-supervisor 
  /usr/local/bin/gh /usr/local/bin/glab /usr/local/bin/aws /usr/local/bin/gcloud \
  && chown -R root:root /usr/local/lib/omo-webchat && chmod 0755 /usr/local/lib/omo-webchat \
  && chmod 0644 /usr/local/lib/omo-webchat/omo-webchat-processes.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-announce.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-baseline.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-budget.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-provider.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-permissions.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-reservations.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-routing.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-lease.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-command.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-context.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-contract.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-conflicts.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-dedup.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-knowledge.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-dependencies.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-environment.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-recovery.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-snapshot.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-slice.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-trace.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-task-context.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-quality.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-verification.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-scope.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-regression.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-artifacts.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-distill.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-decisions.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-failure.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-retry.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-checkpoint.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-release.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-dependency.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-worktree.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-digest.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-memory.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-knowledge-index.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-final-quality.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-approval.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-git.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-issue.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-cost.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-unfinished.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-architecture.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-export.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-notify.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-retrospective.js \
+   /usr/local/lib/omo-webchat/omo-webchat-hook-runner.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-hooks-utils.js \
+   /usr/local/lib/omo-webchat/omo-webchat-project-http.js \
  && printf '[safe]\n\tdirectory = *\n' > /etc/gitconfig \
  && if command -v podman >/dev/null; then \
       install -D -m 0644 /usr/local/share/omo-webchat/containers.conf /etc/containers/containers.conf \

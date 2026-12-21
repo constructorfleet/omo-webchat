@@ -21,6 +21,12 @@ func prepareEndpoint(_ context.Context, cfg EnsureConfig) error {
 	if err := os.MkdirAll(cfg.StateDir, 0700); err != nil {
 		return fmt.Errorf("omorpc: create daemon state directory: %w", err)
 	}
+	// The native host supervisor keeps its state under
+	// <agentDir>/rpc-host-daemon/<hash>/ and fails to start when the shared
+	// parent is missing, so create it before launch.
+	if err := os.MkdirAll(filepath.Join(cfg.AgentDir, "rpc-host-daemon"), 0700); err != nil {
+		return fmt.Errorf("omorpc: create host daemon directory: %w", err)
+	}
 	return nil
 }
 

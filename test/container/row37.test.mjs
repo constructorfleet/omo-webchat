@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { accountsAndRestart, authMethods, projectFileIsolation } from "./scenarios/core.mjs";
+import { accountsAndRestart, authMethods, projectFileIsolation, sessionWorktrees } from "./scenarios/core.mjs";
 import {
   followerCanStreamButCannotSend,
   promotedEditorUsesChatOwnerEngine,
@@ -35,6 +35,10 @@ test("scenario 1: users own isolated projects and retain UIDs after restart", as
 
 test("scenario 2: cross-project tool reads are denied while owner reads succeed", async () => {
   await projectFileIsolation(fixture);
+}, 900000);
+
+test("scenario 2b: session worktrees are created by the project owner for an editor", async () => {
+  await sessionWorktrees(fixture);
 }, 900000);
 
 test("scenario 3: project followers stream chat but cannot send", async () => {

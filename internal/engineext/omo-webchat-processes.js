@@ -1,4 +1,4 @@
-// allow: SIZE_OK — engineext.Install and the supervisor ship this extension as one standalone file.
+// allow: SIZE_OK - one process-tree RPC state machine owns the shared per-session process snapshots.
 // Engine extension contract (consumed by internal/session/processes.go), answered on the chat's routing session:
 //   omo-webchat.processes.list                        -> process tree of this session and its task children
 //   omo-webchat.processes.peek {sessionId, id}        -> rendered screen (view:"screen" never consumes the
@@ -6,6 +6,49 @@
 //   omo-webchat.processes.terminate {sessionId, id?}  -> kill_bash one process, or every running one of an owner
 // Changes push the extension event `omo-webchat.processes` on every ancestor session. Security: a request only
 // reaches owners inside the requesting session's own spawnedBy tree.
+
+import { isRecord } from "./omo-webchat-project-hooks-utils.js";
+import { prepareTaskProjectContext } from "./omo-webchat-project-hooks-task-context.js";
+import {
+  claimResourceSlot,
+  resetResourceSlots,
+  reserveResourceSlots,
+  settleResourceSlots,
+} from "./omo-webchat-project-hooks-reservations.js";
+import { conflictDetectionToolCall, releaseConflictLocks } from "./omo-webchat-project-hooks-conflicts.js";
+import { routeSubagentTasks } from "./omo-webchat-project-hooks-routing.js";
+import {
+  agentDeduplicationTaskCall,
+  finishAgentDeduplicationSession,
+  settleAgentDeduplicationTaskCall,
+} from "./omo-webchat-project-hooks-dedup.js";
+import {
+  prepareSubagentTask,
+  projectToolCallGuard,
+  registerProjectHookObservers,
+  runProjectHooks,
+  runSubagentStopHooks,
+  runSubagentStartHooks,
+} from "./omo-webchat-project-hooks.js";
+import { permissionScopeToolCall } from "./omo-webchat-project-hooks-permissions.js";
+import { captureToolFailure } from "./omo-webchat-project-hooks-failure.js";
+import { releaseTaskLease } from "./omo-webchat-project-hooks-lease.js";
+import { dependencyUnblockToolResult } from "./omo-webchat-project-hooks-dependency.js";
+import { worktreeReconcileToolResult } from "./omo-webchat-project-hooks-worktree.js";
+import { sessionDigestBeforeShutdown } from "./omo-webchat-project-hooks-digest.js";
+import { finalQualityGateBeforeShutdown } from "./omo-webchat-project-hooks-final-quality.js";
+import { gitFinalizeBeforeShutdown } from "./omo-webchat-project-hooks-git.js";
+import { issueSyncBeforeShutdown } from "./omo-webchat-project-hooks-issue.js";
+import { memoryConsolidationBeforeShutdown } from "./omo-webchat-project-hooks-memory.js";
+import { knowledgeIndexBeforeShutdown } from "./omo-webchat-project-hooks-knowledge-index.js";
+import { costReportBeforeShutdown } from "./omo-webchat-project-hooks-cost.js";
+import { unfinishedWorkBeforeShutdown } from "./omo-webchat-project-hooks-unfinished.js";
+import { architectureDriftBeforeShutdown } from "./omo-webchat-project-hooks-architecture.js";
+import { sessionExportBeforeShutdown } from "./omo-webchat-project-hooks-export.js";
+import { completionNotifyBeforeShutdown } from "./omo-webchat-project-hooks-notify.js";
+import { retrospectiveBeforeShutdown } from "./omo-webchat-project-hooks-retrospective.js";
+import { approvalGateBeforeShutdown } from "./omo-webchat-project-hooks-approval.js";
+import { runHookPlan } from "./omo-webchat-hook-runner.js";
 
 const REGISTRY_KEY = Symbol.for("omo-webchat.processes.registry.v1");
 const EVENT_NAME = "omo-webchat.processes";
@@ -17,6 +60,21 @@ const RECENT_LIMIT = 64; // maxProcessesPerOwner in internal/session/processes.g
 const TEXT_LIMIT = 4096;
 const PEEK_LIMIT = 16 * 1024;
 const BACKGROUND_SOURCE = "terminal-background-sessions";
+const SESSION_END_HOOK_PLAN = [
+  { id: "final-quality-gate" },
+  { id: "approval-gate", after: ["final-quality-gate"] },
+  { id: "git-finalize", after: ["approval-gate"] },
+  { id: "issue-sync", after: ["git-finalize"] },
+  { id: "memory-consolidation", after: ["issue-sync"] },
+  { id: "knowledge-index", after: ["memory-consolidation"] },
+  { id: "cost-report", after: ["knowledge-index"] },
+  { id: "unfinished-work", after: ["cost-report"] },
+  { id: "architecture-drift", after: ["unfinished-work"] },
+  { id: "session-export", after: ["architecture-drift"] },
+  { id: "retrospective", after: ["session-export"] },
+  { id: "completion-notify", after: ["retrospective"] },
+  { id: "session-digest", after: ["completion-notify"] },
+];
 
 function registry() {
   const existing = globalThis[REGISTRY_KEY];
@@ -32,10 +90,6 @@ function text(value) {
 
 function finiteNumber(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
-function isRecord(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function resultText(result) {
@@ -54,6 +108,63 @@ function createOwner(pi) {
     parentSessionId: undefined,
     rootSessionId: undefined,
     taskId: undefined,
+    preflight: undefined,
+    permissionScope: undefined,
+    resourceReservation: undefined,
+    conflictDetection: false,
+    conflictKeys: new Set(),
+    duplicateAssignment: false,
+    agentSettled: false,
+    taskContract: undefined,
+    contractValidationOptions: undefined,
+    contractValidationAttempts: 0,
+    toolFailureEvidence: [],
+    lastAgentEnd: undefined,
+    failureClassification: undefined,
+    assignmentRecordPath: undefined,
+    assignmentFingerprint: undefined,
+    pendingAssignmentCalls: new Map(),
+    projectHookConfig: undefined,
+    sessionObjective: "",
+    hookRunAudit: [],
+    hookSignal: undefined,
+    finalQualityGateOptions: undefined,
+    finalQualityGate: undefined,
+    approvalGateOptions: undefined,
+    approvalGate: undefined,
+    gitFinalizeOptions: undefined,
+    gitFinalizeInitialPaths: [],
+    gitFinalizeSnapshotStatus: undefined,
+    gitFinalize: undefined,
+    issueSyncOptions: undefined,
+    issueSync: undefined,
+    sessionDigestOptions: undefined,
+    lastAssistantResponse: "",
+    sessionDigest: undefined,
+    memoryConsolidationOptions: undefined,
+    memoryConsolidation: undefined,
+    knowledgeIndexOptions: undefined,
+    knowledgeIndex: undefined,
+    costReportOptions: undefined,
+    costReport: undefined,
+    unfinishedWorkOptions: undefined,
+    unfinishedWork: undefined,
+    architectureDriftOptions: undefined,
+    architectureDrift: undefined,
+    sessionManager: undefined,
+    sessionExportOptions: undefined,
+    sessionExport: undefined,
+    completionNotifyOptions: undefined,
+    completionNotify: undefined,
+    retrospectiveOptions: undefined,
+    retrospective: undefined,
+    sessionStartedAtMs: undefined,
+    currentModel: undefined,
+    sessionUsage: undefined,
+    sessionStartHooksChecked: false,
+    subagentStartHooksChecked: false,
+    pendingResourceSlots: 0,
+    pendingResourceCalls: new Map(),
     shells: new Map(),
     monitors: new Map(),
     recent: [],
@@ -249,6 +360,7 @@ function snapshot(owners, rootSessionId) {
 export default function omoWebchatProcesses(pi) {
   const owners = registry();
   const owner = createOwner(pi);
+  registerProjectHookObservers(pi, owner);
 
   const emitFor = (target) => {
     if (target.emitQueued) return;
@@ -281,25 +393,63 @@ export default function omoWebchatProcesses(pi) {
   });
 
   pi.on("tool_call", (event) => {
-    if (event.toolName === "bash_input" && text(event.input?.bash_id) !== undefined) {
-      owner.interactive.add(event.input.bash_id);
-      owner.changed();
+    const blocked = projectToolCallGuard(owner, event);
+    if (blocked !== undefined) return blocked;
+    const trackProcessCall = () => {
+      if (event.toolName === "bash_input" && text(event.input?.bash_id) !== undefined) {
+        owner.interactive.add(event.input.bash_id);
+        owner.changed();
+        return undefined;
+      }
+      if ((event.toolName === "bash" || event.toolName === "monitor") && text(event.input?.command) !== undefined) {
+        owner.pendingCalls.set(event.toolCallId, event.input.command);
+      }
       return undefined;
-    }
-    if ((event.toolName === "bash" || event.toolName === "monitor") && text(event.input?.command) !== undefined) {
-      owner.pendingCalls.set(event.toolCallId, event.input.command);
-    }
-    return undefined;
+    };
+    const continueCall = () => {
+      const startCall = () => {
+        if (event.toolName !== "task") return trackProcessCall();
+        const activeChildren = [...owners.values()]
+          .filter((child) => child.parentSessionId === owner.sessionId).length;
+        const reservationBlocked = reserveResourceSlots(owner, event, activeChildren);
+        if (reservationBlocked !== undefined) return reservationBlocked;
+        return agentDeduplicationTaskCall(owner, event).then((duplicate) => {
+          if (duplicate !== undefined) {
+            settleResourceSlots(owner, { ...event, isError: true });
+            return duplicate;
+          }
+          routeSubagentTasks(owner, event);
+          return prepareSubagentTask(owner, event).then(trackProcessCall);
+        });
+      };
+      if (!owner.conflictDetection) return startCall();
+      return conflictDetectionToolCall(owner, event).then((conflict) => conflict ?? startCall());
+    };
+    if (owner.permissionScope === undefined) return continueCall();
+    return permissionScopeToolCall(owner, event).then((scopeBlocked) => scopeBlocked ?? continueCall());
   });
   pi.on("tool_result", (event) => {
-    const command = owner.pendingCalls.get(event.toolCallId);
-    owner.pendingCalls.delete(event.toolCallId);
-    const id = isRecord(event.details) ? text(event.details.bash_id) : undefined;
-    if (command !== undefined && id !== undefined) {
-      owner.commands.set(id, command.slice(0, TEXT_LIMIT));
-      owner.changed();
+    captureToolFailure(owner, event);
+    settleResourceSlots(owner, event);
+    const result = event.toolName === "workflow"
+      ? dependencyUnblockToolResult(owner, event)
+      : event.toolName === "task"
+        ? worktreeReconcileToolResult(owner, event)
+        : undefined;
+    const trackProcessResult = () => {
+      const command = owner.pendingCalls.get(event.toolCallId);
+      owner.pendingCalls.delete(event.toolCallId);
+      const id = isRecord(event.details) ? text(event.details.bash_id) : undefined;
+      if (command !== undefined && id !== undefined) {
+        owner.commands.set(id, command.slice(0, TEXT_LIMIT));
+        owner.changed();
+      }
+      return result;
+    };
+    if (event.toolName === "task" && event.isError === true) {
+      return settleAgentDeduplicationTaskCall(owner, event).then(trackProcessResult);
     }
-    return undefined;
+    return trackProcessResult();
   });
 
   pi.on("session_start", (_event, ctx) => {
@@ -307,19 +457,172 @@ export default function omoWebchatProcesses(pi) {
     const sessionId = text(manager?.getSessionId?.());
     if (sessionId === undefined) return;
     const spawnedBy = manager?.getHeader?.()?.spawnedBy;
+    releaseConflictLocks(owner);
     owner.sessionId = sessionId;
+    owner.sessionManager = manager;
+    owner.cwd = text(ctx?.cwd);
+    owner.preflight = undefined;
+    owner.permissionScope = undefined;
+    owner.resourceReservation = undefined;
+    owner.conflictDetection = false;
+    owner.conflictKeys = new Set();
+    owner.duplicateAssignment = false;
+    owner.agentSettled = false;
+    owner.taskContract = undefined;
+    owner.contractValidationOptions = undefined;
+    owner.contractValidationAttempts = 0;
+    owner.toolFailureEvidence = [];
+    owner.lastAgentEnd = undefined;
+    owner.failureClassification = undefined;
+    owner.assignmentRecordPath = undefined;
+    owner.assignmentFingerprint = undefined;
+    owner.pendingAssignmentCalls = new Map();
+    owner.projectHookConfig = undefined;
+    owner.sessionObjective = "";
+    owner.hookRunAudit = [];
+    owner.hookSignal = undefined;
+    owner.finalQualityGateOptions = undefined;
+    owner.finalQualityGate = undefined;
+    owner.approvalGateOptions = undefined;
+    owner.approvalGate = undefined;
+    owner.gitFinalizeOptions = undefined;
+    owner.gitFinalizeInitialPaths = [];
+    owner.gitFinalizeSnapshotStatus = undefined;
+    owner.gitFinalize = undefined;
+    owner.issueSyncOptions = undefined;
+    owner.issueSync = undefined;
+    owner.sessionDigestOptions = undefined;
+    owner.lastAssistantResponse = "";
+    owner.sessionDigest = undefined;
+    owner.memoryConsolidationOptions = undefined;
+    owner.memoryConsolidation = undefined;
+    owner.knowledgeIndexOptions = undefined;
+    owner.knowledgeIndex = undefined;
+    owner.costReportOptions = undefined;
+    owner.costReport = undefined;
+    owner.unfinishedWorkOptions = undefined;
+    owner.unfinishedWork = undefined;
+    owner.architectureDriftOptions = undefined;
+    owner.architectureDrift = undefined;
+    owner.sessionExportOptions = undefined;
+    owner.sessionExport = undefined;
+    owner.completionNotifyOptions = undefined;
+    owner.completionNotify = undefined;
+    owner.retrospectiveOptions = undefined;
+    owner.retrospective = undefined;
+    owner.sessionUsage = undefined;
+    owner.sessionStartedAtMs = Date.now();
+    const model = ctx?.getModel?.();
+    owner.currentModel = isRecord(model)
+      ? {
+        ...(typeof model.provider === "string" ? { provider: model.provider } : {}),
+        ...(typeof model.id === "string" ? { id: model.id } : {}),
+      }
+      : undefined;
+    resetResourceSlots(owner);
+    owner.sessionStartHooksChecked = false;
+    owner.subagentStartHooksChecked = false;
     owner.parentSessionId = isRecord(spawnedBy) ? text(spawnedBy.parentSessionId) : undefined;
     owner.rootSessionId = isRecord(spawnedBy) ? text(spawnedBy.rootSessionId) : undefined;
     owner.taskId = isRecord(spawnedBy) ? text(spawnedBy.taskId) : undefined;
+    if (owner.parentSessionId !== undefined) {
+      if (owner.cwd !== undefined) prepareTaskProjectContext(owner.cwd);
+      const parent = owners.get(owner.parentSessionId);
+      if (parent !== undefined) claimResourceSlot(parent);
+    }
     owners.set(sessionId, owner);
     owner.changed();
   });
-  pi.on("session_shutdown", () => {
+  pi.on("before_agent_start", async (event, ctx) => {
+    if (event.preview === true) return undefined;
+    const cwd = text(ctx?.cwd) ?? owner.cwd;
+    if (cwd === undefined) return undefined;
+    if (owner.parentSessionId !== undefined) {
+      if (owner.subagentStartHooksChecked) return undefined;
+      return runSubagentStartHooks({ owner, event, cwd, context: ctx });
+    }
+    if (owner.sessionStartHooksChecked) return undefined;
+    return runProjectHooks({ owner, event, cwd, context: ctx, extension: pi });
+  });
+  pi.on("agent_settled", () => {
+    owner.agentSettled = true;
+  });
+  pi.on("agent_before_settle", (event, context) =>
+    runSubagentStopHooks(owner, event, { extension: pi, context }),
+  );
+  pi.on("session_shutdown", (event, context) => {
     if (owner.sessionId === undefined || owners.get(owner.sessionId) !== owner) return;
     const ancestors = ancestry(owners, owner.sessionId).slice(1);
-    owner.clearScreens();
-    owners.delete(owner.sessionId);
-    for (const ancestor of ancestors) emitFor(ancestor);
+    const cleanup = async () => {
+      let finalizerError;
+      const finalizers = new Map([
+        ["final-quality-gate", finalQualityGateBeforeShutdown],
+        ["approval-gate", (currentOwner) => approvalGateBeforeShutdown(currentOwner, event, context)],
+        ["git-finalize", gitFinalizeBeforeShutdown],
+        ["issue-sync", issueSyncBeforeShutdown],
+        ["memory-consolidation", memoryConsolidationBeforeShutdown],
+        ["knowledge-index", knowledgeIndexBeforeShutdown],
+        ["cost-report", costReportBeforeShutdown],
+        ["unfinished-work", unfinishedWorkBeforeShutdown],
+        ["architecture-drift", architectureDriftBeforeShutdown],
+        ["session-export", sessionExportBeforeShutdown],
+        ["retrospective", retrospectiveBeforeShutdown],
+        ["completion-notify", (currentOwner) => completionNotifyBeforeShutdown(currentOwner, event)],
+        ["session-digest", sessionDigestBeforeShutdown],
+      ]);
+      const enabledFinalizers = new Set([
+        ["final-quality-gate", owner.finalQualityGateOptions],
+        ["approval-gate", owner.approvalGateOptions],
+        ["git-finalize", owner.gitFinalizeOptions],
+        ["issue-sync", owner.issueSyncOptions],
+        ["memory-consolidation", owner.memoryConsolidationOptions],
+        ["knowledge-index", owner.knowledgeIndexOptions],
+        ["cost-report", owner.costReportOptions],
+        ["unfinished-work", owner.unfinishedWorkOptions],
+        ["architecture-drift", owner.architectureDriftOptions],
+        ["session-export", owner.sessionExportOptions],
+        ["retrospective", owner.retrospectiveOptions],
+        ["completion-notify", owner.completionNotifyOptions],
+        ["session-digest", owner.sessionDigestOptions],
+      ].filter(([, options]) => options !== undefined).map(([hookId]) => hookId));
+      await runHookPlan(SESSION_END_HOOK_PLAN, enabledFinalizers, async (hookId, _hook, signal) => {
+        const previousSignal = owner.hookSignal;
+        owner.hookSignal = signal;
+        try {
+          await finalizers.get(hookId)(owner);
+        } catch (error) {
+          finalizerError ??= error;
+          return { auditStatus: "failed" };
+        } finally {
+          owner.hookSignal = previousSignal;
+        }
+      }, {
+        signal: event?.signal,
+        onAudit: (entry) => owner.hookRunAudit.push({ event: "SessionEnd", ...entry }),
+      });
+      if (event?.signal?.aborted && owner.sessionDigestOptions !== undefined && owner.sessionDigest === undefined) {
+        try {
+          await sessionDigestBeforeShutdown(owner);
+        } catch (error) {
+          finalizerError ??= error;
+        }
+      }
+      try {
+        await releaseTaskLease(owner);
+      } finally {
+        releaseConflictLocks(owner);
+        resetResourceSlots(owner);
+        owner.clearScreens();
+        owner.sessionManager = undefined;
+        owners.delete(owner.sessionId);
+        for (const ancestor of ancestors) emitFor(ancestor);
+      }
+      if (finalizerError !== undefined) throw finalizerError;
+    };
+    if (owner.assignmentRecordPath !== undefined || owner.pendingAssignmentCalls.size > 0) {
+      return finishAgentDeduplicationSession(owner).then(cleanup);
+    }
+    return cleanup();
   });
 
   const ownerInTree = (data) => {

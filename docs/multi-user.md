@@ -18,6 +18,9 @@ sso-dev signs people in and keeps their identities apart, but every user shares 
 
 ## Deploy with the image
 
+The runtime pins `BUN_VERSION` separately from `OMO_VERSION`. OmO 5.1.135
+requires Bun 1.4.0 or newer; the example defaults to Bun 1.4.2.
+
 The default image includes Go, Rust, Python and Playwright with Chromium. `LANGUAGES` is a space-separated build argument accepting `go`, `rust`, `python` and `playwright`; it defaults to all four, and you can narrow it to reduce image size, for example `docker compose -f docker-compose.example.yml build --build-arg LANGUAGES="go python"`. Node 24, pnpm and the TypeScript language server are included regardless of this selection; each language token also installs its language server (`gopls`, `rust-analyzer`, `basedpyright`). Tool versions are pinned by version build arguments in the Dockerfile.
 
 When release-please cuts a release, `.github/workflows/release-please.yaml` publishes a multi-platform image (linux/amd64 and linux/arm64) to GitHub's container registry as `ghcr.io/<owner>/<repo>:latest` and `:<version>`. To build it yourself instead, run `docker compose -f docker-compose.example.yml build`. That builds `Dockerfile` and tags the result `omo-webchat:dev`. The build argument `OMO_VERSION` picks the omo release installed in the image. `EXTRA_TOOLS` adds large optional tools: a space-separated list where `gcloud` installs the Google Cloud CLI, `aws` installs AWS CLI v2, `podman` adds rootless containers (see [Containers inside the image](#containers-inside-the-image)) and `display` adds a virtual X display with video capture (see [Virtual display and video capture](#virtual-display-and-video-capture)), for example `docker compose -f docker-compose.example.yml build --build-arg EXTRA_TOOLS="gcloud aws"`. It is empty by default, and the published image leaves both out. See [Tools, SSH keys and Git access](#tools-ssh-keys-and-git-access) for what every image ships.
@@ -175,6 +178,8 @@ Projects have three roles: owner, editor and follower. An admin is the implicit 
 | Take over a chat's engine | no | no | yes | yes |
 | Rename or delete the project, manage members, invites, team grants and settings, transfer ownership | no | no | yes | yes |
 | Manage users, shared provider credentials, system update and engine restart | no | no | no | yes |
+
+The **Project hooks** settings belong to the project owner. Webchat stores selections and per-hook options in server state and mirrors each project’s runtime config to a mode-`0600` file in the owner’s `~/.omo/agent` directory. A versioned Webchat settings block in `.senpi/hooks.json` may seed that private state when the workspace is created. Later project-file edits, including editor writes, do not change Webchat-managed hooks unless the owner applies the file with **Import Webchat settings** in **Project hooks**. Editors keep their normal access to `.senpi/hooks.json` for native OmO command hooks and `.omo/rules` for native project rules.
 
 Any signed-in user can create projects and teams, leave a project they belong to, and manage their own personal skills. Skills have three scopes. Everyone can read global skills and only admins can change them. A team's skills can be read by its members and changed by the team's owner and managers. The suite checks that a global skill reaches everyone, a team skill reaches only that team, and a personal skill reaches only its owner.
 

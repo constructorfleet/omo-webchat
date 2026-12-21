@@ -30,6 +30,8 @@ func TestPermissionMatrix(t *testing.T) {
 		"POST /api/workspaces/{wsId}/sessions/open":                           owners,
 		"GET /api/workspaces/{wsId}/hooks":                                    owners,
 		"PATCH /api/workspaces/{wsId}/hooks":                                  owners,
+		"PUT /api/workspaces/{wsId}/hooks":                                    owners,
+		"POST /api/workspaces/{wsId}/hooks/import":                            owners,
 		"GET /api/workspaces/{wsId}/turn-display":                             owners,
 		"PATCH /api/workspaces/{wsId}/turn-display":                           owners,
 		"GET /api/workspaces/{wsId}/members":                                  followers,

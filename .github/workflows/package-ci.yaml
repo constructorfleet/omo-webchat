@@ -44,7 +44,7 @@ jobs:
         run: |
           set -o pipefail
           node --test npm/cli/cli.test.js test/npm_release_test.js test/npm_windows_package_test.js test/npm_pack_test.js test/npm_publish_test.js test/npm_github_release_test.mjs test/npm_registry_fixture.test.mjs 2>&1 | tee package-contracts.log
-          bun test test/release_workflow.test.mjs 2>&1 | tee workflow-contracts.log
+          bun test test/release_workflow.test.mjs test/container_runtime_versions.test.mjs 2>&1 | tee workflow-contracts.log
       - name: Preserve contract results including failures and cleanup receipts
         if: always()
         uses: actions/upload-artifact@v4
@@ -93,12 +93,14 @@ jobs:
           cp -R frontend/dist release-artifacts/frontend-dist
       - name: Check the multi-platform image builds
         env:
-          OMO_VERSION: 'latest'
+          OMO_VERSION: '5.1.135'
+          BUN_VERSION: '1.4.2'
           EXTRA_TOOLS: ''
         run: |
           docker buildx build \
             --platform linux/amd64,linux/arm64 \
             --build-arg OMO_VERSION="$OMO_VERSION" \
+            --build-arg BUN_VERSION="$BUN_VERSION" \
             --build-arg EXTRA_TOOLS="$EXTRA_TOOLS" \
             --output type=cacheonly \
             .
