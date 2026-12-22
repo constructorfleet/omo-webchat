@@ -29,6 +29,20 @@ const turn: UiMessage = {
   ],
 };
 
+const secretWarningTurn: UiMessage = {
+  ...turn,
+  blocks: [
+    { kind: "text", text: "See the deployment result." },
+    {
+      kind: "tool",
+      id: "call-secret",
+      name: "bash",
+      arguments: { command: "export API_KEY=sk-1234567890abcdef1234567890abcdef" },
+      text: "done",
+    },
+  ],
+};
+
 describe("AssistantTurnActions", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -45,6 +59,24 @@ describe("AssistantTurnActions", () => {
     const element = container.querySelector<HTMLElement>(".th-chat-msg");
     if (element === null) throw new Error("message missing");
     return element;
+  };
+  const dialogButton = (label: string): HTMLButtonElement => {
+    const found = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find((candidate) => candidate.textContent === label);
+    if (found === undefined) throw new Error(`dialog button missing: ${label}`);
+    return found;
+  };
+  const renderSecretTurn = async (): Promise<void> => {
+    await act(async () => root.render(
+      <I18nContext.Provider value={i18n}>
+        <div className="th-chat-msg">
+          <AssistantTurnActions message={secretWarningTurn} />
+        </div>
+      </I18nContext.Provider>,
+    ));
+    await act(async () => button("More copy options").click());
+    await act(async () => button("Include tool calls").click());
+    await act(async () => button("Copy as Markdown").click());
   };
 
   beforeEach(() => {
@@ -101,6 +133,67 @@ describe("AssistantTurnActions", () => {
     if (!(item instanceof FakeClipboardItem)) throw new Error("rich clipboard item missing");
     expect(await item.representations["text/plain"]?.text()).toBe("Rendered reply");
     expect(await item.representations["text/html"]?.text()).toContain("<strong>reply</strong>");
+  });
+
+  it("warns and names the tool block before copying a likely secret", async () => {
+    const secretTurn: UiMessage = {
+      ...turn,
+      blocks: [
+        { kind: "text", text: "See the deployment result." },
+        {
+          kind: "tool",
+          id: "call-secret",
+          name: "bash",
+          arguments: { command: "export API_KEY=sk-1234567890abcdef1234567890abcdef" },
+          text: "done",
+        },
+      ],
+    };
+    await act(async () => root.render(
+      <I18nContext.Provider value={i18n}>
+        <div className="th-chat-msg">
+          <AssistantTurnActions message={secretTurn} />
+        </div>
+      </I18nContext.Provider>,
+    ));
+    await act(async () => button("More copy options").click());
+    await act(async () => button("Include tool calls").click());
+    await act(async () => button("Copy as Markdown").click());
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("bash");
+  });
+
+  it("leaves the clipboard untouched when the secret warning is cancelled", async () => {
+    await renderSecretTurn();
+
+    expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+    await act(async () => dialogButton("Cancel").click());
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("writes the formatted content after choosing copy anyway", async () => {
+    await renderSecretTurn();
+
+    await act(async () => dialogButton("Copy anyway").click());
+
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copied = String(writeText.mock.calls[0]?.[0]);
+    expect(copied).toContain("See the deployment result.");
+    expect(copied).toContain("<summary>bash</summary>");
+    expect(copied).toContain("sk-1234567890abcdef1234567890abcdef");
+  });
+
+  it("copies included tool calls without a warning when no secret matches", async () => {
+    await act(async () => button("More copy options").click());
+    await act(async () => button("Include tool calls").click());
+    await act(async () => button("Copy as Markdown").click());
+
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(String(writeText.mock.calls[0]?.[0])).toContain("git status");
   });
 
   it("copies an absolute link that names the turn", async () => {
