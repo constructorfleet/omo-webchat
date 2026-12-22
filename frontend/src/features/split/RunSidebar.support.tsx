@@ -155,7 +155,7 @@ export async function commitWhen(
 export function renderSidebar(
   harness: RunSidebarHarness,
   activities: ActivityState,
-  props: Partial<Pick<RunSidebarProps, "dagSource" | "width" | "onWidthChange" | "onClose" | "processes" | "canTerminateProcesses" | "notify" | "onOpenTask" | "activeTaskId" | "engineConnected" | "onScopeChat">> = {},
+  props: Partial<Pick<RunSidebarProps, "dagSource" | "width" | "onWidthChange" | "onClose" | "processes" | "canTerminateProcesses" | "notify" | "onOpenTask" | "activeTaskId" | "engineConnected" | "onScopeChat" | "provider" | "model">> = {},
 ): void {
   act(() => {
     harness.root.render(
@@ -173,6 +173,8 @@ export function renderSidebar(
           {...(props.activeTaskId !== undefined ? { activeTaskId: props.activeTaskId } : {})}
           {...(props.engineConnected !== undefined ? { engineConnected: props.engineConnected } : {})}
           {...(props.onScopeChat !== undefined ? { onScopeChat: props.onScopeChat } : {})}
+          {...(props.provider !== undefined ? { provider: props.provider } : {})}
+          {...(props.model !== undefined ? { model: props.model } : {})}
         />
       </I18nContext.Provider>,
     );

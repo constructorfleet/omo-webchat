@@ -286,6 +286,13 @@ export function RunSidebar({
   const primaryTodo = activities.todo?.flatMap((phase) => phase.tasks).find((task) => task.status === "in_progress")
     ?? activities.todo?.flatMap((phase) => phase.tasks).find((task) => task.status === "pending");
   const primaryTask = agentTasks.find((task) => task.status === "running") ?? agentTasks[0];
+  const primaryCategory = primaryTask === undefined
+    ? undefined
+    : primaryTask.agentType ?? primaryTask.category ?? primaryTask.name;
+  const primaryProviderModel = [provider, modelName ?? primaryTask?.model]
+    .filter((value): value is string => value !== undefined && value !== "")
+    .join(" · ");
+  const hasPrimaryMeta = primaryProviderModel !== "" || primaryCategory !== undefined;
 
   const section = (id: string, title: string, meta: string | null, body: React.ReactNode) => (
     <details className="th-run-section" data-run-section={id} open>
@@ -452,15 +459,20 @@ export function RunSidebar({
       </div>
       <div className="th-run-body" role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`} data-run-tabpanel={tab}>
         {tab === "overview" ? <>
-          {scopeTask === undefined && (primaryTask !== undefined || primaryTodo !== undefined || provider !== undefined || modelName !== undefined) ? (
+          {scopeTask === undefined && (primaryTask !== undefined || primaryTodo !== undefined || hasPrimaryMeta) ? (
             <div className="th-run-summary th-run-summary--primary" data-run-summary="primary">
-              {primaryTask !== undefined && <>
-                <span className="th-run-summary-category"><span className="th-run-summary-label">{t("run.summaryCategory")}</span>{primaryTask.agentType ?? primaryTask.category ?? primaryTask.name}</span>
-                <span className="th-run-summary-task"><span className="th-run-summary-label">{t("run.summaryTask")}</span>{primaryTask.taskSummary ?? primaryTask.name}</span>
-              </>}
-              {primaryTodo !== undefined && <span className="th-run-summary-task"><span className="th-run-summary-label">{t("run.summaryTask")}</span>{primaryTodo.content}</span>}
-              {(provider !== undefined || modelName !== undefined || primaryTask?.model !== undefined) && (
-                <span className="th-run-summary-model"><span className="th-run-summary-label">{t("run.summaryModel")}</span>{[provider, modelName ?? primaryTask?.model].filter((value) => value !== undefined).join(" · ")}</span>
+              {primaryTask !== undefined && (
+                <h3 className="th-run-summary-task">{primaryTask.taskSummary ?? primaryTask.name}</h3>
+              )}
+              {primaryTodo !== undefined && (
+                <h4 className="th-run-summary-todo">{primaryTodo.content}</h4>
+              )}
+              {hasPrimaryMeta && (
+                <p className="th-run-summary-model" data-run-summary-meta>
+                  {primaryProviderModel !== "" && <span>{primaryProviderModel}</span>}
+                  {primaryProviderModel !== "" && primaryCategory !== undefined && " | "}
+                  {primaryCategory !== undefined && <span className="th-run-summary-category">{primaryCategory}</span>}
+                </p>
               )}
             </div>
           ) : null}
