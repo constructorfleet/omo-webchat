@@ -20,8 +20,8 @@ import (
 
 // TerminalOpener starts a shell and returns its pseudo-terminal master. In
 // multi-user mode it is the accounts manager (the supervisor starts the
-// shell as the user, or as root for admins); otherwise it starts the shell
-// as the server account.
+// shell as the user, or as root for the admin-console context); otherwise it
+// starts the shell as the server account.
 type TerminalOpener interface {
 	OpenTerminal(context.Context, accounts.TerminalRequest) (*os.File, error)
 }
@@ -38,34 +38,63 @@ const (
 
 // The terminal routes upgrade to a WebSocket: binary frames carry raw
 // terminal bytes both ways, and a text frame {"type":"resize","cols","rows"}
-// resizes the terminal. A project shell needs the editor role. Outside
-// multi-user mode every shell runs as the server account, so only admins get
-// one.
+// resizes the terminal. The launch context picks the account: Settings >
+// General and a project shell (editor role) run as the authenticated user's
+// own OS account, the admin console runs as root. The break-glass local
+// admin has no OS account, so in multi-user mode it gets no Settings or
+// project shell at all; its only shell is the admin console's root one.
+// Outside multi-user mode every shell runs as the server account, so only
+// admins get one.
 func (s *Server) terminalRoutes() []route {
 	return []route{
 		{method: http.MethodGet, pattern: "/api/me/terminal", policy: authenticatedPolicy, handler: s.handleHomeTerminal},
 		{method: http.MethodGet, pattern: "/api/workspaces/{wsId}/terminal", policy: projectPolicy(identity.RoleEditor), handler: s.handleProjectTerminal},
+		{method: http.MethodGet, pattern: "/api/admin/terminal", policy: adminPolicy, handler: s.handleAdminTerminal},
 	}
 }
 
+// terminalScope is where a terminal was opened. The launch context, not the
+// caller's identity, decides which account the shell runs as.
+type terminalScope int
+
+const (
+	// terminalScopeUser is Settings > General and a project's file browser:
+	// the shell runs as the authenticated user's own OS account.
+	terminalScopeUser terminalScope = iota
+	// terminalScopeAdmin is the admin console: the shell runs as root.
+	terminalScopeAdmin
+)
+
 func (s *Server) handleHomeTerminal(w http.ResponseWriter, r *http.Request) {
-	s.serveTerminal(w, r, "", func(auth.Principal) bool { return true })
+	s.serveTerminal(w, r, terminalScopeUser, "", func(auth.Principal) bool { return true })
 }
 
 func (s *Server) handleProjectTerminal(w http.ResponseWriter, r *http.Request) {
 	workspace := projectFrom(r.Context()).workspace
-	s.serveTerminal(w, r, workspace.Path, func(principal auth.Principal) bool {
+	s.serveTerminal(w, r, terminalScopeUser, workspace.Path, func(principal auth.Principal) bool {
 		return s.projectRole(principal, workspace.ID) >= identity.RoleEditor
 	})
 }
 
-func (s *Server) serveTerminal(w http.ResponseWriter, r *http.Request, dir string, allowed func(auth.Principal) bool) {
+// handleAdminTerminal is the admin console's root context; adminPolicy has
+// already refused non-admins before the handler runs.
+func (s *Server) handleAdminTerminal(w http.ResponseWriter, r *http.Request) {
+	s.serveTerminal(w, r, terminalScopeAdmin, "", func(auth.Principal) bool { return true })
+}
+
+func (s *Server) serveTerminal(w http.ResponseWriter, r *http.Request, scope terminalScope, dir string, allowed func(auth.Principal) bool) {
 	principal := principalFromRequest(r)
 	multiUser := s.cfg != nil && s.cfg.MultiUser
-	root := multiUser && principal.Admin
+	// Root is a property of the launch context: only the admin console opens
+	// a root shell. The break-glass local admin has no OS account, so the
+	// user-facing surfaces have no account to run as and refuse it a shell.
+	root := multiUser && principal.Admin && scope == terminalScopeAdmin
 	permitted := func(current auth.Principal) bool {
 		if root || !multiUser {
 			return current.Admin
+		}
+		if current.UserID == "local" {
+			return false
 		}
 		return allowed(current)
 	}

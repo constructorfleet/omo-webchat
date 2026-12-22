@@ -1612,7 +1612,6 @@
   "shell.title": "터미널",
   "shell.menu": "열기",
   "shell.menuHint": "내 홈 디렉터리에서 셸을 엽니다",
-  "shell.menuHintRoot": "서버에서 root 셸을 엽니다",
   "shell.projectTitle": "터미널: {project}",
   "shell.openProject": "터미널",
   "shell.root": "root",

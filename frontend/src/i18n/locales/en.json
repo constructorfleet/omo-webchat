@@ -1612,7 +1612,6 @@
   "shell.title": "Terminal",
   "shell.menu": "Open",
   "shell.menuHint": "Open a shell in your home directory",
-  "shell.menuHintRoot": "Open a root shell on the server",
   "shell.projectTitle": "Terminal: {project}",
   "shell.openProject": "Terminal",
   "shell.root": "root",

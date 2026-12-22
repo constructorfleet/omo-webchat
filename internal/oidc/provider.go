@@ -170,6 +170,7 @@ func (rp *RelyingParty) Authenticate(ctx context.Context, code string, txn Txn) 
 		Email             string       `json:"email"`
 		EmailVerified     flexibleBool `json:"email_verified"`
 		Name              string       `json:"name"`
+		Nickname          string       `json:"nickname"`
 		PreferredUsername string       `json:"preferred_username"`
 		Picture           string       `json:"picture"`
 		Avatar            string       `json:"avatar"`
@@ -191,7 +192,7 @@ func (rp *RelyingParty) Authenticate(ctx context.Context, code string, txn Txn) 
 		Subject:       idToken.Subject,
 		Email:         strings.ToLower(strings.TrimSpace(extra.Email)),
 		EmailVerified: bool(extra.EmailVerified),
-		DisplayName:   firstNonEmpty(extra.Name, extra.PreferredUsername, extra.Email, idToken.Subject),
+		DisplayName:   firstNonEmpty(extra.PreferredUsername, extra.Nickname, extra.Name, extra.Email, idToken.Subject),
 		AvatarURL:     firstValidAvatar(extra.Picture, extra.Avatar),
 	}, nil
 }

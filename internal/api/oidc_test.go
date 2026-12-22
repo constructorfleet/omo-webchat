@@ -330,6 +330,61 @@ func TestOIDCSignInCreatesUserSessionAndRedirects(t *testing.T) {
 	}
 }
 
+// TestOIDCSignInCreatedUserNamePrecedence pins the name chosen for a user
+// created by SSO: preferred_username first, then nickname, then the existing
+// name -> email -> sub fallback.
+func TestOIDCSignInCreatedUserNamePrecedence(t *testing.T) {
+	tests := []struct {
+		name    string
+		subject string
+		hook    func(claims map[string]any)
+		want    string
+	}{
+		{
+			name:    "preferred_username wins over name and nickname",
+			subject: "alice-sub",
+			hook: func(claims map[string]any) {
+				claims["preferred_username"] = "alice-pref"
+				claims["nickname"] = "alice-nick"
+			},
+			want: "alice-pref",
+		},
+		{
+			name:    "nickname used when preferred_username absent",
+			subject: "bob-sub",
+			hook: func(claims map[string]any) {
+				claims["nickname"] = "bob-nick"
+			},
+			want: "bob-nick",
+		},
+		{
+			name:    "existing name fallback preserved when neither present",
+			subject: "unverified-sub",
+			want:    "Mallory",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newOIDCHarness(t, oidcHarnessOptions{})
+			if tc.hook != nil {
+				h.idp.SetTokenHook(tc.hook)
+			}
+			h.signIn(tc.subject, "")
+			link, ok := h.identities.Identity(h.cfg.OIDCIssuer, tc.subject)
+			if !ok {
+				t.Fatalf("no identity linked for (issuer, %s)", tc.subject)
+			}
+			user, ok := h.identities.User(link.UserID)
+			if !ok {
+				t.Fatalf("no user %q for identity of %s", link.UserID, tc.subject)
+			}
+			if user.DisplayName != tc.want {
+				t.Fatalf("created user DisplayName = %q, want %q", user.DisplayName, tc.want)
+			}
+		})
+	}
+}
+
 func TestOIDCAvatarClaimValidationAndAlias(t *testing.T) {
 	h := newOIDCHarness(t, oidcHarnessOptions{})
 	h.idp.SetTokenHook(func(claims map[string]any) {

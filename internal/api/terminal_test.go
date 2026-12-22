@@ -238,6 +238,20 @@ func TestTerminalClosesRevokedSessions(t *testing.T) {
 	awaitHangup(t, tty)
 }
 
+// putLocalAdmin registers the password-mode break-glass admin, which has
+// no OS account, and mints its session token.
+func putLocalAdmin(t *testing.T, f authzFixture) {
+	t.Helper()
+	if err := f.identities.PutUser(identity.User{ID: "local", Admin: true}); err != nil {
+		t.Fatal(err)
+	}
+	token, err := f.server.sessions.Create(t.Context(), "local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.tokens["local"] = token
+}
+
 // The opener runs before the upgrade, so a plain GET shows which shell a
 // caller would get without holding a socket open.
 func TestTerminalRequestsFollowModeAndRole(t *testing.T) {
@@ -248,14 +262,37 @@ func TestTerminalRequestsFollowModeAndRole(t *testing.T) {
 		path      string
 		origin    string
 		status    int
+		setup     func(*testing.T, authzFixture)
 		want      *accounts.TerminalRequest
 	}{
-		{name: "multi-user admin gets root", multiUser: true, user: "admin", path: "/api/me/terminal",
-			want: &accounts.TerminalRequest{UserID: "admin", Root: true, Cols: defaultTerminalCols, Rows: defaultTerminalRows}},
+		// Settings > General and the project file browser always run as the
+		// authenticated user's own account, even for admins.
+		{name: "multi-user admin settings shell runs as the owner", multiUser: true, user: "admin", path: "/api/me/terminal",
+			want: &accounts.TerminalRequest{UserID: "admin", Cols: defaultTerminalCols, Rows: defaultTerminalRows}},
+		{name: "multi-user admin project shell runs as the owner", multiUser: true, user: "admin", path: "/api/workspaces/ws-matrix/terminal",
+			want: &accounts.TerminalRequest{UserID: "admin", Dir: "<project>", Cols: defaultTerminalCols, Rows: defaultTerminalRows}},
 		{name: "multi-user member gets their own shell", multiUser: true, user: "outsider", path: "/api/me/terminal",
 			want: &accounts.TerminalRequest{UserID: "outsider", Cols: defaultTerminalCols, Rows: defaultTerminalRows}},
 		{name: "project editor starts in the project", multiUser: true, user: "editor", path: "/api/workspaces/ws-matrix/terminal",
 			want: &accounts.TerminalRequest{UserID: "editor", Dir: "<project>", Cols: defaultTerminalCols, Rows: defaultTerminalRows}},
+		// The admin console is the root context: admins get a root shell,
+		// everyone else is refused by the policy.
+		{name: "multi-user admin console shell runs as root", multiUser: true, user: "admin", path: "/api/admin/terminal",
+			want: &accounts.TerminalRequest{UserID: "admin", Root: true, Cols: defaultTerminalCols, Rows: defaultTerminalRows}},
+		{name: "member is refused the admin console shell", multiUser: true, user: "outsider", path: "/api/admin/terminal", status: http.StatusForbidden},
+		{name: "admin console outside multi-user runs as the server account", user: "admin", path: "/api/admin/terminal",
+			want: &accounts.TerminalRequest{UserID: "admin", Cols: defaultTerminalCols, Rows: defaultTerminalRows}},
+		// The break-glass local admin has no OS account, so the user-facing
+		// surfaces refuse it a shell; root belongs to the admin console only.
+		{name: "break-glass local admin gets no settings shell", multiUser: true, user: "local", path: "/api/me/terminal",
+			setup:  putLocalAdmin,
+			status: http.StatusNotFound},
+		{name: "break-glass local admin gets no project shell", multiUser: true, user: "local", path: "/api/workspaces/ws-matrix/terminal",
+			setup:  putLocalAdmin,
+			status: http.StatusNotFound},
+		{name: "break-glass local admin console shell runs as root", multiUser: true, user: "local", path: "/api/admin/terminal",
+			setup: putLocalAdmin,
+			want:  &accounts.TerminalRequest{UserID: "local", Root: true, Cols: defaultTerminalCols, Rows: defaultTerminalRows}},
 		{name: "project follower is refused", multiUser: true, user: "follower", path: "/api/workspaces/ws-matrix/terminal", status: http.StatusForbidden},
 		{name: "member outside multi-user gets none", user: "outsider", path: "/api/me/terminal", status: http.StatusNotFound},
 		{name: "cross-site origin is refused", multiUser: true, user: "admin", path: "/api/me/terminal", origin: "https://evil.test", status: http.StatusForbidden},
@@ -263,6 +300,9 @@ func TestTerminalRequestsFollowModeAndRole(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newAuthzFixture(t)
+			if tc.setup != nil {
+				tc.setup(t, f)
+			}
 			f.server.cfg = &config.Config{Root: f.server.cfg.Root, MultiUser: tc.multiUser}
 			opener := newPTYOpener()
 			f.server.terminals = newTerminalHub(opener)
