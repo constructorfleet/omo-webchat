@@ -10,9 +10,13 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 const (
@@ -43,6 +47,10 @@ var (
 	schemaOnce  sync.Once
 	schemaPlain []byte
 	schemaErr   error
+
+	validatorOnce sync.Once
+	validator     *jsonschema.Schema
+	validatorErr  error
 )
 
 // SchemaGzip returns the gzip-compressed omo.schema.json.
@@ -79,6 +87,39 @@ func Revision(content []byte, exists bool) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// ValidationError identifies the config field rejected by the bundled schema.
+type ValidationError struct {
+	Path string
+}
+
+func (e *ValidationError) Error() string {
+	return fmt.Sprintf("omoconfig: schema validation failed at %s", e.Path)
+}
+
+func (e *ValidationError) Unwrap() error { return ErrInvalid }
+
+func configValidator() (*jsonschema.Schema, error) {
+	validatorOnce.Do(func() {
+		schema, err := Schema()
+		if err != nil {
+			validatorErr = err
+			return
+		}
+		document, err := jsonschema.UnmarshalJSON(bytes.NewReader(schema))
+		if err != nil {
+			validatorErr = err
+			return
+		}
+		compiler := jsonschema.NewCompiler()
+		if err := compiler.AddResource("omo.schema.json", document); err != nil {
+			validatorErr = err
+			return
+		}
+		validator, validatorErr = compiler.Compile("omo.schema.json")
+	})
+	return validator, validatorErr
+}
+
 // PickFileName mirrors omo: omo.jsonc unless only omo.json exists.
 func PickFileName(exists func(name string) bool) string {
 	if !exists(FileName) && exists(LegacyFileName) {
@@ -102,20 +143,63 @@ func NormalizeJSONC(content []byte) ([]byte, error) {
 	return stripped, nil
 }
 
-// Validate rejects content omo would fail to parse.
-func Validate(content []byte) error {
+func validateObject(content []byte) ([]byte, error) {
 	stripped, err := NormalizeJSONC(content)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var top any
 	if err := json.Unmarshal(stripped, &top); err != nil {
-		return ErrInvalid
+		return nil, ErrInvalid
 	}
 	if _, isObject := top.(map[string]any); !isObject {
+		return nil, ErrInvalid
+	}
+	return stripped, nil
+}
+
+// Validate rejects content omo would fail to parse as an object.
+func Validate(content []byte) error {
+	_, err := validateObject(content)
+	return err
+}
+
+// ValidateSchema also checks the document against the bundled omo schema.
+func ValidateSchema(content []byte) error {
+	stripped, err := validateObject(content)
+	if err != nil {
+		return err
+	}
+	validator, err := configValidator()
+	if err != nil {
+		return fmt.Errorf("omoconfig: bundled schema unavailable: %w", err)
+	}
+	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(stripped))
+	if err != nil {
 		return ErrInvalid
 	}
+	if err := validator.Validate(instance); err != nil {
+		var validationErr *jsonschema.ValidationError
+		if !errors.As(err, &validationErr) {
+			return fmt.Errorf("omoconfig: schema validation failed: %w", err)
+		}
+		path := strings.Join(validationInstanceLocation(validationErr), ".")
+		if path == "" {
+			path = "root"
+		}
+		return &ValidationError{Path: path}
+	}
 	return nil
+}
+
+func validationInstanceLocation(err *jsonschema.ValidationError) []string {
+	location := err.InstanceLocation
+	for _, cause := range err.Causes {
+		if nested := validationInstanceLocation(cause); len(nested) > len(location) {
+			location = nested
+		}
+	}
+	return location
 }
 
 // stripJSONC blanks comments and drops trailing commas, keeping string bytes.

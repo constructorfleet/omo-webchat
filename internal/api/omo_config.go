@@ -173,7 +173,7 @@ func (s *Server) readOmoConfigAt(location omoConfigLocation) (omoconfig.Config, 
 }
 
 func (s *Server) writeOmoConfigAt(location omoConfigLocation, request omoConfigSaveRequest) (omoconfig.Config, error) {
-	if err := omoconfig.Validate([]byte(request.Content)); err != nil {
+	if err := omoconfig.ValidateSchema([]byte(request.Content)); err != nil {
 		return omoconfig.Config{}, err
 	}
 	s.omoConfigMu.Lock()
@@ -321,6 +321,14 @@ func decodeOmoConfigSave(w http.ResponseWriter, r *http.Request) (omoConfigSaveR
 func writeOmoConfigError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, omoconfig.ErrInvalid):
+		var validationErr *omoconfig.ValidationError
+		if errors.As(err, &validationErr) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "invalid_config", "code": "invalid_config",
+				"message": "invalid config value at " + validationErr.Path,
+			})
+			return
+		}
 		writeOmoConfigCode(w, http.StatusBadRequest, "invalid_config")
 	case errors.Is(err, omoconfig.ErrTooLarge):
 		writeOmoConfigCode(w, http.StatusRequestEntityTooLarge, "config_too_large")

@@ -38,6 +38,23 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+func TestValidateSchema(t *testing.T) {
+	for _, content := range []string{
+		`{}`,
+		`{"categories":{"quick":{"model":"a/b"}}}`,
+	} {
+		if err := ValidateSchema([]byte(content)); err != nil {
+			t.Errorf("ValidateSchema(%q) = %v, want nil", content, err)
+		}
+	}
+
+	err := ValidateSchema([]byte(`{"task":{"host_shard_prewarm":"not-a-mode"}}`))
+	var validationErr *ValidationError
+	if !errors.As(err, &validationErr) || validationErr.Path != "task.host_shard_prewarm" {
+		t.Fatalf("invalid schema error = %#v, want field path task.host_shard_prewarm", err)
+	}
+}
+
 func TestPickFileName(t *testing.T) {
 	cases := []struct {
 		present []string
