@@ -1,7 +1,7 @@
 import { isRecord, optBoolean, optNumber, optString, reqString } from "../../lib/chatWsParseFields";
 import { taskRawStatus, type CountAuthority } from "./taskAuthority";
 import { mapDrop } from "./activityParseShared";
-import type { ActivityLiveProgress, ActivityTask } from "./activityTypes";
+import type { ActivityLiveProgress, ActivityRunStats, ActivityTask } from "./activityTypes";
 
 export interface ParsedTaskUpdated {
   readonly parentSessionId?: string;
@@ -61,6 +61,17 @@ function parseLiveProgress(value: unknown): ActivityLiveProgress | null | undefi
   };
 }
 
+function parseRunStats(value: unknown): ActivityRunStats | undefined {
+  if (!isRecord(value)) return undefined;
+  const turns = optCount(value["turns"]);
+  const toolCalls = optCount(value["tool_calls"]);
+  if (turns === undefined && toolCalls === undefined) return undefined;
+  return {
+    ...(turns === undefined ? {} : { turns }),
+    ...(toolCalls === undefined ? {} : { toolCalls }),
+  };
+}
+
 function parseTask(record: Record<string, unknown>, parentSessionId: string | undefined, partial: boolean): ActivityTask | null {
   const taskId = reqString(record, "task_id");
   const name = reqString(record, "name");
@@ -84,6 +95,7 @@ function parseTask(record: Record<string, unknown>, parentSessionId: string | un
   const finalResponse = optString(record, "final_response");
   const errorMessage = optString(record, "error_message");
   const liveProgress = parseLiveProgress(record["live_progress"]);
+  const runStats = parseRunStats(record["run_stats"]);
   if (
     childSessionId === null ||
     taskSummary === null ||
@@ -113,6 +125,7 @@ function parseTask(record: Record<string, unknown>, parentSessionId: string | un
     ...(finalResponse !== undefined ? { finalResponse } : {}),
     ...(errorMessage !== undefined ? { errorMessage } : {}),
     ...(liveProgress != null ? { liveProgress } : {}),
+    ...(runStats === undefined ? {} : { runStats }),
   };
 }
 

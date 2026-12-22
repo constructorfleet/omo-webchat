@@ -125,6 +125,30 @@ describe("RunSidebar", () => {
     ]);
   });
 
+  it("shows run totals when live progress counters restart at zero", () => {
+    const activities = applyActivityEvent(emptyActivityState(), "omo.task.updated", {
+      parent_session_id: "parent-session",
+      truncated_tasks: false,
+      tasks: [{
+        task_id: "st_child",
+        name: "explore",
+        status: "running",
+        task_summary: "Map task activity",
+        created_at: "2026-09-03T00:00:00Z",
+        updated_at: "2026-09-03T00:00:02Z",
+        run_stats: { turns: 42, tool_calls: 118 },
+        live_progress: { current_tool: "read", turns: 0, tool_calls: 0 },
+      }],
+    });
+    renderSidebar(harness, activities);
+
+    expect(activities.tasks.get("st_child")?.runStats).toEqual({ turns: 42, toolCalls: 118 });
+    expect(activities.tasks.get("st_child")?.liveProgress?.turns).toBe(0);
+    const row = requireElement(harness.container.querySelector(".th-activity-agent"), "agent row");
+    expect(row.querySelector(".th-activity-agent-turns")?.textContent).toBe("activity.turns 42");
+    expect(row.querySelector(".th-activity-agent-toolcalls")?.textContent).toBe("activity.toolCalls 118");
+  });
+
   it("keeps every DAG node visible when wave metadata omits one", () => {
     renderSidebar(harness, activityState({
       dags: [makeDag({ waves: [{ index: 0, nodeIds: ["a", "b"] }] })],

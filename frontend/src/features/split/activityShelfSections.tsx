@@ -65,10 +65,10 @@ function AgentRow({ task, nowMs, freshnessCtx, t, onOpen, active }: {
   const lastMs = lastActivityMs(task);
   const progress = task.liveProgress;
   const tool = progress?.currentTool;
-  const turns = progress?.turns;
+  const turns = task.runStats?.turns ?? progress?.turns;
   const lastLine = progress?.lastAssistantLine;
   const tokensPerSecond = progress?.tokensPerSecond;
-  const toolCalls = progress?.toolCalls;
+  const toolCalls = task.runStats?.toolCalls ?? progress?.toolCalls;
   const route = task.agentType ?? task.category;
   const title = route ?? task.name;
   const elapsed = time === null ? null : agoText(nowMs - time);
