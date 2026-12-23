@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.20.0](https://github.com/constructorfleet/omo-webchat/compare/v0.19.0...v0.20.0) (2026-12-23)
+
+
+### Features
+
+* **image:** ship btrfs-progs and document isolated task storage ([#232](https://github.com/constructorfleet/omo-webchat/issues/232)) ([db55d6b](https://github.com/constructorfleet/omo-webchat/commit/db55d6bec035a6d2deb78906049815fe04205eaa))
+
+
+### Bug Fixes
+
+* **frontend:** render run summary hierarchy ([#234](https://github.com/constructorfleet/omo-webchat/issues/234)) ([e8b2048](https://github.com/constructorfleet/omo-webchat/commit/e8b20488391d7734f911629e1df915070551967d))
+* **frontend:** show run totals on agent cards ([#237](https://github.com/constructorfleet/omo-webchat/issues/237)) ([76824d9](https://github.com/constructorfleet/omo-webchat/commit/76824d948be513bd28397c3d7dd6c90f1090fe15))
+* **frontend:** warn on secret-like transcript copies ([#238](https://github.com/constructorfleet/omo-webchat/issues/238)) ([2115cbc](https://github.com/constructorfleet/omo-webchat/commit/2115cbc96067744d71355b51c077596358156fd4))
+* **omoconfig:** validate saves against bundled schema ([#235](https://github.com/constructorfleet/omo-webchat/issues/235)) ([d9e932b](https://github.com/constructorfleet/omo-webchat/commit/d9e932ba065e9d285e739c9eea025a795b4a7e76))
+* respect OIDC usernames and terminal launch context ([#239](https://github.com/constructorfleet/omo-webchat/issues/239)) ([b06d298](https://github.com/constructorfleet/omo-webchat/commit/b06d2988159c0440ea43dacd09c37c21d6572e75))
+
 ## [0.19.0](https://github.com/constructorfleet/omo-webchat/compare/v0.18.2...v0.19.0) (2026-12-21)
 
 
